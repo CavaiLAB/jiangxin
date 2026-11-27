@@ -4,7 +4,7 @@
 |---|---|---|
 | [`brand-theme/`](brand-theme/README.md)（`@jx/brand-theme`） | 品牌包：名称、logo、主题色、界面文案、关于里的版本号与开源许可 | 装着，补丁是 `distribution/patches/70-jx-brand-theme.yml` |
 | [`enterprise-workbench/`](enterprise-workbench/README.md)（`@jx/enterprise-workbench`） | 企业界面插件的样板：自己的后端接口加一个整页面板，台账数据是假的 | 作为样板装着，补丁是 `80-sample-jx-enterprise-workbench.yml`；正式发行前拿掉 |
-| [`ui-kit/`](ui-kit/README.md)（`@jx/ui-kit`） | 界面组件（DSH 没有的基础组件由 shadcn 生成、样式是带 `jx:` 前缀的 Tailwind，另有手写的数据表格和抽屉）和插件构建脚本 `jx-dsh-plugin-build`。源码库，不是插件 | 不装，组件在构建时打进用它的插件包 |
+| [`ui-kit/`](ui-kit/README.md)（`@jx/ui-kit`） | 界面组件（DSH 没有的基础组件由 shadcn 生成、样式是带 `jx:` 前缀的 Tailwind，另有手写的数据表格和抽屉）和插件构建脚本 `jx-dsh-plugin-build`；另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑的页面用，认证页 `apps/auth` 在用。源码库，不是插件 | 不装，组件在构建时打进用它的插件包和应用 |
 
 都对着 DSH `0.2.2-rc.5`：`engines.dsh` 和 DSH 的开发依赖都写这个精确版本，和 `distribution/package.json` 保持一致。
 
@@ -33,7 +33,7 @@ cd packages/enterprise-workbench && pnpm install --frozen-lockfile && pnpm run c
 - 不改 DSH 的源码，只用 DSH 公开的插件接口、插槽和配置。靠内部细节的地方在包的 README 里逐条写明（品牌包的「换不掉或靠取巧的位置」「升级 DSH 时」），升级 DSH 时核对。
 - 包名用 `@jx/` 开头，插件行的 id 用 `jx-` 开头。启动前检查和桌面壳按这两个前缀认「我们自己的插件」，没加载就不启动。包名前缀已定。
 - 一个插件包分宿主一半和浏览器一半，构建用 `jx-dsh-plugin-build`。写法照 [enterprise-workbench/README.md](enterprise-workbench/README.md) 的「照着写一个新插件」，构建产物的格式见 [ui-kit/README.md](ui-kit/README.md) 的「构建脚本」。
-- 界面照匠心的[设计规范](../docs/16-design.md)做；规范现在是底稿。
+- 界面照匠心的[设计规范](../docs/16-design.md)做；规范现在是底稿，登录页用到的部分有了第一版，是提议。
 - 界面上 DSH 自带的控件直接用 DSH 的。DSH 没有的基础组件用 shadcn 生成进 `ui-kit`，缺哪个补哪个；怎么加、怎么写、放进 DSH 的弹窗里要注意什么，见 [ui-kit/README.md](ui-kit/README.md)。
 
 ## 以后可能加的包（提议）
