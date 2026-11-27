@@ -2,7 +2,7 @@
   "name": "@jx/ui-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "匠心自己的界面组件包：DSH 没有的基础组件（shadcn 命令行生成，底下是 Base UI，样式是带 jx: 前缀的 Tailwind）和手写组件，外加在 DSH 仓库之外构建插件的脚本。",
+  "description": "匠心自己的界面组件包：DSH 没有的基础组件（shadcn 命令行生成，底下是 Base UI，样式是带 jx: 前缀的 Tailwind）和手写组件，外加在 DSH 仓库之外构建插件的脚本；另有不依赖 DSH 的一组（standalone），给自己占着整个页面的应用用。",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -12,6 +12,9 @@
     ".": "./src/index.ts",
     "./tailwind.css": "./src/styles/jx.tailwind.css",
     "./css-modules": "./src/css-modules.d.ts",
+    "./standalone": "./standalone/index.ts",
+    "./standalone/tokens.css": "./standalone/tokens.css",
+    "./standalone/theme.css": "./standalone/theme.css",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -19,6 +22,7 @@
   },
   "files": [
     "src",
+    "standalone",
     "tools",
     "README.md",
     "NOTICE.md"
@@ -46,6 +50,11 @@
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",

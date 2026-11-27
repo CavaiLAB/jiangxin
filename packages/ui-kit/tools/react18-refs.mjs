@@ -369,7 +369,8 @@ export function applyEdits(text, edits) {
 export function checkPackage(tsconfig) {
   const tsconfigPath = tsconfig instanceof URL ? tsconfig.pathname : resolve(tsconfig)
   if (!existsSync(tsconfigPath)) throw new Error(`找不到 ${tsconfigPath}`)
-  const srcDir = resolve(dirname(tsconfigPath), 'src') + sep
+  // 两组组件都查：src/ 给 DSH 插件用，standalone/ 给自己占着整个页面的应用用，都跑在 React 18 上。
+  const roots = ['src', 'standalone'].map(dir => resolve(dirname(tsconfigPath), dir) + sep)
   const program = programFromTsconfig(tsconfigPath)
-  return findMissingRefs(program, { include: f => resolve(f).startsWith(srcDir) && !f.endsWith('.d.ts') })
+  return findMissingRefs(program, { include: f => roots.some(root => resolve(f).startsWith(root)) && !f.endsWith('.d.ts') })
 }
