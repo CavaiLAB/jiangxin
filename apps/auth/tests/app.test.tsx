@@ -1,0 +1,91 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeApi } from './fake-identity.ts'
+import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
+
+const LOGIN_URL = `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE)}`
+
+let nav: ReturnType<typeof spyNavigation>
+beforeEach(() => {
+  nav = spyNavigation()
+})
+
+describe('落点与入口', () => {
+  it.each([
+    ['登录页没有 ReturnUrl', '/login'],
+    ['登录页的 ReturnUrl 跨源', `/login?ReturnUrl=${encodeURIComponent('https://evil.example/connect/authorize?client_id=x')}`],
+    ['选择页没有 return_url', '/login/select-tenant'],
+    ['不认识的路径', '/login/somewhere'],
+  ])('入口无效：%s', (_name, url) => {
+    const api = fakeApi()
+    renderAt(url, api)
+    const invalid = screen.getByTestId('identity-invalid-entry')
+    expect(invalid.textContent).toContain('登录入口无效')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(api.beginSwitch).not.toHaveBeenCalled()
+  })
+
+  it('品牌栏：产品名、定位句、Logo；换语言的按钮标着要换到的语言', () => {
+    renderAt(LOGIN_URL, fakeApi())
+    expect(screen.getByText('匠心工业智能体平台')).toBeTruthy()
+    expect(screen.getByText('企业级的 AI 原生平台。')).toBeTruthy()
+    const toggle = screen.getByRole('button', { name: 'English' })
+    expect(toggle.getAttribute('lang')).toBe('en')
+  })
+
+  it('英文界面', () => {
+    renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByLabelText('Phone or email')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '中文' })).toBeTruthy()
+  })
+})
+
+describe('单点登录面板', () => {
+  it('先填租户代码再选方式；发起后跳到校验过的上游地址', async () => {
+    const api = fakeApi({
+      listConnectors: async tenant => (tenant === 'acme' ? [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '甲方统一认证' }] : [{ id: 'dex', displayName: 'Dex 本机身份源' }]),
+    })
+    const { user } = renderAt(LOGIN_URL, api)
+    const toggle = screen.getByTestId('identity-sso')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(api.listConnectors).not.toHaveBeenCalled()
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.getAttribute('aria-controls')).toBe(screen.getByTestId('identity-connectors').id)
+    // 没填租户代码就点连接器：只提示，焦点移到租户代码。
+    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
+    expect(screen.getByText('请先填写租户代码。')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText('租户代码'))
+    expect(api.beginConnector).not.toHaveBeenCalled()
+    await user.type(screen.getByLabelText('租户代码'), 'acme')
+    await waitFor(() => expect(api.listConnectors).toHaveBeenCalledWith('acme', expect.anything()))
+    await user.click(await screen.findByRole('button', { name: '甲方统一认证' }))
+    expect(api.beginConnector).toHaveBeenCalledWith({ connectorId: 'corp', clientId: 'jx-shell', tenant: 'acme', returnUrl: AUTHORIZE })
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith('https://sso.example.test/auth'))
+  })
+
+  it('这个租户没有可用方式：照实说', async () => {
+    const api = fakeApi({ listConnectors: async () => [] })
+    const { user } = renderAt(LOGIN_URL, api)
+    await user.click(screen.getByTestId('identity-sso'))
+    await user.type(screen.getByLabelText('租户代码'), 'beta')
+    expect(await screen.findByText('这个租户没有可用的单点登录方式，请改用账号密码登录。')).toBeTruthy()
+  })
+})
+
+describe('开通申请的入口', () => {
+  it('装了开通申请才显示，带着回来的地址', async () => {
+    renderAt(LOGIN_URL, fakeApi({ signupAvailable: async () => true }))
+    const apply = await screen.findByRole('link', { name: '申请开通' })
+    expect(apply.getAttribute('href')).toBe(`/signup?next=${encodeURIComponent(LOGIN_URL)}`)
+    expect(screen.getByRole('link', { name: '查看申请进度' }).getAttribute('href')).toBe(`/signup/status?next=${encodeURIComponent(LOGIN_URL)}`)
+  })
+
+  it('没装就不显示', async () => {
+    const api = fakeApi({ signupAvailable: async () => false })
+    renderAt(LOGIN_URL, api)
+    await waitFor(() => expect(api.signupAvailable).toHaveBeenCalled())
+    expect(screen.queryByTestId('identity-signup-links')).toBeNull()
+  })
+})
