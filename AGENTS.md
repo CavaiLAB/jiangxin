@@ -38,6 +38,7 @@
 | [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，反向代理的配置与验证 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端 |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳 | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 管理端，先不做，占位 | — |
+| [`apps/auth/`](apps/auth/README.md) | 认证页：登录、选择工作空间、强制改密、单点登录的落点；构建成静态页面，交给 Kun 的身份服务托管 | pnpm，先装 `packages/ui-kit`。`pnpm install --frozen-lockfile`、`pnpm check`；浏览器流程要 Kun 的本机联调环境，见它的 README |
 | [`packages/`](packages/README.md) | `brand-theme`（品牌包）、`enterprise-workbench`（企业插件样板，假数据）、`ui-kit`（界面组件包与插件构建脚本） | 各包各用 pnpm，先装 `ui-kit`。每个包里 `pnpm install --frozen-lockfile`、`pnpm run typecheck`、`pnpm run test` |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机假模型 | 只用 Node 自带模块 |
@@ -45,7 +46,7 @@
 | [`contracts/`](contracts/README.md) | 以后从后端契约生成的类型，占位 | — |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
 
-登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)。写界面先看 [docs/16-design.md](docs/16-design.md)，它现在是底稿。
+登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；认证页在 `apps/auth/`，各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)。写界面先看 [docs/16-design.md](docs/16-design.md)，它现在是底稿，登录页用到的部分有了第一版，是提议。
 
 改代码时守这几条：
 
@@ -55,7 +56,7 @@
 - 改了 `packages/` 下的插件包，跑 `distribution/scripts/vendor-packages.sh`，把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。
 - 启动 DSH 一律经 `distribution/bin/jx-dsh` 或桌面壳。它们会显式设 `DSH_HOME`、`DSH_AGENTS_HOME`，并用补丁把默认工作区放进状态目录。直接跑 `dsh` 时这三样缺一不可，不然会读写这台机器上别人自己的 DSH 状态（`~/.dsh`、`~/.agents`、`~/Documents/deepseek-harness`）。
 - 本机试用走假模型（`tools/mock-model/`），不用真的模型密钥，不登录任何上游账号。
-- CI 现在只构建文档站，产品代码的检查在本机跑（上表最后一列）。
+- CI 构建文档站；认证页或组件包有改动时，`auth-pages` 工作流跑它们的安装、类型检查、单测与构建。其余产品代码的检查在本机跑（上表最后一列）。
 - 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`，启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。
 - 代码里的标识符用英文，注释和说明用中文。
 

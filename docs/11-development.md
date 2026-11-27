@@ -148,7 +148,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 - 两个仓库各有一份入口说明，人和编码代理用同一份，先读：匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md)，Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md)。
 - 改动走分支和 PR，见[协作约定](14-governance.md)。
-- 匠心的代码检查现在在本机跑，CI 只构建文档站；Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
+- 匠心的 CI 构建文档站，并对认证页与组件包跑类型检查、单测与构建；其余代码的检查在本机跑。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
 - 名字与术语见[术语表](glossary.md)。
 
 ## 10 找组件、接口与示例的入口
@@ -167,9 +167,9 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 | 命令行 | 只有开发用的脚本：启动器 `distribution/bin/jx-dsh`、启动前检查 `jx-preflight.mjs`、插件构建脚本 `jx-dsh-plugin-build`、本机试用的 `apps/web/dev.sh`。没有查组件、查接口的命令 | `qian` 命令行：安装、升级、移除、列出组件，打印配置树，见第 5 节 |
 | MCP 服务 | 没有 | 没有给开发者查文档或接口的 MCP 服务。MCP 在 Kun 里是组件的一种表面，Agent 调平台能力的 MCP 路由是规划 |
 | 组件清单或目录 | 只有[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)里列的组件和用法，没有可查的清单文件，也没有组件目录的页面 | 声明式内容的 JSON Schema、冻结的契约已有；目录市场只有清单格式与校验，目录网站没有做 |
-| 可运行的示例 | 企业插件样板，数据是假的；`apps/web/dev.sh` 用假模型在本机起工作区 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
+| 可运行的示例 | 企业插件样板，数据是假的；`apps/web/dev.sh` 用假模型在本机起工作区；认证页 `apps/auth/`：匠心的页面接 Kun 的账号接口，对着 Kun 的本机联调环境照说明能起来，带浏览器流程的验收 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
 
-缺得最明显的是三样：匠心没有给大模型的入口；两边都没有给开发者和 Agent 用的 MCP 服务；还没有一个从匠心的页面接到 Kun 接口、能在本机跑起来的示例。
+缺得最明显的是两样：匠心没有给大模型的入口；两边都没有给开发者和 Agent 用的 MCP 服务。从匠心的页面接到 Kun 接口、能在本机跑起来的示例，现在有了第一个，就是认证页。
 
 ### 10.2 缺什么，建议放在哪
 
@@ -182,7 +182,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 | 设计规范 | 已有底稿，见[设计规范](16-design.md)；定稿以后组件目录的每一项挂到规范的对应一节 | `docs/` |
 | MCP 服务 | 一个只读的 MCP 服务，给编码代理和 Agent 查匠心的组件、设计规范和示例；Kun 的接口与示例由 Kun 的那一半出，两边互相指向 | 匠心这一半放 `tools/` 下单独一个目录 |
 | 命令行 | 一个 `jx` 命令：在本机起工作区与假模型、照样板新建插件、查组件。Kun 一侧照旧用 `qian` | `tools/` 下单独一个目录 |
-| 可运行的示例 | 登录页跑通前后端以后，把它整理成第一个从匠心页面到 Kun 接口的示例，本机照说明能起来 | 随认证页放，见[包与应用的去向](15-packages.md)第 4 节 |
+| 可运行的示例 | 登录页跑通前后端以后，把它整理成第一个从匠心页面到 Kun 接口的示例，本机照说明能起来。提议，已照此实现：认证页的说明里写了本机怎么接 Kun 的联调环境、怎么跑验收 | 随认证页放，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)与[包与应用的去向](15-packages.md)第 4 节 |
 
 先做哪几样（提议）：先开文档站的给大模型的入口，改动小；再随登录页跑通，把它做成第一个示例；然后做组件目录，和生成应用要的组件目录合成一份；MCP 服务与命令行排在组件目录之后，因为它们要查的就是这份目录。
 

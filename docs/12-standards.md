@@ -37,27 +37,27 @@
 
 ## 3 每一方面现在做到哪一步
 
-这一节只写仓库里核对过的事实。每一方面都还没有逐条对着标准的条文核过；「已有」写的是和它有关、现在在跑的检查与做法。Kun 的检查在 CI 里，PR 的必需检查是「CI 汇总」。匠心的 CI 现在只构建文档站，代码的检查在本机跑，命令列在匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 里。
+这一节只写仓库里核对过的事实。每一方面都还没有逐条对着标准的条文核过；「已有」写的是和它有关、现在在跑的检查与做法。Kun 的检查在 CI 里，PR 的必需检查是「CI 汇总」。匠心的 CI 构建文档站，并对认证页与组件包跑类型检查、单测与构建；其余代码的检查在本机跑，命令列在匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 里。
 
 ### 3.1 软件质量
 
 - **已有。** 没有按这份标准做过分类。质量要求和门禁清单写在 Kun 需求文档的[第 14 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/14-quality.md)，那里按测试层次和门禁来组织，不按质量特性。
 - **还缺。** 把质量要求按标准的质量特性对一遍，定下评审时用的清单。
-- **怎么验证。** 没有定。提议：清单定了以后，评审记录里逐项有结论。
+- **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。质量特性的清单定了以后，评审记录里逐项有结论。
 
 ### 3.2 代码质量的自动度量
 
 - **已有，Kun。** 警告即错误、代码分析的推荐规则、构建时强制代码风格，见 [Directory.Build.props](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.props)。公共 API 清单、包的档位声明、禁用符号、平台自己的分析器，见 [Directory.Build.targets](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.targets)。格式核对与依赖方向检查在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 里。界面包有代码规则、类型检查、单元测试、依赖边界、循环依赖几道门禁，见 [qian-ui.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/qian-ui.yml)。
-- **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。都在本机跑。
-- **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心的检查没有进 CI，要接进去（已定）。
+- **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。认证页与组件包的类型检查、单测与构建在 CI 里（`auth-pages` 工作流），其余的在本机跑。
+- **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心的检查只有认证页与组件包的进了 CI，其余的要接进去（已定）。
 - **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心现在只能在本机照 AGENTS.md 里的命令跑一遍。
 
 ### 3.3 过程与测试
 
 - **已有，过程。** 两个仓库的改动都走分支和 PR，见[协作约定](14-governance.md)。Kun 另有任务文件与看板，见 [pm/](https://github.com/CavaiLAB/kun/blob/main/pm/README.md)。
 - **已有，Kun 的测试。** 单元测试；集成测试，用容器起真实的依赖；运行时语义的一致性测试，见 [tck/runtime](https://github.com/CavaiLAB/kun/blob/main/tck/runtime/README.md)；冻结契约的正例与反例，见 [contracts/v0](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md)；NativeAOT 的发布与冒烟。覆盖率每次收集并上传。
-- **已有，匠心的测试。** 各包的单测、桌面壳的单测、发行目录的启动前检查。都在本机跑。
-- **还缺。** 覆盖率没有设阈值，先补（已定）。测试文档没有照 ISO/IEC/IEEE 29119-3 的结构整理过。匠心的测试没有进 CI，要接进去（已定）。
+- **已有，匠心的测试。** 各包的单测、桌面壳的单测、发行目录的启动前检查；认证页的单测，和它对着 Kun 本机联调环境跑的浏览器流程。认证页与组件包的单测在 CI 里，其余的、包括浏览器流程，在本机跑。
+- **还缺。** 覆盖率没有设阈值，先补（已定）。测试文档没有照 ISO/IEC/IEEE 29119-3 的结构整理过。匠心的测试只有认证页与组件包的单测进了 CI，其余的要接进去（已定）。
 - **怎么验证。** Kun 的测试结果、覆盖率与证据随每次 CI 运行上传。
 
 ### 3.4 安全开发
@@ -85,13 +85,13 @@
 - **已有。** 审计：Kun 的审计记录与业务写入在同一个事务里，串成哈希链，事后可以核验，见[审计的说明](https://github.com/CavaiLAB/kun/blob/main/docs/security/audit-log.md)。
 - **已定，还没有实现。** Agent 发出去的内容要由人审核，起步出站、入站两道都必审。等人点头的事记在平台；标了要人确认的能力，由平台自己停下来等人点；审批时模型默认不参与。
 - **还缺。** 没有 AI 风险的清单。术语没有对着 ISO/IEC 22989 核过。
-- **怎么验证。** 没有定。
+- **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。
 
 ### 3.7 工业
 
 - **已有。** 没有对着这些标准做的内容。仓库里和工业有关的，是一个设备台账的插件样板，数据是假的，见[样板的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)。
 - **还缺。** 数据模型、指标、设备接入各对着哪一份，见第 2 节的表；各对到哪一层，还没有做对照。
-- **怎么验证。** 没有定。
+- **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。
 
 工业场景见[工业智能制造](02-industrial-forms.md)，历史系统怎么接见[历史系统接入](07-legacy-systems.md)。
 
@@ -103,10 +103,10 @@
 
 ### 3.9 界面
 
-- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
+- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。认证页的浏览器流程里用 axe 做无障碍扫描（深浅色、宽窄屏），并逐个核对键盘焦点框；认证页的单测里有组件的渲染测试。浏览器流程要 Kun 的本机联调环境，在本机跑，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)。
 - **已有，Kun。** 现有界面包的浏览器测试里用 axe 做无障碍扫描。
-- **还缺。** 匠心没有自动的无障碍检查，也没有组件的渲染测试；界面只在网页端核对过。
-- **怎么验证。** 没有定。
+- **还缺。** 认证页以外的界面没有自动的无障碍检查；`@jx/ui-kit` 给插件用的那一组没有渲染测试；无障碍检查没有进 CI。插件里的界面只在网页端核对过。
+- **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。
 
 ### 3.10 身份与访问
 
@@ -120,7 +120,7 @@
 
 | 缺什么 | 哪边 | 现在的情况 |
 |---|---|---|
-| 代码的检查进 CI | 匠心 | CI 只构建文档站，代码的检查在本机跑。要接进 CI（已定） |
+| 代码的检查进 CI | 匠心 | 认证页与组件包的检查已进 CI（`auth-pages` 工作流），其余代码的检查在本机跑。要接进 CI（已定） |
 | 全仓库的密钥扫描 | 两边 | Kun 只扫 profile 生效配置里的明文密钥。先补（已定） |
 | 静态安全扫描 | 两边 | 没有。先补（已定） |
 | 依赖的漏洞审计 | 匠心 | 没有。Kun 有 |
@@ -189,4 +189,4 @@ Kun 的需求文档[第 14 章](https://github.com/CavaiLAB/kun/blob/main/docs/p
 
 | 事项 | 现在的情况 |
 |---|---|
-| 各方面怎么验证 | 第 3 节里标着「没有定」的几项。2026-11-27 的答复没有涉及这一件 |
+| 各方面怎么验证 | 第 3 节里标着「没有定」的几项。2026-11-27 的答复没有涉及这一件。提议：能自动查的进 CI，其余每半年对照一次。每半年的对照可以和标准编号每半年的核对放在一起做 |
