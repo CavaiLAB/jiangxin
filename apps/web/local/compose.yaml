@@ -13,13 +13,13 @@ services:
       JX_LOCAL_PORT: ${JX_LOCAL_PORT:-3180}
       JX_SITE_IP: ${JX_SITE_IP:?请设置现场服务地址}
       JX_SITE_PORT: ${JX_SITE_PORT:-8443}
-      JX_WORKSPACE_HOST: ${JX_WORKSPACE_HOST:?请设置工作区证书中的主机名}
+      # 未选配托管工作区时，入口在转发前拒绝该主机。
+      JX_WORKSPACE_HOST: ${JX_WORKSPACE_HOST:-disabled.invalid}
       JX_IDENTITY_HOST: ${JX_IDENTITY_HOST:?请设置身份服务证书中的主机名}
       JX_GATEWAY_HOST: ${JX_GATEWAY_HOST:?请设置网关证书中的主机名}
     volumes:
       - ./nginx.conf.template:/etc/jx/nginx.conf.template:ro
       - ${JX_SITE_CA_FILE:?请设置现场 CA 公钥文件}:/etc/jx/site-ca.pem:ro
-      - ../../../distribution/node_modules/@deepseek-ai/dsh-web-frontend/dist:/srv/workspace:ro
     entrypoint: [/bin/sh, -ec]
     command:
       - |

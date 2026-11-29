@@ -1,0 +1,12 @@
+# 开发托管工作区前端时，用本机发行目录提供静态资源。
+services:
+  web:
+    environment:
+      JX_WORKSPACE_HOST: ${JX_WORKSPACE_HOST:?请填写已部署的工作区主机名}
+    volumes:
+      - type: bind
+        source: ../../../distribution/node_modules/@deepseek-ai/dsh-web-frontend/dist
+        target: /srv/workspace
+        read_only: true
+        bind:
+          create_host_path: false
