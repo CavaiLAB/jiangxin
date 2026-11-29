@@ -1,0 +1,34 @@
+name: workspace
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'services/workspace/**'
+      - 'distribution/**'
+      - '.github/workflows/workspace.yml'
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CavaiLAB/kun
+          ref: dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4
+          path: kun-src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish services/workspace -c Release -r linux-arm64 --self-contained false -p:KunRoot="$GITHUB_WORKSPACE/kun-src"
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/web/managed/Dockerfile -t workspace-check .
+      - run: |
+          docker run --rm -i --read-only --tmpfs /tmp --tmpfs /state:exec,uid=1000,gid=1000,mode=700 \
+            --tmpfs /run/instance:uid=1000,gid=1000,mode=700 --entrypoint node workspace-check --input-type=module < apps/web/managed/smoke.mjs
