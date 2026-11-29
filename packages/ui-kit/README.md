@@ -264,11 +264,11 @@ DSH 自己的构建预设没有发布到 npm，它的文档明说仓库外的包
 
 ## 不依赖 DSH 的一组
 
-`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 [`apps/auth`](../../apps/auth/README.md)。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
+`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，认证页 [`apps/auth`](../../apps/auth/README.md) 和管理端 [`apps/console`](../../apps/console/README.md) 共用。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
 
 | 导出 | 是什么 |
 |---|---|
-| `@jx/ui-kit/standalone` | `Button`（和 `buttonVariants`）、`Input`、`Label`、`PasswordInput`（带「显示密码」开关和大写锁定提示，文字由调用方给）、`Field` 一组（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`）、`Alert` 一组（`Alert`、`AlertTitle`、`AlertDescription`）、`Separator`、`Spinner`，和 `cn` |
+| `@jx/ui-kit/standalone` | `Button`（和 `buttonVariants`）、`Input`、`Label`、`PasswordInput`（带「显示密码」开关和大写锁定提示，文字由调用方给）、`Field` 一组（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`）、`Alert` 一组（`Alert`、`AlertTitle`、`AlertDescription`）、`Separator`、`Spinner`、`Badge`、`Textarea`、可输入新值的 `ComboboxInput`，以及 `Dialog`、`Select`、`Tabs`、`Table`、`DropdownMenu` 各组部件和 `cn` |
 | `@jx/ui-kit/standalone/tokens.css` | 样式变量：颜色（浅色、深色两套）、字体、字号、间距、圆角、控件高度、动效。取值是设计规范的第一版，是提议，见[设计规范](../../docs/16-design.md)第 3 节 |
 | `@jx/ui-kit/standalone/theme.css` | Tailwind v4 的主题：引进 `tokens.css`，把 Tailwind 的颜色、字体、字号、圆角换成上面的变量（Tailwind 自带的颜色清掉，写了 `bg-red-500` 这类也编不出来），再加焦点框和减少动效两条基础样式 |
 

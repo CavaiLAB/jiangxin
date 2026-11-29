@@ -4,12 +4,12 @@
 
 ## 模型服务
 
-1. 切到「上游服务」，选择「添加上游」。填写显示名称、编号、OpenAI 兼容或 GPUStack 接口的基础地址，以及可选的平台凭据引用。
-2. 部署方评审上游编号、服务类型、地址和凭据引用。表单会标出待评审的更改和当前生效的出口。
-3. 选择「检测并同步」，确认后获取上游的实际连接状态和模型 ID。同步结果只供管理员选用。
-4. 在「模型目录」添加模型，设置逻辑名、上游模型 ID、用途、容量和开放租户。新模型默认为下线，在点「上线」后出现在相应租户的可选目录里。已上线模型可随时下线；编辑开放范围后立即生效。
+1. 点「添加供应商」，选择预设厂商或自定义兼容服务，填写地址及凭据引用。
+2. 连接匹配部署批准的出口后，点「同步账号模型」读取账号可见的 ID。「全部模型」同时展示 Models.dev 参考目录，平台按供应商封装查询并在目录源离线时使用缓存。
+3. 点模型行的「配置」打开抽屉，选择输入输出模态、Token 限制、能力和租户范围。供应商专属模型也可以手动输入 ID。保存后模型处于未开放状态。
+4. 在行操作中选择「测试调用」发送一次简短的对话或嵌入请求。选择「开放模型」后，对应租户才能在工作区使用。移除模型前先下线。
 
-所有管理读写经 Kun 判权。浏览器使用同源 HttpOnly 会话，每次写入先取防伪头。普通用户的目录只显示获准的模型信息。上游凭据以引用登记，原值由部署方存入密钥存储。接口和出口配置见 [Kun 模型服务管理面](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。
+读写使用 Kun 的同源管理会话和防伪头。供应商图标来自 Lobe Icons，授权文件随静态资源分发。弹窗、表格、选择器、页签和操作菜单复用 `@jx/ui-kit/standalone`。接口与出口配置见 [Kun 模型服务管理面](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。
 
 ## 构建与托管
 
@@ -18,6 +18,8 @@ pnpm --dir packages/ui-kit install --frozen-lockfile
 pnpm --dir apps/console install --frozen-lockfile
 pnpm --dir apps/console check
 ```
+
+本机可用 [Compose 预览](../web/local/README.md#预览本机构建的管理端)，通过已有管理端域名和真实 Kun 会话查看本机构建。
 
 把 `apps/console/dist/` 的内容放进网关外壳静态目录的 `admin/` 子目录。让入口 `/admin/` 内部转到 `/admin/index.html`，将 `/admin` 重定向到 `/admin/`。网关的 `/auth`、`/api` 和 `/app-config.json` 保持同源；可在站点的 `app-config.json` 设置同源 `endSessionPath`。启用 Kun 的模型组件，管理接口前缀 `/api/model-gateway/` 走运营受众。
 

@@ -10,6 +10,10 @@
 
 Compose 从 `compose.yaml` 和同目录的 `.env` 读取配置，进程环境中的同名变量优先。`JX_LOCAL_PORT` 控制回环端口。代理通过 `JX_SITE_IP` 连接现场，用各服务的主机名校验 TLS 证书。授权码和登录会话由 Kun 签发、验证。
 
+## 预览本机构建的管理端
+
+在仓库根目录运行 `pnpm --dir apps/console build`（首次安装见[管理端说明](../../console/README.md)）。在本目录的 `.env` 设置 `COMPOSE_FILE=compose.yaml:compose.console.yaml`，再运行 `./open.command`。管理端页面和静态资源由本机提供，登录、会话和模型数据继续使用现场 Kun。前端重新构建后刷新页面即可看到修改。也开发托管前端时，将 `compose.workspace.yaml` 追加到同一个 `COMPOSE_FILE`。
+
 ## 选配托管 Web 工作区
 
 现场已为成员分配专属 DSH 实例时，在 `.env` 设置 `JX_WORKSPACE_HOST`，用 `./open.command --workspace` 打开 `http://work.jx.localhost:3180/`。页面、文件、对话和开放模型都来自现场。

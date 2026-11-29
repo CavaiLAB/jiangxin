@@ -1,63 +1,114 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
-import { Button, Input } from '@jx/ui-kit/standalone'
-import { X } from 'lucide-react'
-import { useState } from 'react'
-import type { Model, ModelInput, Provider, Upstream, UpstreamInput } from './api'
+import { useId, useState, type ComponentProps, type FormEvent } from 'react'
+import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
+import {
+  Button, DialogFooter, Field, FieldDescription, FieldError, FieldLabel, Input, Select, SelectContent,
+  SelectItem, SelectTrigger, SelectValue, Textarea,
+} from '@jx/ui-kit/standalone'
+import type { Capabilities, Model, ModelInput, Upstream, UpstreamInput } from './api'
+import { Brand, effortLevels, kindFor, modalities, presetFor, providers, referenceFor, type ModelRow, type Preset } from './providers'
 
-export function Dialog({ title, busy, close, children }: { title: string; busy: boolean; close(): void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const dialog = ref.current!; dialog.showModal(); return () => dialog.close() }, [])
-  return <dialog ref={ref} aria-labelledby="form-title" onCancel={e => { e.preventDefault(); if (!busy) close() }}>
-    <header><h2 id="form-title">{title}</h2><button className="quiet" aria-label="关闭" onClick={close} disabled={busy}><X size={20}/></button></header>
-    {children}
-  </dialog>
+interface Actions { busy: boolean; close(): void }
+const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
+const tenantId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+function value(data: FormData, name: string) { return String(data.get(name) ?? '').trim() }
+
+function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+  const id = useId()
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Input id={id} {...props} />
+    {hint && <FieldDescription>{hint}</FieldDescription>}</Field>
 }
-const slug = '[a-z0-9][a-z0-9._\\-]{0,95}'
-function entry(form: FormData, name: string) { return String(form.get(name) ?? '').trim() }
-function Actions({ busy, close, label }: { busy: boolean; close(): void; label: string }) {
-  return <footer><Button variant="outline" type="button" disabled={busy} onClick={close}>取消</Button><Button type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></footer>
+function Choice({ label, current, choices, change, disabled }: {
+  label: string; current: string; choices: { value: string; label: string }[]; change(value: string): void; disabled?: boolean
+}) {
+  const id = useId()
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <Select items={choices} value={current} disabled={disabled} onValueChange={v => { if (v != null) change(v) }}>
+      <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+      <SelectContent>{choices.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+    </Select></Field>
 }
-export function UpstreamForm({ item, busy, save, close }: { item?: Upstream; busy: boolean; save(input: UpstreamInput): void; close(): void }) {
+function Footer({ busy, close, label }: Actions & { label: string }) {
+  return <DialogFooter><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
+    <Button type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></DialogFooter>
+}
+
+export function ProviderForm({ item, busy, close, save }: Actions & { item?: Upstream; save(input: UpstreamInput): void }) {
+  const [preset,setPreset] = useState<Preset | undefined>(item ? presetFor(item) : undefined)
+  const [query,setQuery] = useState('')
+  const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
+  if (!preset) return <div className="supplier-picker">
+    <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索供应商" placeholder="搜索名称，例如 DeepSeek、百炼" value={query} onChange={e => setQuery(e.target.value)} /></div>
+    <div className="supplier-options">{filtered.map(p => <Button key={p.id} variant="outline" className="supplier-pick" onClick={() => setPreset(p)}>
+      <Brand preset={p} /><span>{p.label}<small>{p.group}</small></span><ChevronRight size={15} /></Button>)}</div>
+    {!filtered.length && <p role="status">没有匹配的供应商。</p>}
+  </div>
   function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const form = new FormData(e.currentTarget)
-    save({ id: item?.id ?? entry(form, 'id'), label: entry(form, 'label'), provider: entry(form, 'provider') as Provider,
-      baseUrl: entry(form, 'baseUrl'), credentialRef: entry(form, 'credentialRef') || null, revision: item?.revision ?? 0 })
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    save({ id: item?.id ?? value(form,'id'), label: value(form,'label'), baseUrl: value(form,'url'), credentialRef: value(form,'ref') || null,
+      catalogId: preset!.id, provider: preset!.id === 'gpustack' ? 'gpustack' : 'openai-compatible', revision: item?.revision ?? 0 })
   }
-  return <form onSubmit={submit}><fieldset disabled={busy}>
-    <label>显示名称<Input name="label" defaultValue={item?.label} maxLength={100} required autoFocus placeholder="例如，企业模型服务"/></label>
-    <div className="pair"><label>上游编号<Input name="id" defaultValue={item?.id} readOnly={!!item} pattern={slug} required placeholder="enterprise-ai"/></label>
-    <label>服务类型<select name="provider" defaultValue={item?.provider ?? 'openai-compatible'}><option value="openai-compatible">OpenAI 兼容接口</option><option value="gpustack">GPUStack</option></select></label></div>
-    <label>API 基础地址<Input type="url" required maxLength={1024} name="baseUrl" defaultValue={item?.baseUrl} placeholder="https://models.example.com/v1"/></label>
-    <label>凭据引用<span className="optional">选填</span><Input name="credentialRef" maxLength={200} pattern="secretRef://platform/models/.+" defaultValue={item?.credentialRef ?? ''} placeholder="secretRef://platform/models/provider-key"/></label>
-    <p className="form-hint">地址和凭据引用须与部署中已评审的出口一致。密钥由运维挂载。</p>
-  </fieldset><Actions busy={busy} close={close} label="保存上游"/></form>
+  return <form className="editor-form" onSubmit={submit}><fieldset className="editor-scroll" disabled={busy}>
+    <div className="supplier-choice"><Brand preset={preset} size={34} /><strong>{preset.label}</strong>
+      {!item && <Button type="button" size="sm" variant="ghost" onClick={() => setPreset(undefined)}><ArrowLeft />重新选择</Button>}</div>
+    <div className="field-grid"><TextField label="供应商名称" name="label" required maxLength={100} defaultValue={item?.label ?? preset.label} />
+      <TextField label="连接编号" name="id" required readOnly={!!item} pattern={idPattern} defaultValue={item?.id ?? preset.id} /></div>
+    <TextField label="API 基础地址" name="url" type="url" required defaultValue={item?.baseUrl ?? preset.url} placeholder="https://…" />
+    <TextField label="凭据引用" name="ref" defaultValue={item?.credentialRef ?? ''} pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
+      hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" />
+  </fieldset><Footer busy={busy} close={close} label="保存供应商" /></form>
 }
 
-export function ModelForm({ item, upstreams, busy, save, close }: { item?: Model; upstreams: Upstream[]; busy: boolean; save(input: ModelInput): void; close(): void }) {
-  const [source, setSource] = useState(item?.upstreamId ?? upstreams[0]?.id ?? '')
-  const [kind, setKind] = useState<Model['kind']>(item?.kind ?? 'chat')
-  const [all, setAll] = useState(item?.allTenants ?? true)
-  const [validation, setValidation] = useState('')
-  const upstream = upstreams.find(x => x.id === source)
+const switches = { streaming: '流式输出', toolCalling: '工具调用', reasoning: '深度思考', structuredOutput: '结构化输出', gui: 'GUI 任务处理' } as const
+const tristate = [{ value: '', label: '未声明' }, { value: 'yes', label: '支持' }, { value: 'no', label: '不支持' }]
+function Checks({ label, choices, selected, change }: { label:string; choices: Record<string,string>; selected?:string[] | null; change(values:string[]):void }) {
+  return <fieldset className="check-field"><legend>{label}</legend><div>{Object.entries(choices).map(([k,v]) =>
+    <label key={k}><input type="checkbox" checked={selected?.includes(k) ?? false} onChange={e => change(e.target.checked ? [...(selected ?? []),k] : (selected ?? []).filter(x => x !== k))} />{v}</label>)}</div></fieldset>
+}
+export function ModelForm({ row, supplier, busy, close, save }: Actions & {
+  row: ModelRow; supplier: Upstream; save(input: ModelInput): void
+}) {
+  const item = row.registered
+  const ref = row.reference ? referenceFor(row.reference) : undefined
+  const [caps,setCaps] = useState<Capabilities>({ ...(item ? item.capabilities : ref), contextTokens: item?.capabilities?.contextTokens ?? (item?.kind === 'chat' ? item.capacity : item ? null : ref?.contextTokens) })
+  const [kind,setKind] = useState<Model['kind']>(kindFor(row))
+  const [scope,setScope] = useState(item?.allTenants ? 'all' : 'selected')
+  const [validation,setValidation] = useState('')
+  const [dimension,setDimension] = useState(item?.kind === 'embedding' ? String(item.capacity) : '')
+  const logical = (row.remote.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^[^a-z0-9]+/,'') || supplier.id).slice(0,96)
+  const set = <K extends keyof Capabilities>(key: K, next: Capabilities[K]) => setCaps(c => ({ ...c, [key]:next, ...(key === 'reasoning' && next === false ? { efforts: [] } : {}) }))
+  const cost = row.reference?.cost
+  const textScope = useId()
   function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const f = new FormData(e.currentTarget)
-    const tenants = all ? [] : [...new Set(entry(f, 'tenants').split(/[\s,，]+/).filter(Boolean))]
-    if (!all && (!tenants.length || tenants.some(x => !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x)))) {
-      setValidation('请填写有效的租户 UUID，多个租户用逗号或换行分隔。'); return
-    }
+    e.preventDefault()
+    const form = new FormData(e.currentTarget), all = scope === 'all'
+    const tenants = all ? [] : Array.from(new Set(value(form,'tenants').split(/[\s,，]+/).filter(Boolean)))
+    if (!all && (!tenants.length || tenants.some(t => !tenantId.test(t)))) { setValidation('请填写有效的租户 UUID，多个租户用逗号或换行分隔。'); return }
+    if (caps.contextTokens && [caps.maxInputTokens, caps.maxOutputTokens].some(n => n && n > caps.contextTokens!)) { setValidation('最大输入和输出 Token 均不能超过上下文窗口。'); return }
     setValidation('')
-    save({ name: item?.name ?? entry(f, 'name'), label: entry(f, 'label'), upstreamId: source, remoteName: entry(f, 'remoteName'),
-      kind, capacity: Number(entry(f, 'capacity')), allTenants: all, tenants, revision: item?.revision ?? 0 })
+    save({ name: item?.name ?? value(form,'name'), label: value(form,'label'), remoteName: row.remote, upstreamId: supplier.id, revision: item?.revision ?? 0,
+      allTenants: all, tenants, kind, capacity: kind === 'embedding' ? Number(dimension) : Number(caps.contextTokens), capabilities: caps })
   }
-  return <form onSubmit={submit}><fieldset disabled={busy}>
-    <label>显示名称<Input name="label" defaultValue={item?.label} required maxLength={100} autoFocus placeholder="用户选择模型时看到的名称"/></label>
-    <label>逻辑模型名<Input name="name" defaultValue={item?.name} readOnly={!!item} required pattern={slug} placeholder="production-chat"/></label>
-    <div className="pair"><label>上游服务<select value={source} onChange={e => setSource(e.target.value)} disabled={!!item} required>{upstreams.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-    <label>上游模型 ID<Input key={source} name="remoteName" list="discovered" defaultValue={item?.remoteName ?? ''} required readOnly={!!item} maxLength={200} placeholder="输入或选择模型"/><datalist id="discovered">{upstream?.discovered.map(id => <option key={id} value={id}/>)}</datalist></label></div>
-    <div className="pair"><label>模型用途<select value={kind} disabled={item?.enabled} onChange={e => setKind(e.target.value as Model['kind'])}><option value="chat">对话</option><option value="embedding">向量嵌入</option></select></label>
-    <label>{kind === 'chat' ? '上下文长度（tokens）' : '向量维度'}<Input type="number" min={1} max={100000000} name="capacity" defaultValue={item?.capacity} required/></label></div>
-    <label>开放范围<select value={all ? 'all' : 'selected'} onChange={e => setAll(e.target.value === 'all')}><option value="all">全部租户</option><option value="selected">指定租户</option></select></label>
-    {!all && <label>租户 UUID<textarea name="tenants" required rows={2} defaultValue={item?.tenants.join('\n')} placeholder="多个租户用逗号或换行分隔"/></label>}
-    {validation && <p className="notice error" role="alert">{validation}</p>}
-  </fieldset><Actions busy={busy} close={close} label="保存模型"/></form>
+  return <form className="editor-form" onSubmit={submit}>
+    <fieldset className="editor-scroll" disabled={busy}>
+      <section className="form-section"><h3>模型与开放范围</h3>
+        <div className="field-grid"><TextField label="显示名称" name="label" required maxLength={100} defaultValue={item?.label ?? row.reference?.name ?? row.remote} />
+          <TextField label="工作区模型 ID" name="name" required readOnly={!!item} pattern={idPattern} defaultValue={item?.name ?? logical} />
+          <Choice label="用途" current={kind} disabled={item?.enabled} choices={[{value:'chat',label:'对话'},{value:'embedding',label:'嵌入'}]} change={v => setKind(v as Model['kind'])} />
+          <Choice label="开放范围" current={scope} choices={[{value:'selected',label:'指定租户'},{value:'all',label:'全部租户'}]} change={setScope} /></div>
+        {scope === 'selected' && <Field><FieldLabel htmlFor={textScope}>租户 UUID</FieldLabel><Textarea id={textScope} name="tenants" required rows={2} defaultValue={item?.tenants.join(', ')} placeholder="多个租户用逗号或换行分隔" /></Field>}
+        {kind === 'embedding' && <TextField label="嵌入维度" type="number" min={1} max={100000000} required value={dimension} onChange={e => setDimension(e.target.value)} />}
+      </section>
+      <section className="form-section"><div className="section-heading"><div><h3>能力元数据</h3><p>{ref ? '可采用 Models.dev 的参考值，也可以逐项调整。' : '该模型暂无参考规格，可按供应商文档填写。'}</p></div>
+        {ref && <Button variant="outline" type="button" size="sm" onClick={() => setCaps(c => ({ ...c, ...Object.fromEntries(Object.entries(ref).filter(([,v]) => v != null)) }))}>采用参考配置</Button>}</div>
+        <div className="field-grid"><Checks label="输入模态" choices={modalities} selected={caps.input} change={v => set('input',v)} /><Checks label="输出模态" choices={modalities} selected={caps.output} change={v => set('output',v)} /></div>
+        <div className="field-grid three">{([['contextTokens','上下文窗口'],['maxInputTokens','最大输入 Token'],['maxOutputTokens','最大输出 Token']] as const).map(([k,label]) =>
+          <TextField key={k} label={label} type="number" required={k === 'contextTokens' && kind === 'chat'} min={1} max={100000000} value={caps[k] ?? ''} placeholder="未配置" onChange={e => set(k,e.target.value ? Number(e.target.value) : null)} />)}</div>
+        <div className="field-grid three">{(Object.keys(switches) as (keyof typeof switches)[]).map(k => <Choice key={k} label={switches[k]} choices={tristate} current={caps[k] == null ? '' : caps[k] ? 'yes' : 'no'} change={v => set(k,v === '' ? null : v === 'yes')} />)}</div>
+        {caps.reasoning !== false && <Checks label="支持的思考档位" choices={Object.fromEntries(effortLevels.map(v => [v,v]))} selected={caps.efforts} change={v => set('efforts',v)} />}
+      </section>
+      {cost && <section className="form-section"><h3>参考价格</h3><p>Models.dev · 美元 / 百万 Token</p><dl className="pricing">{([['input','输入'],['output','输出'],['cache_read','缓存命中']] as const).map(([k,l]) => <div key={k}><dt>{l}</dt><dd>{cost[k] == null ? '未提供' : '$' + cost[k]}</dd></div>)}</dl></section>}
+      {validation && <FieldError role="alert">{validation}</FieldError>}
+    </fieldset><Footer busy={busy} close={close} label="保存模型配置" />
+  </form>
 }

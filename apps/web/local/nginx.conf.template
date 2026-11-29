@@ -26,6 +26,10 @@ http {
         work.jx.localhost /srv/workspace;
         default /tmp/no-local-assets;
     }
+    map $host $console_root {
+        admin.jx.localhost /srv/local-console;
+        default /tmp/no-local-assets;
+    }
     server {
         listen 8080 default_server;
         server_name work.jx.localhost id.jx.localhost admin.jx.localhost;
@@ -50,6 +54,16 @@ http {
         proxy_redirect https://${JX_WORKSPACE_HOST}:${JX_SITE_PORT}/ http://work.jx.localhost:${JX_LOCAL_PORT}/;
         proxy_redirect https://${JX_IDENTITY_HOST}:${JX_SITE_PORT}/ http://id.jx.localhost:${JX_LOCAL_PORT}/;
         proxy_redirect https://${JX_GATEWAY_HOST}:${JX_SITE_PORT}/ http://admin.jx.localhost:${JX_LOCAL_PORT}/;
+        location /admin/ {
+            root $console_root;
+            index index.html;
+            try_files $uri $uri/ @site;
+            add_header X-Jiangxin-Frontend local;
+            add_header Cache-Control no-store;
+            add_header X-Content-Type-Options nosniff;
+            add_header Referrer-Policy no-referrer;
+            add_header Content-Security-Policy "frame-ancestors 'none'";
+        }
         location /assets/ {
             root $asset_root;
             try_files $uri @site;

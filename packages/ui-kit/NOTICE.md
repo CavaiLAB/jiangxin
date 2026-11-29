@@ -10,7 +10,7 @@
 | `src/styles/jx.tailwind.css` 里的九条自定义变体 | shadcn 4.23.0 的 `dist/tailwind.css` | MIT，Copyright (c) 2023 shadcn |
 | `standalone/ui/` 下除 `password-input.tsx` 以外的文件 | shadcn 命令行 4.23.0 从 shadcn/ui 的组件清单（风格 `base-nova`）生成，再手工改过 | MIT，Copyright (c) 2023 shadcn |
 
-`standalone/` 那一组打进的是用它的应用（比如 `apps/auth`），不是插件包；那些应用在自己的 `NOTICE.md` 里列打进产物的依赖。
+`standalone/` 那一组打进的是用它的应用（包括认证页和模型管理端），不是插件包；那些应用在自己的 `NOTICE.md` 里列打进产物的依赖。
 
 ## 构建时打进插件包的依赖
 
