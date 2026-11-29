@@ -1,0 +1,68 @@
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log stderr warn;
+events { worker_connections 256; }
+http {
+    include /etc/nginx/mime.types;
+    access_log off;
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    client_max_body_size 32m;
+
+    map $host $target_host {
+        default "";
+        localhost ${JX_WORKSPACE_HOST};
+        id.localhost ${JX_IDENTITY_HOST};
+        admin.localhost ${JX_GATEWAY_HOST};
+    }
+    # 同源写请求和 WebSocket 需要保持上游校验的 Origin。其他来源在本机拒绝。
+    map "$host|$http_origin" $target_origin {
+        default invalid;
+        "localhost|" "";
+        "id.localhost|" "";
+        "admin.localhost|" "";
+        "localhost|http://localhost:${JX_LOCAL_PORT}" "https://${JX_WORKSPACE_HOST}:${JX_SITE_PORT}";
+        "id.localhost|http://id.localhost:${JX_LOCAL_PORT}" "https://${JX_IDENTITY_HOST}:${JX_SITE_PORT}";
+        "admin.localhost|http://admin.localhost:${JX_LOCAL_PORT}" "https://${JX_GATEWAY_HOST}:${JX_SITE_PORT}";
+    }
+    map $http_upgrade $ws_connection { default upgrade; "" ""; }
+    map $host $asset_root {
+        localhost /srv/workspace;
+        default /tmp/no-local-assets;
+    }
+    server {
+        listen 8080;
+        server_name localhost id.localhost admin.localhost;
+        if ($target_host = "") { return 421; }
+        if ($target_origin = invalid) { return 403; }
+        proxy_http_version 1.1;
+        proxy_set_header Host $target_host:${JX_SITE_PORT};
+        proxy_set_header Origin $target_origin;
+        proxy_set_header Referer "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $ws_connection;
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_ssl_name $target_host;
+        proxy_ssl_server_name on;
+        proxy_ssl_trusted_certificate /etc/jx/site-ca.pem;
+        proxy_ssl_verify on;
+        proxy_read_timeout 620s;
+        proxy_send_timeout 620s;
+        proxy_buffering off;
+        proxy_redirect https://${JX_WORKSPACE_HOST}:${JX_SITE_PORT}/ http://localhost:${JX_LOCAL_PORT}/;
+        proxy_redirect https://${JX_IDENTITY_HOST}:${JX_SITE_PORT}/ http://id.localhost:${JX_LOCAL_PORT}/;
+        proxy_redirect https://${JX_GATEWAY_HOST}:${JX_SITE_PORT}/ http://admin.localhost:${JX_LOCAL_PORT}/;
+        location /assets/ {
+            root $asset_root;
+            try_files $uri @site;
+            add_header X-Jiangxin-Frontend local;
+        }
+        location / { proxy_pass https://${JX_SITE_IP}:${JX_SITE_PORT}; }
+        location @site { proxy_pass https://${JX_SITE_IP}:${JX_SITE_PORT}; }
+    }
+}
