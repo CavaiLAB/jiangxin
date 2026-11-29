@@ -113,9 +113,9 @@ apps/web/proxy-test/run.sh
 | 不经代理直接访问 DSH 的端口、没带 cookie | `401` |
 | 带令牌访问 `/ui/index.html` | `401`，不发 cookie |
 
-## 4 单机托管工作区
+## 4 单机版选配的托管工作区
 
-单机版的工作区使用独立域名。浏览器经过[工作区服务](../../services/workspace/README.md)登录，服务按已验证的租户和用户，把请求送到这个人的 DSH 实例。每个已配置的成员独占实例、网络和持久化目录。
+选配的托管工作区使用独立域名。浏览器经过[工作区服务](../../services/workspace/README.md)登录，服务按已验证的租户和用户，把请求送到这个人的 DSH 实例。每个已配置的成员独占实例、网络和持久化目录。
 
 托管实例使用 `managed/` 的发行补丁。模型选择器从 Kun 读取当前租户已开放的对话模型。发送时 Kun 重新检查发布状态，把逻辑模型名换成上游模型名，直接调用管理端配置的上游。浏览器和 DSH 均只使用工作区自己的会话或模型票据。
 
@@ -123,4 +123,4 @@ apps/web/proxy-test/run.sh
 
 ## 5 本机前端连接已部署的单机版
 
-在 Mac 上用 Ego Lite 预览现场工作区，使用 [local](local/README.md) 下的 Compose 配置。前端主程序从本机加载，登录、会话和模型请求使用现场 Kun 服务。本机数据客户端可以通过内网地址直接访问 PostgreSQL 和 Redis。
+在 Mac 上运行 `local/open.command`，Ego Lite 默认打开 Web 管理端。登录、上游和模型目录使用现场 Kun。普通成员的默认入口是桌面端。已配置托管工作区的现场可以用 `--workspace` 进入其专属域名。本机数据客户端可以通过内网地址直接访问 PostgreSQL 和 Redis。详见[本机配置](local/README.md)。

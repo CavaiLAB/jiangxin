@@ -1,18 +1,24 @@
 # 本机连接单机版
 
-这套配置让 Mac 上的 Ego Lite 打开已部署的单机工作区，直接使用现场成员、会话和开放模型。Compose 用 `compose.yaml` 和同目录的 `.env` 启动，进程环境中的同名变量优先。前端使用发行目录里的静态资源，工作区和管理端的 API 经 TLS 连接到配置的现场 IP。
+在 Mac 上用 Ego Lite 打开单机版 Web 管理端，登录 Kun、管理上游服务和开放模型。管理端由现场网关提供，只需本机 Docker Compose 和 Ego Lite。普通成员默认用桌面工作区，在自己的电脑上运行 DSH。
 
-## 启动
+## 启动管理端
 
-1. 在仓库的 `distribution/` 下执行 `npm ci --ignore-scripts`，本机需要 Docker Compose 和 Ego Lite。
-2. 进入本目录，执行 `(umask 077 && cp .env.example .env)`。在 `.env` 填写现场 IP、HTTPS 端口、三个证书主机名、现场 CA 公钥文件位置和开发数据账号。容器的 nginx 用户需要能读取 CA 公钥。
-3. 运行 `./open.command` 打开工作区，或用 `./open.command --admin` 打开管理端。默认入口分别是 `http://work.jx.localhost:3180/` 和 `http://admin.jx.localhost:3180/admin/`。身份服务使用 `id.jx.localhost`。三个应用的回环主机名各自保存自己的 Cookie，端口由 `JX_LOCAL_PORT` 配置。`http://localhost:3180/` 也会跳转到工作区。
+1. 进入本目录，执行 `(umask 077 && cp .env.example .env)`。在 `.env` 填写现场 IP、HTTPS 端口、身份服务和网关的证书主机名，以及现场 CA 公钥文件的位置。容器的 nginx 用户需要能读取 CA 公钥。
+2. 运行 `./open.command`。Ego Lite 会打开 `http://admin.jx.localhost:3180/admin/`。从 `http://localhost:3180/` 也能进入管理端。身份服务使用 `id.jx.localhost`，两个主机分别保存自己的 Cookie。
+3. 要停止本机入口，在本目录执行 `docker compose stop web`。
 
-现场证书的校验和 SNI 使用各服务的主机名，TCP 连接使用 `JX_SITE_IP`。授权码、Cookie 和会话由原服务签发并验证。入口仅监听本机回环地址。停止预览可在本目录执行 `docker compose stop web`。
+Compose 从 `compose.yaml` 和同目录的 `.env` 读取配置，进程环境中的同名变量优先。`JX_LOCAL_PORT` 控制回环端口。代理通过 `JX_SITE_IP` 连接现场，用各服务的主机名校验 TLS 证书。授权码和登录会话由 Kun 签发、验证。
+
+## 选配托管 Web 工作区
+
+现场已为成员分配专属 DSH 实例时，在 `.env` 设置 `JX_WORKSPACE_HOST`，用 `./open.command --workspace` 打开 `http://work.jx.localhost:3180/`。页面、文件、对话和开放模型都来自现场。
+
+要联调本机的工作区前端资源，在仓库的 `distribution/` 执行 `npm ci --ignore-scripts`，并在 `.env` 设置 `COMPOSE_FILE=compose.yaml:compose.workspace.yaml`。再运行工作区启动器，本机将提供对应的静态资源。
 
 ## 连接数据库和缓存
 
-数据客户端与前端使用同一份 `.env`。数据库口令只注入 `psql` 容器，Redis 口令只注入 `redis` 容器。工作区访问业务数据和模型继续经过 Kun 的成员权限校验。
+需要直连数据层时，在同一份 `.env` 填写分配的开发账号。数据库口令只注入 `psql` 容器，Redis 口令只注入 `redis` 容器。工作区访问业务数据和模型继续经过 Kun 的成员权限校验。
 
 ```sh
 docker compose run --rm psql -c 'select current_database(), current_user, current_schema()'
