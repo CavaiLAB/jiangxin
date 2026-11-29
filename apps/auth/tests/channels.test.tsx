@@ -1,0 +1,127 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeApi, apiError, selection } from './fake-identity.ts'
+import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
+
+const entry = '/login?ReturnUrl=' + encodeURIComponent(AUTHORIZE)
+const available = { email: true, sms: true, registration: true, wechat: false }
+let nav: ReturnType<typeof spyNavigation>
+beforeEach(() => {
+  nav = spyNavigation()
+})
+
+describe('验证码与注册', () => {
+  it('注册信息只在验证码核验时提交。返回修改用户名可以沿用同一封邮件', async () => {
+    const api = fakeApi({ loginMethods: async () => available })
+    const { user } = renderAt(entry, api)
+    await user.click(await screen.findByRole('button', { name: '注册账号' }))
+    await user.type(screen.getByLabelText('邮箱'), 'new@example.test')
+    await user.type(screen.getByLabelText('用户名'), 'new-user')
+    await user.type(screen.getByLabelText('创建密码'), 'example-password')
+    await user.click(screen.getByRole('button', { name: '继续' }))
+    const target = await screen.findByLabelText('六位验证码')
+    expect(api.requestCode).toHaveBeenCalledWith(
+      { clientId: 'jx-shell', purpose: 'register', channel: 'email', identifier: 'new@example.test' },
+      expect.any(AbortSignal)
+    )
+    const resend = screen.getByRole('button', { name: /秒后可重发/ })
+    expect((resend as HTMLButtonElement).disabled || resend.getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(target.getAttribute('autocomplete')).toBe('one-time-code')
+    expect(document.activeElement).toBe(target)
+    await user.click(screen.getByRole('button', { name: '返回修改' }))
+    await user.clear(screen.getByLabelText('用户名'))
+    await user.type(screen.getByLabelText('用户名'), 'changed-user')
+    await user.click(screen.getByRole('button', { name: '继续' }))
+    expect(api.requestCode).toHaveBeenCalledTimes(1)
+    await user.click(await screen.findByLabelText('六位验证码'))
+    await user.paste('１２３ ４５６')
+    await user.click(screen.getByRole('button', { name: '验证邮箱并注册' }))
+    await screen.findByRole('heading', { name: '注册成功' })
+    expect(api.register).toHaveBeenCalledWith(
+      {
+        clientId: 'jx-shell',
+        email: 'new@example.test',
+        username: 'changed-user',
+        password: 'example-password',
+        challengeId: 'challenge',
+        code: '123456',
+      },
+      expect.any(AbortSignal)
+    )
+    expect(nav.assign).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '返回登录' }))
+    expect(await screen.findByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
+  })
+
+  it('已用的邮箱或用户名会返回注册表单，释放已消费的挑战', async () => {
+    const api = fakeApi({
+      loginMethods: async () => available,
+      register: async () => {
+        throw apiError(409, 'IDENTIFIER_IN_USE')
+      },
+    })
+    const { user } = renderAt(entry, api)
+    await user.click(await screen.findByRole('button', { name: '注册账号' }))
+    await user.click(screen.getByRole('button', { name: 'English' }))
+    expect(document.title).toBe('Create your Jiangxin account · Jiangxin')
+    await user.click(screen.getByRole('button', { name: '中文' }))
+    await user.type(screen.getByLabelText('邮箱'), 'existing@example.test')
+    await user.type(screen.getByLabelText('用户名'), 'possible-duplicate')
+    await user.type(screen.getByLabelText('创建密码'), 'example-password')
+    await user.click(screen.getByRole('button', { name: '继续' }))
+    await user.type(await screen.findByLabelText('六位验证码'), '012345')
+    await user.click(screen.getByRole('button', { name: '验证邮箱并注册' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('该邮箱或用户名已被使用')
+    expect(screen.queryByLabelText('六位验证码')).toBeNull()
+    expect(screen.getByLabelText('邮箱')).toHaveProperty('value', 'existing@example.test')
+    await user.clear(screen.getByLabelText('邮箱'))
+    await user.type(screen.getByLabelText('邮箱'), 'new@example.test')
+    await user.click(screen.getByRole('button', { name: '继续' }))
+    expect(api.requestCode).toHaveBeenCalledTimes(2)
+    expect(nav.assign).not.toHaveBeenCalled()
+  })
+
+  it('改到另一邮箱会丢弃原挑战；新码登录沿用工作空间选择', async () => {
+    const api = fakeApi({ loginMethods: async () => available, loginWithCode: async () => selection() })
+    api.requestCode
+      .mockResolvedValueOnce({ id: 'first', retryAfter: 60, expiresIn: 300 })
+      .mockResolvedValueOnce({ id: 'second', retryAfter: 60, expiresIn: 300 })
+    const { user } = renderAt(entry, api)
+    const start = screen.getByRole('button', { name: '邮箱' })
+    await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false))
+    await user.click(start)
+    await user.type(screen.getByLabelText('邮箱'), 'one@example.test')
+    await user.click(screen.getByRole('button', { name: '发送验证码' }))
+    await user.click(await screen.findByRole('button', { name: '返回修改' }))
+    await user.clear(screen.getByLabelText('邮箱'))
+    await user.type(screen.getByLabelText('邮箱'), 'two@example.test')
+    await user.click(screen.getByRole('button', { name: '发送验证码' }))
+    await user.type(await screen.findByLabelText('六位验证码'), '012345')
+    await user.click(screen.getByRole('button', { name: '验证并登录' }))
+    expect(await screen.findByRole('heading', { name: '选择要进入的工作空间' })).toBeTruthy()
+    expect(api.loginWithCode).toHaveBeenCalledWith(
+      { clientId: 'jx-shell', channel: 'email', identifier: 'two@example.test', challengeId: 'second', code: '012345' },
+      expect.any(AbortSignal)
+    )
+  })
+
+  it('关闭微信时显示实际状态并可返回；目录失败时账号密码仍可用', async () => {
+    const api = fakeApi({
+      loginMethods: async () => {
+        throw apiError(503, 'UNAVAILABLE')
+      },
+    })
+    const { user } = renderAt(entry, api)
+    await screen.findByRole('button', { name: '重新获取登录方式' })
+    expect(screen.queryByRole('button', { name: '注册账号' })).toBeNull()
+    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+    api.loginMethods.mockResolvedValue(available)
+    await user.click(screen.getByRole('button', { name: '重新获取登录方式' }))
+    await screen.findByRole('button', { name: '注册账号' })
+    await user.click(screen.getByRole('button', { name: '微信' }))
+    expect(await screen.findByText(/尚未开通微信登录/)).toBeTruthy()
+    expect(api.startWechat).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '返回登录' }))
+    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+  })
+})

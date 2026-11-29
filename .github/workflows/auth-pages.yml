@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'apps/auth/**'
+      - 'apps/wechat-signin/**'
       - 'apps/console/**'
       - 'packages/ui-kit/**'
       - 'README.md'
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - 'apps/auth/**'
+      - 'apps/wechat-signin/**'
       - 'apps/console/**'
       - 'packages/ui-kit/**'
       - 'README.md'
@@ -40,6 +42,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: 微信确认页交互与预览构建
+        working-directory: apps/wechat-signin
+        run: |
+          node --test tests/*.test.cjs
+          node prepare.mjs --preview
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: apps/auth/package.json

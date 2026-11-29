@@ -58,6 +58,37 @@ export type SignInOutcome =
   | { kind: 'select'; ticket: LoginTicket; choices: readonly WorkspaceChoice[] }
   | { kind: 'change-password'; ticket: LoginTicket }
 
+export interface LoginMethods {
+  registration: boolean
+  email: boolean
+  sms: boolean
+  wechat: boolean
+}
+
+export type CodeChannel = 'email' | 'sms'
+export type CodePurpose = 'register' | 'login'
+
+export interface CodeRequest {
+  clientId: string
+  identifier: string
+  channel: CodeChannel
+  purpose: CodePurpose
+}
+
+export interface CodeChallenge {
+  id: string
+  expiresIn: number
+  retryAfter: number
+}
+
+export interface WechatChallenge {
+  id: string
+  image: Blob
+  expiresIn: number
+}
+
+export type WechatStatus = SignInOutcome | { kind: 'pending' } | { kind: 'expired' }
+
 export interface Connector {
   id: string
   displayName: string
@@ -119,6 +150,12 @@ export class IdentityNetworkError extends Error {
 }
 
 export interface IdentityApi {
+  loginMethods(signal?: AbortSignal): Promise<LoginMethods>
+  requestCode(input: CodeRequest, signal?: AbortSignal): Promise<CodeChallenge>
+  loginWithCode(input: Omit<CodeRequest, 'purpose'> & { challengeId: string; code: string }, signal?: AbortSignal): Promise<SignInOutcome>
+  register(input: { clientId: string; email: string; username: string; password: string; challengeId: string; code: string }, signal?: AbortSignal): Promise<void>
+  startWechat(clientId: string, signal?: AbortSignal): Promise<WechatChallenge>
+  pollWechat(input: { clientId: string; challengeId: string }, signal?: AbortSignal): Promise<WechatStatus>
   login(input: { clientId: string; identifier: string; password: string }, signal?: AbortSignal): Promise<SignInOutcome>
   select(input: { ticket: LoginTicket; membershipId: string | null }, signal?: AbortSignal): Promise<SignInOutcome>
   changePassword(input: { ticket: LoginTicket; newPassword: string }, signal?: AbortSignal): Promise<SignInOutcome>
@@ -142,6 +179,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function optionalString(value: unknown): string | null {
   return typeof value === 'string' ? value : null
+}
+
+function challengeId(data: Record<string, unknown>): string {
+  if (typeof data.challenge_id !== 'string' || !data.challenge_id || data.challenge_id.length > 512) throw new IdentityNetworkError('验证请求编号的格式不对')
+  return data.challenge_id
+}
+
+function seconds(value: unknown, minimum: number): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum || value > 86400) throw new IdentityNetworkError('验证码时限的格式不对')
+  return value
+}
+
+/** 只解码服务端返回的小程序码位图，在内存中使用，页面的 CSP 仍只放行同源图片。 */
+function decodeQrImage(value: unknown): Blob {
+  if (typeof value !== 'string' || value.length > 1_400_000) throw new IdentityNetworkError('微信小程序码无效')
+  const match = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)
+  if (!match) throw new IdentityNetworkError('微信小程序码格式无效')
+  try {
+    const bytes = Uint8Array.from(atob(match[2]!), c => c.charCodeAt(0))
+    const signature = match[1] === 'image/png' ? [137,80,78,71,13,10,26,10] : [255,216,255]
+    if (!signature.every((byte, index) => bytes[index] === byte)) throw new Error('无效的位图')
+    return new Blob([bytes], { type: match[1] })
+  } catch (cause) {
+    throw new IdentityNetworkError('微信小程序码解码失败', { cause })
+  }
 }
 
 /** Retry-After：秒数或 HTTP 日期，换成等待的秒数。 */
@@ -305,6 +367,34 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }
 
   return {
+    async loginMethods(signal) {
+      const response = await get(`${API_BASE}/login-methods`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data)) throw new IdentityNetworkError('登录方式目录无效')
+      return { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
+    },
+    async requestCode({ clientId, channel, identifier, purpose }, signal) {
+      const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose }, signal))
+      if (!isRecord(data)) throw new IdentityNetworkError('验证码响应无效')
+      return { id: challengeId(data), retryAfter: seconds(data.retry_after, 0), expiresIn: seconds(data.expires_in, 1) }
+    },
+    loginWithCode: ({ clientId, channel, identifier, challengeId, code }, signal) =>
+      signIn(`${API_BASE}/codes/login`, { client_id: clientId, channel, identifier, challenge_id: challengeId, code }, signal),
+    async register({ clientId, email, username, password, challengeId, code }, signal) {
+      const data = await readBody(await post(`${API_BASE}/register/verify`, { client_id: clientId, email, username, password, challenge_id: challengeId, code }, signal))
+      if (!isRecord(data) || data.status !== 'registered') throw new IdentityNetworkError('注册结果无效')
+    },
+    async startWechat(clientId, signal) {
+      const data = await readBody(await post(`${API_BASE}/wechat/start`, { client_id: clientId }, signal))
+      if (!isRecord(data)) throw new IdentityNetworkError('微信扫码响应无效')
+      return { id: challengeId(data), image: decodeQrImage(data.qr_image), expiresIn: seconds(data.expires_in, 1) }
+    },
+    async pollWechat({ clientId, challengeId }, signal) {
+      const data = await readBody(await post(`${API_BASE}/wechat/status`, { client_id: clientId, challenge_id: challengeId }, signal))
+      if (isRecord(data) && (data.status === 'pending' || data.status === 'expired')) return { kind: data.status }
+      return parseSignIn(data)
+    },
     login: ({ clientId, identifier, password }, signal) =>
       signIn(`${API_BASE}/login`, { client_id: clientId, identifier, password, tenant_id: null }, signal),
 

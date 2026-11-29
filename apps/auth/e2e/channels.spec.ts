@@ -1,0 +1,170 @@
+import { basename, resolve } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+// 运行真实构建产物，在浏览器的网络边界提供测试消息渠道。测试不向外部地址投递。
+const origin = 'https://identity.example.test'
+const authorize = '/connect/authorize?client_id=jx-workspace&response_type=code&state=sample'
+const entry = origin + '/login?ReturnUrl=' + encodeURIComponent(authorize)
+const bitmap = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNg63TAihiGlgQAKnQzwR5exRIAAAAASUVORK5CYII='
+
+async function serve(page: Page) {
+  const csp: string[] = []
+  const writes: { path: string; data: Record<string, unknown> }[] = []
+  let polls = 0
+  let codes = 0
+  await page.exposeFunction('recordCsp', (detail: string) => csp.push(detail))
+  await page.addInitScript(() =>
+    document.addEventListener('securitypolicyviolation', (event) => {
+      void (window as unknown as { recordCsp(s: string): void }).recordCsp(event.violatedDirective)
+    })
+  )
+  await page.route(origin + '/**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/login') return route.fulfill({ path: resolve('dist/index.html'), contentType: 'text/html' })
+    if (path.startsWith('/login/assets/')) return route.fulfill({ path: resolve('dist/assets', basename(path)) })
+    if (path === '/connect/authorize')
+      return route.fulfill({ contentType: 'text/html', body: '<title>授权回调</title>' })
+    if (req.method() === 'POST') {
+      expect(req.headers()['x-verification']).toBe('sample')
+      writes.push({ path, data: req.postDataJSON() as Record<string, unknown> })
+    }
+    switch (path) {
+      case '/api/identity/login-methods':
+        return route.fulfill({ json: { registration: true, email: true, sms: true, wechat: true } })
+      case '/api/identity/csrf':
+        return route.fulfill({ json: { header: 'X-Verification', token: 'sample' } })
+      case '/api/identity/codes':
+        return route.fulfill({ json: { challenge_id: 'sent-' + ++codes, expires_in: 300, retry_after: 45 } })
+      case '/api/identity/register/verify':
+        return route.fulfill({ json: { status: 'registered' } })
+      case '/api/identity/wechat/start':
+        return route.fulfill({
+          json: { challenge_id: 'qr', expires_in: 120, qr_image: 'data:image/png;base64,' + bitmap },
+        })
+      case '/api/identity/wechat/status':
+        if (++polls === 1) return route.fulfill({ json: { status: 'pending' } })
+        return route.fulfill({ json: { status: 'authenticated' } })
+      case '/api/identity/codes/login':
+        return route.fulfill({
+          json: {
+            status: 'selection_required',
+            ticket: 'select',
+            choices: [
+              {
+                display_name: '测试成员',
+                membership_id: 'member-a',
+                tenant_id: 'org-a',
+                tenant_code: 'workshop',
+                tenant_name: '示例工厂',
+              },
+              {
+                display_name: '测试成员',
+                membership_id: 'member-b',
+                tenant_id: 'org-b',
+                tenant_code: 'lab',
+                tenant_name: '示例实验室',
+              },
+            ],
+          },
+        })
+      case '/api/identity/login/select':
+        return route.fulfill({ json: { status: 'authenticated' } })
+      default:
+        return route.fulfill({ status: 404, body: '' })
+    }
+  })
+  await page.goto(entry)
+  return { csp, writes }
+}
+
+async function accessible(page: Page) {
+  const result = await new AxeBuilder({ page }).analyze()
+  const issues = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  expect(issues.map((v) => ({ rule: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([])
+}
+
+test('桌面两步注册、六格验证码与重发倒计时', async ({ page }) => {
+  await page.clock.install()
+  const { csp, writes } = await serve(page)
+  await expect(page.getByRole('heading', { name: '欢迎登录匠心' })).toBeVisible()
+  await accessible(page)
+  await page.getByRole('button', { name: '注册账号' }).click()
+  await page.getByLabel('邮箱', { exact: true }).fill('new@example.test')
+  await page.getByLabel('用户名').fill('workshop-user')
+  await page.getByLabel('创建密码').fill('sample-passphrase')
+  await page.getByRole('button', { name: '继续' }).click()
+  await expect(page.getByRole('heading', { name: '验证邮箱' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /秒后可重发/ })).toBeDisabled()
+  await accessible(page)
+  await expect(page.getByLabel('六位验证码')).toBeFocused()
+  await page.getByLabel('六位验证码').fill('000001')
+  await page.clock.fastForward(301_000)
+  await expect(page.getByText('验证码已过期，请重新发送。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '验证邮箱并注册' })).toBeDisabled()
+  await page.getByRole('button', { name: '重新发送' }).click()
+  await expect(page.getByLabel('六位验证码')).toHaveValue('')
+  await page.getByLabel('六位验证码').fill('012345')
+  await page.getByRole('button', { name: '验证邮箱并注册' }).click()
+  await expect(page.getByRole('heading', { name: '注册成功' })).toBeVisible()
+  expect(writes).toEqual([
+    {
+      path: '/api/identity/codes',
+      data: { client_id: 'jx-workspace', purpose: 'register', channel: 'email', identifier: 'new@example.test' },
+    },
+    {
+      path: '/api/identity/codes',
+      data: { client_id: 'jx-workspace', purpose: 'register', channel: 'email', identifier: 'new@example.test' },
+    },
+    {
+      path: '/api/identity/register/verify',
+      data: {
+        client_id: 'jx-workspace',
+        email: 'new@example.test',
+        username: 'workshop-user',
+        password: 'sample-passphrase',
+        challenge_id: 'sent-2',
+        code: '012345',
+      },
+    },
+  ])
+  expect(csp).toEqual([])
+})
+
+test('短信验证后只能进入服务端给出的工作空间', async ({ page }) => {
+  const { csp, writes } = await serve(page)
+  await page.getByRole('tab', { name: '手机号登录' }).click()
+  await page.getByLabel('手机号', { exact: true }).fill('+12025550101')
+  await page.getByRole('button', { name: '发送验证码' }).click()
+  await page.getByLabel('六位验证码').fill('045013')
+  await page.getByRole('button', { name: '验证并登录' }).click()
+  await page.getByRole('button', { name: '示例工厂' }).click()
+  await expect(page).toHaveURL(origin + authorize)
+  expect(writes[1]).toEqual({
+    path: '/api/identity/codes/login',
+    data: {
+      client_id: 'jx-workspace',
+      channel: 'sms',
+      identifier: '+12025550101',
+      challenge_id: 'sent-1',
+      code: '045013',
+    },
+  })
+  expect(csp).toEqual([])
+})
+
+test('深色微信扫码：在原 CSP 下绘制返回的位图，确认后回到原授权请求', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const { csp, writes } = await serve(page)
+  await accessible(page)
+  await page.getByRole('button', { name: '微信' }).click()
+  const qr = page.getByRole('img', { name: '使用微信扫描此小程序码' })
+  await expect(qr).toBeVisible()
+  await expect
+    .poll(() => qr.evaluate((el) => (el as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data[1]))
+    .toBe(137)
+  await expect(page).toHaveURL(origin + authorize)
+  expect(writes.filter((row) => row.path.endsWith('/status'))).toHaveLength(2)
+  expect(csp).toEqual([])
+})

@@ -109,7 +109,7 @@ for (const variant of variants) {
 
       test(`英文 ${suffix}`, async ({ page }) => {
         await openLogin(page)
-        await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Welcome to Jiangxin', exact: true })).toBeVisible()
         await shot(page, 'login_en')
 
         await page.getByLabel('Phone or email').fill('nobody')

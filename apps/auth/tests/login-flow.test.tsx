@@ -130,7 +130,7 @@ describe('登录页的错误', () => {
     await signIn(user)
     await user.click(await screen.findByRole('button', { name: '甲方科技' }))
     expect((await screen.findByTestId('identity-login-error')).textContent).toBe('登录已失效：停留得太久，或者已经在别处完成。请重新登录。')
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '登录' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '欢迎登录匠心' }))
     expect(nav.assign).not.toHaveBeenCalled()
   })
 
@@ -148,7 +148,7 @@ describe('登录页的错误', () => {
     const { user } = renderAt(LOGIN_URL, api)
     await signIn(user)
     await user.click(await screen.findByRole('button', { name: '返回登录' }))
-    expect(screen.getByRole('heading', { name: '登录' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
     expect(screen.queryByTestId('identity-login-error')).toBeNull()
   })
 
@@ -158,7 +158,7 @@ describe('登录页的错误', () => {
     await signIn(user)
     await screen.findByTestId('identity-login-error')
     await user.click(screen.getByRole('button', { name: 'English' }))
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
     expect(screen.getByTestId('identity-login-error').textContent).toBe('The account or password is incorrect.')
     expect(document.documentElement.lang).toBe('en-US')
     expect(document.title).toBe('Sign in · Jiangxin')

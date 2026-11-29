@@ -17,6 +17,7 @@
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "e2e": "playwright test --project=flows",
+    "e2e:channels": "pnpm build && playwright test --project=channels",
     "shots": "playwright test --project=shots"
   },
   "dependencies": {

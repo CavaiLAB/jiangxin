@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, FieldSeparator } from '@jx/ui-kit/standalone'
-import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
+import { Button } from '@jx/ui-kit/standalone'
+import { AuthLayout } from '../components/auth-layout.tsx'
 import { ChangePasswordForm } from '../components/change-password-form.tsx'
-import { Connectors } from '../components/connectors.tsx'
-import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
-import { PasswordForm, type Credentials, type SubmitResult } from '../components/password-form.tsx'
-import { SignupLinks } from '../components/signup-links.tsx'
+import { BusyLine } from '../components/feedback.tsx'
+import type { Credentials, SubmitResult } from '../components/password-form.tsx'
+import { LoginMethodsForm } from '../components/login-methods.tsx'
 import { TenantChooser } from '../components/tenant-chooser.tsx'
 import { IdentityApiError, type LoginTicket, type SignInOutcome, type WorkspaceChoice } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
@@ -82,11 +81,13 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
 
   const login = async (credentials: Credentials): Promise<SubmitResult> => {
     setNotice(null)
+    const signal = start()
     try {
-      proceed(await api.login({ clientId: entry.clientId, ...credentials }, start()))
+      const outcome = await api.login({ clientId: entry.clientId, ...credentials }, signal)
+      if (!signal.aborted) proceed(outcome)
       return { clearPassword: false }
     } catch (error) {
-      if (isAbort(error)) return { clearPassword: false }
+      if (signal.aborted || isAbort(error)) return { clearPassword: false }
       setNotice(error)
       // 账号这一侧的拒绝（密码错、锁定、停用等）清掉密码；连不上、服务不可用时留着，方便重试。
       return { clearPassword: errorAction(error) === 'retype-password' || (error instanceof IdentityApiError && error.status < 500) }
@@ -153,22 +154,8 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
       </AuthLayout>
     )
   }
-  return (
-    <AuthLayout>
-      <LoginTitle />
-      <section aria-labelledby="login-heading" className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <ViewHeading id="login-heading" focusOnMount={returned}>{t('login.heading')}</ViewHeading>
-          <p className="text-sm text-muted-foreground">{t('login.description')}</p>
-        </div>
-        {notice ? <ErrorAlert message={describeError(notice, t)} testId="identity-login-error" /> : null}
-        <PasswordForm onSubmit={login} autoFocus={!returned} testId="identity-login-form" />
-        <FieldSeparator>{t('login.otherMethods')}</FieldSeparator>
-        <Connectors entry={entry} />
-        <SignupLinks />
-      </section>
-    </AuthLayout>
-  )
+  return <LoginMethodsForm entry={entry} onPassword={login} onAuthenticated={proceed}
+    returned={returned} notice={notice} onChangeMethod={() => { inflight.current?.abort(); setNotice(null) }} />
 }
 
 function LoginTitle() {
