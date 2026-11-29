@@ -9,9 +9,23 @@ export function presetFor(item: Upstream) {
   const exact = providers.find(p => p.id === item.catalogId || (!item.catalogId && p.id === item.id))
   return exact ?? providers.find(p => p.url && p.url === item.baseUrl) ?? providers.find(p => p.id === (item.provider === 'gpustack' ? 'gpustack' : 'custom'))!
 }
-export function Brand({ preset, size = 28 }: { preset: Preset; size?: number }) {
+const publisherIcons: Record<string, string> = {
+  openai:'openai', anthropic:'anthropic', google:'gemini', deepseek:'deepseek', 'deepseek-ai':'deepseek',
+  qwen:'qwen', alibaba:'qwen', 'meta-llama':'meta', meta:'meta', mistralai:'mistral', moonshotai:'moonshot',
+  'z-ai':'zai', zhipuai:'zhipu', minimax:'minimax', 'x-ai':'xai', xai:'xai', baai:'baai', nvidia:'nvidia',
+}
+function modelIcon(id: string) {
+  const parts = id.toLowerCase().split('/')
+  const owner = parts.length > 1 ? publisherIcons[parts[0]!.replace(/^~/, '')] : undefined
+  if (owner) return owner
+  const family = /^(deepseek|qwen|claude|gemini|kimi|glm|mimo|minimax|grok|llama|doubao)(?:[-._]|[0-9]|$)/.exec(parts.at(-1) ?? '')
+  const families: Record<string, string> = { deepseek:'deepseek', qwen:'qwen', claude:'anthropic', gemini:'gemini', kimi:'moonshot', glm:'zhipu', mimo:'xiaomimimo', minimax:'minimax', grok:'xai', llama:'meta', doubao:'volcengine' }
+  return family ? families[family[1]!] : undefined
+}
+export function Brand({ preset, modelId, size = 28 }: { preset: Preset; modelId?: string; size?: number }) {
+  const icon = (modelId && modelIcon(modelId)) || preset.icon
   return <span className="provider-brand" style={{ width: size, height: size }}>
-    {preset.icon ? <img src={import.meta.env.BASE_URL + 'model-brands/' + preset.icon + '.svg'} alt="" /> : preset.id === 'gpustack' ? <Box /> : <Server />}
+    {icon ? <img src={import.meta.env.BASE_URL + 'model-brands/' + icon + '.svg'} alt="" /> : preset.id === 'gpustack' ? <Box /> : <Server />}
   </span>
 }
 export const modalities: Record<string, string> = { text: '文本', image: '图片', audio: '音频', video: '视频', pdf: 'PDF', embedding: '向量' }
