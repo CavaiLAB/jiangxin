@@ -1,0 +1,18 @@
+# 托管实例的模型清单由已登录成员所属租户决定。
+- id: llm-pi-ai
+  disabled: true
+- id: agent-default-model
+  disabled: true
+- id: ui-settings-models
+  disabled: true
+- id: config-editor
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+- id: plugin-manager
+  disabled: true
+- id: ui-plugin-manager
+  disabled: true
+- insert:
+    - id: jx-workspace-models
+      name: './adapter.mjs'

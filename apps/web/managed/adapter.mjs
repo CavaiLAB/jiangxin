@@ -1,0 +1,75 @@
+import { readFileSync } from 'node:fs'
+import { Service } from '@deepseek-ai/cordis'
+import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
+import { resolveProfiles } from '@jx/pinned-profile'
+
+export const name = 'jx-workspace-models'
+export const inject = ['llm']
+const route = 'jiangxin'
+
+export function apply(ctx) {
+  const base = new URL(process.env.JX_MODEL_BROKER)
+  const key = readFileSync(process.env.JX_MODEL_TICKET_FILE, 'utf8').trim()
+  let models = []
+  let profiles = new Map()
+  let signature
+  let loading
+  let preferred
+
+  async function readCatalog() {
+    const res = await fetch(new URL('catalog', base), {
+      headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) throw new Error('工作区暂时无法读取开放模型')
+    const published = (await res.json()).filter(m => m.kind === 'chat')
+    if (!published.every(m => typeof m.name === 'string' && typeof m.label === 'string' && Number.isSafeInteger(m.capacity) && m.capacity > 0))
+      throw new Error('模型目录格式无效')
+    const next = JSON.stringify(published)
+    if (signature === next) return
+    profiles = published.length ? resolveProfiles({ [route]: {
+      displayName: '匠心模型服务', timeoutMs: 600000, streamIdleTimeoutMs: 600000, api: 'openai-completions', baseURL: new URL('v1', base).href,
+      compat: { supportsDeveloperRole: false, maxTokensField: 'max_tokens' },
+      models: published.map(m => ({ id: m.name, name: m.label, contextWindow: m.capacity,
+        maxTokens: Math.min(4096, Math.max(1, Math.floor(m.capacity / 4))), reasoningEfforts: false })),
+    } }) : new Map()
+    models = published
+    signature = next
+  }
+  async function refresh() {
+    loading ??= readCatalog().catch(error => { models = []; profiles = new Map(); signature = undefined; throw error })
+      .finally(() => { loading = undefined })
+    await loading
+  }
+  class ManagedAdapter extends PiAiAdapter {
+    providerInfo() { return { id: route, name: '匠心模型服务' } }
+    async listModels(provider) {
+      await refresh()
+      return models.length ? super.listModels(provider) : []
+    }
+    async resolveModel(provider, model) {
+      await refresh()
+      return super.resolveModel(provider, model)
+    }
+    async prepareCall(provider, model, signal) {
+      await refresh()
+      return super.prepareCall(provider, model, signal)
+    }
+  }
+  class WorkspaceDefault extends Service {
+    constructor() { super(ctx, 'agentDefaultModel') }
+    currentSelection() {
+      return { provider: route, model: models.find(m => m.name === preferred)?.name ?? models[0]?.name ?? '' }
+    }
+    async saveSelection(selection) {
+      await refresh()
+      if (selection.provider !== route || !models.some(m => m.name === selection.model)) throw new Error('请选择已开放的模型')
+      preferred = selection.model
+    }
+  }
+  new WorkspaceDefault()
+  ctx.llm.registerAdapter([route], new ManagedAdapter({
+    profiles: () => profiles, resolveApiKey: async () => key,
+    auth: { authContext: { env: async () => undefined, fileExists: async () => false } },
+  }))
+  ctx.on('ready', () => { void refresh().catch(() => {}) })
+}

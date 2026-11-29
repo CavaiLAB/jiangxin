@@ -1,0 +1,16 @@
+**
+!distribution/
+!distribution/package.json
+!distribution/package-lock.json
+!distribution/.npmrc
+!distribution/vendor/
+!distribution/vendor/**
+!distribution/bin/
+!distribution/bin/**
+!distribution/patches/
+!distribution/patches/**
+!apps/
+!apps/web/
+!apps/web/start.sh
+!apps/web/managed/
+!apps/web/managed/**
