@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:---workspace}" in
-  --workspace) host=localhost; path=/ ;;
-  --admin) host=admin.localhost; path=/admin/ ;;
-  --platform) host=admin.localhost; path=/ ;;
+  --workspace) host=work.jx.localhost; path=/ ;;
+  --admin) host=admin.jx.localhost; path=/admin/ ;;
+  --platform) host=admin.jx.localhost; path=/ ;;
   *) echo "用法：open.command [--workspace | --admin | --platform]" >&2; exit 2 ;;
 esac
 if [[ ! -f ../../../distribution/node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html ]]; then
