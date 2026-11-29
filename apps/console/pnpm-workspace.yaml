@@ -1,0 +1,6 @@
+# 这个应用单独安装依赖，统一的 pnpm 工作区以后再建（见仓库根的 AGENTS.md）。
+# 组件来自 packages/ui-kit（链接依赖），它的依赖装在它自己的目录里，所以先在 packages/ui-kit 里装一次。
+# 依赖的安装脚本：pnpm 11 起没表态的会让安装报错，所以逐个写明。
+allowBuilds:
+  # Vite 工具链里 esbuild 的安装脚本只是校验平台二进制，放行。
+  esbuild: true

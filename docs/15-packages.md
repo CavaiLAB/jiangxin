@@ -27,8 +27,8 @@
 |---|---|---|---|---|
 | [`apps/web/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md) | Web 端在本机的启动脚本，和放在反向代理后面的验证 | 有代码能跑：本机起一个单人的实例，用假模型 | `start.sh`、`dev.sh` 调发行目录的启动器 `distribution/bin/jx-dsh`；`proxy-test/run.sh` 在 Docker 里做实际转发的验证 | 照旧，留作本机试用与反向代理的验证。按人托管的那部分放进新建的工作区服务（工作区服务归匠心，已定） |
 | [`apps/desktop/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | 有代码能跑，原型，没有发布过 | `src/` 下是壳的主进程与页面；`package.json` 里有 `dev`、`test`、`smoke`、`pack:mac`；`tests/` 下有单测 | 照旧。桌面端走薄壳（已定） |
-| [`apps/console/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md) | 管理端 | 只有文档 | 目录里只有 `README.md` | 新建。放本仓库、随生成应用的最小一圈开始做（已定）；照匠心的设计规范重新设计，Kun 里现有的租户与成员页、平台控制台、旧的应用外壳在这里重做（已定） |
-| [`apps/auth/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)（认证页） | 登录、选择租户（界面上叫「选择工作空间」）、强制改密、单点登录的落点这一族页面；找回密码还没有 | 有代码能跑：在本机对 Kun 的联调环境跑通了，没有部署。部署里用的仍是 Kun 里现有的那一套 | `src/` 下三个落点的页面；`tests/` 下的单测；`e2e/` 下对着 Kun 联调环境的浏览器流程；`.github/workflows/auth-pages.yml` 在 CI 里跑类型检查、单测与构建 | 新建。页面放匠心重新设计（已定）；放这个目录、交给身份服务托管，是提议，已照此实现，见第 3 节。什么时候换上、Kun 里那一套什么时候退，待定，见 [DSH 与企业级平台的对接](09-dsh-integration.md)第 4.1 节 |
+| [`apps/console/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md) | 管理端 | 已有登录与模型管理页面 | 浏览器 Cordis 应用、同源管理 API | 放本仓库；照匠心的设计规范重新设计，Kun 里现有的租户与成员页、平台控制台、旧的应用外壳在这里重做（已定） |
+| [`apps/auth/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)（认证页） | 登录、选择租户（界面上叫「选择工作空间」）、强制改密、单点登录的落点这一族页面；找回密码还没有 | 有代码能跑：已通过 Kun 的登录联调，并接入单机版网关 | `src/` 下三个落点的页面；`tests/` 下的单测；`e2e/` 下对着 Kun 联调环境的浏览器流程；`.github/workflows/auth-pages.yml` 在 CI 里跑类型检查、单测与构建 | 新建。页面放匠心重新设计（已定）；放这个目录、交给身份服务托管，是提议，已照此实现，见第 3 节。什么时候换上、Kun 里那一套什么时候退，待定，见 [DSH 与企业级平台的对接](09-dsh-integration.md)第 4.1 节 |
 | 工作区服务 | 接工作区的域名，用 Kun 的登录组件认人，把登录的人送进他自己的 DSH 实例 | 还没有 | 本仓库里没有 | 新建。归匠心，用 C# 写，基于 Kun 的包（已定）；放在哪个目录是提议，见第 3 节 |
 
 ### 2.2 包、插件与样板
@@ -73,20 +73,20 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | | 放在哪 | 状态 |
 |---|---|---|
 | 认证页 | `apps/auth/`：构建成静态页面，由 Kun 的身份服务在自己的域名下、`/login` 路径里同源托管 | 页面放匠心重新设计、认证与会话由 Kun 负责，已定；目录与托管方式是提议，已照此实现：在本机的联调环境里由身份服务托管跑通了，还没有部署 |
-| 管理端 | `apps/console/` | 放本仓库已定，目录已建；还没有代码 |
+| 管理端 | `apps/console/` | 已实现登录与模型服务管理 |
 | Agent 工作区 | 界面是 DSH 自己的客户端（已定），从 `distribution/` 启动；Web 端前面是工作区服务 | 工作区服务归匠心、用 C# 写已定；提议放 `services/workspace/`，和 Node 的几个应用分开 |
 
 认证页为什么提议单独一个应用、交给身份服务托管：
 
 - **凭据只在身份服务的域名里。** Kun 的认证页规格（草案）写的原则是：密码、验证码、选择租户用的票据只在身份服务同源的页面与 HttpOnly 的 cookie 里流转，不经过别的应用的脚本。所以认证页要和身份服务同源。
 - **Kun 现在就能托管别人构建的认证页。** 身份服务有一个配置项指向认证页的构建产物目录，在 `/login` 下同源托管，现有的那一套就是这样装上去的。照现在的代码看，换成匠心构建的产物，不用为此改 Kun 的代码；新页面要守它的托管约定：产物以 `/login/` 为基路径，根上要有 `index.html`，`/login`、`/login/select-tenant`、`/login/connector/{connectorId}` 这些页面路由都回到这个入口。见 Kun [身份服务的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Identity.Server/README.md)。在本机的联调环境里试过：换上匠心的产物，Kun 的代码一行没改；联调宿主把托管目录写死在 Kun 检出里的一个路径上，要把产物放进那里，做法见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)。
-- **不放进管理端。** 管理端在自己的域名上、过 Kun 的网关，认证页在身份服务的域名上；普通用户登录以后直接进工作区，不经过管理端。管理端随生成应用的最小一圈才开始做，登录页要先跑通，分开以后互不等。
+- **不放进管理端。** 管理端在自己的域名上、过 Kun 的网关，认证页在身份服务的域名上；普通用户登录以后直接进工作区，不经过管理端。管理端现已接上独立认证页。
 
 三者共用什么（提议，除标了已定的）：
 
 | 共用的 | 怎么用 |
 |---|---|
-| 基础组件 | `@jx/ui-kit`，shadcn 加 Tailwind（已定）。它原来只按 DSH 插件写：抽屉的壳是 DSH 的弹窗，数据表格用了 DSH 的控件，几处样式照 DSH 量出来，构建脚本产出的是 DSH 插件。认证页和管理端不在 DSH 里跑，所以把不依赖 DSH 的基础组件分成 `standalone/` 一组，由用它的应用各自打包，提议，已照此实现：认证页在用，两个插件包的构建产物没有变；管理端以后也用这一组 |
+| 基础组件 | `@jx/ui-kit`，shadcn 加 Tailwind（已定）。它原来只按 DSH 插件写：抽屉的壳是 DSH 的弹窗，数据表格用了 DSH 的控件，几处样式照 DSH 量出来，构建脚本产出的是 DSH 插件。认证页和管理端不在 DSH 里跑，所以把不依赖 DSH 的基础组件分成 `standalone/` 一组，由用它的应用各自打包，提议，已照此实现：认证页在用，两个插件包的构建产物没有变；管理端同样使用这一组 |
 | 设计规范 | 同一份，见[设计规范](16-design.md)。规范还是底稿；登录页用到的部分有了第一版，是提议 |
 | 品牌 | 同一份 logo 原图与产品名（已定用匠心的名称与 logo）。品牌包是 DSH 插件，认证页和管理端不装它，从 `brand/` 取原图，配色取设计规范里的那一套；认证页已照此实现 |
 | 登录状态 | 照 Kun 现有的做法，各自做依赖方：浏览器在身份服务那里登录一次，身份服务的域名上留下单点登录的会话；管理端经 Kun 的网关、工作区服务用 Kun 的登录组件，各自走授权码流程换自己的会话，已经登录过就不用再输一遍。令牌不进浏览器的脚本。哪个页面都不另存一套用户 |

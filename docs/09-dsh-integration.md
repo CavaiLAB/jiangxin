@@ -91,7 +91,7 @@ flowchart LR
 - **部署上有三条线。** 带不带模型推理，这是两种形态；跑在集群上还是一台服务器上，这是企业版与单机版；多租户还是单租户，这是两个版本。这是三条不同的线（已定）。先交付两套：企业版，集群、多租户、带推理；单机版，一台服务器、单租户、不带推理（已定）。不管哪一种，统一由管理端管理（已定）。
 - **网页和桌面的会话。** 工作区服务分步做；第一步里两边是各自独立的工作区（已定）：网页上的会话在服务器上，桌面的在本机，互相看不到。
 - **现在能跑的。** Web 端是在本机起一个实例，不是托管实例，见 [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)。桌面端是薄壳的原型，没有发布过；桌面端走薄壳（已定），见 [apps/desktop 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)。
-- **管理端。** 先不做，目录已建；随生成应用的最小一圈开始做（已定）。它以后是 Web 端的两块之一，界面是浏览器里的 Cordis 应用（已定）。它管 DSH 的哪些事：模型服务在管理端里管，托管实例里的插件由管理端统一下发（已定）；实例的开通与回收、工具的策略是提议，见 [apps/console 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)。产品是什么样子，见[产品形态](03-product.md)。
+- **管理端。** 已支持平台登录和模型服务管理。它是 Web 端的两块之一，界面是浏览器里的 Cordis 应用（已定）。它管 DSH 的哪些事：模型服务在管理端里管，托管实例里的插件由管理端统一下发（已定）；实例的开通与回收、工具的策略是提议，见 [apps/console 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)。产品是什么样子，见[产品形态](03-product.md)。
 
 ## 4 登录
 
