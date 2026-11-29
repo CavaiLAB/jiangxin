@@ -1,0 +1,373 @@
+import { validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
+
+/**
+ * Kun 身份服务的账号接口（同源的 /api/identity/*），只封装认证页用得到的几个。接口的说明在 Kun 身份服务的 README；
+ * 这些接口还没有进 Kun 的公开契约，进了以后类型改从契约生成。
+ *
+ * 约束（都照身份服务的要求）：
+ *   - 每个 POST 前都先 GET /csrf 取防伪令牌，请求头的名字取响应里给的，不写死；
+ *   - 请求体是 JSON，只放接口规定的字段；
+ *   - fetch 用同源凭据、不跟随重定向、不缓存；
+ *   - 登录票据（选择工作空间、强制改密用）只在内存里，装在 LoginTicket 里，序列化和打印都只出现 [ticket]；
+ *   - 页面不碰任何令牌：账号 Cookie 由身份服务写、HttpOnly，页面拿不到。
+ */
+
+export const API_BASE = '/api/identity'
+export const SIGNUP_SESSION_PATH = '/api/signup/session'
+
+/** 一次性登录票据。页面只在内存里留着它，提交选择或新密码时交回去。 */
+export class LoginTicket {
+  readonly #value: string
+  readonly expiresAt: Date | null
+
+  constructor(value: string, expiresAt: Date | null) {
+    this.#value = value
+    this.expiresAt = expiresAt
+  }
+
+  /** 只给本文件里组请求体用。 */
+  reveal(): string {
+    return this.#value
+  }
+
+  toJSON(): string {
+    return '[ticket]'
+  }
+
+  toString(): string {
+    return '[ticket]'
+  }
+}
+
+/** 选择工作空间时的一项：企业里的成员身份，或者平台身份。 */
+export interface WorkspaceChoice {
+  /** 列表里的键：成员身份用成员 id，平台身份用 platform。 */
+  key: string
+  membershipId: string | null
+  tenantId: string | null
+  tenantCode: string | null
+  tenantName: string | null
+  displayName: string
+  platform: boolean
+  tenantAdmin: boolean
+}
+
+/** 登录、选择、改密、切换之后的下一步。 */
+export type SignInOutcome =
+  | { kind: 'authenticated' }
+  | { kind: 'select'; ticket: LoginTicket; choices: readonly WorkspaceChoice[] }
+  | { kind: 'change-password'; ticket: LoginTicket }
+
+export interface Connector {
+  id: string
+  displayName: string
+}
+
+/** 连接器流程的下一步：等待、确认绑定、完成、出错、要重新发起。 */
+export type FlowNext = 'wait' | 'bind' | 'done' | 'error' | 'restart'
+
+export interface ConnectorFlow {
+  flow: string
+  next: FlowNext
+  connector: { id: string; displayName: string | null }
+  binding: {
+    external: { displayName: string | null; email: string | null; username: string | null }
+    allowJit: boolean
+    verified: boolean
+    account: { displayName: string | null } | null
+  } | null
+  /** 出错时的错误码（流程里的结构化错误），没有就是 null。 */
+  errorCode: string | null
+  /** 完成态才有：回到的授权请求（原样，交给调用方再校验）。 */
+  returnUrl: string | null
+}
+
+/** 违反了密码策略的哪一条；取不到就是 null。 */
+export type PasswordRule =
+  | { kind: 'min-length'; value: number }
+  | { kind: 'max-length'; value: number }
+  | { kind: 'control-characters' }
+  | { kind: 'edge-whitespace' }
+
+/** 身份服务回的错误：带结构化错误码时 code 有值。 */
+export class IdentityApiError extends Error {
+  readonly status: number
+  readonly code: string | null
+  /** 出错的输入位置（JSON Pointer），比如 #/client_id。 */
+  readonly pointer: string | null
+  /** Retry-After 给的等待秒数。 */
+  readonly retryAfterSeconds: number | null
+  readonly passwordRule: PasswordRule | null
+
+  constructor(status: number, code: string | null, extra: { pointer?: string | null; retryAfterSeconds?: number | null; passwordRule?: PasswordRule | null } = {}) {
+    super(code ? `身份服务拒绝了请求：${code}（${status}）` : `身份服务返回 ${status}`)
+    this.name = 'IdentityApiError'
+    this.status = status
+    this.code = code
+    this.pointer = extra.pointer ?? null
+    this.retryAfterSeconds = extra.retryAfterSeconds ?? null
+    this.passwordRule = extra.passwordRule ?? null
+  }
+}
+
+/** 连不上、被重定向、或者响应的样子不对。 */
+export class IdentityNetworkError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'IdentityNetworkError'
+  }
+}
+
+export interface IdentityApi {
+  login(input: { clientId: string; identifier: string; password: string }, signal?: AbortSignal): Promise<SignInOutcome>
+  select(input: { ticket: LoginTicket; membershipId: string | null }, signal?: AbortSignal): Promise<SignInOutcome>
+  changePassword(input: { ticket: LoginTicket; newPassword: string }, signal?: AbortSignal): Promise<SignInOutcome>
+  beginSwitch(signal?: AbortSignal): Promise<SignInOutcome>
+  listConnectors(tenant: string | null, signal?: AbortSignal): Promise<Connector[]>
+  beginConnector(input: { connectorId: string; clientId: string; tenant: string; returnUrl: string }, signal?: AbortSignal): Promise<UpstreamUrl>
+  readFlow(flow: string, signal?: AbortSignal): Promise<ConnectorFlow | null>
+  flowSignIn(input: { flow: string; identifier: string; password: string }, signal?: AbortSignal): Promise<ConnectorFlow>
+  flowBind(input: { flow: string; mode: 'link' | 'create' | 'cancel' }, signal?: AbortSignal): Promise<'authenticated' | 'cancelled'>
+  /** 开通申请组件装了没有：申请人会话接口答 200 或 401 才算装了。 */
+  signupAvailable(signal?: AbortSignal): Promise<boolean>
+}
+
+type Fetch = typeof fetch
+
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+/** Retry-After：秒数或 HTTP 日期，换成等待的秒数。 */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | null {
+  if (value === null || value.trim() === '') return null
+  if (/^\d+$/.test(value.trim())) return Number(value.trim())
+  const at = Date.parse(value)
+  return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - now) / 1000))
+}
+
+/** 密码策略的规则在错误说明里是固定的英文记号（minLength=12 这类），不随语言变；认不出就不给。 */
+export function parsePasswordRule(message: unknown): PasswordRule | null {
+  if (typeof message !== 'string') return null
+  const min = /\bminLength=(\d+)\b/.exec(message)
+  if (min) return { kind: 'min-length', value: Number(min[1]) }
+  const max = /\bmaxLength=(\d+)\b/.exec(message)
+  if (max) return { kind: 'max-length', value: Number(max[1]) }
+  if (/\bnoControlCharacters\b/.test(message)) return { kind: 'control-characters' }
+  if (/\bnoEdgeWhitespace\b/.test(message)) return { kind: 'edge-whitespace' }
+  return null
+}
+
+function parseTicket(data: Record<string, unknown>): LoginTicket {
+  if (typeof data.ticket !== 'string' || data.ticket.length === 0) throw new IdentityNetworkError('登录票据缺失')
+  const expires = typeof data.expires_at === 'string' ? new Date(data.expires_at) : null
+  return new LoginTicket(data.ticket, expires && !Number.isNaN(expires.getTime()) ? expires : null)
+}
+
+function parseChoice(raw: unknown): WorkspaceChoice {
+  if (!isRecord(raw) || typeof raw.display_name !== 'string') throw new IdentityNetworkError('可选身份的格式不对')
+  const platform = raw.platform === true
+  const membershipId = optionalString(raw.membership_id)
+  if (!platform && membershipId === null) throw new IdentityNetworkError('成员身份缺少成员 id')
+  return {
+    key: platform ? 'platform' : `member:${membershipId}`,
+    membershipId: platform ? null : membershipId,
+    tenantId: optionalString(raw.tenant_id),
+    tenantCode: optionalString(raw.tenant_code),
+    tenantName: optionalString(raw.tenant_name),
+    displayName: raw.display_name,
+    platform,
+    tenantAdmin: raw.tenant_admin === true,
+  }
+}
+
+/** 三种结果之一；别的状态当作响应不对。 */
+export function parseSignIn(data: unknown): SignInOutcome {
+  if (!isRecord(data) || typeof data.status !== 'string') throw new IdentityNetworkError('登录结果的格式不对')
+  switch (data.status) {
+    case 'authenticated':
+      return { kind: 'authenticated' }
+    case 'selection_required': {
+      if (!Array.isArray(data.choices) || data.choices.length === 0) throw new IdentityNetworkError('没有可选的身份')
+      return { kind: 'select', ticket: parseTicket(data), choices: data.choices.map(parseChoice) }
+    }
+    case 'password_change_required':
+      return { kind: 'change-password', ticket: parseTicket(data) }
+    default:
+      throw new IdentityNetworkError(`认不出的登录结果：${data.status}`)
+  }
+}
+
+export function parseFlow(raw: unknown): ConnectorFlow {
+  if (!isRecord(raw) || typeof raw.flow !== 'string') throw new IdentityNetworkError('连接器流程的格式不对')
+  const next: FlowNext = (['wait', 'bind', 'done', 'error', 'restart'] as const).find(value => value === raw.next) ?? 'error'
+  const connector = isRecord(raw.connector) ? raw.connector : {}
+  const binding = isRecord(raw.binding) ? raw.binding : null
+  const external = binding && isRecord(binding.external) ? binding.external : {}
+  const account = binding && isRecord(binding.account) ? binding.account : null
+  const error = isRecord(raw.error) ? raw.error : null
+  return {
+    flow: raw.flow,
+    next,
+    connector: { id: optionalString(connector.id) ?? '', displayName: optionalString(connector.display_name) },
+    binding: binding
+      ? {
+          external: { displayName: optionalString(external.display_name), email: optionalString(external.email), username: optionalString(external.username) },
+          allowJit: binding.allow_jit === true,
+          verified: binding.verified === true,
+          account: account ? { displayName: optionalString(account.display_name) } : null,
+        }
+      : null,
+    errorCode: error ? optionalString(error.code) : null,
+    returnUrl: optionalString(raw.return_url),
+  }
+}
+
+export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi {
+  const doFetch: Fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await doFetch(path, { credentials: 'same-origin', redirect: 'error', cache: 'no-store', ...init })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      throw new IdentityNetworkError('连不上身份服务', { cause: error })
+    }
+  }
+
+  async function readBody(response: Response): Promise<unknown> {
+    const text = await response.text()
+    if (text.length === 0) return null
+    try {
+      return JSON.parse(text) as unknown
+    } catch (error) {
+      throw new IdentityNetworkError('身份服务的响应不是 JSON', { cause: error })
+    }
+  }
+
+  async function fail(response: Response): Promise<never> {
+    const retryAfterSeconds = parseRetryAfter(response.headers.get('Retry-After'))
+    let detail: unknown = null
+    if ((response.headers.get('Content-Type') ?? '').includes('json')) {
+      try {
+        detail = await readBody(response)
+      } catch {
+        detail = null
+      }
+    } else {
+      await response.body?.cancel()
+    }
+    if (isRecord(detail) && typeof detail.code === 'string' && detail.status === response.status) {
+      const errors = Array.isArray(detail.errors) ? detail.errors : []
+      const first: unknown = errors[0]
+      const pointer = optionalString(detail.pointer) ?? (isRecord(first) ? optionalString(first.pointer) : null)
+      const passwordRule = detail.code === 'PASSWORD_POLICY_VIOLATION' ? parsePasswordRule(detail.message) : null
+      throw new IdentityApiError(response.status, detail.code, { pointer, retryAfterSeconds, passwordRule })
+    }
+    throw new IdentityApiError(response.status, null, { retryAfterSeconds })
+  }
+
+  async function get(path: string, signal?: AbortSignal): Promise<Response> {
+    return send(path, { method: 'GET', headers: { Accept: 'application/json' }, signal: signal ?? null })
+  }
+
+  async function antiforgery(signal?: AbortSignal): Promise<[string, string]> {
+    const response = await get(`${API_BASE}/csrf`, signal)
+    if (!response.ok) return fail(response)
+    const data = await readBody(response)
+    if (!isRecord(data) || typeof data.header !== 'string' || !HEADER_NAME.test(data.header) || typeof data.token !== 'string' || data.token === '') {
+      throw new IdentityNetworkError('防伪令牌的格式不对')
+    }
+    return [data.header, data.token]
+  }
+
+  /** 先取防伪令牌，再 POST。body 由调用方按接口逐个字段写出来。 */
+  async function post(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+    const [header, token] = await antiforgery(signal)
+    const response = await send(path, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', [header]: token },
+      body: JSON.stringify(body),
+      signal: signal ?? null,
+    })
+    if (!response.ok) return fail(response)
+    return response
+  }
+
+  async function signIn(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<SignInOutcome> {
+    return parseSignIn(await readBody(await post(path, body, signal)))
+  }
+
+  return {
+    login: ({ clientId, identifier, password }, signal) =>
+      signIn(`${API_BASE}/login`, { client_id: clientId, identifier, password, tenant_id: null }, signal),
+
+    select: ({ ticket, membershipId }, signal) =>
+      signIn(`${API_BASE}/login/select`, { ticket: ticket.reveal(), membership_id: membershipId }, signal),
+
+    changePassword: ({ ticket, newPassword }, signal) =>
+      signIn(`${API_BASE}/login/password`, { ticket: ticket.reveal(), new_password: newPassword }, signal),
+
+    beginSwitch: signal => signIn(`${API_BASE}/session/switch`, {}, signal),
+
+    async listConnectors(tenant, signal) {
+      const query = tenant ? `?tenant=${encodeURIComponent(tenant)}` : ''
+      const response = await get(`${API_BASE}/connectors${query}`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data) || !Array.isArray(data.items)) throw new IdentityNetworkError('连接器目录的格式不对')
+      return data.items.flatMap((item: unknown) =>
+        isRecord(item) && typeof item.id === 'string' && typeof item.display_name === 'string' ? [{ id: item.id, displayName: item.display_name }] : [])
+    },
+
+    async beginConnector({ connectorId, clientId, tenant, returnUrl }, signal) {
+      const response = await post(`${API_BASE}/connectors/${encodeURIComponent(connectorId)}/begin`, { client_id: clientId, tenant, return_url: returnUrl }, signal)
+      const data = await readBody(response)
+      const upstream = isRecord(data) ? validateUpstreamUrl(data.redirect_uri) : null
+      if (upstream === null) throw new IdentityNetworkError('上游身份源的地址不对')
+      return upstream
+    },
+
+    async readFlow(flow, signal) {
+      const response = await get(`${API_BASE}/connector-flows/${encodeURIComponent(flow)}`, signal)
+      if (response.status === 404) {
+        await response.body?.cancel()
+        return null
+      }
+      if (!response.ok) return fail(response)
+      return parseFlow(await readBody(response))
+    },
+
+    async flowSignIn({ flow, identifier, password }, signal) {
+      const response = await post(`${API_BASE}/connector-flows/${encodeURIComponent(flow)}/signin`, { identifier, password }, signal)
+      return parseFlow(await readBody(response))
+    },
+
+    async flowBind({ flow, mode }, signal) {
+      const response = await post(`${API_BASE}/connector-flows/${encodeURIComponent(flow)}/bind`, { mode }, signal)
+      if (response.status === 204) {
+        await response.body?.cancel()
+        return 'cancelled'
+      }
+      const data = await readBody(response)
+      if (isRecord(data) && data.status === 'authenticated') return 'authenticated'
+      throw new IdentityNetworkError('确认绑定的结果不对')
+    },
+
+    async signupAvailable(signal) {
+      try {
+        const response = await get(SIGNUP_SESSION_PATH, signal)
+        await response.body?.cancel()
+        return response.status === 200 || response.status === 401
+      } catch {
+        return false
+      }
+    },
+  }
+}

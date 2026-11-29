@@ -1,0 +1,169 @@
+/*
+ * 匠心设计规范的样式变量，第一版（提议，随登录页样板），数值与依据见 docs/16-design.md 第 3 节。
+ *
+ * 给不在 DSH 里跑的页面用（认证页，以后的管理端独立页面）。只是 CSS 变量，不依赖 DSH，也不依赖 Tailwind：
+ * 引入以后直接写 var(--jx-…)。用 Tailwind 的页面再引 theme.css，把这些变量接到工具类上。
+ *
+ * 深浅色：缺省跟系统走（prefers-color-scheme）。要让人自己选时，在 html 上写 data-theme="light" 或 "dark"。
+ * 深色的取值在下面写了两遍（跟系统、强制深色），两段必须一字不差，tests/standalone-tokens.test.ts 会核对；
+ * 文字和底色的对比度也在那里按 WCAG 2.2 核对。
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* 字体：只用系统字体，不下载字体文件。中文在前几个系统字体里找，数字和英文跟系统。 */
+  --jx-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
+  /* 等宽：租户代码、编号这类要逐字核对的内容。 */
+  --jx-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 字号与行高：七级。正文 14/22，表单输入 16/24（手机上小于 16px 会被放大），标题 20 到 28。 */
+  --jx-text-xs: 0.75rem;
+  --jx-text-xs--line-height: 1.125rem;
+  --jx-text-sm: 0.875rem;
+  --jx-text-sm--line-height: 1.375rem;
+  --jx-text-base: 1rem;
+  --jx-text-base--line-height: 1.5rem;
+  --jx-text-lg: 1.125rem;
+  --jx-text-lg--line-height: 1.625rem;
+  --jx-text-xl: 1.25rem;
+  --jx-text-xl--line-height: 1.75rem;
+  --jx-text-2xl: 1.5rem;
+  --jx-text-2xl--line-height: 2rem;
+  --jx-text-3xl: 1.75rem;
+  --jx-text-3xl--line-height: 2.25rem;
+
+  /* 间距的基准单位 4px，常用 4、8、12、16、24、32、48。 */
+  --jx-space: 0.25rem;
+
+  /* 圆角三级：小件 4px，按钮和输入框 6px，卡片和面板 8px。 */
+  --jx-radius-sm: 4px;
+  --jx-radius-md: 6px;
+  --jx-radius-lg: 8px;
+
+  /* 控件高度三级：紧凑 32px，常规 40px，触摸与登录页 44px。 */
+  --jx-control-sm: 2rem;
+  --jx-control-md: 2.5rem;
+  --jx-control-lg: 2.75rem;
+
+  /* 动效只用在颜色和透明度的过渡上，短而不弹。 */
+  --jx-duration-fast: 120ms;
+  --jx-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 浅色（缺省）。 */
+:root {
+  /* 中性色：钢灰，略偏冷。 */
+  --jx-color-bg: #ffffff;
+  --jx-color-surface: #ffffff;
+  --jx-color-surface-sunken: #f7f8fa;
+  --jx-color-hover: #f0f2f5;
+  --jx-color-text: #171b21;
+  --jx-color-text-muted: #525b68;
+  --jx-color-text-subtle: #6b7482;
+  --jx-color-border: #e4e7ec;
+  --jx-color-border-strong: #7d8693;
+  --jx-color-focus: #171b21;
+
+  /* 品牌：匠心红取自 logo（与品牌包同一组色阶），主操作用它；安全帽黄只做点缀，不当文字色。 */
+  --jx-color-brand: #bd3f2b;
+  --jx-color-brand-hover: #a63522;
+  --jx-color-on-brand: #ffffff;
+  --jx-color-link: #b23a26;
+  --jx-color-signal: #e1c650;
+
+  /* 语义色：错误、警告、成功。底色、边框、文字成组用，不只靠颜色区分（另有图标和文字）。 */
+  --jx-color-danger: #b42318;
+  --jx-color-danger-surface: #fef3f2;
+  --jx-color-danger-border: #f2a69d;
+  --jx-color-warning: #7a4e00;
+  --jx-color-warning-surface: #fff7e0;
+  --jx-color-warning-border: #e9c46a;
+  --jx-color-success: #1e6b37;
+  --jx-color-success-surface: #edf7f0;
+  --jx-color-success-border: #9ccfae;
+
+  /* 反色面：登录页宽屏的品牌栏。深浅两种模式下都是深底浅字。 */
+  --jx-color-panel: #13171d;
+  --jx-color-panel-text: #ffffff;
+  --jx-color-panel-muted: #aeb5c0;
+  --jx-color-panel-border: #2a3039;
+  --jx-color-panel-focus: #f0f2f5;
+}
+
+/* 深色：跟系统。和下面「强制深色」那段一字不差。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --jx-color-bg: #111418;
+    --jx-color-surface: #171b21;
+    --jx-color-surface-sunken: #1b2027;
+    --jx-color-hover: #232931;
+    --jx-color-text: #eef0f3;
+    --jx-color-text-muted: #a9b1bc;
+    --jx-color-text-subtle: #8a93a0;
+    --jx-color-border: #2a3039;
+    --jx-color-border-strong: #68727f;
+    --jx-color-focus: #eef0f3;
+    --jx-color-brand: #f0806a;
+    --jx-color-brand-hover: #f4a08b;
+    --jx-color-on-brand: #171b21;
+    --jx-color-link: #f29480;
+    --jx-color-signal: #e1c650;
+    --jx-color-danger: #ff9c8f;
+    --jx-color-danger-surface: #2a1614;
+    --jx-color-danger-border: #7a2e25;
+    --jx-color-warning: #f2c96b;
+    --jx-color-warning-surface: #2a2110;
+    --jx-color-warning-border: #6b5418;
+    --jx-color-success: #7fd39a;
+    --jx-color-success-surface: #12261a;
+    --jx-color-success-border: #2f6b44;
+    --jx-color-panel: #0b0d10;
+    --jx-color-panel-text: #ffffff;
+    --jx-color-panel-muted: #aeb5c0;
+    --jx-color-panel-border: #232830;
+    --jx-color-panel-focus: #f0f2f5;
+  }
+}
+
+/* 深色：强制。 */
+:root[data-theme="dark"] {
+  --jx-color-bg: #111418;
+  --jx-color-surface: #171b21;
+  --jx-color-surface-sunken: #1b2027;
+  --jx-color-hover: #232931;
+  --jx-color-text: #eef0f3;
+  --jx-color-text-muted: #a9b1bc;
+  --jx-color-text-subtle: #8a93a0;
+  --jx-color-border: #2a3039;
+  --jx-color-border-strong: #68727f;
+  --jx-color-focus: #eef0f3;
+  --jx-color-brand: #f0806a;
+  --jx-color-brand-hover: #f4a08b;
+  --jx-color-on-brand: #171b21;
+  --jx-color-link: #f29480;
+  --jx-color-signal: #e1c650;
+  --jx-color-danger: #ff9c8f;
+  --jx-color-danger-surface: #2a1614;
+  --jx-color-danger-border: #7a2e25;
+  --jx-color-warning: #f2c96b;
+  --jx-color-warning-surface: #2a2110;
+  --jx-color-warning-border: #6b5418;
+  --jx-color-success: #7fd39a;
+  --jx-color-success-surface: #12261a;
+  --jx-color-success-border: #2f6b44;
+  --jx-color-panel: #0b0d10;
+  --jx-color-panel-text: #ffffff;
+  --jx-color-panel-muted: #aeb5c0;
+  --jx-color-panel-border: #232830;
+  --jx-color-panel-focus: #f0f2f5;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

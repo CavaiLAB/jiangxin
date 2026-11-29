@@ -6,6 +6,8 @@
 
 现在有：带搜索的选择器、下拉选择、日期选择、单选组、多行输入（这五个由 shadcn 生成），抽屉，数据表格的最小版本。DSH 自带的控件直接用 DSH 的，这里只补它没有的，缺哪个补哪个。基础组件用 shadcn 加 Tailwind，组件放在这个包，DSH 自带的优先，弹窗的壳用 DSH 的，Tailwind 带前缀，这几条都已定；抽屉的壳也用 DSH 的、Tailwind 只在这个包里用，是照在 DSH 里试过的结果定的做法。
 
+另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 `apps/auth` 在用。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现，见下面「不依赖 DSH 的一组」。
+
 ## 里面有什么
 
 | 路径 | 内容 |
@@ -20,6 +22,7 @@
 | `tools/build-plugin.mjs` | 构建脚本，装上以后是命令 `jx-dsh-plugin-build` |
 | `tools/shadcn-add.mjs`、`tools/adapt-generated.mjs` | 加组件：调 shadcn 命令行生成，再做机械的适配（`pnpm run ui:add`、`pnpm run ui:adapt`） |
 | `tools/react18-refs.mjs` | 找出在 React 18 上收不到 ref 的组件，并给出改法 |
+| `standalone/` | 不依赖 DSH 的一组：样式变量 `tokens.css`、Tailwind 的主题 `theme.css`、基础组件 `ui/`，由子路径 `@jx/ui-kit/standalone` 导出。见「不依赖 DSH 的一组」 |
 | `tests/` | 单测（`node --test`），见「检查」 |
 | `NOTICE.md` | 生成的代码和打进插件包的依赖各自的许可 |
 
@@ -259,6 +262,35 @@ DSH 自己的构建预设没有发布到 npm，它的文档明说仓库外的包
 - `DSH_PLATFORM_MODULES`：DSH 给插件共享、不打进包里的模块表。出处是 DSH 源码的 `packages/client/web/src/platform.ts`。表里多写了一个 DSH 没共享的模块，插件运行时会报找不到模块。
 - 产物的外壳格式（`window.__ModuleLoader__.load({ id, factory })`）。出处是 DSH 源码的 `packages/client/modules/README.md`。
 
+## 不依赖 DSH 的一组
+
+`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 [`apps/auth`](../../apps/auth/README.md)。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
+
+| 导出 | 是什么 |
+|---|---|
+| `@jx/ui-kit/standalone` | `Button`（和 `buttonVariants`）、`Input`、`Label`、`PasswordInput`（带「显示密码」开关和大写锁定提示，文字由调用方给）、`Field` 一组（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`）、`Alert` 一组（`Alert`、`AlertTitle`、`AlertDescription`）、`Separator`、`Spinner`，和 `cn` |
+| `@jx/ui-kit/standalone/tokens.css` | 样式变量：颜色（浅色、深色两套）、字体、字号、间距、圆角、控件高度、动效。取值是设计规范的第一版，是提议，见[设计规范](../../docs/16-design.md)第 3 节 |
+| `@jx/ui-kit/standalone/theme.css` | Tailwind v4 的主题：引进 `tokens.css`，把 Tailwind 的颜色、字体、字号、圆角换成上面的变量（Tailwind 自带的颜色清掉，写了 `bg-red-500` 这类也编不出来），再加焦点框和减少动效两条基础样式 |
+
+用的应用自己装 Tailwind v4，样式入口这样写：
+
+```css
+@import "tailwindcss" source(none);
+@import "@jx/ui-kit/standalone/theme.css";
+@source "./";
+```
+
+- 深浅色跟系统（`prefers-color-scheme`）；页面根上设 `data-theme="light"` 或 `"dark"` 可以强制。两套变量要成对改，单测会查。
+- 焦点框统一是 2px 实线、颜色是 `--jx-color-focus`，组件只就近改离开的距离。平时写了 `outline-none` 的控件，聚焦时要加 `outline-solid`（Tailwind v4 的 `outline-none` 把外框样式设成了 none，只给宽度画不出来）。
+- 页面里只能有一份 React：用的应用经链接依赖引本包，本包目录下另有一份 React（开发依赖）。用 Vite 时 `resolve.dedupe: ['react', 'react-dom', 'lucide-react']`；Vitest 默认不处理 `node_modules` 里的包，还要让它处理本包目录下的依赖（`server.deps.inline`）。写法见 `apps/auth/vite.config.ts`。
+
+加一个组件：
+
+1. 在草稿目录里用固定版本的 shadcn 命令行（4.23.0，风格 `base-nova`、不带前缀）生成。不要用 `pnpm run ui:add`：它按 `components.json` 生成带 `jx:` 前缀、对着 DSH 变量的组件，是给 `src/` 那一组的。
+2. 手工适配后放进 `standalone/ui/`：去掉 `"use client"`；路径别名换成相对路径；`cn` 从 `cn` 包引；React 18 用 `forwardRef`；颜色、圆角、字号只用 `theme.css` 映射出来的名字（`bg-primary`、`text-muted-foreground`、`border-input`、`rounded-md` 等），不写死色值；去掉半透明的光晕，焦点用全局的外框；文字不写死，由调用方给。文件开头写一段注释：哪些是生成的，手调了什么。
+3. 从 `standalone/index.ts` 导出；生成的代码在 `NOTICE.md` 里登记。
+4. `pnpm run typecheck && pnpm run test`。再在用它的应用里过一遍浏览器流程与截图（认证页的见它的 README）。
+
 ## 检查
 
 ```bash
@@ -269,11 +301,13 @@ pnpm install --frozen-lockfile
 pnpm run typecheck && pnpm run test
 ```
 
-`pnpm run test` 里有三组：
+`pnpm run test` 里有五组：
 
 - 数据表格的排序与选择逻辑。
-- `src/` 下的组件在 React 18 上都收得到 ref（`tools/react18-refs.mjs`）。有组件把 props 交给收 ref 的元素、自己却是普通函数组件，这一条就失败，并指出文件、行号和怎么改。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
+- `src/` 与 `standalone/` 下的组件在 React 18 上都收得到 ref（`tools/react18-refs.mjs`）。有组件把 props 交给收 ref 的元素、自己却是普通函数组件，这一条就失败，并指出文件、行号和怎么改。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
 - 样式入口经构建脚本编出来的结果：插件代码里的 `jx:` 类名编进来了，没有 Tailwind 的全局重置，工具类不在层里，小重置和正圆的规则都在。
+- `standalone/tokens.css`：深色的两段一字不差、和浅色是同一组变量；文字对底色不低于 4.5:1，控件边界、焦点框、品牌栏上的强调色不低于 3:1（WCAG 2.2）。
+- `standalone/theme.css` 编出来的结果：语义色都指到 `--jx-*` 变量，Tailwind 自带的颜色编不出来，全局重置在。
 
 ## 还没做的
 
@@ -283,4 +317,5 @@ pnpm run typecheck && pnpm run test
 - 弹层的卡片用不透明的底色。DSH 自己的菜单是半透明加模糊，DSH 在 macOS 的桌面上还要多垫一层，没有照搬。
 - 只在网页端核对过。桌面壳里、用输入法打中文时的带搜索的选择器，都没试。
 - 时间选择、日期范围、树与树选择还没有。
-- 没有组件的渲染测试。界面是在真的 DSH 里按浅色、深色截图核对的，截图不入库。
+- `src/` 那一组没有组件的渲染测试。界面是在真的 DSH 里按浅色、深色截图核对的，截图不入库。`standalone/` 那一组的渲染、键盘与无障碍，现在靠认证页的单测和浏览器流程覆盖，本包自己没有。
+- `standalone/` 只有认证页用到的几个组件；管理端要的表格、表单这一类还没有。

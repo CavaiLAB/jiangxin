@@ -1,0 +1,8 @@
+/*
+ * 认证页的样式入口：Tailwind 加匠心设计规范的样式变量（@jx/ui-kit/standalone）。
+ * 不自动扫描整个目录，只扫页面自己的源码；组件包里的类名由 theme.css 自己声明扫描。
+ */
+@import "tailwindcss" source(none);
+@import "@jx/ui-kit/standalone/theme.css";
+
+@source "./";

@@ -1,0 +1,115 @@
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, Field, FieldError, FieldGroup, FieldLabel, PasswordInput, Spinner } from '@jx/ui-kit/standalone'
+import { useI18n } from '../i18n/i18n.tsx'
+import { ViewHeading } from './auth-layout.tsx'
+import { ErrorAlert } from './feedback.tsx'
+
+/**
+ * 强制改密：首次登录或管理员重置了密码以后，身份服务要求先设新密码才继续同一次登录。
+ *
+ *   - 两次输入要一致才提交；不一致就近提示，不发请求；
+ *   - 密码策略由身份服务判，页面不另设一套规则，违反了哪条照错误里的规则说（见 lib/errors.ts）；
+ *   - 提交以后不管成败都清空两个框；票据在调用方的内存里，这里看不到。
+ */
+export function ChangePasswordForm({ onSubmit, error, actions }: {
+  onSubmit: (newPassword: string) => Promise<void>
+  error: string | null
+  actions: ReactNode
+}) {
+  const { t } = useI18n()
+  const id = useId()
+  const newRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [visible, setVisible] = useState(false)
+  const [problem, setProblem] = useState<{ field: 'new' | 'confirm'; message: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const ids = { new: `${id}-new`, confirm: `${id}-confirm`, error: `${id}-error` }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (busy) return
+    if (next === '') {
+      setProblem({ field: 'new', message: t('password.newRequired') })
+      return newRef.current?.focus()
+    }
+    if (confirm === '') {
+      setProblem({ field: 'confirm', message: t('password.confirmRequired') })
+      return confirmRef.current?.focus()
+    }
+    if (next !== confirm) {
+      setProblem({ field: 'confirm', message: t('password.mismatch') })
+      setConfirm('')
+      return confirmRef.current?.focus()
+    }
+    setProblem(null)
+    setBusy(true)
+    setVisible(false)
+    try {
+      await onSubmit(next)
+    } finally {
+      setBusy(false)
+      setNext('')
+      setConfirm('')
+    }
+  }
+
+  const fieldError = (field: 'new' | 'confirm') => (problem?.field === field ? <FieldError id={ids.error}>{problem.message}</FieldError> : null)
+  return (
+    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <ViewHeading id={`${id}-heading`}>{t('password.heading')}</ViewHeading>
+        <p className="text-sm text-muted-foreground">{t('password.description')}</p>
+      </div>
+      {error && <ErrorAlert message={error} />}
+      <form noValidate onSubmit={event => void submit(event)} aria-busy={busy} className="flex flex-col gap-6">
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor={ids.new}>{t('password.new')}</FieldLabel>
+            <PasswordInput
+              ref={newRef}
+              id={ids.new}
+              name="new-password"
+              autoComplete="new-password"
+              className="h-11"
+              value={next}
+              visible={visible}
+              onVisibleChange={setVisible}
+              showLabel={t('password.show')}
+              capsLockLabel={t('login.capsLock')}
+              aria-invalid={problem?.field === 'new' || undefined}
+              aria-describedby={problem?.field === 'new' ? ids.error : undefined}
+              onChange={event => setNext(event.currentTarget.value)}
+            />
+            {fieldError('new')}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={ids.confirm}>{t('password.confirm')}</FieldLabel>
+            <PasswordInput
+              ref={confirmRef}
+              id={ids.confirm}
+              name="confirm-password"
+              autoComplete="new-password"
+              className="h-11"
+              value={confirm}
+              visible={visible}
+              onVisibleChange={setVisible}
+              showLabel={t('password.show')}
+              aria-invalid={problem?.field === 'confirm' || undefined}
+              aria-describedby={problem?.field === 'confirm' ? ids.error : undefined}
+              onChange={event => setConfirm(event.currentTarget.value)}
+            />
+            {fieldError('confirm')}
+          </Field>
+        </FieldGroup>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} focusableWhenDisabled>
+          {busy && <Spinner />}
+          {t('password.submit')}
+        </Button>
+        <span role="status" className="sr-only">{busy ? t('password.submitting') : ''}</span>
+      </form>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    </section>
+  )
+}

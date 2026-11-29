@@ -1,0 +1,117 @@
+/*
+ * 把 tokens.css 的样式变量接到 Tailwind 的工具类上，给不在 DSH 里跑、自己占着整个页面的应用用（认证页等）。
+ *
+ * 用法：应用自己的样式入口里先引 Tailwind，再引这一份，再声明扫描应用自己的源码：
+ *
+ *   @import "tailwindcss" source(none);
+ *   @import "@jx/ui-kit/standalone/theme.css";
+ *   @source "../src";
+ *
+ * 和主入口（src/styles/jx.tailwind.css，给 DSH 插件用）的区别：类名不带前缀；带 Tailwind 的全局重置；颜色、圆角、
+ * 字号取这里的变量，不取 DSH 的 --dsw-*；深浅色跟系统走。所以只能用在自己占着整个页面的地方，不能放进 DSH。
+ *
+ * 只能用规范里的颜色：Tailwind 自带的色板清掉了（--color-*: initial），bg-red-500 这类类名不会生成。
+ */
+@import "./tokens.css";
+
+/* 扫描这个目录下的组件。应用自己的源码由应用的样式入口声明。 */
+@source "./";
+
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-background: var(--jx-color-bg);
+  --color-foreground: var(--jx-color-text);
+  --color-surface: var(--jx-color-surface);
+  --color-sunken: var(--jx-color-surface-sunken);
+  --color-muted: var(--jx-color-surface-sunken);
+  --color-muted-foreground: var(--jx-color-text-muted);
+  --color-subtle-foreground: var(--jx-color-text-subtle);
+  /* shadcn 的 accent 指「被指到的那一行」的底色，不是强调色。 */
+  --color-accent: var(--jx-color-hover);
+  --color-accent-foreground: var(--jx-color-text);
+  --color-border: var(--jx-color-border);
+  --color-input: var(--jx-color-border-strong);
+  --color-ring: var(--jx-color-focus);
+
+  --color-primary: var(--jx-color-brand);
+  --color-primary-hover: var(--jx-color-brand-hover);
+  --color-primary-foreground: var(--jx-color-on-brand);
+  --color-link: var(--jx-color-link);
+  --color-signal: var(--jx-color-signal);
+
+  --color-danger: var(--jx-color-danger);
+  --color-danger-surface: var(--jx-color-danger-surface);
+  --color-danger-border: var(--jx-color-danger-border);
+  --color-warning: var(--jx-color-warning);
+  --color-warning-surface: var(--jx-color-warning-surface);
+  --color-warning-border: var(--jx-color-warning-border);
+  --color-success: var(--jx-color-success);
+  --color-success-surface: var(--jx-color-success-surface);
+  --color-success-border: var(--jx-color-success-border);
+
+  --color-panel: var(--jx-color-panel);
+  --color-panel-foreground: var(--jx-color-panel-text);
+  --color-panel-muted: var(--jx-color-panel-muted);
+  --color-panel-border: var(--jx-color-panel-border);
+
+  --font-sans: var(--jx-font-sans);
+  --font-mono: var(--jx-font-mono);
+
+  --text-xs: var(--jx-text-xs);
+  --text-xs--line-height: var(--jx-text-xs--line-height);
+  --text-sm: var(--jx-text-sm);
+  --text-sm--line-height: var(--jx-text-sm--line-height);
+  --text-base: var(--jx-text-base);
+  --text-base--line-height: var(--jx-text-base--line-height);
+  --text-lg: var(--jx-text-lg);
+  --text-lg--line-height: var(--jx-text-lg--line-height);
+  --text-xl: var(--jx-text-xl);
+  --text-xl--line-height: var(--jx-text-xl--line-height);
+  --text-2xl: var(--jx-text-2xl);
+  --text-2xl--line-height: var(--jx-text-2xl--line-height);
+  --text-3xl: var(--jx-text-3xl);
+  --text-3xl--line-height: var(--jx-text-3xl--line-height);
+
+  --radius-sm: var(--jx-radius-sm);
+  --radius-md: var(--jx-radius-md);
+  --radius-lg: var(--jx-radius-lg);
+
+  --ease-standard: var(--jx-ease-standard);
+}
+
+@layer base {
+  html {
+    background-color: var(--jx-color-bg);
+    color: var(--jx-color-text);
+    font-family: var(--jx-font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: var(--jx-text-sm);
+    line-height: var(--jx-text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 焦点：2px 实线外框、离开 2px。组件可以就近改离开的距离，颜色只用 --jx-color-focus。 */
+  :focus-visible {
+    outline: 2px solid var(--jx-color-focus);
+    outline-offset: 2px;
+  }
+
+  /* 减少动效：过渡和动画都缩到几乎为零；转圈的加载图标停下，旁边总有文字说明。 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
