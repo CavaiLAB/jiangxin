@@ -94,7 +94,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
         {dirId && <div className="directory-caption">{currentDirectory?.error ? '公开目录暂不可用，可同步账号或手动配置。' : !currentDirectory?.data ? '正在读取 Models.dev 参考目录…' : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步结果为准。'}</div>}
         <Table><TableHeader><TableRow><TableHead>模型</TableHead><TableHead>输入模态</TableHead><TableHead>开放状态</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
           <TableBody>{filtered.slice(currentPage * chunk,(currentPage + 1) * chunk).map(r => <TableRow key={r.registered ? 'configured:' + r.registered.name : 'catalog:' + r.remote}>
-            <TableCell><div className="table-model"><Brand preset={preset} size={21}/><div><strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong><code>{r.remote}</code></div></div></TableCell>
+            <TableCell><div className="table-model"><Brand preset={preset} modelId={r.remote} size={21}/><div><strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong><code>{r.remote}</code></div></div></TableCell>
             <TableCell><div className="mode-list">{(r.registered?.capabilities?.input ?? r.reference?.modalities?.input ?? []).map(v => <small key={v}>{modalities[v] ?? v}</small>)}</div></TableCell>
             <TableCell><span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>{r.registered ? r.registered.enabled ? '已开放' : '未开放' : r.discovered ? '账号可用' : '参考目录'}</span></TableCell>
             <TableCell><div className="row-actions"><Button size="sm" variant="link" disabled={busy} onClick={() => open({type:'model',row:r,supplier})}>配置</Button>
@@ -114,7 +114,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     </div>
     <Dialog open={!!editor} onOpenChange={(next,details) => { if (!next) { if (busy) details.cancel(); else close() } }}>
       {editor && <DialogContent closeLabel="关闭" closeDisabled={busy} finalFocus={() => trigger.current?.isConnected ? trigger.current : add.current}
-        className={editor.type === 'model' ? 'model-sheet' : editor.type === 'provider' ? 'provider-dialog' : ''}>
+        className={editor.type === 'model' || (editor.type === 'provider' && editor.item) ? 'model-sheet' : editor.type === 'provider' ? 'provider-dialog' : ''}>
         <DialogHeader><DialogTitle className="text-lg font-semibold">{editor.type === 'provider' ? (editor.item ? '编辑供应商连接' : '添加供应商') : editor.type === 'model' ? '配置模型 · ' + editor.row.remote : '确认移除'}</DialogTitle>
           {editor.type === 'model' && <DialogDescription className="text-muted-foreground">{editor.supplier.label}</DialogDescription>}</DialogHeader>
         {error && <div className="editor-error"><Feedback error text={error} /></div>}
