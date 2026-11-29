@@ -1,15 +1,27 @@
 export interface Session { subject: string; displayName?: string | null; tenantId?: string | null }
 export type Provider = 'openai-compatible' | 'gpustack'
 export interface Binding { provider: Provider; baseUrl: string; credentialRef: string | null }
+export interface Capabilities {
+  input?: string[] | null; output?: string[] | null; contextTokens?: number | null; maxInputTokens?: number | null; maxOutputTokens?: number | null
+  streaming?: boolean | null; toolCalling?: boolean | null; reasoning?: boolean | null; structuredOutput?: boolean | null; gui?: boolean | null; efforts?: string[] | null
+}
+export interface DirectoryModel {
+  id: string; name?: string; family?: string; modalities?: { input?: string[]; output?: string[] }
+  limit?: { context?: number; input?: number; output?: number }; reasoning?: boolean; toolCalling?: boolean; structuredOutput?: boolean
+  reasoningOptions?: { type: string; values?: string[] }[]; cost?: { input?: number; output?: number; cache_read?: number }
+}
+export interface Directory { source: string; fetchedAt: string | null; stale: boolean; models: DirectoryModel[] }
+export interface Probe { remoteName: string; kind: string; at: string; elapsedMs: number; outcome: string; answer: string | null }
 export interface Upstream extends Binding {
+  catalogId?: string | null; probe?: Probe | null
   id: string; label: string; revision: number; active: Binding | null; reviewed: boolean
   health: 'unknown' | 'healthy' | 'unavailable'; checkedAt: string | null; discovered: string[]
 }
 export interface Model {
   name: string; label: string; upstreamId: string; remoteName: string; kind: 'chat' | 'embedding'
-  capacity: number; allTenants: boolean; tenants: string[]; enabled: boolean; revision: number
+  capabilities?: Capabilities | null; capacity: number; allTenants: boolean; tenants: string[]; enabled: boolean; revision: number
 }
-export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision'>
+export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId'>
 export type ModelInput = Omit<Model, 'enabled'>
 export interface Catalog { upstreams: Upstream[]; models: Model[] }
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
@@ -21,11 +33,12 @@ export function message(error: unknown) {
   if (!(error instanceof RequestError)) return '连接失败，请检查网络后重试。'
   if (error.status === 401) return '会话已过期，请重新登录。'
   if (error.status === 403) return '此账号没有模型服务管理权限。'
-  if (error.pointer === '#/approval') return '该上游的出口尚未获批。'
-  if (error.pointer === '#/inUse') return '请先移除使用该上游的模型。'
+  if (error.pointer === '#/approval') return '此供应商的地址或凭据尚未在部署配置中生效。'
+  if (error.pointer === '#/inUse') return '请先移除使用该供应商的模型。'
   if (error.pointer === '#/enabled') return '请先将模型下线。'
   if (error.status === 409) return '记录已被修改或编号已存在，请刷新后核对。'
-  if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用。有凭据的上游须使用 HTTPS。'
+  if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用。带凭据的供应商连接须使用 HTTPS。'
+  if (error.pointer === '#/capabilities') return '请核对模态、思考档位和 Token 上限。'
   if (error.pointer === '#/tenants') return '请填写一个或多个有效的租户 UUID。'
   if (error.status === 400) return '请核对填写的编号、地址、容量和开放范围。'
   if (error.status === 404) return '模型组件未启用，或所选记录已移除。'
@@ -52,6 +65,8 @@ export function createApi(send: typeof fetch = fetch) {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams'), request<Model[]>(prefix + '/models')])
       return { upstreams, models }
     },
+    directory: (id: string, signal?: AbortSignal) => request<Directory>(prefix + '/provider-catalog/' + encodeURIComponent(id), { signal }),
+    probe: (supplier: Upstream, remoteName: string, kind: Model['kind']) => write(prefix + '/upstreams/' + encodeURIComponent(supplier.id) + ':test-model', 'POST', { remoteName, kind, revision: supplier.revision }),
     saveUpstream: (input: UpstreamInput) => write(prefix + '/upstreams' + (input.revision ? '/' + encodeURIComponent(input.id) : ''), input.revision ? 'PUT' : 'POST', input),
     saveModel: (input: ModelInput) => write(prefix + '/models' + (input.revision ? '/' + encodeURIComponent(input.name) : ''), input.revision ? 'PUT' : 'POST', input),
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),

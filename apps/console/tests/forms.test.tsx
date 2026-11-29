@@ -2,51 +2,32 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ModelForm, UpstreamForm } from '../src/Forms'
+import { ModelForm, ProviderForm } from '../src/Forms'
 import type { Upstream } from '../src/api'
 
 afterEach(cleanup)
+const supplier: Upstream = { id:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:null,
+  active:null,reviewed:true,revision:1,health:'unknown',checkedAt:null,discovered:[] }
 
-const source: Upstream = {
-  id: 'test-api', label: '测试上游', provider: 'openai-compatible', baseUrl: 'https://models.example.test/v1',
-  credentialRef: null, revision: 1, active: null, reviewed: false, health: 'unknown', checkedAt: null, discovered: ['chat-small'],
-}
-
-test('上游选择器向保存接口提交协议值', async () => {
-  const user = userEvent.setup()
-  const save = vi.fn()
-  render(<UpstreamForm busy={false} save={save} close={vi.fn()} />)
-  await user.type(screen.getByLabelText('显示名称'), '测试上游')
-  await user.type(screen.getByLabelText('上游编号'), 'test-api')
-  await user.type(screen.getByLabelText('API 基础地址'), source.baseUrl)
-  await user.click(screen.getByLabelText('服务类型'))
-  await user.click(await screen.findByRole('option', { name: 'GPUStack' }))
-  await user.click(screen.getByRole('button', { name: '保存上游' }))
-  expect(save).toHaveBeenCalledWith({ id: source.id, label: source.label, provider: 'gpustack', baseUrl: source.baseUrl, credentialRef: null, revision: 0 })
+test('从供应商预设带入兼容地址并保存凭据引用', async () => {
+  const user = userEvent.setup(), save=vi.fn()
+  render(<ProviderForm busy={false} save={save} close={vi.fn()} />)
+  await user.type(screen.getByRole('searchbox',{name:'搜索供应商'}),'deepseek')
+  await user.click(screen.getByRole('button',{name:/DeepSeek/}))
+  expect((screen.getByLabelText('API 基础地址') as HTMLInputElement).value).toBe('https://api.deepseek.com')
+  await user.type(screen.getByLabelText('凭据引用'),'secretRef://platform/models/test')
+  await user.click(screen.getByRole('button',{name:'保存供应商'}))
+  expect(save).toHaveBeenCalledWith({id:'deepseek',catalogId:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:'secretRef://platform/models/test',revision:0})
 })
 
-test('切换上游清空旧的候选模型，手输模型和指定租户均可保存', async () => {
-  const user = userEvent.setup()
-  const save = vi.fn()
-  const tenant = '00000000-0000-4000-8000-000000000011'
-  render(<ModelForm upstreams={[source, { ...source, id: 'test-b', label: '第二上游', discovered: ['chat-large'] }]} busy={false} save={save} close={vi.fn()} />)
-  await user.type(screen.getByLabelText('显示名称'), '会话模型')
-  await user.type(screen.getByLabelText('逻辑模型名'), 'my-chat')
-  await user.click(screen.getByLabelText('上游模型 ID'))
-  await user.click(await screen.findByRole('option', { name: 'chat-small' }))
-  expect((screen.getByLabelText('上游模型 ID') as HTMLInputElement).value).toBe('chat-small')
-  await user.click(screen.getByLabelText('上游服务'))
-  await user.click(await screen.findByRole('option', { name: '第二上游' }))
-  expect((screen.getByLabelText('上游模型 ID') as HTMLInputElement).value).toBe('')
-  await user.type(screen.getByLabelText('上游模型 ID'), 'manual-chat')
-  await user.keyboard('{Escape}')
-  await user.type(screen.getByLabelText('上下文长度（tokens）'), '8192')
-  await user.click(screen.getByLabelText('开放范围'))
-  await user.click(await screen.findByRole('option', { name: '指定租户' }))
-  await user.type(screen.getByLabelText('租户 UUID'), tenant)
-  await user.click(screen.getByRole('button', { name: '保存模型' }))
-  expect(save).toHaveBeenCalledWith({
-    name: 'my-chat', label: '会话模型', upstreamId: 'test-b', remoteName: 'manual-chat', kind: 'chat',
-    capacity: 8192, allTenants: false, tenants: [tenant], revision: 0,
-  })
+test('采用参考配置保留自定义字段，提交模型能力和指定租户', async () => {
+  const user = userEvent.setup(), save=vi.fn(), tenant='00000000-0000-4000-8000-000000000011'
+  render(<ModelForm busy={false} supplier={supplier} row={{ remote:'model-a', reference:{id:'model-a',limit:{context:4096,output:1024},modalities:{input:['text'],output:['text']},toolCalling:true} }} close={vi.fn()} save={save} />)
+  await user.clear(screen.getByLabelText('上下文窗口'))
+  await user.type(screen.getByLabelText('上下文窗口'),'8192')
+  await user.click(screen.getByRole('button',{name:'采用参考配置'}))
+  await user.type(screen.getByLabelText('租户 UUID'),tenant)
+  await user.click(screen.getByRole('button',{name:'保存模型配置'}))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ name:'model-a',upstreamId:'deepseek',allTenants:false,tenants:[tenant],capacity:4096,
+    capabilities:expect.objectContaining({input:['text'],contextTokens:4096,maxOutputTokens:1024,toolCalling:true}) }))
 })

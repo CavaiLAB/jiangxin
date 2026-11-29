@@ -23,7 +23,7 @@ jobs:
       - run: |
           docker compose --env-file .env.example up -d web
           docker compose --env-file .env.example exec -T web nginx -c /tmp/nginx.conf -t
-          test "$(curl -sS -o /dev/null -w '%{redirect_url}' http://localhost:3180/)" = http://admin.jx.localhost:3180/admin/
+          test "$(curl -sS --retry 6 --retry-all-errors --retry-delay 1 -o /dev/null -w '%{redirect_url}' http://localhost:3180/)" = http://admin.jx.localhost:3180/admin/
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: unrelated.invalid' http://localhost:3180/)" = 421
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: work.jx.localhost:3180' http://localhost:3180/)" = 421
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: admin.jx.localhost:3180' -H 'Origin: https://unrelated.invalid' http://localhost:3180/)" = 403
@@ -34,7 +34,7 @@ jobs:
           echo local-console > ../../console/dist/index.html
           echo local-asset > ../../console/dist/assets/probe.txt
           docker compose --env-file .env.example -f compose.yaml -f compose.console.yaml up -d web
-          test "$(curl -fsS --retry 4 --retry-connrefused -H 'Host: admin.jx.localhost' http://localhost:3180/admin/)" = local-console
+          test "$(curl -fsS --retry 6 --retry-all-errors --retry-delay 1 -H 'Host: admin.jx.localhost' http://localhost:3180/admin/)" = local-console
           test "$(curl -fsS -H 'Host: admin.jx.localhost' http://localhost:3180/admin/assets/probe.txt)" = local-asset
       - if: always()
         run: docker compose --env-file .env.example down

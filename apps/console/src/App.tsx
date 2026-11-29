@@ -45,18 +45,18 @@ export function App({ Page }: { Page: ComponentType<PageProps> }) {
     }
   }
   return <div className="min-h-dvh bg-sunken">
-    <header className="border-b border-panel-border bg-panel text-panel-foreground">
+    <header className="console-bar">
       <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
         <a href="/admin/" aria-label="匠心管理端首页" className="flex shrink-0 items-center gap-3 rounded-sm focus-visible:outline-panel-foreground">
           <img src={brand} alt="" className="size-9 rounded-md bg-surface object-contain" />
           <strong className="text-lg font-semibold tracking-wide">匠心</strong>
-          <span aria-hidden="true" className="h-4 w-px bg-panel-muted/40" />
-          <span className="text-sm text-panel-muted">管理端</span>
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <span className="header-caption text-sm">管理端</span>
         </a>
         {state.session && <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <CircleUserRound className="size-4 shrink-0 text-panel-muted" aria-hidden="true" />
+          <CircleUserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate text-sm">{state.session.displayName || state.session.subject}</span>
-          <Button size="icon-sm" variant="ghost" className="text-panel-muted hover:not-disabled:not-aria-disabled:bg-panel-border hover:text-panel-foreground focus-visible:outline-panel-foreground"
+          <Button size="icon-sm" variant="ghost" className="text-muted-foreground hover:bg-muted"
             aria-label="退出登录" title="退出登录" onClick={() => void logout()} disabled={busy}><LogOut /></Button>
         </div>}
       </div>

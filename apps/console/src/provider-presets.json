@@ -1,0 +1,198 @@
+[
+  {
+    "id": "openai",
+    "label": "OpenAI",
+    "icon": "openai",
+    "group": "国际",
+    "url": "https://api.openai.com/v1"
+  },
+  {
+    "id": "openrouter",
+    "label": "OpenRouter",
+    "icon": "openrouter",
+    "group": "聚合",
+    "url": "https://openrouter.ai/api/v1"
+  },
+  {
+    "id": "deepseek",
+    "label": "DeepSeek",
+    "icon": "deepseek",
+    "group": "国内",
+    "url": "https://api.deepseek.com"
+  },
+  {
+    "id": "anthropic",
+    "label": "Anthropic",
+    "icon": "anthropic",
+    "group": "国际",
+    "url": "https://api.anthropic.com/v1"
+  },
+  {
+    "id": "google",
+    "label": "Google Gemini",
+    "icon": "gemini",
+    "group": "国际",
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai"
+  },
+  {
+    "id": "volcengine",
+    "label": "火山方舟",
+    "icon": "volcengine",
+    "group": "国内",
+    "url": "https://ark.cn-beijing.volces.com/api/v3"
+  },
+  {
+    "id": "alibaba-cn",
+    "label": "阿里云百炼（中国）",
+    "icon": "alibabacloud",
+    "group": "国内",
+    "url": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  },
+  {
+    "id": "alibaba",
+    "label": "阿里云百炼（国际）",
+    "icon": "alibabacloud",
+    "group": "国际",
+    "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+  },
+  {
+    "id": "moonshotai-cn",
+    "label": "Kimi（月之暗面）",
+    "icon": "moonshot",
+    "group": "国内",
+    "url": "https://api.moonshot.cn/v1"
+  },
+  {
+    "id": "moonshotai",
+    "label": "Kimi（国际）",
+    "icon": "moonshot",
+    "group": "国际",
+    "url": "https://api.moonshot.ai/v1"
+  },
+  {
+    "id": "zhipuai",
+    "label": "智谱开放平台",
+    "icon": "zhipu",
+    "group": "国内",
+    "url": "https://open.bigmodel.cn/api/paas/v4"
+  },
+  {
+    "id": "zai",
+    "label": "Z.ai",
+    "icon": "zai",
+    "group": "国际",
+    "url": "https://api.z.ai/api/paas/v4"
+  },
+  {
+    "id": "minimax-cn",
+    "label": "MiniMax（中国）",
+    "icon": "minimax",
+    "group": "国内",
+    "url": "https://api.minimaxi.com/v1"
+  },
+  {
+    "id": "minimax",
+    "label": "MiniMax（国际）",
+    "icon": "minimax",
+    "group": "国际",
+    "url": "https://api.minimax.io/v1"
+  },
+  {
+    "id": "tencent-tokenhub",
+    "label": "腾讯云 TokenHub",
+    "icon": "hunyuan",
+    "group": "国内",
+    "url": "https://tokenhub.tencentmaas.com/v1"
+  },
+  {
+    "id": "stepfun",
+    "label": "阶跃星辰",
+    "icon": "stepfun",
+    "group": "国内",
+    "url": "https://api.stepfun.com/v1"
+  },
+  {
+    "id": "xiaomi",
+    "label": "小米 MiMo",
+    "icon": "xiaomimimo",
+    "group": "国内",
+    "url": "https://api.xiaomimimo.com/v1"
+  },
+  {
+    "id": "siliconflow-cn",
+    "label": "硅基流动（中国）",
+    "icon": "siliconcloud",
+    "group": "聚合",
+    "url": "https://api.siliconflow.cn/v1"
+  },
+  {
+    "id": "siliconflow",
+    "label": "SiliconFlow（国际）",
+    "icon": "siliconcloud",
+    "group": "聚合",
+    "url": "https://api.siliconflow.com/v1"
+  },
+  {
+    "id": "xai",
+    "label": "xAI",
+    "icon": "xai",
+    "group": "国际",
+    "url": "https://api.x.ai/v1"
+  },
+  {
+    "id": "mistral",
+    "label": "Mistral AI",
+    "icon": "mistral",
+    "group": "国际",
+    "url": "https://api.mistral.ai/v1"
+  },
+  {
+    "id": "groq",
+    "label": "Groq",
+    "icon": "groq",
+    "group": "国际",
+    "url": "https://api.groq.com/openai/v1"
+  },
+  {
+    "id": "togetherai",
+    "label": "Together AI",
+    "icon": "together",
+    "group": "聚合",
+    "url": "https://api.together.xyz/v1"
+  },
+  {
+    "id": "fireworks-ai",
+    "label": "Fireworks AI",
+    "icon": "fireworks",
+    "group": "聚合",
+    "url": "https://api.fireworks.ai/inference/v1"
+  },
+  {
+    "id": "nvidia",
+    "label": "NVIDIA NIM",
+    "icon": "nvidia",
+    "group": "国际",
+    "url": "https://integrate.api.nvidia.com/v1"
+  },
+  {
+    "id": "ollama-cloud",
+    "label": "Ollama Cloud",
+    "icon": "ollama",
+    "group": "国际",
+    "url": "https://ollama.com/v1"
+  },
+  {
+    "id": "gpustack",
+    "label": "GPUStack · 匠心模型广场",
+    "icon": null,
+    "group": "自托管",
+    "url": ""
+  },
+  {
+    "id": "custom",
+    "label": "自定义兼容服务",
+    "icon": null,
+    "group": "自托管",
+    "url": ""
+  }
+]
