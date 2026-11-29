@@ -1,3 +1,5 @@
+import type { Connection, DeliveryTemplate, Integrations, Scene } from './integration-types'
+
 export interface Session { subject: string; displayName?: string | null; tenantId?: string | null }
 export type Provider = 'openai-compatible' | 'gpustack'
 export interface Binding { provider: Provider; baseUrl: string; credentialRef: string | null }
@@ -32,7 +34,7 @@ export class RequestError extends Error {
 export function message(error: unknown) {
   if (!(error instanceof RequestError)) return '连接失败，请检查网络后重试。'
   if (error.status === 401) return '会话已过期，请重新登录。'
-  if (error.status === 403) return '此账号没有模型服务管理权限。'
+  if (error.status === 403) return '此账号没有平台管理权限。'
   if (error.pointer === '#/approval') return '此供应商的地址或凭据尚未在部署配置中生效。'
   if (error.pointer === '#/inUse') return '请先移除使用该供应商的模型。'
   if (error.pointer === '#/enabled') return '请先将模型下线。'
@@ -61,6 +63,15 @@ export function createApi(send: typeof fetch = fetch) {
   }
   return {
     session: () => request<Session>('/auth/session'),
+    integrations: () => request<Integrations>('/api/integrations/'),
+    saveConnection: (connection: Connection, revision: number, accessId?: string, secret?: string) =>
+      write('/api/integrations/connections/' + encodeURIComponent(connection.id), 'PUT', { connection, revision, accessId, secret }),
+    saveTemplate: (template: DeliveryTemplate, revision: number) =>
+      write('/api/integrations/templates/' + encodeURIComponent(template.id), 'PUT', { template, revision }),
+    bindTemplate: (scene: Scene, templateId: string | null, revision: number) =>
+      write('/api/integrations/routes/' + scene, 'PUT', { templateId, revision }),
+    removeIntegration: (section: 'connections' | 'templates', id: string, revision: number) =>
+      write('/api/integrations/' + section + '/' + encodeURIComponent(id), 'DELETE', { revision }),
     async catalog(): Promise<Catalog> {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams'), request<Model[]>(prefix + '/models')])
       return { upstreams, models }

@@ -12,12 +12,12 @@ const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
 const tenantId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 function value(data: FormData, name: string) { return String(data.get(name) ?? '').trim() }
 
-function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+export function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
   const id = useId()
   return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Input id={id} {...props} />
     {hint && <FieldDescription>{hint}</FieldDescription>}</Field>
 }
-function Choice({ label, current, choices, change, disabled }: {
+export function Choice({ label, current, choices, change, disabled }: {
   label: string; current: string; choices: { value: string; label: string }[]; change(value: string): void; disabled?: boolean
 }) {
   const id = useId()
@@ -27,7 +27,7 @@ function Choice({ label, current, choices, change, disabled }: {
       <SelectContent>{choices.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
     </Select></Field>
 }
-function Footer({ busy, close, label }: Actions & { label: string }) {
+export function Footer({ busy, close, label }: Actions & { label: string }) {
   return <DialogFooter><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
     <Button type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></DialogFooter>
 }
