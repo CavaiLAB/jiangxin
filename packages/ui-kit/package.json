@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.ts\"",
     "ui:add": "node tools/shadcn-add.mjs",
     "ui:adapt": "node tools/adapt-generated.mjs"
   },
