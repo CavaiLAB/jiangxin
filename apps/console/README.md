@@ -11,6 +11,8 @@
 
 所有管理读写经 Kun 判权。浏览器使用同源 HttpOnly 会话，每次写入先取防伪头。普通用户的目录只显示获准的模型信息。上游凭据以引用登记，原值由部署方存入密钥存储。接口和出口配置见 [Kun 模型服务管理面](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。
 
+模型页从 `@jx/ui-kit/standalone` 复用表格、页签、弹窗、选择器、操作菜单和表单控件。点目录中的名称可查看对应模型或上游的详情。上游模型 ID 可以从已发现的列表选择，也可以手动输入。页面的浅色、深色与键盘焦点样式跟随共享主题。
+
 ## 构建与托管
 
 ```sh
@@ -18,6 +20,8 @@ pnpm --dir packages/ui-kit install --frozen-lockfile
 pnpm --dir apps/console install --frozen-lockfile
 pnpm --dir apps/console check
 ```
+
+本机可用 [Compose 预览](../web/local/README.md#预览本机构建的管理端)，通过已有管理端域名和真实 Kun 会话查看本机构建。
 
 把 `apps/console/dist/` 的内容放进网关外壳静态目录的 `admin/` 子目录。让入口 `/admin/` 内部转到 `/admin/index.html`，将 `/admin` 重定向到 `/admin/`。网关的 `/auth`、`/api` 和 `/app-config.json` 保持同源；可在站点的 `app-config.json` 设置同源 `endSessionPath`。启用 Kun 的模型组件，管理接口前缀 `/api/model-gateway/` 走运营受众。
 

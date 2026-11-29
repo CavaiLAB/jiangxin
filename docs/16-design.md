@@ -72,7 +72,7 @@
 
 ## 3 基础层
 
-第一版的取值随登录页样板做出来，下面各小节标「提议（第一版，随登录页样板）」。落在哪里也是提议，已照此实现：样式变量放在 `@jx/ui-kit` 的 `standalone/tokens.css`（变量名以 `--jx-` 开头），`standalone/theme.css` 把它们接到 Tailwind 的名字上；认证页在用，管理端以后也用这一份。在 DSH 里跑的插件现在仍用 DSH 的变量，两边怎么对齐见第 8 节。没写取值的项待设计。见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
+第一版的取值随登录页样板做出来，下面各小节标「提议（第一版，随登录页样板）」。落在哪里也是提议，已照此实现：样式变量放在 `@jx/ui-kit` 的 `standalone/tokens.css`（变量名以 `--jx-` 开头），`standalone/theme.css` 把它们接到 Tailwind 的名字上；认证页和 Web 管理端共用这一份。在 DSH 里跑的插件现在仍用 DSH 的变量，两边怎么对齐见第 8 节。没写取值的项待设计。见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
 
 ### 3.1 色彩
 
@@ -129,7 +129,7 @@
 现在有的（已有）：
 
 - `@jx/ui-kit` 里有 shadcn 生成、按 DSH 的规矩适配过的五个基础组件（带搜索的选择器、下拉选择、日期选择、单选组、多行输入），手写的抽屉和数据表格的最小版本，样式是带 `jx:` 前缀的 Tailwind，给在 DSH 里跑的插件用。
-- 不依赖 DSH 的一组 `@jx/ui-kit/standalone`：按钮、输入框、标签、密码框、字段、提示、分隔线、加载图标，颜色只用第 3 节的样式变量，给不在 DSH 里跑的页面用，认证页在用。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现。
+- 不依赖 DSH 的一组 `@jx/ui-kit/standalone` 供认证页和 Web 管理端共用。除按钮、输入框、字段与反馈组件外，模型服务页也从这里复用弹窗、页签、表格、下拉选择、可输入新值的模型选择器和操作菜单。颜色取第 3 节的样式变量。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现。
 
 见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
 

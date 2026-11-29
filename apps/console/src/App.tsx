@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
-import { Boxes, LogOut, RefreshCw, ServerCog } from 'lucide-react'
-import { Button, Spinner } from '@jx/ui-kit/standalone'
+import { Boxes, CircleAlert, CircleUserRound, LogOut, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription, Button, Spinner, buttonVariants } from '@jx/ui-kit/standalone'
 import brand from '../../../brand/source/icon-192.png'
 import { createApi, loginUrl, message, RequestError, type Catalog, type Session } from './api'
 import type { PageProps } from './model-page'
@@ -44,22 +44,35 @@ export function App({ Page }: { Page: ComponentType<PageProps> }) {
       setState({ mode: e.status === 403 ? 'forbidden' : 'expired', error: message(e), session: state.session })
     }
   }
-  return <div className="console-layout">
-    <aside className="rail"><div className="brand"><img src={brand} alt="" /><strong>匠心</strong><span>管理端</span></div>
-      {state.mode === 'ready' && <nav aria-label="平台管理"><a href="#model-services" aria-current="page"><ServerCog size={18}/>模型服务</a></nav>}
-      {state.session && <div className="account"><div className="account-name"><span>当前账号</span><strong>{state.session.displayName || state.session.subject}</strong></div>
-        <button className="signout" aria-label="退出登录" title="退出登录" onClick={() => void logout()} disabled={busy}><LogOut size={18}/></button></div>}
-    </aside>
-    <main id="model-services">
-      {logoutError && <p className="notice error" role="alert">{logoutError}</p>}
-      {state.mode === 'ready' ? <Page api={api} catalog={state.catalog} onCatalog={catalog => setState(previous => previous.mode === 'ready' ? { ...previous, catalog } : previous)} onAccessError={requireLogin}/> :
-        <section className="gate"><div className="gate-icon">{state.mode === 'loading' ? <Spinner/> : <Boxes size={26}/>}</div>
-          <h1>{({ loading: '正在读取管理端', 'signed-out': '已退出登录', forbidden: '需要平台管理权限', expired: '请重新登录', failed: '管理端暂时无法打开' })[state.mode]}</h1>
-          {state.error && <p role="alert">{state.error}</p>}
-          {state.mode === 'failed' && <Button variant="outline" onClick={() => void load()}><RefreshCw size={16}/>重试</Button>}
-          {(state.mode === 'signed-out' || state.mode === 'expired') && <a className="primary-link" href={loginUrl}>登录管理端</a>}
-          {state.mode === 'forbidden' && <a className="primary-link" href="/">返回平台入口</a>}
-        </section>}
+  return <div className="min-h-dvh bg-sunken">
+    <header className="border-b border-panel-border bg-panel text-panel-foreground">
+      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
+        <a href="/admin/" aria-label="匠心管理端首页" className="flex shrink-0 items-center gap-3 rounded-sm focus-visible:outline-panel-foreground">
+          <img src={brand} alt="" className="size-9 rounded-md bg-surface object-contain" />
+          <strong className="text-lg font-semibold tracking-wide">匠心</strong>
+          <span aria-hidden="true" className="h-4 w-px bg-panel-muted/40" />
+          <span className="text-sm text-panel-muted">管理端</span>
+        </a>
+        {state.session && <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <CircleUserRound className="size-4 shrink-0 text-panel-muted" aria-hidden="true" />
+          <span className="truncate text-sm">{state.session.displayName || state.session.subject}</span>
+          <Button size="icon-sm" variant="ghost" className="text-panel-muted hover:not-disabled:not-aria-disabled:bg-panel-border hover:text-panel-foreground focus-visible:outline-panel-foreground"
+            aria-label="退出登录" title="退出登录" onClick={() => void logout()} disabled={busy}><LogOut /></Button>
+        </div>}
+      </div>
+    </header>
+    <main id="model-services" className="mx-auto max-w-[90rem] px-4 py-7 sm:px-8 sm:py-10 lg:px-12">
+      {logoutError && <Alert variant="danger" className="mb-4"><CircleAlert /><AlertDescription>{logoutError}</AlertDescription></Alert>}
+      {state.mode === 'ready'
+        ? <Page api={api} catalog={state.catalog} onCatalog={catalog => setState(previous => previous.mode === 'ready' ? { ...previous, catalog } : previous)} onAccessError={requireLogin} />
+        : <section className="mx-auto mt-12 flex max-w-md flex-col items-center gap-4 rounded-lg border border-border bg-surface p-8 text-center shadow-xs">
+            <div className="grid size-12 place-items-center rounded-lg bg-muted text-muted-foreground">{state.mode === 'loading' ? <Spinner /> : <Boxes size={24} />}</div>
+            <h1 className="text-xl font-semibold">{({ loading: '正在读取管理端', 'signed-out': '已退出登录', forbidden: '需要平台管理权限', expired: '请重新登录', failed: '管理端暂时无法打开' })[state.mode]}</h1>
+            {state.error && <p role="alert" className="text-muted-foreground">{state.error}</p>}
+            {state.mode === 'failed' && <Button variant="outline" onClick={() => void load()}><RefreshCw size={16} />重试</Button>}
+            {(state.mode === 'signed-out' || state.mode === 'expired') && <a className={buttonVariants()} href={loginUrl}>登录管理端</a>}
+            {state.mode === 'forbidden' && <a className={buttonVariants({ variant: 'outline' })} href="/">返回平台入口</a>}
+          </section>}
     </main>
   </div>
 }

@@ -1,87 +1,220 @@
-import { useState } from 'react'
+import { useId, useRef, useState, type ComponentType } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { Boxes, Cable, CheckCircle2, CircleAlert, Clock3, ListFilter, Plus, RefreshCw, Search, Server } from 'lucide-react'
-import { Button, Input } from '@jx/ui-kit/standalone'
-import { message, type Catalog, type ConsoleApi, type Model, type Upstream } from './api'
-import { Dialog, ModelForm, UpstreamForm } from './Forms'
+import {
+  Activity, Boxes, Cable, CheckCircle2, CircleAlert, Layers3, ListFilter, Plus, RefreshCw, Search, Server, X,
+} from 'lucide-react'
+import {
+  Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  cn, Input, Tabs, TabsContent, TabsList, TabsTrigger,
+} from '@jx/ui-kit/standalone'
+import { message, type Catalog, type ConsoleApi } from './api'
+import { ModelForm, UpstreamForm } from './Forms'
+import { CatalogDetails } from './catalog-details'
+import { ModelTable, UpstreamTable, type CatalogEditor } from './catalog-tables'
 
-export interface PageProps { api: ConsoleApi; catalog: Catalog; onCatalog(value: Catalog): void; onAccessError(error: unknown): void }
-type Editor = { type: 'upstream'; item?: Upstream } | { type: 'model'; item?: Model } | { type: 'discover'; item: Upstream } | { type: 'remove'; resource: 'models' | 'upstreams'; id: string; label: string; revision: number }
-const providerName = { 'openai-compatible': 'OpenAI 兼容接口', gpustack: 'GPUStack' } as const
-function Health({ item }: { item: Upstream }) {
-  const state = item.health
-  return <span className={'status ' + (state === 'healthy' ? 'good' : state === 'unavailable' ? 'bad' : '')}>
-    {state === 'healthy' ? <CheckCircle2/> : state === 'unavailable' ? <CircleAlert/> : <Clock3/>}
-    {state === 'healthy' ? '连接正常' : state === 'unavailable' ? '连接失败' : '尚未检测'}</span>
+export interface PageProps {
+  api: ConsoleApi
+  catalog: Catalog
+  onCatalog(value: Catalog): void
+  onAccessError(error: unknown): void
 }
+type Tab = 'models' | 'upstreams'
+
+function Statistic({ label, value, detail, icon: Icon }: {
+  label: string; value: number; detail: string; icon: ComponentType<{ className?: string }>
+}) {
+  return <div className="min-w-0 px-3 py-4 sm:px-6 sm:py-5">
+    <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
+      <Icon className="hidden size-4 shrink-0 text-subtle-foreground sm:block" />{label}
+    </dt>
+    <dd className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <strong className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</strong>
+      <span className="hidden text-xs text-muted-foreground sm:inline">{detail}</span>
+    </dd>
+  </div>
+}
+
+function Overview({ models, upstreams }: Catalog) {
+  const published = models.filter(model => model.enabled).length
+  const chat = models.filter(model => model.kind === 'chat').length
+  const healthy = upstreams.filter(upstream => upstream.health === 'healthy').length
+  return <dl aria-label="模型服务概况" className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-lg border border-border bg-surface">
+    <Statistic icon={Layers3} label="已登记模型" value={models.length} detail={chat + ' 个对话 · ' + (models.length - chat) + ' 个嵌入'} />
+    <Statistic icon={Activity} label="已上线模型" value={published} detail={(models.length - published) + ' 个已下线'} />
+    <Statistic icon={Server} label="上游服务" value={upstreams.length} detail={healthy + ' 个连接正常'} />
+  </dl>
+}
+
+function EmptyCatalog({ total, upstream }: { total: number; upstream?: boolean }) {
+  const Icon = total ? ListFilter : upstream ? Cable : Boxes
+  return <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+    <span className="mb-1 grid size-11 place-items-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-5" /></span>
+    <h2 className="font-semibold">{total ? '没有匹配的结果' : upstream ? '还没有上游服务' : '还没有登记模型'}</h2>
+    <p className="text-sm text-muted-foreground">{total ? '试试其他名称或编号。' : upstream ? '添加上游并完成出口评审后，即可检测模型。' : '通过已配置的上游添加模型，再选择可以使用它的租户。'}</p>
+  </div>
+}
+
+function Feedback({ error, text }: { error?: boolean; text: string }) {
+  return <Alert variant={error ? 'danger' : 'neutral'} role={error ? 'alert' : 'status'}>
+    {error ? <CircleAlert /> : <CheckCircle2 className="text-success" />}
+    <AlertDescription>{text}</AlertDescription>
+  </Alert>
+}
+
+function editorTitle(editor: CatalogEditor) {
+  if (editor.type === 'remove') return editor.resource === 'models' ? '移除模型' : '移除上游'
+  if (editor.type === 'discover') return '检测并同步模型'
+  return (editor.item ? '编辑' : '添加') + (editor.type === 'model' ? '模型' : '上游服务')
+}
+
 export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: PageProps) {
-  const [tab, setTab] = useState<'models' | 'upstreams'>('models')
+  const [tab, setTab] = useState<Tab>('models')
   const [query, setQuery] = useState('')
-  const [editor, setEditor] = useState<Editor>()
+  const [modelSelection, setModelSelection] = useState<string>()
+  const [upstreamSelection, setUpstreamSelection] = useState<string>()
+  const detailsId = useId()
+  const [editor, setEditor] = useState<CatalogEditor>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const addButton = useRef<HTMLElement | null>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const { upstreams, models } = catalog
-  const published = models.filter(m => m.enabled).length
-  const sources = new Map(upstreams.map(u => [u.id, u]))
+  const sources = new Map(upstreams.map(upstream => [upstream.id, upstream]))
   const needle = query.trim().toLocaleLowerCase()
-  const matching = (values: string[]) => values.some(x => x.toLocaleLowerCase().includes(needle))
-  const filteredSources = upstreams.filter(u => matching([u.id, u.label, u.baseUrl]))
-  const filteredModels = models.filter(m => matching([m.name, m.label, m.remoteName, sources.get(m.upstreamId)?.label ?? m.upstreamId]))
-  const upstreamTab = tab === 'upstreams'
-  const total = upstreamTab ? upstreams.length : models.length
-  const filtered = upstreamTab ? filteredSources.length : filteredModels.length
-  function open(next: Editor) { setError(''); setNotice(''); setEditor(next) }
-  function close() { if (!busy) { setEditor(undefined); setError('') } }
-  async function run(action: () => Promise<void>, success: string) {
+  const matching = (...values: string[]) => values.some(value => value.toLocaleLowerCase().includes(needle))
+  const filteredSources = upstreams.filter(u => matching(u.id, u.label, u.baseUrl))
+  const filteredModels = models.filter(m => matching(m.name, m.label, m.remoteName, sources.get(m.upstreamId)?.label ?? m.upstreamId))
+  const showUpstreams = tab === 'upstreams'
+  const selectedModel = filteredModels.find(model => model.name === modelSelection) ?? filteredModels[0]
+  const selectedUpstream = filteredSources.find(upstream => upstream.id === upstreamSelection) ?? filteredSources[0]
+  const hasRecords = (showUpstreams ? upstreams : models).length > 0
+  const addUpstream = showUpstreams || !upstreams.length
+  const results = showUpstreams ? filteredSources.length : filteredModels.length
+
+  function selectTab(next: unknown) {
+    if (next !== 'models' && next !== 'upstreams') return
+    setTab(next)
+    setQuery('')
+    setNotice('')
+    setError('')
+  }
+  function selectRecord(id: string) {
+    if (showUpstreams) setUpstreamSelection(id)
+    else setModelSelection(id)
+    // 窄屏的详情在表格下方，选择记录后将其带入视野。
+    if (window.matchMedia('(max-width: 79.999rem)').matches) {
+      requestAnimationFrame(() => document.getElementById(detailsId)?.focus())
+    }
+  }
+  function open(next: CatalogEditor, trigger: HTMLElement | null) {
+    returnFocus.current = trigger
+    setError('')
+    setNotice('')
+    setEditor(next)
+  }
+  function close() {
     if (busy) return
-    setBusy(true); setError(''); setNotice('')
-    try { await action(); const updated = await api.catalog(); onCatalog(updated); setEditor(undefined); setNotice(success) }
-    catch (e) { onAccessError(e); setError(message(e)) }
-    finally { setBusy(false) }
+    setEditor(undefined)
+    setError('')
   }
-  function newItem() {
-    if (!upstreamTab && !upstreams.length) { setTab('upstreams'); setQuery(''); open({ type: 'upstream' }); return }
-    open(upstreamTab ? { type: 'upstream' } : { type: 'model' })
+  async function update(success: string, action?: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      if (action) await action()
+      onCatalog(await api.catalog())
+      setEditor(undefined)
+      setNotice(success)
+    } catch (cause) {
+      onAccessError(cause)
+      setError(message(cause))
+    } finally {
+      setBusy(false)
+    }
   }
-  return <section className="model-page">
-    <header className="page-title"><div><p className="crumb">平台管理 <span>/</span> 模型服务</p><h1>模型服务</h1><p>管理平台接入的模型，以及各租户可以使用的模型。</p></div>
-      <Button aria-label="刷新目录" variant="outline" disabled={busy} onClick={() => void run(async () => {}, '目录已刷新。')}><RefreshCw size={16}/>刷新</Button></header>
-    <div className="metrics">
-      <div><Server/><span>上游服务</span><strong>{upstreams.length}</strong></div>
-      <div><Boxes/><span>已登记模型</span><strong>{models.length}</strong></div>
-      <div><CheckCircle2/><span>已上线模型</span><strong>{published}</strong></div>
+  function add() {
+    if (addUpstream && !showUpstreams) selectTab('upstreams')
+    open({ type: addUpstream ? 'upstream' : 'model' }, addButton.current)
+  }
+
+  return <section className="space-y-6 sm:space-y-8">
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">模型服务</h1>
+        <p className="mt-2 text-sm text-muted-foreground">模型上线后，获准的租户即可在工作区使用。</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" className="max-sm:h-11" disabled={busy} aria-label="刷新目录" onClick={() => void update('目录已刷新。')}>
+          <RefreshCw aria-hidden="true" />刷新
+        </Button>
+        <Button ref={addButton} size="sm" className="max-sm:h-11" onClick={add} disabled={busy}><Plus aria-hidden="true" />{addUpstream ? '添加上游' : '添加模型'}</Button>
+      </div>
+    </header>
+
+    <Overview {...catalog} />
+
+    <div className={cn('grid min-w-0 items-start gap-4 lg:gap-5', hasRecords && 'xl:grid-cols-[minmax(0,1fr)_19rem]')}>
+      <Tabs value={tab} onValueChange={selectTab} className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
+        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 sm:py-0">
+          <TabsList aria-label="模型服务视图">
+            <TabsTrigger value="models"><Boxes className="size-4" aria-hidden="true" />模型目录</TabsTrigger>
+            <TabsTrigger value="upstreams"><Cable className="size-4" aria-hidden="true" />上游服务</TabsTrigger>
+          </TabsList>
+          <div className="relative w-full sm:my-3 sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input ref={searchInput} type="search" aria-label={showUpstreams ? '搜索上游' : '搜索模型'} className="h-11 pr-9 pl-9 text-base sm:h-9 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+              value={query} onChange={event => setQuery(event.target.value)} placeholder={showUpstreams ? '搜索上游名称或地址' : '搜索模型名称或编号'} />
+            {query && <Button variant="ghost" size="icon-sm" aria-label="清除搜索" className="absolute top-1/2 right-0.5 -translate-y-1/2"
+              onClick={() => { setQuery(''); searchInput.current?.focus() }}><X className="size-3.5" /></Button>}
+          </div>
+        </div>
+        {(notice || (error && !editor)) && <div className="px-4 pb-3 sm:px-6"><Feedback error={!!error} text={error || notice} /></div>}
+        <TabsContent value="models">
+          {filteredModels.length
+            ? <ModelTable selected={selectedModel?.name} onSelect={selectRecord} detailsId={detailsId} models={filteredModels} sources={sources} busy={busy} open={open}
+                publish={model => void update(model.enabled ? '模型已下线。' : '模型已上线。', () => api.publish(model))} />
+            : <EmptyCatalog total={models.length} />}
+        </TabsContent>
+        <TabsContent value="upstreams">
+          {filteredSources.length
+            ? <UpstreamTable selected={selectedUpstream?.id} onSelect={selectRecord} detailsId={detailsId} upstreams={filteredSources} models={models} busy={busy} open={open} />
+            : <EmptyCatalog total={upstreams.length} upstream />}
+        </TabsContent>
+        {needle && <p role="status" className="border-t border-border px-4 py-2 text-xs text-muted-foreground sm:px-6">找到 {results} 个{showUpstreams ? '上游服务' : '模型'}</p>}
+      </Tabs>
+      {results > 0 && <CatalogDetails detailsId={detailsId} model={showUpstreams ? undefined : selectedModel}
+        upstream={showUpstreams ? selectedUpstream : selectedModel && sources.get(selectedModel.upstreamId)} />}
     </div>
-    <section className="catalog" aria-label="模型服务目录">
-      <div className="views">{([['models', '模型目录'], ['upstreams', '上游服务']] as const).map(([key, label]) =>
-        <button key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setQuery(''); setError(''); setNotice('') }}>{label}</button>)}</div>
-      <div className="toolbar"><label className="search"><Search size={16}/><Input type="search" aria-label={upstreamTab ? '搜索上游' : '搜索模型'} value={query} onChange={e => setQuery(e.target.value)} placeholder={upstreamTab ? '搜索上游名称或地址' : '搜索模型名称或编号'}/></label>
-        <Button onClick={newItem} disabled={busy}><Plus size={16}/>{upstreamTab || !upstreams.length ? '添加上游' : '添加模型'}</Button></div>
-      {error && !editor && <p role="alert" className="notice error">{error}</p>}
-      {notice && <p role="status" className="notice">{notice}</p>}
-      {filtered > 0 ? <div className="table-scroll">{upstreamTab ?
-        <table><thead><tr><th>上游服务</th><th>出口评审</th><th>连接状态</th><th>操作</th></tr></thead><tbody>
-          {filteredSources.map(u => <tr key={u.id}><td><strong>{u.label}</strong><code>{u.id}</code><small>{providerName[u.provider]} · {u.baseUrl}</small></td>
-          <td><span className={'status ' + (u.reviewed ? 'good' : 'pending')}>{u.reviewed ? '已评审' : '待评审'}</span>{u.active && !u.reviewed && <small>当前出口 {u.active.baseUrl}</small>}</td>
-          <td><Health item={u}/>{u.checkedAt && <small>{new Date(u.checkedAt).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' })} · {u.discovered.length} 个模型</small>}</td>
-          <td><div className="row-actions"><button onClick={() => open({ type: 'upstream', item: u })} disabled={busy}>编辑</button>
-            <button onClick={() => open({ type: 'discover', item: u })} disabled={busy || !u.active}>检测并同步</button><button disabled={busy || models.some(m => m.upstreamId === u.id)} onClick={() => open({ type: 'remove', resource: 'upstreams', id: u.id, label: u.label, revision: u.revision })}>移除</button></div></td></tr>)}</tbody></table> :
-        <table><thead><tr><th>模型</th><th>上游 / 用途</th><th>开放范围</th><th>状态</th><th>操作</th></tr></thead><tbody>
-          {filteredModels.map(m => <tr key={m.name}><td><strong>{m.label}</strong><code>{m.name}</code></td><td>{sources.get(m.upstreamId)?.label ?? m.upstreamId}<small>{m.kind === 'chat' ? '对话' : '向量嵌入'} · {m.capacity.toLocaleString('zh-CN')} {m.kind === 'chat' ? 'tokens' : '维'}</small></td>
-            <td>{m.allTenants ? '全部租户' : m.tenants.length + ' 个租户'}</td><td><span className={'status ' + (m.enabled ? 'good' : '')}>{m.enabled ? '已上线' : '已下线'}</span></td>
-            <td><div className="row-actions"><button disabled={busy} onClick={() => open({ type: 'model', item: m })}>编辑</button>
-            <button disabled={busy || (!m.enabled && !sources.get(m.upstreamId)?.active)} onClick={() => void run(() => api.publish(m), m.enabled ? '模型已下线。' : '模型已上线。')}>{m.enabled ? '下线' : '上线'}</button><button disabled={busy || m.enabled} onClick={() => open({ type: 'remove', resource: 'models', id: m.name, label: m.label, revision: m.revision })}>移除</button></div></td></tr>)}</tbody></table>}</div> :
-        <div className="empty"><div className="empty-icon">{total ? <ListFilter/> : upstreamTab ? <Cable/> : <Boxes/>}</div>
-          <h2>{total ? '没有匹配的结果' : upstreamTab ? '还没有上游服务' : '模型目录为空'}</h2>
-          <p>{total ? '试试其他名称或编号。' : upstreamTab || !upstreams.length ? '先添加一个上游服务，再登记需要开放的模型。' : '登记逻辑模型并设置开放范围，上线后租户即可看到。'}</p></div>}
-    </section>
-    {editor && <Dialog close={close} busy={busy} title={editor.type === 'remove' ? '移除记录' : editor.type === 'discover' ? '检测并同步模型' : (editor.item ? '编辑' : '添加') + (editor.type === 'model' ? '模型' : '上游服务')}>
-      {error && <p role="alert" className="notice error">{error}</p>}
-      {editor.type === 'remove' ? <><p className="dialog-note">确定移除「{editor.label}」？</p><footer><Button variant="outline" disabled={busy} onClick={close}>取消</Button><Button variant="destructive" disabled={busy} onClick={() => void run(() => api.remove(editor.resource, editor.id, editor.revision), '记录已移除。')}>确认移除</Button></footer></> : editor.type === 'upstream' ? <UpstreamForm item={editor.item} busy={busy} close={close} save={input => void run(() => api.saveUpstream(input), '上游配置已保存。')}/> :
-       editor.type === 'model' ? <ModelForm item={editor.item} upstreams={upstreams} busy={busy} close={close} save={input => void run(() => api.saveModel(input), '模型配置已保存。')}/> :
-       <><p className="dialog-note">将访问已评审的出口 <strong>{editor.item.active?.baseUrl}</strong>，读取模型清单。同步后可在模型表单中选择需要开放的模型。</p>
-         <footer><Button variant="outline" onClick={close} disabled={busy}>取消</Button><Button disabled={busy} onClick={() => void run(() => api.discover(editor.item), '检测已完成，连接结果见上游列表。')}>{busy ? '正在检测…' : '开始检测'}</Button></footer></>}
-    </Dialog>}
+
+    <Dialog open={!!editor} onOpenChange={(next, details) => { if (!next) { if (busy) details.cancel(); else close() } }}>
+      {editor && <DialogContent closeLabel="关闭" closeDisabled={busy} finalFocus={() => returnFocus.current?.isConnected ? returnFocus.current : addButton.current}>
+        <DialogHeader>
+          <DialogTitle className="text-xl font-semibold">{editorTitle(editor)}</DialogTitle>
+          {editor.type === 'discover' && <DialogDescription className="text-muted-foreground">从已评审的上游出口读取可用模型。</DialogDescription>}
+        </DialogHeader>
+        {error && <div className="px-6 pt-4"><Feedback error text={error} /></div>}
+        {editor.type === 'model' && <ModelForm item={editor.item} upstreams={upstreams} busy={busy} close={close} save={input => void update('模型配置已保存。', () => api.saveModel(input))} />}
+        {editor.type === 'upstream' && <UpstreamForm item={editor.item} busy={busy} close={close} save={input => void update('上游配置已保存。', () => api.saveUpstream(input))} />}
+        {editor.type === 'remove' && <>
+          <DialogDescription className="px-6 py-5 text-muted-foreground">确定移除「{editor.label}」？此操作无法撤销。</DialogDescription>
+          <DialogFooter>
+            <Button variant="outline" onClick={close} disabled={busy}>取消</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void update('记录已移除。', () => api.remove(editor.resource, editor.id, editor.revision))}>确认移除</Button>
+          </DialogFooter>
+        </>}
+        {editor.type === 'discover' && <>
+          <p className="px-6 py-5"><strong>{editor.item.label}</strong><code className="mt-1 block font-mono text-sm break-all text-muted-foreground">{editor.item.active?.baseUrl}</code></p>
+          <DialogFooter>
+            <Button variant="outline" onClick={close} disabled={busy}>取消</Button>
+            <Button disabled={busy} onClick={() => void update('检测已完成。', () => api.discover(editor.item))}>{busy ? '正在检测…' : '开始检测'}</Button>
+          </DialogFooter>
+        </>}
+      </DialogContent>}
+    </Dialog>
   </section>
 }
 
