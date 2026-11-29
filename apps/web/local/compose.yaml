@@ -1,0 +1,47 @@
+name: jiangxin-local
+services:
+  web:
+    image: nginx:1.29-alpine
+    user: nginx
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    ports:
+      - "127.0.0.1:${JX_LOCAL_PORT:-3180}:8080"
+    environment:
+      JX_LOCAL_PORT: ${JX_LOCAL_PORT:-3180}
+      JX_SITE_IP: ${JX_SITE_IP:?请设置现场服务地址}
+      JX_SITE_PORT: ${JX_SITE_PORT:-8443}
+      JX_WORKSPACE_HOST: ${JX_WORKSPACE_HOST:?请设置工作区证书中的主机名}
+      JX_IDENTITY_HOST: ${JX_IDENTITY_HOST:?请设置身份服务证书中的主机名}
+      JX_GATEWAY_HOST: ${JX_GATEWAY_HOST:?请设置网关证书中的主机名}
+    volumes:
+      - ./nginx.conf.template:/etc/jx/nginx.conf.template:ro
+      - ${JX_SITE_CA_FILE:?请设置现场 CA 公钥文件}:/etc/jx/site-ca.pem:ro
+      - ../../../distribution/node_modules/@deepseek-ai/dsh-web-frontend/dist:/srv/workspace:ro
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        envsubst '$$JX_LOCAL_PORT $$JX_SITE_IP $$JX_SITE_PORT $$JX_WORKSPACE_HOST $$JX_IDENTITY_HOST $$JX_GATEWAY_HOST' < /etc/jx/nginx.conf.template > /tmp/nginx.conf
+        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+  psql:
+    profiles: [tools]
+    image: postgres:16-alpine
+    entrypoint: [psql, -X, -v, ON_ERROR_STOP=1]
+    environment:
+      PGHOST: ${JX_SITE_IP}
+      PGPORT: ${JX_PG_PORT:-5432}
+      PGDATABASE: ${JX_PG_DATABASE:-jiangxin}
+      PGUSER: ${JX_PG_USER:-}
+      PGPASSWORD: ${JX_PG_PASSWORD:-}
+      PGCONNECT_TIMEOUT: "5"
+  redis:
+    profiles: [tools]
+    image: redis:7-alpine
+    environment:
+      JX_SITE_IP: ${JX_SITE_IP}
+      JX_REDIS_PORT: ${JX_REDIS_PORT:-6379}
+      JX_REDIS_USER: ${JX_REDIS_USER:-}
+      REDISCLI_AUTH: ${JX_REDIS_PASSWORD:-}
+    entrypoint: [/bin/sh, -ec, 'exec redis-cli -e -h "$$JX_SITE_IP" -p "$$JX_REDIS_PORT" --user "$$JX_REDIS_USER" "$$@"', redis-cli]

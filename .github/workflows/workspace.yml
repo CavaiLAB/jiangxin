@@ -9,6 +9,24 @@ on:
 permissions:
   contents: read
 jobs:
+  local-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      JX_SITE_CA_FILE: /etc/ssl/certs/ca-certificates.crt
+    defaults:
+      run:
+        working-directory: apps/web/local
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose --env-file .env.example --profile tools config --quiet
+      - run: |
+          docker compose --env-file .env.example up -d web
+          docker compose --env-file .env.example exec -T web nginx -c /tmp/nginx.conf -t
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: unrelated.invalid' http://localhost:3180/)" = 421
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: work.jx.localhost:3180' -H 'Origin: https://unrelated.invalid' http://localhost:3180/)" = 403
+      - if: always()
+        run: docker compose --env-file .env.example down
   portal:
     runs-on: ubuntu-latest
     timeout-minutes: 15

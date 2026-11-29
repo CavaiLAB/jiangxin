@@ -1,0 +1,23 @@
+# 叠加到现场数据层的 Compose 项目。只向指定的内网 IPv4 地址发布端口。
+services:
+  postgres:
+    ports:
+      - target: 5432
+        published: "${JX_PG_PORT:-5432}"
+        host_ip: ${JX_DATA_BIND_IP:?请设置数据库监听的内网地址}
+    networks:
+      data: {}
+      development_access: {}
+  redis:
+    ports:
+      - target: 6379
+        published: "${JX_REDIS_PORT:-6379}"
+        host_ip: ${JX_DATA_BIND_IP:?请设置缓存监听的内网地址}
+    networks:
+      data: {}
+      development_access: {}
+networks:
+  development_access:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
