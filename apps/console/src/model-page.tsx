@@ -35,9 +35,19 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   useEffect(() => {
     if (!dirId) return
     const controller = new AbortController()
-    api.directory(dirId, controller.signal).then(data => { if (!controller.signal.aborted) setDirectory({id:dirId,data}) })
-      .catch(e => { if (!controller.signal.aborted) setDirectory({id:dirId,error:message(e)}) })
-    return () => controller.abort()
+    let retry: ReturnType<typeof setTimeout> | undefined
+    async function read(id: string) {
+      try {
+        const data = await api.directory(id, controller.signal)
+        if (controller.signal.aborted) return
+        setDirectory({id,data})
+        if (data.stale) retry = setTimeout(() => { void read(id) }, 30000)
+      } catch (e) {
+        if (!controller.signal.aborted) setDirectory({id,error:message(e)})
+      }
+    }
+    void read(dirId)
+    return () => { controller.abort(); clearTimeout(retry) }
   },[dirId,api])
   const currentDirectory = dirId && directory?.id === dirId ? directory : undefined
   const references = currentDirectory?.data?.models ?? emptyModels
@@ -83,7 +93,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
           <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索模型" placeholder="搜索模型名称或 ID" value={query} onChange={e => {setQuery(e.target.value); setPage(0)}} /></div></div>
         {dirId && <div className="directory-caption">{currentDirectory?.error ? '公开目录暂不可用，可同步账号或手动配置。' : !currentDirectory?.data ? '正在读取 Models.dev 参考目录…' : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步结果为准。'}</div>}
         <Table><TableHeader><TableRow><TableHead>模型</TableHead><TableHead>输入模态</TableHead><TableHead>开放状态</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
-          <TableBody>{filtered.slice(currentPage * chunk,(currentPage + 1) * chunk).map(r => <TableRow key={r.registered?.name ?? r.remote}>
+          <TableBody>{filtered.slice(currentPage * chunk,(currentPage + 1) * chunk).map(r => <TableRow key={r.registered ? 'configured:' + r.registered.name : 'catalog:' + r.remote}>
             <TableCell><div className="table-model"><Brand preset={preset} size={21}/><div><strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong><code>{r.remote}</code></div></div></TableCell>
             <TableCell><div className="mode-list">{(r.registered?.capabilities?.input ?? r.reference?.modalities?.input ?? []).map(v => <small key={v}>{modalities[v] ?? v}</small>)}</div></TableCell>
             <TableCell><span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>{r.registered ? r.registered.enabled ? '已开放' : '未开放' : r.discovered ? '账号可用' : '参考目录'}</span></TableCell>
