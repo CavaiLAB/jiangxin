@@ -74,9 +74,9 @@ export function Connectors({ entry }: { entry: AuthorizeEntry }) {
   return (
     <div className="flex flex-col gap-3">
       <Button
-        variant="outline"
-        size="lg"
-        className="w-full"
+        variant="ghost"
+        size="sm"
+        className="self-end text-muted-foreground"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(value => !value)}

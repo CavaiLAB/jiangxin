@@ -28,14 +28,14 @@ describe('落点与入口', () => {
   it('品牌栏：产品名、定位句、Logo；换语言的按钮标着要换到的语言', () => {
     renderAt(LOGIN_URL, fakeApi())
     expect(screen.getByText('匠心工业智能体平台')).toBeTruthy()
-    expect(screen.getByText('企业级的 AI 原生平台。')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '企业级的 AI 原生平台。' })).toBeTruthy()
     const toggle = screen.getByRole('button', { name: 'English' })
     expect(toggle.getAttribute('lang')).toBe('en')
   })
 
   it('英文界面', () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
     expect(screen.getByLabelText('Phone or email')).toBeTruthy()
     expect(screen.getByRole('button', { name: '中文' })).toBeTruthy()
   })

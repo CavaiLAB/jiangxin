@@ -20,4 +20,6 @@
 
 ## 不在代码许可之内的
 
-产物里的 logo 图片（`favicon-32`、`apple-touch-icon`、`icon-192`）由 `brand/source/` 的原图构建而来，不在 MIT 许可之内，照 `brand/README.md` 单独授权。
+产物里的 logo 图片（`favicon-32`、`apple-touch-icon`、`mark-192`）由 `brand/source/` 的原图构建而来，不在 MIT 许可之内，照 `brand/README.md` 单独授权。
+
+认证页的机械臂插画取自匠心登录设计稿，使用项目生成的本地图像资产。

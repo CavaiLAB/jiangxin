@@ -1,0 +1,11 @@
+<view class="page">
+  <image class="mark" src="/mark.png" mode="aspectFit" aria-hidden="true" />
+  <view class="title">{{heading}}</view>
+  <view class="description">{{description}}</view>
+  <block wx:if="{{stage === 'confirm'}}">
+    <button class="primary" open-type="getPhoneNumber" bindgetphonenumber="authorize" loading="{{busy}}" disabled="{{busy}}">授权手机号并登录</button>
+    <button class="secondary" bindtap="cancel" disabled="{{busy}}">取消</button>
+  </block>
+  <button wx:if="{{stage === 'preview'}}" class="primary" disabled="true">授权手机号并登录</button>
+  <view wx:if="{{error}}" class="error" aria-role="alert">{{error}}</view>
+</view>

@@ -21,7 +21,7 @@ test('主流程：外壳 → 登录 → 选择工作空间 → 回到外壳 → 
 
   // 1. 外壳没有会话：顶层跳到身份服务的同源登录页。
   await openLogin(page)
-  await expect(page.getByRole('heading', { name: '登录', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
   await expect(page).toHaveTitle('登录 · 匠心工业智能体平台')
   await accessible(page, '登录页')
 
@@ -153,7 +153,7 @@ test('强制改密以后没有可进的企业：回到登录视图说明原因',
   await page.getByLabel('确认新密码', { exact: true }).fill(fresh)
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   await expect(page.getByTestId('identity-login-error')).toHaveText('这个账号还没有加入任何企业，请联系企业管理员。')
-  await expect(page.getByRole('heading', { name: '登录', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeFocused()
   await accessible(page, '没有可进的企业')
   expectWellFormedCalls(seen)
   await noLeak(page, '没有可进的企业', seen)
@@ -299,7 +299,7 @@ test.describe('英文', () => {
   test('英文界面：跟随浏览器语言；换语言只记住语言', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(loginPage)
-    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Welcome to Jiangxin', exact: true })).toBeVisible()
     await expect(page).toHaveTitle('Sign in · Jiangxin')
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en-US')
     await accessible(page, '英文登录页')
@@ -311,7 +311,7 @@ test.describe('英文', () => {
     await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')
     // 换成中文：已经显示的错误也换过来；本机存储里只有语言这一项。
     await page.getByRole('button', { name: '中文' }).click()
-    await expect(page.getByRole('heading', { name: '登录', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
     await expect(page.getByTestId('identity-login-error')).toHaveText('账号或密码不正确。')
     expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'jx.auth.locale': 'zh-CN' })
   })
