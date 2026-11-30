@@ -1,0 +1,65 @@
+.notice {
+  position: relative;
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 2px;
+  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.notice:has(> svg) {
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+}
+
+.notice > svg {
+  grid-row: span 2;
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.neutral {
+  background-color: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+}
+
+.danger {
+  background-color: var(--dsw-alias-state-error-secondary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.warning {
+  background-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, var(--dsw-alias-bg-base));
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 40%, transparent);
+  color: var(--dsw-alias-state-warn-label);
+}
+
+.success {
+  background-color: var(--dsw-alias-state-success-tertiary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.title {
+  font-weight: 500;
+}
+
+.notice:has(> svg) .title,
+.notice:has(> svg) .description {
+  grid-column-start: 2;
+}
+
+.description {
+  font-size: 13px;
+  line-height: 20px;
+}

@@ -45,6 +45,21 @@ export interface DataTableLabels {
   readonly sortBy: (title: string, next: SortDirection | null) => string
 }
 
+/** 受控分页参数。表格不自己切分数组，分页按钮只通知 onPageChange。 */
+export interface DataTablePagination {
+  /** 当前页（从 0 开始）。 */
+  readonly page: number
+  /** 总页数（至少为 1）。 */
+  readonly pageCount: number
+  /** 页脚左侧汇总文案，例如「共 42 个模型」。 */
+  readonly summary?: string
+  /** 上一页按钮的读屏名。 */
+  readonly prevLabel: string
+  /** 下一页按钮的读屏名。 */
+  readonly nextLabel: string
+  readonly onPageChange: (page: number) => void
+}
+
 /** 数据表格的属性。 */
 export interface DataTableProps<T> {
   readonly columns: readonly DataTableColumn<T>[]
@@ -62,9 +77,13 @@ export interface DataTableProps<T> {
   readonly onSortChange?: (sort: DataTableSort | null) => void
   /** 是否显示选择列。 */
   readonly selectable?: boolean
+  /** 判断某一行能否被勾选；省略时所有行都可选。 */
+  readonly isRowSelectable?: (row: T) => boolean
   /** 选中的行（受控）。不给就由表格自己记。 */
   readonly selectedIds?: readonly string[]
   readonly onSelectionChange?: (ids: string[]) => void
+  /** 受控分页栏，与 footer 可同时或单独使用。 */
+  readonly pagination?: DataTablePagination
   /** 表格下方的内容，例如「共 N 条」。 */
   readonly footer?: ReactNode
   /** 追加在最外层元素上的类名，只用来摆放位置。 */
