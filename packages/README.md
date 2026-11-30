@@ -4,7 +4,7 @@
 |---|---|---|
 | [`brand-theme/`](brand-theme/README.md)（`@jx/brand-theme`） | 品牌包：名称、logo、主题色、界面文案、关于里的版本号与开源许可 | 装着，补丁是 `distribution/patches/70-jx-brand-theme.yml` |
 | [`enterprise-workbench/`](enterprise-workbench/README.md)（`@jx/enterprise-workbench`） | 企业界面插件的样板：自己的后端接口加一个整页面板，台账数据是假的 | 作为样板装着，补丁是 `80-sample-jx-enterprise-workbench.yml`；正式发行前拿掉 |
-| [`ui-kit/`](ui-kit/README.md)（`@jx/ui-kit`） | 界面组件（DSH 没有的基础组件由 shadcn 生成、样式是带 `jx:` 前缀的 Tailwind，另有手写的数据表格和抽屉）和插件构建脚本 `jx-dsh-plugin-build`；另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑的页面用，认证页 `apps/auth` 在用。源码库，不是插件 | 不装，组件在构建时打进用它的插件包和应用 |
+| [`ui-kit/`](ui-kit/README.md)（`@jx/ui-kit`） | 界面组件（DSH 没有的基础组件由 shadcn 生成、样式是带 `jx:` 前缀的 Tailwind，另有手写的数据表格和抽屉）和插件构建脚本 `jx-dsh-plugin-build`；另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑的页面用，认证页 `apps/console/auth` 在用。源码库，不是插件 | 不装，组件在构建时打进用它的插件包和应用 |
 
 都对着 DSH `0.2.2-rc.5`：`engines.dsh` 和 DSH 的开发依赖都写这个精确版本，和 `distribution/package.json` 保持一致。
 

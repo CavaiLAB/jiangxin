@@ -192,8 +192,8 @@ importers:
   .:
     dependencies:
       '@jx/ui-kit':
-        specifier: link:../../packages/ui-kit
-        version: link:../../packages/ui-kit
+        specifier: link:../../../packages/ui-kit
+        version: link:../../../packages/ui-kit
       lucide-react:
         specifier: 1.70.0
         version: 1.70.0(@types/react@18.3.31)(react@18.3.1)

@@ -41,7 +41,7 @@ export default defineConfig({
     strictPort: true,
     proxy,
     // 组件包与 logo 原图在应用目录之外。
-    fs: { allow: ['.', fileURLToPath(new URL('../../packages/ui-kit', import.meta.url)), fileURLToPath(new URL('../../packages/brand-theme/src/client/assets', import.meta.url)), fileURLToPath(new URL('../../brand/source', import.meta.url))] },
+    fs: { allow: ['.', fileURLToPath(new URL('../../../packages/ui-kit', import.meta.url)), fileURLToPath(new URL('../../../packages/brand-theme/src/client/assets', import.meta.url)), fileURLToPath(new URL('../../../brand/source', import.meta.url))] },
   },
   build: {
     target: 'es2022',

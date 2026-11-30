@@ -38,7 +38,8 @@
 | [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，反向代理的配置与验证 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端 |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳 | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 管理端，平台登录与模型服务管理 | pnpm，先装 `packages/ui-kit`；在应用目录运行 `pnpm check` |
-| [`apps/auth/`](apps/auth/README.md) | 认证页：登录、选择工作空间、强制改密、单点登录的落点；构建成静态页面，交给 Kun 的身份服务托管 | pnpm，先装 `packages/ui-kit`。`pnpm install --frozen-lockfile`、`pnpm check`；浏览器流程要 Kun 的本机联调环境，见它的 README |
+| [`apps/console/auth/`](apps/console/auth/README.md) | 认证页：登录、选择工作空间、强制改密、单点登录的落点；构建成静态页面，交给 Kun 的身份服务托管 | pnpm，先装 `packages/ui-kit`。`pnpm install --frozen-lockfile`、`pnpm check`；浏览器流程要 Kun 的本机联调环境，见它的 README |
+| [`apps/console/wechat-signin/`](apps/console/wechat-signin/README.md) | 管理端登录配套的微信扫码确认小程序 | 在该目录运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
 | [`packages/`](packages/README.md) | `brand-theme`（品牌包）、`enterprise-workbench`（企业插件样板，假数据）、`ui-kit`（界面组件包与插件构建脚本） | 各包各用 pnpm，先装 `ui-kit`。每个包里 `pnpm install --frozen-lockfile`、`pnpm run typecheck`、`pnpm run test` |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机假模型 | 只用 Node 自带模块 |
@@ -46,7 +47,7 @@
 | [`contracts/`](contracts/README.md) | 以后从后端契约生成的类型，占位 | — |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
 
-登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；认证页在 `apps/auth/`，各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)。写界面先看 [docs/16-design.md](docs/16-design.md)，它现在是底稿，登录页用到的部分有了第一版，是提议。
+登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；认证页在 `apps/console/auth/`，各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)。写界面先看 [docs/16-design.md](docs/16-design.md)，它现在是底稿，登录页用到的部分有了第一版，是提议。
 
 改代码时守这几条：
 

@@ -103,7 +103,7 @@
 
 ### 3.9 界面
 
-- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。认证页的浏览器流程里用 axe 做无障碍扫描（深浅色、宽窄屏），并逐个核对键盘焦点框；认证页的单测里有组件的渲染测试。浏览器流程要 Kun 的本机联调环境，在本机跑，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)。
+- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。认证页的浏览器流程里用 axe 做无障碍扫描（深浅色、宽窄屏），并逐个核对键盘焦点框；认证页的单测里有组件的渲染测试。浏览器流程要 Kun 的本机联调环境，在本机跑，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)。
 - **已有，Kun。** 现有界面包的浏览器测试里用 axe 做无障碍扫描。
 - **还缺。** 认证页以外的界面没有自动的无障碍检查；`@jx/ui-kit` 给插件用的那一组没有渲染测试；无障碍检查没有进 CI。插件里的界面只在网页端核对过。
 - **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。

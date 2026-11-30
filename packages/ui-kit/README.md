@@ -6,7 +6,7 @@
 
 现在有：带搜索的选择器、下拉选择、日期选择、单选组、多行输入（这五个由 shadcn 生成），抽屉，数据表格的最小版本。DSH 自带的控件直接用 DSH 的，这里只补它没有的，缺哪个补哪个。基础组件用 shadcn 加 Tailwind，组件放在这个包，DSH 自带的优先，弹窗的壳用 DSH 的，Tailwind 带前缀，这几条都已定；抽屉的壳也用 DSH 的、Tailwind 只在这个包里用，是照在 DSH 里试过的结果定的做法。
 
-另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 `apps/auth` 在用。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现，见下面「不依赖 DSH 的一组」。
+另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 `apps/console/auth` 在用。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现，见下面「不依赖 DSH 的一组」。
 
 ## 里面有什么
 
@@ -264,7 +264,7 @@ DSH 自己的构建预设没有发布到 npm，它的文档明说仓库外的包
 
 ## 不依赖 DSH 的一组
 
-`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，认证页 [`apps/auth`](../../apps/auth/README.md) 和管理端 [`apps/console`](../../apps/console/README.md) 共用。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
+`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，认证页 [`apps/console/auth`](../../apps/console/auth/README.md) 和管理端 [`apps/console`](../../apps/console/README.md) 共用。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
 
 | 导出 | 是什么 |
 |---|---|
@@ -282,7 +282,7 @@ DSH 自己的构建预设没有发布到 npm，它的文档明说仓库外的包
 
 - 深浅色跟系统（`prefers-color-scheme`）；页面根上设 `data-theme="light"` 或 `"dark"` 可以强制。两套变量要成对改，单测会查。
 - 焦点框统一是 2px 实线、颜色是 `--jx-color-focus`，组件只就近改离开的距离。平时写了 `outline-none` 的控件，聚焦时要加 `outline-solid`（Tailwind v4 的 `outline-none` 把外框样式设成了 none，只给宽度画不出来）。
-- 页面里只能有一份 React：用的应用经链接依赖引本包，本包目录下另有一份 React（开发依赖）。用 Vite 时 `resolve.dedupe: ['react', 'react-dom', 'lucide-react']`；Vitest 默认不处理 `node_modules` 里的包，还要让它处理本包目录下的依赖（`server.deps.inline`）。写法见 `apps/auth/vite.config.ts`。
+- 页面里只能有一份 React：用的应用经链接依赖引本包，本包目录下另有一份 React（开发依赖）。用 Vite 时 `resolve.dedupe: ['react', 'react-dom', 'lucide-react']`；Vitest 默认不处理 `node_modules` 里的包，还要让它处理本包目录下的依赖（`server.deps.inline`）。写法见 `apps/console/auth/vite.config.ts`。
 
 加一个组件：
 

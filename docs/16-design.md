@@ -156,7 +156,7 @@
 
 ### 5.1 登录
 
-提议（第一版，随登录页样板）。照着做出了认证页，代码在 `apps/auth`，见[它的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/auth/README.md)。按服务端回的下一步推进、防止猜出账号存不存在、错误按结构化错误的错误码分支，是 Kun 认证页规格（草案）里的规则，这里照着显示。
+提议（第一版，随登录页样板）。照着做出了认证页，代码在 `apps/console/auth`，见[它的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)。按服务端回的下一步推进、防止猜出账号存不存在、错误按结构化错误的错误码分支，是 Kun 认证页规格（草案）里的规则，这里照着显示。
 
 **版式。**
 
