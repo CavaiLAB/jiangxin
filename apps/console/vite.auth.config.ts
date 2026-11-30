@@ -9,6 +9,7 @@ import { CONTENT_SECURITY_POLICY } from './scripts/csp.ts'
 // 产物里没有任何环境值：接口一律是同源的相对路径，品牌与文案都在源码里。
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
+const dshPrimitivesEntry = fileURLToPath(new URL('../../packages/platform/src/standalone/dsh-primitives.ts', import.meta.url))
 const api = process.env.JX_AUTH_DEV_API ?? 'http://127.0.0.1:5090'
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(api).hostname)) throw new Error('开发代理只许指向本机的身份服务（回环地址）')
 const proxy = Object.fromEntries(['/api/identity', '/api/signup', '/connect', '/.well-known'].map(prefix => [prefix, { target: api, changeOrigin: false }]))
@@ -33,7 +34,10 @@ export default defineConfig({
   root: fileURLToPath(new URL('./auth', import.meta.url)),
   base: '/login/',
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
-  resolve: { dedupe: ['react', 'react-dom', 'lucide-react'] },
+  resolve: {
+    alias: [{ find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: dshPrimitivesEntry }],
+    dedupe: ['react', 'react-dom', 'lucide-react'],
+  },
   server: {
     host: '127.0.0.1',
     port: Number(process.env.JX_AUTH_DEV_PORT ?? 5179),

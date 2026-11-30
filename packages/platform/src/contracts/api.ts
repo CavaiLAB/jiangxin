@@ -4,12 +4,22 @@
 export class JxRequestError extends Error {
   readonly status: number
   readonly code: string
+  readonly pointer: string
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, pointer = '') {
     super(message)
     this.name = 'JxRequestError'
     this.status = status
     this.code = code
+    this.pointer = pointer
+  }
+}
+
+/** 管理端网关请求错误：携带 HTTP 状态码与字段指针（如 #/approval、#/revision）。 */
+export class RequestError extends JxRequestError {
+  constructor(status: number, pointer = '') {
+    super(status, pointer || String(status), String(status), pointer)
+    this.name = 'RequestError'
   }
 }
 

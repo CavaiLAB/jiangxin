@@ -1,10 +1,10 @@
-import { Context } from '@deepseek-ai/cordis'
 import { createRoot } from 'react-dom/client'
+import { createApi } from './api'
 import { App } from './App'
-import { modelServicesPlugin } from './model-page'
+import { createConsoleHost } from './host'
 import './styles.css'
 
-const context = new Context()
-await context.plugin(modelServicesPlugin)
+const api = createApi()
+const host = await createConsoleHost(api)
 const root = createRoot(document.getElementById('root')!)
-root.render(<App Page={context.get('jx.modelServicesPage', true)}/>)
+root.render(<App host={host} api={api} />)

@@ -3,9 +3,8 @@ import { useState } from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { ProviderModelPicker, providers } from '@jx/model-services'
 import type { Directory } from '../src/api'
-import { ProviderModelPicker } from '../src/provider-model-picker'
-import { providers } from '../src/providers'
 
 afterEach(cleanup)
 

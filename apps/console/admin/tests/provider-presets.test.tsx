@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { Brand, presetFor, providers } from '@jx/model-services'
 import jiangxinMark from '../../../../brand/source/icon-192.png'
 import type { Upstream } from '../src/api'
-import { Brand, presetFor, providers } from '../src/providers'
 
 test('匠心模型服务排在首位，识别已有 GPUStack 连接并保留模型发布者图标', () => {
   const preset = providers[0]!

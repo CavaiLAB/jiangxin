@@ -1,14 +1,15 @@
 import { useId } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { Button, Field, FieldDescription, FieldLabel, Input } from '@jx/ui-kit/standalone'
-import type { Preset } from './providers'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldDescription, FieldLabel } from '@jx/ui-kit'
+import type { Preset } from './providers.tsx'
 
 export function ProviderEndpoint({ preset, value, change }: { preset: Preset; value: string; change(url: string): void }) {
   const id = useId(), help = id + '-help'
   const isDefault = !!preset.url && value.replace(/\/+$/, '') === preset.url
   return <Field className="provider-endpoint">
     <div className="endpoint-heading"><FieldLabel htmlFor={id}>Base URL（API 基础地址）</FieldLabel>
-      {preset.url && <Button type="button" size="sm" variant="link" disabled={isDefault} onClick={() => change(preset.url)}>使用供应商默认地址</Button>}
+      {preset.url && <Button type="button" size="sm" variant="ghost" disabled={isDefault} onClick={() => change(preset.url)}>使用供应商默认地址</Button>}
     </div>
     <Input id={id} name="url" type="url" required value={value} dir="ltr" autoComplete="off" spellCheck={false}
       aria-describedby={help} onChange={e => change(e.target.value)}

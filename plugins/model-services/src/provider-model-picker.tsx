@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
-import { Button, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@jx/ui-kit/standalone'
-import type { Capabilities, Directory, DirectoryModel } from './api'
-import { creditSummary } from './model-config'
-import { Brand, modalities, type Preset } from './providers'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { Capabilities, Directory, DirectoryModel } from './api.ts'
+import { creditSummary } from './model-config.tsx'
+import { Brand, modalities, type Preset } from './providers.tsx'
 import './provider-model-picker.css'
 
 interface Props {
@@ -99,56 +99,56 @@ export function ProviderModelPicker({ preset, directory, loading, error, retry, 
     <div className="picker-heading"><h3>模型配置</h3><span>已选 <strong>{chosen.size}</strong> / {ids.length}</span>
       {onBatch && <Button type="button" variant="outline" size="sm" disabled={!chosen.size} onClick={onBatch}>批量配置</Button>}</div>
     <div className="picker-tools">
-      <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索供应商模型" placeholder="搜索模型名称或 ID" value={query}
+      <div className="model-search"><Input type="search" icon={<Search size={15} />} aria-label="搜索供应商模型" placeholder="搜索模型名称或 ID" value={query}
         onChange={e => { setQuery(e.target.value); setPage(0) }} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></div>
       <Button type="button" variant="outline" size="sm" aria-pressed={onlySelected} onClick={() => { setOnlySelected(!onlySelected); setPage(0) }}>仅看已选</Button>
     </div>
     <div className="picker-grid">
-      <div className="picker-table-scroll"><Table aria-label="供应商模型配置">
+      <div className="picker-table-scroll"><table aria-label="供应商模型配置">
         <colgroup><col className="picker-check-col" /><col className="picker-name-col" /><col className="picker-capability-col" /><col className="picker-credit-col" /><col className="picker-tpm-col" />{onConfigure && <col className="picker-action-col" />}</colgroup>
-        <TableHeader><TableRow><TableHead><input type="checkbox" aria-label="选中本页模型" disabled={!visible.length}
+        <thead><tr><th><input type="checkbox" aria-label="选中本页模型" disabled={!visible.length}
           checked={visible.length > 0 && selectedOnPage === visible.length}
           ref={input => { if (input) input.indeterminate = selectedOnPage > 0 && selectedOnPage < visible.length }}
-          onChange={e => toggle(visible, e.target.checked)} /></TableHead>
-          <TableHead>模型</TableHead><TableHead>模型能力</TableHead><TableHead>Credit 倍率<small>输入 / 输出 / 缓存</small></TableHead><TableHead>TPM（百万）</TableHead>
-          {onConfigure && <TableHead>操作</TableHead>}
-        </TableRow></TableHeader>
-        <TableBody>{visible.map(id => {
+          onChange={e => toggle(visible, e.target.checked)} /></th>
+          <th>模型</th><th>模型能力</th><th>Credit 倍率<small>输入 / 输出 / 缓存</small></th><th>TPM（百万）</th>
+          {onConfigure && <th>操作</th>}
+        </tr></thead>
+        <tbody>{visible.map(id => {
           const model = reference.get(id)
           const capabilities = capabilityNames(model)
           const hasConfiguration = Object.prototype.hasOwnProperty.call(configurations, id)
           const configuration = configurations[id]
-          return <TableRow key={id} data-selected={chosen.has(id)}>
-            <TableCell><input type="checkbox" aria-label={'选择 ' + id} checked={chosen.has(id)} onChange={e => toggle([id], e.target.checked)} /></TableCell>
-            <TableCell><div className="picker-model"><Brand preset={preset} modelId={id} size={22} /><div>
+          return <tr key={id} data-selected={chosen.has(id)}>
+            <td><input type="checkbox" aria-label={'选择 ' + id} checked={chosen.has(id)} onChange={e => toggle([id], e.target.checked)} /></td>
+            <td><div className="picker-model"><Brand preset={preset} modelId={id} size={22} /><div>
               <strong>{model?.name || id}</strong>{model?.name && model.name !== id && <code>{id}</code>}
               {accountIds.has(id) && <small>{selfHosted ? '部署已同步' : '账号可用'}</small>}
-            </div></div></TableCell>
-            <TableCell><span>{modalityNames(model?.modalities?.input)}</span><small>输出 · {modalityNames(model?.modalities?.output)}</small>
+            </div></div></td>
+            <td><span>{modalityNames(model?.modalities?.input)}</span><small>输出 · {modalityNames(model?.modalities?.output)}</small>
               <small>{model?.limit?.context ? model.limit.context.toLocaleString('zh-CN') + ' tokens' : '上下文未配置'}</small>
-              {capabilities && <small>{capabilities}</small>}</TableCell>
-            <TableCell><span>{hasConfiguration ? creditSummary(configuration?.credits) : '未配置'}</span></TableCell>
-            <TableCell><span>{configuration?.tpm == null ? '无限制' : configuration.tpm.toLocaleString('zh-CN')}</span></TableCell>
-            {onConfigure && <TableCell><Button type="button" size="sm" variant="link" className="picker-configure" aria-label={'配置 ' + id} onClick={() => onConfigure(id)}>配置</Button>
-              {hasConfiguration && <small>已填写</small>}</TableCell>}
-          </TableRow>
+              {capabilities && <small>{capabilities}</small>}</td>
+            <td><span>{hasConfiguration ? creditSummary(configuration?.credits) : '未配置'}</span></td>
+            <td><span>{configuration?.tpm == null ? '无限制' : configuration.tpm.toLocaleString('zh-CN')}</span></td>
+            {onConfigure && <td><Button type="button" size="sm" variant="ghost" className="picker-configure" aria-label={'配置 ' + id} onClick={() => onConfigure(id)}>配置</Button>
+              {hasConfiguration && <small>已填写</small>}</td>}
+          </tr>
         })}
-          {!visible.length && <TableRow><TableCell colSpan={onConfigure ? 6 : 5} className="picker-empty">{empty}</TableCell></TableRow>}
-        </TableBody>
-      </Table></div>
+          {!visible.length && <tr><td colSpan={onConfigure ? 6 : 5} className="picker-empty">{empty}</td></tr>}
+        </tbody>
+      </table></div>
       <div className="picker-pagination"><span>共 {filtered.length} 项</span><div>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="上一页模型" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>
+        <Button type="button" size="sm" variant="ghost" aria-label="上一页模型" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} icon={<ChevronLeft size={14} />} />
         <span>{currentPage + 1} / {pages}</span>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="下一页模型" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button>
+        <Button type="button" size="sm" variant="ghost" aria-label="下一页模型" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)} icon={<ChevronRight size={14} />} />
       </div></div>
     </div>
     {source && <div className="picker-source"><span role="status">{source}</span>
-      {!selfHosted && (error || directory?.stale) && <Button type="button" size="sm" variant="link" disabled={loading} onClick={retry}>重试</Button>}</div>}
+      {!selfHosted && (error || directory?.stale) && <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={retry}>重试</Button>}</div>}
     <div className="picker-manual"><Input aria-label="手动输入供应商模型 ID" placeholder="手动输入供应商模型 ID" autoComplete="off" dir="ltr" maxLength={200}
       value={manual} aria-invalid={!!manualError} aria-describedby={manualError ? errorId : undefined}
       onChange={e => { setManual(e.target.value); setManualError('') }}
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (!e.nativeEvent.isComposing) addManual() } }} />
-      <Button type="button" size="sm" variant="outline" disabled={!manual.trim()} onClick={addManual}><Plus />添加 ID</Button>
+      <Button type="button" size="sm" variant="outline" disabled={!manual.trim()} onClick={addManual} icon={<Plus size={14} />}>添加 ID</Button>
     </div>
     {manualError && <p id={errorId} className="picker-error" role="alert">{manualError}</p>}
   </section>

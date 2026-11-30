@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
-import { Button, DialogFooter, Field, FieldError, FieldLabel, Input } from '@jx/ui-kit/standalone'
-import type { Capabilities, CreditRates, Credits, CreditWindow, DirectoryModel, Model, ModelInput } from './api'
-import { effortLevels, kindFor, logicalId, modalities, referenceFor } from './providers'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldError, FieldLabel } from '@jx/ui-kit'
+import type { Capabilities, CreditRates, Credits, CreditWindow, DirectoryModel, Model, ModelInput } from './api.ts'
+import { effortLevels, kindFor, logicalId, modalities, referenceFor } from './providers.tsx'
 
 const flags = { streaming: '流式输出', toolCalling: '工具调用', reasoning: '深度思考', structuredOutput: '结构化输出', gui: 'GUI 任务处理' } as const
 const flagKeys = Object.keys(flags) as (keyof typeof flags)[]
@@ -251,8 +252,8 @@ export function BatchForm({ count, allowAccess, busy, close, submit }: {
         <Button type="button" size="sm" variant="outline" aria-pressed={scope === 'selected'} onClick={() => setScope('selected')}>指定租户</Button></div>
       {scope === 'selected' && <Field><FieldLabel>租户 UUID</FieldLabel><Input aria-label="批量租户 UUID" value={tenants} onChange={event => setTenants(event.target.value)} placeholder="多个租户用逗号或换行分隔" /></Field>}</section>}
     {error && <FieldError role="alert">{error}</FieldError>}
-  </fieldset><DialogFooter><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
-    <Button type="submit" disabled={busy}>{busy ? '正在保存…' : '应用批量配置'}</Button></DialogFooter></form>
+  </fieldset><div className="editor-footer"><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
+    <Button variant="primary" type="submit" disabled={busy}>{busy ? '正在保存…' : '应用批量配置'}</Button></div></form>
 }
 export function TpmInput({ value, change }: { value: string; change(next: string): void }) {
   const id = useId()

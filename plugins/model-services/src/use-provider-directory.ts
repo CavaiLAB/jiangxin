@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { message, type ConsoleApi, type Directory } from './api'
+import { message, type Directory, type ModelGatewayApi } from './api.ts'
 
-export function useProviderDirectory(read: ConsoleApi['directory'], providerId?: string) {
+export function useProviderDirectory(read: ModelGatewayApi['directory'], providerId?: string) {
   const [result, setResult] = useState<{ id: string; data?: Directory; error?: string }>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {

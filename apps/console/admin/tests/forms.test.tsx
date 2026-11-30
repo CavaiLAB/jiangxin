@@ -3,9 +3,8 @@ import { useState } from 'react'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ModelForm, ProviderForm } from '../src/Forms'
+import { ModelForm, ProviderForm, type Preset } from '@jx/model-services'
 import type { ConsoleApi, Directory, Upstream } from '../src/api'
-import type { Preset } from '../src/providers'
 
 afterEach(cleanup)
 const supplier: Upstream = { id:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:null,

@@ -2,10 +2,8 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { IntegrationCenter, MailPreview, type Integrations } from '@jx/integrations'
 import { createApi } from '../src/api'
-import { IntegrationCenter } from '../src/integration-center'
-import { MailPreview } from '../src/integration-forms'
-import type { Integrations } from '../src/integration-types'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 

@@ -1,11 +1,35 @@
-import { useId, useState, type FormEvent } from 'react'
-import { Field, FieldDescription, FieldLabel, Tabs, TabsList, TabsTrigger, Textarea } from '@jx/ui-kit/standalone'
-import { Choice, Footer, TextField } from './Forms'
-import { connectionName, kindNames, previewMail, type Channel, type Connection, type ConnectionKind, type DeliveryTemplate } from './integration-types'
+import { useId, useState, type ComponentProps, type FormEvent } from 'react'
+import { Button, Input, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Field, FieldDescription, FieldLabel, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea,
+} from '@jx/ui-kit'
+import { connectionName, kindNames, previewMail, type Channel, type Connection, type ConnectionKind, type DeliveryTemplate } from './integration-types.ts'
 
 interface Actions { busy: boolean; close(): void }
 const choices = (items: Record<string, string>) => Object.entries(items).map(([value, label]) => ({ value, label }))
 const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
+
+export function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+  const id = useId()
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Input id={id} {...props} />
+    {hint && <FieldDescription>{hint}</FieldDescription>}</Field>
+}
+
+export function Choice({ label, current, choices: options, change, disabled }: {
+  label: string; current: string; choices: { value: string; label: string }[]; change(value: string): void; disabled?: boolean
+}) {
+  const id = useId()
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <Select items={options} value={current} disabled={disabled} onValueChange={v => { if (v != null) change(v) }}>
+      <SelectTrigger id={id} className="jx:w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>{options.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+    </Select></Field>
+}
+
+export function Footer({ busy, close, label }: Actions & { label: string }) {
+  return <div className="editor-footer"><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
+    <Button variant="primary" type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></div>
+}
 
 export function ConnectionForm({ item, channel, busy, close, save }: Actions & {
   item?: Connection; channel: Channel; save(c: Connection, accessId?: string, secret?: string): void
@@ -54,11 +78,16 @@ export function MailPreview({ subject, html }: { subject: string; html: string }
   const allowed = new Set('div p span b strong i em u br hr h1 h2 h3 h4 h5 h6 pre code ul ol li table thead tbody tfoot tr td th blockquote section header footer a'.split(' '))
   for (const node of inert.content.querySelectorAll('*')) {
     if (!allowed.has(node.localName)) { node.remove(); continue }
-    for (const attr of [...node.attributes]) if (!['style','colspan','rowspan','align','dir'].includes(attr.name)) node.removeAttribute(attr.name)
+    for (const attr of [...node.attributes]) if (!['style', 'colspan', 'rowspan', 'align', 'dir'].includes(attr.name)) node.removeAttribute(attr.name)
   }
   const doc = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><body style="font:15px/1.65 system-ui;color:#202b40;padding:14px;overflow-wrap:anywhere">' + inert.innerHTML
   return <div className="mail-preview"><strong>{previewMail(subject)}</strong><iframe title="邮件正文预览" sandbox="" srcDoc={doc} /></div>
 }
+
+const mailModes: readonly [SegmentedTab<'source' | 'preview'>, ...SegmentedTab<'source' | 'preview'>[]] = [
+  { value: 'source', label: '编辑正文', id: 'mail-tab-source', panelId: 'mail-panel-body' },
+  { value: 'preview', label: '预览邮件', id: 'mail-tab-preview', panelId: 'mail-panel-body' },
+]
 
 export function TemplateForm({ item, channel, connections, busy, close, save }: Actions & {
   item?: DeliveryTemplate; channel: Channel; connections: Connection[]; save(t: DeliveryTemplate): void
@@ -69,7 +98,7 @@ export function TemplateForm({ item, channel, connections, busy, close, save }: 
   const [subject, setSubject] = useState(item?.subject ?? '你的验证码')
   const [html, setHtml] = useState(item?.html ?? '<h2>身份验证</h2><p>你的验证码为 <strong>{{ .Token }}</strong>，有效期为 {{ .ExpiryMinutes }} 分钟。</p>')
   const [plain, setPlain] = useState(item?.text ?? '')
-  const [mode, setMode] = useState('source')
+  const [mode, setMode] = useState<'source' | 'preview'>('source')
   const [order, setOrder] = useState(item?.parameterOrder ?? 'token')
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,12 +119,13 @@ export function TemplateForm({ item, channel, connections, busy, close, save }: 
       choices={eligible.map(c => ({ value: c.id, label: connectionName(c) }))} />
     {channel === 'email' ? <>
       <TextField label="邮件主题" required maxLength={160} value={subject} onChange={e => setSubject(e.target.value)} />
-      <Tabs value={mode} onValueChange={v => setMode(String(v))}><TabsList aria-label="邮件编辑模式">
-        <TabsTrigger value="source">编辑正文</TabsTrigger><TabsTrigger value="preview">预览邮件</TabsTrigger></TabsList></Tabs>
-      {mode === 'preview' ? <MailPreview subject={subject} html={html} /> : <>
-        <BodyField label="HTML 正文" value={html} change={setHtml} required hint="支持 {{ .Token }}、{{ .Email }} 和 {{ .ExpiryMinutes }}。正文中须包含验证码。" />
-        <BodyField label="纯文本正文（可选）" value={plain} change={setPlain} />
-      </>}
+      <SegmentedTabs size="sm" label="邮件编辑模式" items={mailModes} value={mode} onChange={setMode} />
+      <div id="mail-panel-body">
+        {mode === 'preview' ? <MailPreview subject={subject} html={html} /> : <>
+          <BodyField label="HTML 正文" value={html} change={setHtml} required hint="支持 {{ .Token }}、{{ .Email }} 和 {{ .ExpiryMinutes }}。正文中须包含验证码。" />
+          <BodyField label="纯文本正文（可选）" value={plain} change={setPlain} />
+        </>}
+      </div>
     </> : <>
       <TextField label="短信签名" name="sign" required defaultValue={item?.sign ?? ''} />
       <TextField label="已审核的模板 ID" name="templateCode" required defaultValue={item?.templateCode ?? ''} hint="填入当前云账号已审核通过的短信模板编号。" />

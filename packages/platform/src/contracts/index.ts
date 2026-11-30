@@ -4,7 +4,7 @@ import type { JxAuthChannelsService } from './auth.ts'
 import type { JxPagesService } from './pages.ts'
 import type { JxSessionService } from './session.ts'
 
-export { JxRequestError, type JxApiService, type JxRequestOptions } from './api.ts'
+export { JxRequestError, RequestError, type JxApiService, type JxRequestOptions } from './api.ts'
 export {
   type AuthChannelDescriptor,
   type AuthChannelPlacement,

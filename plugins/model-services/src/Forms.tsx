@@ -1,15 +1,16 @@
 import { useId, useState, type ComponentProps, type FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Button, DialogFooter, Field, FieldDescription, FieldError, FieldLabel, Input, Select, SelectContent,
+  Field, FieldDescription, FieldError, FieldLabel, Select, SelectContent,
   SelectItem, SelectTrigger, SelectValue, Textarea,
-} from '@jx/ui-kit/standalone'
-import { ProviderModelPicker } from './provider-model-picker'
-import { ProviderEndpoint } from './provider-endpoint'
-import { useProviderDirectory } from './use-provider-directory'
-import { BatchForm, CapabilityFields, CreditFields, TpmInput, baseModel, creditDraft, creditsValue, overlayModel, parseTpm } from './model-config'
-import type { Capabilities, ConsoleApi, Model, ModelInput, Upstream, UpstreamWrite } from './api'
-import { Brand, kindFor, logicalId, providers, referenceFor, type ModelRow, type Preset } from './providers'
+} from '@jx/ui-kit'
+import { ProviderModelPicker } from './provider-model-picker.tsx'
+import { ProviderEndpoint } from './provider-endpoint.tsx'
+import { useProviderDirectory } from './use-provider-directory.ts'
+import { BatchForm, CapabilityFields, CreditFields, TpmInput, baseModel, creditDraft, creditsValue, overlayModel, parseTpm } from './model-config.tsx'
+import type { Capabilities, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite } from './api.ts'
+import { Brand, kindFor, logicalId, providers, referenceFor, type ModelRow, type Preset } from './providers.tsx'
 
 interface Actions { busy: boolean; close(): void }
 const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
@@ -27,13 +28,13 @@ export function Choice({ label, current, choices, change, disabled }: {
   const id = useId()
   return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel>
     <Select items={choices} value={current} disabled={disabled} onValueChange={v => { if (v != null) change(v) }}>
-      <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} className="jx:w-full"><SelectValue /></SelectTrigger>
       <SelectContent>{choices.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
     </Select></Field>
 }
 export function Footer({ busy, close, label }: Actions & { label: string }) {
-  return <DialogFooter><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
-    <Button type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></DialogFooter>
+  return <div className="editor-footer"><Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
+    <Button variant="primary" type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></div>
 }
 
 interface ProviderDraft {
@@ -44,7 +45,7 @@ interface ProviderDraft {
 export function ProviderForm({ item, preset, choose, readDirectory, connections = [], models = [], onTitle, busy, close, save }: Actions & {
   item?: Upstream; connections?: Upstream[]; models?: Model[]; preset?: Preset; choose(preset?: Preset): void
   onTitle?(title: string | null): void
-  readDirectory: ConsoleApi['directory']; save(input: UpstreamWrite): void
+  readDirectory: ModelGatewayApi['directory']; save(input: UpstreamWrite): void
 }) {
   const [query, setQuery] = useState('')
   const [focus, setFocus] = useState<string | null>(null)
@@ -54,7 +55,7 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
   const directory = useProviderDirectory(readDirectory, preset?.group === '自托管' ? undefined : preset?.id)
   const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
   if (!preset) return <div className="supplier-picker">
-    <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索供应商" placeholder="搜索名称，例如 DeepSeek、百炼" value={query} onChange={e => setQuery(e.target.value)} /></div>
+    <div className="model-search"><Input type="search" icon={<Search size={15} />} aria-label="搜索供应商" placeholder="搜索名称，例如 DeepSeek、百炼" value={query} onChange={e => setQuery(e.target.value)} /></div>
     <div className="supplier-options">{filtered.map(p => <Button key={p.id} variant="outline" className="supplier-pick" onClick={() => choose(p)}>
       <Brand preset={p} /><span>{p.label}<small>{p.group}</small></span><ChevronRight size={15} /></Button>)}</div>
     {!filtered.length && <p role="status">没有匹配的供应商。</p>}
