@@ -1,12 +1,10 @@
 # @jx/ui-kit
 
-匠心自己的界面组件包。DSH 没有的基础组件由 shadcn 的命令行生成进来（底下是 Base UI，样式是带 `jx:` 前缀的 Tailwind），再按 DSH 的规矩适配；另有手写的组件（数据表格、抽屉），和一个在 DSH 仓库之外构建插件包的脚本。
+匠心统一的界面组件库。DSH 自带的控件（按钮、输入框、菜单、弹窗、标签、分段页签等）直接使用 `@deepseek-ai/dsh-client-ui-primitives`；这里只补齐 DSH 没有的业务基础组件（shadcn 生成的 `src/ui/`，底下是 Base UI，样式是带 `jx:` 前缀的 Tailwind，以及手写的 CSS Modules 组件：`Drawer`、`DataTable`、`Field` 一组、`PasswordInput`、`Notice`、`Spinner`、`Separator`）。
 
-这是**源码库，不是 DSH 插件**。它不会被 DSH 加载；用它的插件包在构建时把用到的组件打进自己的 `lib/client.js`。所以发行目录里不需要装它，只有开发插件包的地方需要。
+全部前端（DSH 插件、管理端、认证页）共用这一套基于 `--dsw-*` 语义变量的组件，不再另维护独立于 DSH 的第二套组件或 `--jx-*` 变量表。
 
-现在有：带搜索的选择器、下拉选择、日期选择、单选组、多行输入（这五个由 shadcn 生成），抽屉，数据表格的最小版本。DSH 自带的控件直接用 DSH 的，这里只补它没有的，缺哪个补哪个。基础组件用 shadcn 加 Tailwind，组件放在这个包，DSH 自带的优先，弹窗的壳用 DSH 的，Tailwind 带前缀，这几条都已定；抽屉的壳也用 DSH 的、Tailwind 只在这个包里用，是照在 DSH 里试过的结果定的做法。
-
-另有不依赖 DSH 的一组（`standalone/`），给不在 DSH 里跑、自己占着整个页面的应用用，现在是认证页 `apps/console/auth` 在用。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现，见下面「不依赖 DSH 的一组」。
+这是**源码库，不是 DSH 插件**。用它的 DSH 插件通过 `@jx/plugin-build`（`jx-dsh-plugin-build`）将实际用到的组件打进自己的 `lib/client.js`，独立 Web 宿主（`apps/console`）由 Vite 打包。
 
 ## 里面有什么
 
@@ -14,58 +12,32 @@
 |---|---|
 | `src/ui/` | shadcn 生成、适配过的基础组件。对外导出带搜索的选择器（`Combobox` 一组）、下拉选择（`Select` 一组）、日期选择（`DatePicker`，外壳是手写的，里面是生成的浮层和日历）、单选组（`RadioGroup`、`RadioGroupItem`）、多行输入（`Textarea`）。按钮、输入框、输入组、浮层、日历只给这几个组件内部用，不导出 |
 | `src/drawer/` | 抽屉 `Drawer`：DSH 的 `Modal`（`headless`）加定位的样式 |
-| `src/data-table/` | 数据表格（手写，CSS Modules） |
+| `src/data-table/` | 数据表格 `DataTable`（手写，CSS Modules，支持排序、选择、按行禁用勾选 `isRowSelectable`、受控分页 `DataTablePagination`） |
+| `src/field/` | 表单字段排版件（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`），CSS Modules + `--dsw-*` 变量 |
+| `src/password-input/` | 密码框 `PasswordInput`：包装 DSH `Input`，带显示切换（`aria-pressed`）和大写锁定提示 |
+| `src/notice/` | 语义提示条（`Notice`、`NoticeTitle`、`NoticeDescription`），支持 `neutral`、`danger`、`warning`、`success` |
+| `src/spinner/` | 加载指示器 `Spinner`，尊重 `prefers-reduced-motion` |
+| `src/separator/` | 分隔线 `Separator`（水平/垂直） |
 | `src/lib/` | 弹层的落脚容器 `PortalContainerProvider`、层级 `LAYER`、照 DSH 的输入框和菜单量出来的公共类名（`field.ts`） |
 | `src/styles/jx.tailwind.css` | Tailwind 的入口，按 DSH 的规矩改过，见下面「样式入口」 |
 | `src/css-modules.d.ts` | 样式和图片的类型声明，用它的插件包要引进自己的 `tsconfig` |
 | `components.json` | shadcn 命令行的配置：风格 `base-nova`、类名前缀 `jx`、生成到 `src/ui/` |
-| `tools/build-plugin.mjs` | 构建脚本，装上以后是命令 `jx-dsh-plugin-build` |
 | `tools/shadcn-add.mjs`、`tools/adapt-generated.mjs` | 加组件：调 shadcn 命令行生成，再做机械的适配（`pnpm run ui:add`、`pnpm run ui:adapt`） |
 | `tools/react18-refs.mjs` | 找出在 React 18 上收不到 ref 的组件，并给出改法 |
-| `standalone/` | 不依赖 DSH 的一组：样式变量 `tokens.css`、Tailwind 的主题 `theme.css`、基础组件 `ui/`，由子路径 `@jx/ui-kit/standalone` 导出。见「不依赖 DSH 的一组」 |
-| `tests/` | 单测（`node --test`），见「检查」 |
+| `tests/` | 单测（`node --test` + Vitest 渲染测试），见「检查」 |
 | `NOTICE.md` | 生成的代码和打进插件包的依赖各自的许可 |
 
-## 在一个插件包里用
+## 在插件或应用里用
 
-装（开发依赖）。同一个上级目录下开发时用链接；别处用 tarball：
+在仓库根的 pnpm 工作区里直接通过 `workspace:*` 依赖 `@jx/ui-kit`（DSH 插件另需在 `devDependencies` 引入 `@jx/plugin-build` 提供 `jx-dsh-plugin-build`，说明见 [`packages/plugin-build/README.md`](../plugin-build/README.md)）：
 
-```bash
-pnpm add -D link:../ui-kit
-```
-
-```bash
-cd packages/ui-kit && pnpm pack --pack-destination <放 tarball 的目录>
-```
-
-```bash
-pnpm add -D <放 tarball 的目录>/jx-ui-kit-0.1.0.tgz
-```
-
-用链接装时，组件库的依赖装在 `ui-kit` 自己的目录里，所以先在 `packages/ui-kit` 里 `pnpm install`。用 tarball 装时，依赖装进插件包自己的目录，插件包的 `pnpm-workspace.yaml` 要写明两个依赖的安装脚本跑不跑（pnpm 11 起，没写明的会让安装报错）：
-
-```yaml
-allowBuilds:
-  esbuild: true
-  # Tailwind 命令行间接带的文件监听库。预编译的二进制是按平台的可选依赖，不用跑它的安装脚本。
-  '@parcel/watcher': false
-```
-
-两种装法都试过：都能构建，样式和类名哈希一样，代码只差 esbuild 给几个 CommonJS 模块加的路径标签。
-
-`tsconfig.json` 的 `include` 里加上类型声明（链接安装和 tarball 安装路径一样）：
+`tsconfig.json` 的 `include` 里加上类型声明：
 
 ```json
 { "include": ["src", "node_modules/@jx/ui-kit/src/css-modules.d.ts"] }
 ```
 
-`package.json` 里把构建指到这个包的脚本：
-
-```json
-{ "scripts": { "build": "jx-dsh-plugin-build", "watch": "jx-dsh-plugin-build --watch" } }
-```
-
-插件包不用自己装 Tailwind，也不用另跑命令：组件引入了样式入口，构建脚本遇到它先用 Tailwind 编译，再打进包里（见「构建脚本」）。
+DSH 插件包不用自己装 Tailwind，也不用另跑命令：组件引入了样式入口，`jx-dsh-plugin-build` 遇到它先用 Tailwind 编译，再打进包里。独立 Web 宿主（`apps/console`）由 Vite 加载 `@jx/platform/theme.css` 与 `@jx/ui-kit/tailwind.css`。
 
 ### 基础组件
 
@@ -94,7 +66,7 @@ const items = [{ value: 'all', label: '全部车间' }, { value: 'weld', label: 
 - **放进 DSH 的弹窗或抽屉时**，照下面「放进 DSH 弹窗的两条规矩」做。
 - 文字都由调用方给：占位文字、读屏用的名字、空列表的提示。
 
-完整用法见 `packages/enterprise-workbench/src/client/WorkbenchFilters.tsx`：页面上的快捷筛选、抽屉里的「更多筛选」、DSH 弹窗里的导出选项。
+完整用法见 `plugins/enterprise-workbench/src/client/WorkbenchFilters.tsx`：页面上的快捷筛选、抽屉里的「更多筛选」、DSH 弹窗里的导出选项。
 
 ### 抽屉
 
@@ -149,7 +121,7 @@ const columns: DataTableColumn<Equipment>[] = [
 - **加载中有两种样子**：没有行时显示加载状态；已有行时保留旧行并置灰，避免表格闪一下变空。
 - 表头的排序按钮带 `aria-sort`；全选框有「部分选中」这一态。
 
-完整的属性说明在 `src/data-table/types.ts` 的注释里。实际用法见 `packages/enterprise-workbench/src/client/WorkbenchPage.tsx`。
+完整的属性说明在 `src/data-table/types.ts` 的注释里。实际用法见 `plugins/enterprise-workbench/src/client/WorkbenchPage.tsx`。
 
 ### 和 Qian 原件的差别
 
@@ -241,73 +213,21 @@ DSH 的弹窗打开时在整个页面上听按键：Esc 没被别人处理掉，
 
 DSH 的基础组件（`@deepseek-ai/dsh-client-ui-primitives`）能直接用的有按钮、输入框、开关、复选框、菜单、弹窗、提示、气泡、标签、分段切换、图片预览，大约覆盖 Qian 基础组件的一半。DSH 没有的：带搜索的选择器、日期与时间选择、树与树选择、侧滑抽屉（有 `Modal`）；其中带搜索的选择器、日期选择、抽屉本包现在有了。按 JSON Schema 生成表单（Qian 的 SchemaForm）依赖 react-hook-form 和 ajv，可以作为私有副本打进插件包（DSH 允许），要看体积；DSH 自己的 `SettingsForm` 能不能脱离设置页用，没试过。
 
-## 构建脚本
-
-`jx-dsh-plugin-build` 在插件包目录里执行，按约定找两半：
-
-| 源码 | 产物 | 说明 |
-|---|---|---|
-| `src/index.ts` | `lib/index.js` | 宿主一半，Node 里跑的 ESM。所有裸模块都外置，运行时从 DSH 的安装里解析 |
-| `src/client/index.ts(x)` | `lib/client.js` | 浏览器一半，DSH 客户端模块要的「懒工厂」格式：`window.__ModuleLoader__.load({ id: '<包名>', factory: (require) => { … } })`。DSH 共享的模块外置，其余打进包里 |
-| `src/client/**/*.module.css` | 打进 `lib/client.js` | lightningcss 编译成带哈希的类名表，工厂执行时注入 `<style data-plugin="<包名>">`；`x.global.css` 原样注入 |
-| `*.tailwind.css`（插件自己的，或依赖里的，比如本包的样式入口） | 打进 `lib/client.js` | 先用本包带的 Tailwind 命令行编译，扫描插件自己的 `src/` 和样式表里 `@source` 指的目录；再交给 lightningcss，照 `x.global.css` 的方式注入 |
-| `src/client/assets/*` | `lib/assets/<名字>-<内容摘要>.<扩展名>` | 浏览器一半里 `import` 的图片，代码里拿到的是 `require.asset('plugins/<包名>/assets/…')` |
-
-注入的样式标签按「插件包名/样式文件的位置」编号，类名的哈希也按这个位置算。插件包自己的文件用包内的相对路径，依赖里的文件用「包名/包内路径」（如 `@jx/ui-kit/src/styles/jx.tailwind.css`），所以换个目录构建、换种装法，样式标签和类名都不变。
-
-DSH 自己的构建预设没有发布到 npm，它的文档明说仓库外的包要自己复刻这套构建（DSH 源码的 `docs/cookbook/adding-a-settings-card.md`：预设在 `packages/client/tsdown.client.ts` 里，不在已发布的包里）。这个脚本复刻的是**产物格式**，用的是 esbuild 加 lightningcss（DSH 用 tsdown 加 lightningcss）。
-
-升级 DSH 时要核对两处，都在脚本开头：
-
-- `DSH_PLATFORM_MODULES`：DSH 给插件共享、不打进包里的模块表。出处是 DSH 源码的 `packages/client/web/src/platform.ts`。表里多写了一个 DSH 没共享的模块，插件运行时会报找不到模块。
-- 产物的外壳格式（`window.__ModuleLoader__.load({ id, factory })`）。出处是 DSH 源码的 `packages/client/modules/README.md`。
-
-## 不依赖 DSH 的一组
-
-`standalone/` 给不在 DSH 里跑、自己占着整个页面的应用用，认证页 [`apps/console/auth`](../../apps/console/auth/README.md) 和管理端 [`apps/console`](../../apps/console/README.md) 共用。它和 `src/` 那一组分开：不引 DSH 的任何东西（所以 DSH 的界面原语改成了可选的同伴依赖），类名不带前缀，用 Tailwind 的全局重置，颜色只用自己的 `--jx-*` 变量。分开以后，`src/` 那一组和两个插件包的构建产物一个字节都没变。分成两组是提议，已照此实现。
-
-| 导出 | 是什么 |
-|---|---|
-| `@jx/ui-kit/standalone` | `Button`（和 `buttonVariants`）、`Input`、`Label`、`PasswordInput`（带「显示密码」开关和大写锁定提示，文字由调用方给）、`Field` 一组（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`）、`Alert` 一组（`Alert`、`AlertTitle`、`AlertDescription`）、`Separator`、`Spinner`、`Badge`、`Textarea`、可输入新值的 `ComboboxInput`，以及 `Dialog`、`Select`、`Tabs`、`Table`、`DropdownMenu` 各组部件和 `cn` |
-| `@jx/ui-kit/standalone/tokens.css` | 样式变量：颜色（浅色、深色两套）、字体、字号、间距、圆角、控件高度、动效。取值是设计规范的第一版，是提议，见[设计规范](../../docs/16-design.md)第 3 节 |
-| `@jx/ui-kit/standalone/theme.css` | Tailwind v4 的主题：引进 `tokens.css`，把 Tailwind 的颜色、字体、字号、圆角换成上面的变量（Tailwind 自带的颜色清掉，写了 `bg-red-500` 这类也编不出来），再加焦点框和减少动效两条基础样式 |
-
-用的应用自己装 Tailwind v4，样式入口这样写：
-
-```css
-@import "tailwindcss" source(none);
-@import "@jx/ui-kit/standalone/theme.css";
-@source "./";
-```
-
-- 深浅色跟系统（`prefers-color-scheme`）；页面根上设 `data-theme="light"` 或 `"dark"` 可以强制。两套变量要成对改，单测会查。
-- 焦点框统一是 2px 实线、颜色是 `--jx-color-focus`，组件只就近改离开的距离。平时写了 `outline-none` 的控件，聚焦时要加 `outline-solid`（Tailwind v4 的 `outline-none` 把外框样式设成了 none，只给宽度画不出来）。
-- 页面里只能有一份 React：用的应用经链接依赖引本包，本包目录下另有一份 React（开发依赖）。用 Vite 时 `resolve.dedupe: ['react', 'react-dom', 'lucide-react']`；Vitest 默认不处理 `node_modules` 里的包，还要让它处理本包目录下的依赖（`server.deps.inline`）。写法见 `apps/console/auth/vite.config.ts`。
-
-加一个组件：
-
-1. 在草稿目录里用固定版本的 shadcn 命令行（4.23.0，风格 `base-nova`、不带前缀）生成。不要用 `pnpm run ui:add`：它按 `components.json` 生成带 `jx:` 前缀、对着 DSH 变量的组件，是给 `src/` 那一组的。
-2. 手工适配后放进 `standalone/ui/`：去掉 `"use client"`；路径别名换成相对路径；`cn` 从 `cn` 包引；React 18 用 `forwardRef`；颜色、圆角、字号只用 `theme.css` 映射出来的名字（`bg-primary`、`text-muted-foreground`、`border-input`、`rounded-md` 等），不写死色值；去掉半透明的光晕，焦点用全局的外框；文字不写死，由调用方给。文件开头写一段注释：哪些是生成的，手调了什么。
-3. 从 `standalone/index.ts` 导出；生成的代码在 `NOTICE.md` 里登记。
-4. `pnpm run typecheck && pnpm run test`。再在用它的应用里过一遍浏览器流程与截图（认证页的见它的 README）。
-
 ## 检查
 
-```bash
-pnpm install --frozen-lockfile
-```
+在仓库根目录运行：
 
 ```bash
-pnpm run typecheck && pnpm run test
+pnpm --filter @jx/ui-kit typecheck
+pnpm --filter @jx/ui-kit test
 ```
 
-`pnpm run test` 里有五组：
+`pnpm run test` 包含两组检查：
 
-- 数据表格的排序与选择逻辑。
-- `src/` 与 `standalone/` 下的组件在 React 18 上都收得到 ref（`tools/react18-refs.mjs`）。有组件把 props 交给收 ref 的元素、自己却是普通函数组件，这一条就失败，并指出文件、行号和怎么改。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
-- 样式入口经构建脚本编出来的结果：插件代码里的 `jx:` 类名编进来了，没有 Tailwind 的全局重置，工具类不在层里，小重置和正圆的规则都在。
-- `standalone/tokens.css`：深色的两段一字不差、和浅色是同一组变量；文字对底色不低于 4.5:1，控件边界、焦点框、品牌栏上的强调色不低于 3:1（WCAG 2.2）。
-- `standalone/theme.css` 编出来的结果：语义色都指到 `--jx-*` 变量，Tailwind 自带的颜色编不出来，全局重置在。
+- Node 单测（`node --test "tests/*.test.ts"`）：数据表格排序与选择逻辑，以及 `src/` 下全部组件在 React 18 上都能收到 `ref`（`tools/react18-refs.mjs`）。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
+- Vitest 渲染测试（`tests/components.test.tsx`）：覆盖 `Field` 一组、`PasswordInput`（显示密码切换与大写锁定提示）、`Notice`、`Spinner` 与 `DataTable`（受控分页与按行禁用勾选）。
+
+DSH 插件构建脚本与 Tailwind 样式编译测试已独立迁至 [`packages/plugin-build`](../plugin-build/README.md)；品牌对比度检查在 [`plugins/brand-theme`](../../plugins/brand-theme/README.md)。
 
 ## 还没做的
 
@@ -317,5 +237,3 @@ pnpm run typecheck && pnpm run test
 - 弹层的卡片用不透明的底色。DSH 自己的菜单是半透明加模糊，DSH 在 macOS 的桌面上还要多垫一层，没有照搬。
 - 只在网页端核对过。桌面壳里、用输入法打中文时的带搜索的选择器，都没试。
 - 时间选择、日期范围、树与树选择还没有。
-- `src/` 那一组没有组件的渲染测试。界面是在真的 DSH 里按浅色、深色截图核对的，截图不入库。`standalone/` 那一组的渲染、键盘与无障碍，现在靠认证页的单测和浏览器流程覆盖，本包自己没有。
-- `standalone/` 只有认证页用到的几个组件；管理端要的表格、表单这一类还没有。

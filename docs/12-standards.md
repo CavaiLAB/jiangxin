@@ -76,7 +76,7 @@
 ### 3.5 物料清单与许可
 
 - **已有，Kun。** 镜像的物料清单用 SPDX 的 JSON 格式生成，签名时一起附上证明，现在只在自检镜像上，见 [scripts/images.py](https://github.com/CavaiLAB/kun/blob/main/scripts/images.py)。.NET 包、命令行与前端包的许可是 MIT，见[协作约定](14-governance.md)。
-- **已有，匠心。** 匠心自有的代码用 MIT 许可，全文在仓库根目录的 [LICENSE](https://github.com/CavaiLAB/jiangxin/blob/main/LICENSE)；第三方组件保留各自的许可和版权声明（已定），见[协作约定](14-governance.md)第 8 节。打进插件包的第三方代码与各自的许可，列在界面包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/NOTICE.md) 和品牌包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/NOTICE.md) 里。
+- **已有，匠心。** 匠心自有的代码用 MIT 许可，全文在仓库根目录的 [LICENSE](https://github.com/CavaiLAB/jiangxin/blob/main/LICENSE)；第三方组件保留各自的许可和版权声明（已定），见[协作约定](14-governance.md)第 8 节。打进插件包的第三方代码与各自的许可，列在界面包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/NOTICE.md) 和品牌包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/NOTICE.md) 里。
 - **还缺。** 许可白名单的检查，先补（已定）。匠心的发布物没有物料清单。插件样板的构建产物里打进了界面包用到的第三方代码，样板却没有自己的 `NOTICE.md`。桌面端的安装包里带了 DSH、Electron、Chromium 的许可，没有带匠心自己的 `LICENSE`。生成的物料清单是 SPDX 的哪一版，没有核对；ISO/IEC 5962:2021 写的是 SPDX 2.2.1。
 - **怎么验证。** 镜像自检把物料清单、扫描报告、验签结果上传成证据。
 
@@ -89,7 +89,7 @@
 
 ### 3.7 工业
 
-- **已有。** 没有对着这些标准做的内容。仓库里和工业有关的，是一个设备台账的插件样板，数据是假的，见[样板的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)。
+- **已有。** 没有对着这些标准做的内容。仓库里和工业有关的，是一个设备台账的插件样板，数据是假的，见[样板的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/enterprise-workbench/README.md)。
 - **还缺。** 数据模型、指标、设备接入各对着哪一份，见第 2 节的表；各对到哪一层，还没有做对照。
 - **怎么验证。** 没有定。提议：能自动查的进 CI，其余每半年对照一次。
 

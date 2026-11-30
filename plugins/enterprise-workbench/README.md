@@ -66,7 +66,7 @@ pnpm run build
 distribution/scripts/vendor-packages.sh
 ```
 
-它负责构建、打 tarball、装进发行目录、把补丁抄进 `patches/`，并把插件行的 `name` 从包名改成相对补丁文件的入口路径。不要直接用包里按包名写的补丁：状态目录不在发行目录里面时，DSH 找不到按包名写的包（原因见 [`packages/brand-theme/README.md`](../brand-theme/README.md) 的「装进发行目录」）。
+它负责构建、打 tarball、装进发行目录、把补丁抄进 `patches/`，并把插件行的 `name` 从包名改成相对补丁文件的入口路径。不要直接用包里按包名写的补丁：状态目录不在发行目录里面时，DSH 找不到按包名写的包（原因见 [`plugins/brand-theme/README.md`](../brand-theme/README.md) 的「装进发行目录」）。
 
 注意：
 

@@ -338,9 +338,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: 'catalog:'
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@tailwindcss/cli':
-        specifier: 'catalog:'
-        version: 4.3.5
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

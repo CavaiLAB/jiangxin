@@ -12,14 +12,10 @@
     ".": "./src/index.ts",
     "./tailwind.css": "./src/styles/jx.tailwind.css",
     "./css-modules": "./src/css-modules.d.ts",
-    "./standalone": "./standalone/index.ts",
-    "./standalone/tokens.css": "./standalone/tokens.css",
-    "./standalone/theme.css": "./standalone/theme.css",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
-    "standalone",
     "tools",
     "README.md",
     "NOTICE.md"
@@ -52,7 +48,6 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
-    "@tailwindcss/cli": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",

@@ -23,7 +23,7 @@ function summarize(files: string[]): string[] {
   return findMissingRefs(programFromFiles(files)).map(f => `${f.component} ${f.kind}`).sort()
 }
 
-test('src/ 与 standalone/ 下的组件在 React 18 上都收得到 ref', () => {
+test('src/ 下的组件在 React 18 上都收得到 ref', () => {
   const findings = checkPackage(join(kitDir, 'tsconfig.json'))
   assert.deepEqual(findings.map(f => formatFinding(f, kitDir)), [], '有组件收不到 ref。跑 pnpm run ui:adapt 自动改，或者照上面的说明手工改')
 })

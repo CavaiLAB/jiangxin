@@ -6,11 +6,11 @@
 |---|---|
 | `package.json`、`package-lock.json` | 精确依赖 `@deepseek-ai/dsh@0.2.2-rc.5`，加上要装的插件包（`file:vendor/*.tgz`） |
 | `.npmrc` | 依赖写精确版本；关掉 npm 的资助提示、审计与更新提示 |
-| `vendor/` | 品牌包和插件样板的 tarball，由 `scripts/vendor-packages.sh` 从 `packages/` 生成，入库 |
+| `vendor/` | 品牌包和插件样板的 tarball，由 `scripts/vendor-packages.sh` 从 `plugins/` 生成，入库 |
 | `patches/` | 配置补丁，按文件名顺序叠在 DSH 配置的最上层 |
 | `bin/jx-dsh` | 启动器 |
 | `bin/jx-preflight.mjs` | 启动前检查 |
-| `scripts/vendor-packages.sh` | 把 `packages/` 下的插件包构建、打包、装进来，再把它们的补丁抄进 `patches/` |
+| `scripts/vendor-packages.sh` | 把 `plugins/` 下的 DSH 插件包构建、打包、装进来，再把它们的补丁抄进 `patches/` |
 | `tests/settings-lock.mjs` | 设置锁定验证：补丁放在 DSH 配置的哪一层，界面上才改不动 |
 | [`docs/dsh-facts.md`](docs/dsh-facts.md) | 核对过的 DSH 事实，带出处 |
 | [`docs/touchpoints.md`](docs/touchpoints.md) | 接触面：我们的代码碰到的 DSH 接口、配置行、环境变量和文件 |
@@ -104,7 +104,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 | `40-no-deepseek-account.yml` | 关掉 `deepseek-account`、`ui-settings-account`、`ui-account-notifications` | 没有上游账号的登录和通知；侧栏底部直接是「设置」 |
 | `50-no-web-tools.yml` | 关掉 `web-search-deepseek`、`web-deepseek-api`、`web-fetch-http`；`web` 清空 | 联网搜索默认走上游的接口，请求里带搜索词和用户最近一句提问的开头；网页抓取会在实例上直接访问模型给的任意网址。关掉以后这两个工具还在模型的工具列表里，调用返回 `WEB_PROVIDER_UNAVAILABLE`；要彻底去掉得重写各预设行，还没做 |
 | `60-plugin-registry.yml` | `plugin-manager`、`ui-plugin-manager` | 插件管理器只用 `JX_NPM_REGISTRY`，清空后备的公共镜像；关掉插件页对公共 npm 源的测速。插件详情页读说明文档用的三个 CDN 地址写死在上游包里，配置只能缩成一家、不能清空，所以这一处关不掉 |
-| `70-jx-brand-theme.yml` | 关掉 `ui-brand-official`；改写 `system-prompt`；插入 `jx-brand-theme` | 品牌包。由 `scripts/vendor-packages.sh` 从 `packages/brand-theme/cordis.patch.yml` 生成，不要手改 |
+| `70-jx-brand-theme.yml` | 关掉 `ui-brand-official`；改写 `system-prompt`；插入 `jx-brand-theme` | 品牌包。由 `scripts/vendor-packages.sh` 从 `plugins/brand-theme/cordis.patch.yml` 生成，不要手改 |
 | `72-no-dsh-dev-context.yml` | 关掉 `harness-dev-context` | 这一行会把上游的产品名和 DSH 的安装目录写进模型的上下文。DSH 的说明里写明，不想让模型知道这些时关掉它 |
 | `74-no-session-log-setting.yml` | 关掉 `ui-settings-session-log` | 去掉设置里已经没有意义的「上传会话日志」开关（补丁 10、20 之后它只显示成锁定） |
 | `80-sample-jx-enterprise-workbench.yml` | 插入 `jx-enterprise-workbench` | 企业插件的样板，台账数据是假的。由 `scripts/vendor-packages.sh` 生成。正式发行前删掉这个文件，并从 `package.json` 里去掉 `@jx/enterprise-workbench` |
@@ -125,7 +125,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 
 `scripts/vendor-packages.sh` 做四件事（要 pnpm 和 npm，会联网）：
 
-1. 对 `packages/ui-kit` 做类型检查和单测；对品牌包、插件样板做类型检查、单测、构建。
+1. 对 `packages/ui-kit` 和 `packages/plugin-build` 做检查；对 `plugins/brand-theme`、`plugins/enterprise-workbench` 做类型检查、单测、构建。
 2. `pnpm pack` 成 tarball，放进 `vendor/`。
 3. 改 `package.json` 的依赖指向这些 tarball；先把这几个包从 `node_modules` 和锁文件里拿掉，再 `npm install`。tarball 内容变了而版本号没变时，npm 会认为已经装好，既不重装也不刷新锁文件里的校验值（实测），所以要先拿掉。
 4. 核对装出来的是真实目录、版本对得上，再把包里的 `cordis.patch.yml` 抄成 `patches/70-…`、`80-…`，插件行的 `name` 改成相对补丁文件的入口路径。
@@ -141,7 +141,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 
 `vendor/` 下的 tarball 和锁文件一起提交，`npm ci` 直接可用。锁文件给每个 tarball 记了完整性校验值（sha512），`npm ci` 会逐个核对。要是改成构建时现生成，打出来的 tarball 只要和锁文件里记的差一个字节，`npm ci` 就报完整性校验失败；每次都得先刷新锁文件，`npm ci` 也就不再是「按锁文件原样装」了。外联检查的镜像构建和桌面壳的 `runtime/` 同步，也都直接用这两样。
 
-代价是 tarball 是 `packages/` 源码的构建产物，两边可能对不上。所以改了 `packages/` 下的插件包（包括它的 README，README 也打进 tarball），一定要重跑 `scripts/vendor-packages.sh`，把 tarball、`package.json`、锁文件和生成的补丁一起提交。源码不变时，不管在哪个目录重跑，打出来的 tarball 都逐字节相同（CSS 模块的类名哈希按包内的相对路径算，见 `packages/ui-kit/tools/build-plugin.mjs`）；换了机器或工具版本是不是也相同，没有核对过。
+代价是 tarball 是 `plugins/` 源码的构建产物，两边可能对不上。所以改了 `plugins/` 下进发行目录的插件包（包括它的 README，README 也打进 tarball），或者改了 `packages/ui-kit`、`packages/plugin-build`，一定要重跑 `scripts/vendor-packages.sh`，把 tarball、`package.json`、锁文件和生成的补丁一起提交。源码不变时，不管在哪个目录重跑，打出来的 tarball 都逐字节相同（CSS 模块的类名哈希按包内的相对路径算，见 `packages/plugin-build/src/build-plugin.mjs`）；换了机器或工具版本是不是也相同，没有核对过。
 
 ## 启动前检查
 
@@ -178,12 +178,12 @@ DSH 界面里原来的版本行（「设置 → 通用」底部的「当前版�
 
 DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个月发了 41 个版本），近 400 个包统一版本号一起发。一次只升到一条小版本线的最后一个 rc；升之前先读它的升级指南（DSH 源码的 `docs/upgrade-guide/<版本>/`）。
 
-1. 改 `package.json` 里 `@deepseek-ai/dsh` 的精确版本，`npm install --ignore-scripts` 刷新锁文件。`packages/` 下各包的 `engines.dsh` 和 DSH 开发依赖一起改，重跑 `scripts/vendor-packages.sh`。
+1. 改 `package.json` 里 `@deepseek-ai/dsh` 的精确版本，`npm install --ignore-scripts` 刷新锁文件。根 `pnpm-workspace.yaml` 的 catalog 与 `plugins/`、`packages/` 下各包的 `engines.dsh` 和 DSH 依赖一起改，重跑 `pnpm install && pnpm run check` 与 `scripts/vendor-packages.sh`。
 2. `node bin/jx-preflight.mjs`。
 3. 对比升级前后 `bin/jx-dsh --profile web --dump-config` 里补丁碰到的那些行。补丁按行 id 命中，上游改了行 id 或默认值不会报错，只能靠对比发现。整行替换的那几行（`session-telemetry-otel`、`ui-plugin-manager`、`system-prompt`、`workspace-controller`）要看上游有没有多出键来。
 4. `node tests/settings-lock.mjs`：锁定的结果和升级前一样。
 5. `tests/egress/run.sh`：外联的结论和升级前一样（要 Docker）。
-6. 照 [docs/touchpoints.md](docs/touchpoints.md) 逐项核对，尤其是品牌包靠内部结构的那几处（见 `packages/brand-theme/README.md`）。
+6. 照 [docs/touchpoints.md](docs/touchpoints.md) 逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用。
 7. 桌面壳：`apps/desktop/` 下 `npm test`、`npm run smoke`，再重新打包。
 
 ## 本机状态

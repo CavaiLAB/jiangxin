@@ -54,7 +54,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 1. **新版本的升级指南**（已有的做法）。在 DSH 源码的 `docs/upgrade-guide/v<版本>/<条目>/` 下，每个条目一份 `guide.md`，分「Change」和「Migration」两节；同目录的 `guide.zh.md` 是中文。从现在钉的版本之后到目标版本为止，每个版本目录都读。它也随 npm 包发，装好以后在 `node_modules/@deepseek-ai/dsh/docs/upgrade-guide/` 下。
 2. **接触面清单**（已有）。拿升级指南的条目逐条对[接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)，看碰到了哪几项。桌面壳特别看这几类：Web 模式的启动参数、就绪行、认证、profile 与补丁的叠加、状态目录。
 3. **新版本的源码**（已有的做法）。按标签检出到仓库根下的 `upstream/dsh-ref`，这个目录不入库。接触面清单里标「摸出来的」「内部」的那几项，文档里没有，只能对着源码看；源码补丁的检查也要它。
-4. **两份说明里讲升级的小节**（已有）：[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md)的「升级 DSH 时」和「换不掉或靠取巧的位置」；[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)的「构建脚本」末尾。
+4. **说明里讲升级的小节**（已有）：[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)的「升级 DSH 时」和「换不掉或靠取巧的位置」；[插件构建工具的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md)的「升级 DSH 时核对」。
 5. **上一次的升级记录**（提议，现在还没有）。
 
 ## 5 要改哪几处
@@ -64,10 +64,10 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 改哪里 | 改什么 | 说明在哪 |
 |---|---|---|
 | `distribution/package.json`、`distribution/package-lock.json` | DSH 的精确版本；刷新锁文件 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「升级 DSH」第 1 步 |
-| `packages/brand-theme/package.json`、`packages/enterprise-workbench/package.json` | `engines.dsh`，和 DSH 各个包的开发依赖，都写新的精确版本；重新装依赖，刷新各自的 `pnpm-lock.yaml` | 同上；[packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)「怎么装、怎么检查」 |
-| `packages/ui-kit/package.json` | DSH 基础组件包的版本，在对等依赖和开发依赖里各一处；刷新 `pnpm-lock.yaml`。另外两个包链接着它，先改它、先装它 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md) |
-| `packages/ui-kit/tools/build-plugin.mjs` | 开头的共享模块表 `DSH_PLATFORM_MODULES`，和产物的外壳格式，对着新版本的源码核对 | [界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)「构建脚本」 |
-| `packages/brand-theme/` 的源码 | 补丁里照抄的那句 `personaPrefix`；文案覆盖表的键；三处靠内部结构的样式和脚本；读语言设置用的两个名字。另有三处跟着版本走：`src/brand.ts` 里的 `pinnedVersion`，`NOTICE.md` 里的版本，单测里那份首页 HTML 的夹具（是这一版的原文） | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md)「升级 DSH 时」。跟着版本走的三处，说明里没有提 |
+| `pnpm-workspace.yaml`、`plugins/brand-theme/package.json`、`plugins/enterprise-workbench/package.json`、`packages/ui-kit/package.json`、`packages/platform/package.json` | 根 catalog 里的 DSH 依赖、`engines.dsh` 与对等依赖都写新的精确版本；在仓库根重跑 `pnpm install` 刷新 `pnpm-lock.yaml` | 同上；[packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)、[plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md) |
+| `packages/plugin-build/src/build-plugin.mjs` | 开头的共享模块表 `DSH_PLATFORM_MODULES`，和产物的外壳格式，对着新版本的源码核对 | [插件构建工具的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md) |
+| `packages/platform/src/standalone/` | 独立宿主引入的 `@deepseek-ai/dsh-client-ui-theme/src/styles/*.css` 与 `dsh-primitives.ts` 重导出的 `./src/*` 子路径，对着新版本核对并跑 `pnpm --filter @jx/platform check` 与 `pnpm --filter @jx/console e2e:channels` | [平台 SDK 说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)；[接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md) |
+| `plugins/brand-theme/` 的源码 | 补丁里照抄的那句 `personaPrefix`；文案覆盖表的键；三处靠内部结构的样式和脚本；读语言设置用的两个名字。另有三处跟着版本走：`src/brand.ts` 里的 `pinnedVersion`，`NOTICE.md` 里的版本，单测里那份首页 HTML 的夹具（是这一版的原文） | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「升级 DSH 时」。跟着版本走的三处，说明里没有提 |
 | `distribution/vendor/`，`distribution/patches/` 里 `70-`、`80-` 开头的两个补丁 | 不手改。插件包改完以后，跑打包脚本 `distribution/scripts/vendor-packages.sh` 重新生成 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 |
 | `distribution/patches/` 里其余的补丁 | 按合成配置的对比结果改：上游改了行的 id，改了默认值，或者给整行替换的那几行加了键 | 同上，「每个补丁」「升级 DSH」第 3 步 |
 | `tests/egress/build-images.sh`、`tests/egress/run.sh`、`apps/web/proxy-test/run.sh` | 外联检查用的镜像，标签里写着 DSH 的版本，三个脚本里都有；`tests/egress/docker/dsh.Dockerfile` 的注释里也写着版本。改完重建镜像。浏览器脚本里有一步点的是这一版插件页上的一个插件，换版本时可能要改 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。标签要跟着改这一点，说明里没有提 |
@@ -95,7 +95,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 5 | 设置锁定验证 | 该锁住的设置，界面上仍然改不动，结果和升级前一样 | 同上，「配置补丁」 | 已有。脚本只打印一张表，不判对错，要人对照 |
 | 6 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 已有，要 Docker。要人对照说明里的「期望」 |
 | 7 | 反向代理的验证 | 用令牌换 cookie、cookie 的属性、WebSocket，以及没带凭据、主机名不对时的应答 | [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)第 3 节 | 已有，要 Docker。说明里的升级步骤没有列它，提议一起跑 |
-| 8 | 接触面逐项核对，品牌回归 | 照接触面清单逐项看。品牌包：在浏览器里跑文案审计，没盖掉的、带上游字样的句子应当是 0；再把界面走一遍，看启动加载页、对话进行中的样子、打开会话以后标签页上的标题 | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)第 4 节；[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md)「检查」「升级 DSH 时」 | 已有，人工 |
+| 8 | 接触面逐项核对，品牌回归 | 照接触面清单逐项看。品牌包：在浏览器里跑文案审计，没盖掉的、带上游字样的句子应当是 0；再把界面走一遍，看启动加载页、对话进行中的样子、打开会话以后标签页上的标题；独立宿主跑 `pnpm --filter @jx/console e2e:channels` | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)第 4 节；[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「检查」「升级 DSH 时」 | 已有，部分人工 |
 | 9 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，要 macOS |
 | 10 | 源码补丁 | 补丁还能不能干净地打到新版本的源码上 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 已有。现在只有样例 |
 | 11 | shell 脚本与文档站 | 改了 shell 脚本，跑变量写法的检查；改了 `docs/` 或根目录的说明，构建一次文档站 | [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 已有 |
@@ -213,8 +213,8 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 升级的步骤、配置补丁、启动前检查、外联 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md) |
 | 我们碰到的 DSH 接口、配置行、环境变量和文件 | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md) |
 | 核对过的 DSH 事实，带出处 | [dsh-facts](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/dsh-facts.md) |
-| 品牌包升级时逐条核对什么 | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md) |
-| 插件包怎么装、怎么检查；界面包的构建脚本 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)；[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md) |
+| 品牌包升级时逐条核对什么 | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md) |
+| 共享库、插件与构建脚本的说明 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)；[plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)；[插件构建工具的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md) |
 | 桌面壳的验证、打包、接触面 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) |
 | 外联检查怎么跑、该看到什么 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) |
 | 源码补丁的写法与检查 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) |

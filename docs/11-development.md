@@ -15,7 +15,7 @@
 | 层 | 做出来的是什么 | 在哪里运行 | 现状 | 看哪一节 |
 |---|---|---|---|---|
 | DSH 的插件 | Agent 工作区里的入口和页面，可以带自己的后端接口 | 各人的 DSH 实例 | 已有 | 第 3 节 |
-| 页面插件 | 只有浏览器一半的页面。管理端的页面是这一种（已定）；同一份装进工作区的右侧是提议，两边的适配延期，「待确认」这一页已定这样做 | 浏览器 | 管理端已有模型服务页面插件 | 第 4 节 |
+| 页面插件 | 只有浏览器一半的 Cordis 插件，使用 `@jx/platform/contracts` 契约与 DSH 规范组件。管理端页面（`model-services`、`integrations`）与认证渠道（`auth-*`）均按此方式编写；后续通过 `@jx/platform/dsh` 原生挂进工作区 | 浏览器（管理端宿主 / 认证宿主 / 规划中的 DSH 桥） | 已有（管理端与认证页）；DSH 桥规划中 | 第 4 节 |
 | Kun 的组件 | 平台上的一项能力，或一个业务应用的后端：数据、命令、事件、权限点 | Kun 的宿主，.NET | 运行时、开发包、命令行已有 | 第 5 节 |
 | 用数据描述的应用 | 数据模型、表单、列表、流程、菜单、角色，没有界面代码 | Kun 存储与校验，平台的渲染器画界面 | 做法已定，没有实现 | 第 7 节 |
 | 模型服务的适配 | 把一种模型服务接到平台的标准接口上 | Kun 的组件 | 规划 | 第 8 节 |
@@ -29,10 +29,10 @@
 **从哪开始。** 都在匠心的仓库里，按这个顺序读：
 
 1. [Web 端的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)里的「在本机起来」：先把工作区在本机跑起来，用的是假模型。
-2. [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)：有哪几个包，怎么装、怎么检查，写插件包的约定。
-3. [企业插件样板的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)里的「照着写一个新插件」。样板本身可以当模板：一个带后端接口和整页面板的插件，数据是假的。
-4. [界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)：现成的界面组件，怎么加一个组件，放进 DSH 弹窗要守的两条规矩，以及构建脚本 `jx-dsh-plugin-build`。
-5. [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)里的「插件包怎么装进来」：做好的插件怎么进发行版。
+2. [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)与 [plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)：共享库和 Cordis 插件目录的分工、根 pnpm 工作区的安装与检查命令。
+3. [企业插件样板的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/enterprise-workbench/README.md)里的「照着写一个新插件」。样板本身可以当模板：一个带后端接口和整页面板的插件，数据是假的。
+4. [界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)与[插件构建工具的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md)：DSH 规范的补齐组件、放进 DSH 弹窗的两条规矩、以及构建脚本 `jx-dsh-plugin-build`。
+5. [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)里的「插件包怎么装进来」：做好的 DSH 插件怎么进发行版。
 
 **要知道的几条。**
 
@@ -43,19 +43,17 @@
 
 **现状。** 品牌包和企业插件样板就是这样做出来的，装在发行目录里。宿主一半开后端接口，现在能用的只有精确路径的 HTTP 路由这一种写法。界面组件只在网页端核对过，桌面端没有单独试。
 
-## 4 页面插件（没有实现）
+## 4 页面插件（管理端与认证页已有；DSH 桥规划中）
 
-**是什么。** 只有浏览器一半的页面，不带宿主一半。管理端的页面是这一种（已定）；同一份页面 DSH 的右侧和管理端都能装，是提议，「待确认」这一页已定这样做。它和第 3 节里插件的浏览器一半是同一类东西，都是浏览器里的 Cordis 插件。
+**是什么。** 只有浏览器一半的 Cordis 插件，不带宿主 Node 一半。管理端的业务页面与认证页的登录渠道均按此形态放在 `plugins/` 下；组件一律采用 `@deepseek-ai/dsh-client-ui-primitives` + `@jx/ui-kit` + `--dsw-*` 语义变量，页面作为原生 React 组件渲染（不走 iframe）。
 
-**已定的**：
+**怎么写与怎么挂。** 见[平台 SDK 说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)与 [plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)：
 
-- 管理端也支持 Cordis，管理端的内容要能显示在 DSH 右侧的页签里。
-- 管理端只要浏览器一侧：它的页面是只有浏览器一半的 Cordis 插件。带宿主一半的插件只在各人的 DSH 实例里跑。
-- 「待确认」这一页做成页面插件，两边装同一份。
+- **管理端页面插件**（如 `plugins/model-services`、`plugins/integrations`）：在 Cordis `apply(ctx)` 里注入 `jx.pages` 与领域 API 服务，调用 `ctx['jx.pages'].register({ id, routes, group, label, order, icon, Component })`。管理端宿主（`apps/console/admin/`）通过 `@jx/platform/standalone` 的 `createStandaloneHost` 装配，侧栏导航、面包屑与主内容区完全由注册表驱动，且已同步映射 DSH 同名的 `slots`（`sidebar.panellist` / `main`）。
+- **认证渠道插件**（`plugins/auth-password`、`auth-code`、`auth-wechat`、`auth-sso`）：注入 `jx.auth.channels`，调用 `ctx['jx.auth.channels'].register(...)`，在构建期静态装入 `apps/console/auth/`。入口校验、`LoginTicket` 与顶层跳转仍锁定在认证流程内核内，不暴露给渠道插件。
+- **原生兼容性验证**：`packages/platform/tests/standalone-host.test.tsx` 已验证 `plugins/enterprise-workbench` 的浏览器一半可一行不改地挂载进独立 Cordis 宿主运行。
 
-**提议的**：DSH 的右侧和管理端各有一个很小的适配，把页面挂进去；页面的数据走平台的接口，不经过 DSH 实例。两边的适配怎么写、页面的数据走哪条路，延期，要先有设计，先做出适配的样板。
-
-**现状。** 模型服务页面在[`apps/console/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md) 通过浏览器 Cordis 登记，经网关访问 Kun。DSH 右侧页签的适配仍在规划中。试验里走通过两件事，用的都是假的平台接口：把现有的插件样板和品牌包原样装进一个不带对话的 Cordis 应用；在 DSH 的右侧登记自己的页签。
+**后续规划**：在完成工作区域名调用平台管理接口的身份与权限边界设计后，补齐 `@jx/platform/dsh` 桥接层，把管理端页面插件与「待确认」页面原生挂载进 DSH 客户端，并支持办公与编码两套工作区装配。
 
 管理端在产品里的位置，见[产品形态](03-product.md)。
 
