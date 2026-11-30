@@ -181,4 +181,52 @@ describe('票据和口令不出内存', () => {
     }
     expect(within(document.body).queryByDisplayValue('pw-secret')).toBeNull()
   })
+
+  it('登录的口令框不受控：口令不进 DOM 的 value 属性，必填照旧，提交的是输入的值', async () => {
+    const api = fakeApi({ login: async () => { throw apiError(503, 'UNAVAILABLE') } })
+    const { user } = renderAt(LOGIN_URL, api)
+    const password = screen.getByLabelText('密码') as HTMLInputElement
+    await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    expect(screen.getByText('请输入密码。')).toBeTruthy()
+    expect(document.activeElement).toBe(password)
+    expect(api.login).not.toHaveBeenCalled()
+    await user.type(password, 'pw-secret')
+    expect(screen.queryByText('请输入密码。')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '显示密码' }))
+    expect(password.type).toBe('text')
+    expect(password.value).toBe('pw-secret')
+    expect(password.getAttribute('value')).toBeNull()
+    expect(password.outerHTML).not.toContain('pw-secret')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    expect(api.login).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: 'demo', password: 'pw-secret' }, expect.anything())
+    await screen.findByTestId('identity-login-error')
+    expect(password.getAttribute('value')).toBeNull()
+    expect(document.body.innerHTML).not.toContain('pw-secret')
+  })
+
+  it('设新密码的两个框不受控：口令不进 DOM 的 value 属性，必填与两次不一致照旧', async () => {
+    const api = fakeApi({ login: async () => ({ kind: 'change-password', ticket: ticket() }), changePassword: async () => { throw apiError(503, 'UNAVAILABLE') } })
+    const { user } = renderAt(LOGIN_URL, api)
+    await signIn(user)
+    const fresh = (await screen.findByLabelText('新密码')) as HTMLInputElement
+    const confirm = screen.getByLabelText('确认新密码') as HTMLInputElement
+    await user.click(screen.getByRole('button', { name: '保存并继续' }))
+    expect(screen.getByText('请输入新密码。')).toBeTruthy()
+    await user.type(fresh, 'New-password-1')
+    await user.click(screen.getByRole('button', { name: '保存并继续' }))
+    expect(screen.getByText('请再输入一次新密码。')).toBeTruthy()
+    await user.type(confirm, 'New-password-1')
+    for (const field of [fresh, confirm]) {
+      expect(field.value).toBe('New-password-1')
+      expect(field.getAttribute('value')).toBeNull()
+      expect(field.outerHTML).not.toContain('New-password-1')
+    }
+    await user.click(screen.getByRole('button', { name: '保存并继续' }))
+    expect(api.changePassword).toHaveBeenCalledWith(expect.objectContaining({ newPassword: 'New-password-1' }), expect.anything())
+    expect(await screen.findByText('身份服务暂时不可用，请稍后再试。')).toBeTruthy()
+    expect(fresh.value).toBe('')
+    expect(confirm.value).toBe('')
+    expect(document.body.innerHTML).not.toContain('New-password-1')
+  })
 })

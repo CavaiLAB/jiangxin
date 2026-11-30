@@ -18,7 +18,9 @@ export interface SubmitResult {
  *
  *   - 两个字段都必填，空着提交时就近显示错误并把焦点移过去，不发请求；
  *   - 提交时把「显示密码」恢复成隐藏；
- *   - 密码只在这个组件的状态里，提交完不管成败都不存到别处；离开这个视图组件卸载，密码随之丢掉；
+ *   - 密码框不受控：值只在输入框自己身上，提交时从 ref 读，要清空时直接写空。受控的输入框会被 React 把值同步成
+ *     DOM 上的 value 属性，密码就以明文出现在页面结构里；不受控时不会。提交完不管成败都不存到别处；离开这个视图
+ *     组件卸载，密码随之丢掉；
  *   - 不做「记住账号」：账号和密码都不落到本机存储。
  */
 export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
@@ -31,7 +33,6 @@ export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
   const identifierRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const [identifier, setIdentifier] = useState('')
-  const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
   const [missing, setMissing] = useState({ identifier: false, password: false })
   const [busy, setBusy] = useState(false)
@@ -46,6 +47,7 @@ export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
+    const password = passwordRef.current?.value ?? ''
     const next = { identifier: identifier.trim() === '', password: password === '' }
     setMissing(next)
     if (next.identifier) return identifierRef.current?.focus()
@@ -54,9 +56,10 @@ export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
     setVisible(false)
     try {
       const result = await onSubmit({ identifier: identifier.trim(), password })
-      if (result.clearPassword) {
-        setPassword('')
-        passwordRef.current?.focus()
+      const field = passwordRef.current
+      if (result.clearPassword && field) {
+        field.value = ''
+        field.focus()
       }
     } finally {
       setBusy(false)
@@ -98,7 +101,6 @@ export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
             name="password"
             autoComplete="current-password"
             className="jx-auth-input"
-            value={password}
             visible={visible}
             onVisibleChange={setVisible}
             showLabel={t('login.showPassword')}
@@ -106,8 +108,7 @@ export function PasswordForm({ t, onSubmit, autoFocus = false, testId }: {
             aria-invalid={missing.password || undefined}
             aria-describedby={missing.password ? ids.passwordError : undefined}
             onChange={event => {
-              setPassword(event.currentTarget.value)
-              if (event.currentTarget.value) setMissing(value => ({ ...value, password: false }))
+              if (event.currentTarget.value) setMissing(value => (value.password ? { ...value, password: false } : value))
             }}
           />
           {missing.password && <FieldError id={ids.passwordError}>{t('login.passwordRequired')}</FieldError>}

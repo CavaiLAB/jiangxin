@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Field, FieldError, FieldGroup, FieldLabel, PasswordInput, Spinner } from '@jx/ui-kit'
 import { useI18n } from '../i18n/i18n.tsx'
@@ -10,7 +10,9 @@ import { ErrorAlert } from './feedback.tsx'
  *
  *   - 两次输入要一致才提交；不一致就近提示，不发请求；
  *   - 密码策略由身份服务判，页面不另设一套规则，违反了哪条照错误里的规则说（见 lib/errors.ts）；
- *   - 提交以后不管成败都清空两个框；票据在调用方的内存里，这里看不到。
+ *   - 提交以后不管成败都清空两个框；票据在调用方的内存里，这里看不到；
+ *   - 两个框不受控：值只在输入框自己身上，提交时从 ref 读，清空时直接写空。受控的输入框会被 React 把值同步成
+ *     DOM 上的 value 属性，新密码就以明文出现在页面结构里；不受控时不会。
  */
 export function ChangePasswordForm({ onSubmit, error, actions }: {
   onSubmit: (newPassword: string) => Promise<void>
@@ -21,8 +23,6 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
   const id = useId()
   const newRef = useRef<HTMLInputElement>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
-  const [next, setNext] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [visible, setVisible] = useState(false)
   const [problem, setProblem] = useState<{ field: 'new' | 'confirm'; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -31,6 +31,8 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
+    const next = newRef.current?.value ?? ''
+    const confirm = confirmRef.current?.value ?? ''
     if (next === '') {
       setProblem({ field: 'new', message: t('password.newRequired') })
       return newRef.current?.focus()
@@ -41,7 +43,7 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
     }
     if (next !== confirm) {
       setProblem({ field: 'confirm', message: t('password.mismatch') })
-      setConfirm('')
+      clear(confirmRef)
       return confirmRef.current?.focus()
     }
     setProblem(null)
@@ -51,8 +53,7 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
       await onSubmit(next)
     } finally {
       setBusy(false)
-      setNext('')
-      setConfirm('')
+      clear(newRef, confirmRef)
     }
   }
 
@@ -74,14 +75,12 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
               name="new-password"
               autoComplete="new-password"
               className="jx-auth-input"
-              value={next}
               visible={visible}
               onVisibleChange={setVisible}
               showLabel={t('password.show')}
               capsLockLabel={t('login.capsLock')}
               aria-invalid={problem?.field === 'new' || undefined}
               aria-describedby={problem?.field === 'new' ? ids.error : undefined}
-              onChange={event => setNext(event.currentTarget.value)}
             />
             {fieldError('new')}
           </Field>
@@ -93,13 +92,11 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
               name="confirm-password"
               autoComplete="new-password"
               className="jx-auth-input"
-              value={confirm}
               visible={visible}
               onVisibleChange={setVisible}
               showLabel={t('password.show')}
               aria-invalid={problem?.field === 'confirm' || undefined}
               aria-describedby={problem?.field === 'confirm' ? ids.error : undefined}
-              onChange={event => setConfirm(event.currentTarget.value)}
             />
             {fieldError('confirm')}
           </Field>
@@ -113,4 +110,9 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
       <div className="jx-actions-row">{actions}</div>
     </section>
   )
+}
+
+/** 清空不受控的口令框：直接写 DOM 的值（组件已经卸载时什么也不做）。 */
+function clear(...fields: RefObject<HTMLInputElement>[]) {
+  for (const field of fields) if (field.current) field.current.value = ''
 }

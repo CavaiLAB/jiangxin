@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, CircleAlert, CircleCheck } from 'lucide-react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AuthChannelViewProps, AuthCodeChallenge } from '@jx/platform/contracts'
@@ -114,7 +114,14 @@ export function CodeLogin({
   const phone = mode === 'sms'
   const [identifier, setIdentifier] = useState('')
   const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  // 注册时设的密码。输入框不受控：受控的输入框会被 React 把值同步成 DOM 上的 value 属性，密码就以明文出现在
+  // 页面结构里。提交第一步时从输入框读进这里；进到验证码那一步输入框卸载，注册时从这里取；回来修改时写回输入框。
+  const password = useRef('')
+  const passwordField = useRef<HTMLInputElement | null>(null)
+  const attachPassword = useCallback((node: HTMLInputElement | null) => {
+    passwordField.current = node
+    if (node && node.value === '' && password.current) node.value = password.current
+  }, [])
   const [visible, setVisible] = useState(false)
   const [challenge, setChallenge] = useState<AuthCodeChallenge | null>(null)
   const [editing, setEditing] = useState(false)
@@ -206,6 +213,7 @@ export function CodeLogin({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!verifying) {
+      if (registration) password.current = passwordField.current?.value ?? ''
       if (challenge && remaining) {
         setEditing(false)
         setVisible(false)
@@ -217,12 +225,12 @@ export function CodeLogin({
     void run(async (signal) => {
       if (registration) {
         await api.registerWithCode(
-          { email: identifier.trim(), username: username.trim(), password, challengeId: challenge.id, code },
+          { email: identifier.trim(), username: username.trim(), password: password.current, challengeId: challenge.id, code },
           signal,
         )
         if (!signal.aborted) {
           setDone(true)
-          setPassword('')
+          password.current = ''
           setCode('')
           setChallenge(null)
           setExpiresAt(0)
@@ -357,6 +365,7 @@ export function CodeLogin({
                 <Field>
                   <FieldLabel htmlFor={id + '-password'}>{t('registration.password')}</FieldLabel>
                   <PasswordInput
+                    ref={attachPassword}
                     id={id + '-password'}
                     name="password"
                     autoComplete="new-password"
@@ -364,12 +373,10 @@ export function CodeLogin({
                     required
                     minLength={8}
                     disabled={busy}
-                    value={password}
                     visible={visible}
                     onVisibleChange={setVisible}
                     showLabel={t('login.showPassword')}
                     capsLockLabel={t('login.capsLock')}
-                    onChange={(event) => setPassword(event.currentTarget.value)}
                   />
                 </Field>
               </>
