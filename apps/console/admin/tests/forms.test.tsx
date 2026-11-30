@@ -95,7 +95,7 @@ test('目录延迟返回时保留手填地址，切换供应商时模型和草�
 test('匠心预设带入本部署已生效的地址和同步模型，管理员可以覆盖地址', async () => {
   const user=userEvent.setup(), read=vi.fn(), save=vi.fn()
   const existing: Upstream = { ...supplier, id:'gpustack', provider:'gpustack',baseUrl:'https://local.example/v1',discovered:['site-model'] }
-  const preset={id:'gpustack',label:'Jiangxi-匠心模型服务',group:'自托管',icon:null,url:''}
+  const preset={id:'gpustack',label:'Jiangxin-匠心模型服务',group:'自托管',icon:null,url:''}
   render(<ProviderForm preset={preset} connections={[existing]} choose={vi.fn()} readDirectory={read} save={save} close={vi.fn()} busy={false} />)
   expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe(existing.baseUrl)
   expect((screen.getByLabelText('连接编号') as HTMLInputElement).value).toBe('gpustack-2')
