@@ -132,6 +132,7 @@ export const zhCN = {
   'select.switchFailed': '没能读取可以切换的工作空间，当前的工作空间不变。',
   'select.retry': '重试',
   'select.toLogin': '登录已失效，正在回到登录页…',
+  'select.expired': '选择已过期，请重新选择。',
 
   'password.heading': '设置新密码',
   'password.description': '这是首次登录，或者管理员重置了你的密码。设置新密码以后继续登录。',
@@ -328,6 +329,7 @@ export const enUS: Messages = {
   'select.switchFailed': 'Could not load the workspaces you can switch to. Your current workspace is unchanged.',
   'select.retry': 'Try again',
   'select.toLogin': 'Your sign-in has expired. Going back to the sign-in page…',
+  'select.expired': 'Your selection has expired. Choose again.',
 
   'password.heading': 'Set a new password',
   'password.description': 'This is your first sign-in, or an administrator reset your password. Set a new password to continue.',
