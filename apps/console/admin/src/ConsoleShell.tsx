@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type React
 import { Building2, ChevronRight, ChevronsUpDown, Layers3, LogOut, Moon, PanelLeft, Settings, Sun } from 'lucide-react'
 import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
-import brand from '../../../../brand/source/icon-192.png'
+import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { Session } from './api'
 import { AppearanceSettings, schemes, useAppearance } from './appearance'
 import { routePath, signInPath, type ConsoleRoute } from './console-route'

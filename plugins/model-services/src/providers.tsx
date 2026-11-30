@@ -1,5 +1,5 @@
 import { Box, Server } from 'lucide-react'
-import jiangxinMark from '../../../brand/source/icon-192.png'
+import jiangxinMark from '../../brand-theme/src/client/assets/mark-192.png'
 import presets from './provider-presets.json'
 import type { Capabilities, DirectoryModel, Model, Upstream } from './api.ts'
 
