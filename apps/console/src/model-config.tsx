@@ -63,6 +63,18 @@ export function referenceRates(cost?: { input?: number; output?: number; cache_r
   const money = (value?: number) => value == null ? '' : String(Math.min(5000, Math.max(0, Math.round(value * 100) / 100)))
   return { input: money(cost?.input), output: money(cost?.output), cache: money(cost?.cache_read) }
 }
+function rateSummary(rates?: CreditRates | null) {
+  const values = [rates?.input, rates?.output, rates?.cache]
+  return values.every(value => value == null) ? '' : values.map(value => value ?? '—').join(' / ')
+}
+export function creditSummary(credits?: Credits | null) {
+  if (credits?.mode === 'peak') {
+    const peak = rateSummary(credits.peak), offPeak = rateSummary(credits.offPeak)
+    return peak || offPeak ? `峰时 ${peak || '—'} · 闲时 ${offPeak || '—'}` : '未配置'
+  }
+  const unified = rateSummary(credits?.unified)
+  return unified ? `统一倍率：${unified}` : '未配置'
+}
 function scale(raw: string, factor: number) {
   const value = parseRate(raw)
   if (value == null) return raw

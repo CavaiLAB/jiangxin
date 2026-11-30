@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ModelForm, ProviderForm } from '../src/Forms'
@@ -137,6 +137,19 @@ test('积分倍率和 TPM 随模型保存，超额倍率不会提交', async () 
   expect(screen.getByRole('alert').textContent).toContain('积分倍率')
 })
 
+test('编辑供应商时显示已保存的模型配置摘要', async () => {
+  const existing = { ...supplier, candidateModels:['remote-a'] }
+  const saved = { name:'model-a', label:'模型甲', remoteName:'remote-a', upstreamId:'deepseek', kind:'chat' as const, capacity:8192,
+    allTenants:true, tenants:[], enabled:false, revision:1,
+    capabilities:{ input:['text'], credits:{ mode:'unified' as const, unified:{ input:2, output:8, cache:0.04 } }, tpm:4 } }
+  render(<ProviderForm item={existing} models={[saved]} preset={{id:'deepseek',label:'DeepSeek',group:'云厂商',icon:'deepseek',url:'https://api.deepseek.com'}}
+    choose={vi.fn()} readDirectory={async () => directory} save={vi.fn()} close={vi.fn()} busy={false} />)
+  const row = await screen.findByRole('row', { name:/remote-a/ })
+  expect(within(row).getByText('统一倍率：2 / 8 / 0.04')).toBeTruthy()
+  expect(within(row).getByText('4')).toBeTruthy()
+  expect(within(row).getByText('已填写')).toBeTruthy()
+})
+
 test('添加供应商时填写的模型参数随连接一次保存，缺少开放范围时不提交', async () => {
   const user = userEvent.setup(), save = vi.fn()
   render(<AddForm readDirectory={async () => directory} save={save} />)
@@ -146,6 +159,9 @@ test('添加供应商时填写的模型参数随连接一次保存，缺少开�
   await user.click(screen.getByRole('checkbox', { name:'TPM' }))
   await user.type(screen.getByLabelText('TPM（百万 Token / 分钟）'), '2')
   await user.click(screen.getByRole('button', { name:'应用批量配置' }))
+  const configuredRow = screen.getByRole('row', { name:/remote-a/ })
+  expect(within(configuredRow).getByText('2')).toBeTruthy()
+  expect(within(configuredRow).getByText('已填写')).toBeTruthy()
   await user.click(screen.getByRole('button', { name:'保存供应商' }))
   expect(save).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toContain('开放范围')

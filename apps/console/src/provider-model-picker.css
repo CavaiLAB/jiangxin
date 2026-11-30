@@ -7,11 +7,17 @@
 .picker-tools .model-search,.picker-manual input { flex:1; min-width:0; }
 .picker-tools button[aria-pressed=true] { background:var(--jx-color-hover); color:var(--jx-color-link); }
 .picker-grid { overflow:hidden; border:1px solid var(--jx-color-border); border-radius:8px; }
-.picker-grid table { width:100%; min-width:390px; table-layout:fixed; }
+.picker-table-scroll { overflow-x:auto; }
+.picker-grid table { width:100%; min-width:760px; table-layout:fixed; }
 .picker-check-col { width:36px; }
-.picker-name-col { width:42%; }
+.picker-name-col { width:25%; }
+.picker-capability-col { width:24%; }
+.picker-credit-col { width:22%; }
+.picker-tpm-col { width:11%; }
+.picker-action-col { width:72px; }
 .picker-grid th,.picker-grid td { padding:7px 9px; font-size:12px; overflow-wrap:anywhere; }
-.picker-grid th { height:32px; border-top:0; }
+.picker-grid td { vertical-align:top; }
+.picker-grid th { height:42px; border-top:0; }
 .picker-grid th:first-child,.picker-grid td:first-child:not([colspan]) { text-align:center; }
 .picker-grid input[type=checkbox] { width:15px; height:15px; vertical-align:middle; accent-color:var(--jx-color-brand); cursor:pointer; }
 .picker-grid tr[data-selected=true] { background:color-mix(in srgb,var(--jx-color-link) 5%,var(--jx-color-surface)); }

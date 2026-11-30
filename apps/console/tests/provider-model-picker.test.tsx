@@ -70,6 +70,24 @@ test('自托管使用已同步的模型，手动条目保留完整 ID，阻止�
   expect(submit).not.toHaveBeenCalled()
 })
 
+test('模型列表显示 Credit 倍率、TPM 和配置状态', () => {
+  render(<ProviderModelPicker preset={preset} directory={directory} loading={false} retry={vi.fn()} selected={['qwen/chat-0']} onChange={vi.fn()} onConfigure={vi.fn()}
+    configurations={{
+      'qwen/chat-0': { credits: { mode:'unified', unified:{ input:2, output:8, cache:0.04 } }, tpm:1.5 },
+      'qwen/chat-1': { credits: { mode:'peak', peak:{ input:3, output:12 }, offPeak:{ input:1, output:4 } }, tpm:null },
+    }} />)
+  const unified = screen.getByRole('row', { name:/模型 0/ })
+  expect(within(unified).getByText('统一倍率：2 / 8 / 0.04')).toBeTruthy()
+  expect(within(unified).getByText('1.5')).toBeTruthy()
+  expect(within(unified).getByText('已填写')).toBeTruthy()
+  const peak = screen.getByRole('row', { name:/模型 1/ })
+  expect(within(peak).getByText('峰时 3 / 12 / — · 闲时 1 / 4 / —')).toBeTruthy()
+  expect(within(peak).getByText('无限制')).toBeTruthy()
+  const unconfigured = screen.getByRole('row', { name:/模型 2/ })
+  expect(within(unconfigured).getByText('未配置')).toBeTruthy()
+  expect(within(unconfigured).getByText('无限制')).toBeTruthy()
+})
+
 test('公开目录失败时保留已选条目并提供重试，缓存标注日期', async () => {
   const user = userEvent.setup(), retry = vi.fn()
   const props = { preset, loading: false, retry, selected: ['local/private'], onChange: vi.fn() }

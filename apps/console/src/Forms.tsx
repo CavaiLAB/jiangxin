@@ -74,6 +74,9 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
   const upstreamId = item?.id ?? draft.id ?? suggestedId
   const supplier: Upstream = item ?? { id: upstreamId, label: draft.label ?? preset.label, provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
     baseUrl, credentialRef: draft.credential ?? null, revision: 0, active: null, reviewed: false, health: 'unknown', checkedAt: null, discovered: [] }
+  const configurations: Record<string, Capabilities | null | undefined> = {}
+  for (const model of models) if (model.upstreamId === item?.id) configurations[model.remoteName] = model.capabilities
+  for (const [remote, model] of Object.entries(draft.models ?? {})) configurations[remote] = model.capabilities
   function registeredFor(remote: string) { return models.find(model => model.upstreamId === item?.id && model.remoteName === remote) }
   function openModel(remote: string) { setFocus(remote); setFormError(''); onTitle?.('配置模型 · ' + remote) }
   function leaveModel() { setFocus(null); setBatchOpen(false); onTitle?.(null) }
@@ -114,7 +117,7 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
         pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
         hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" /></section>
     <ProviderModelPicker key={preset.id} preset={preset} directory={directory.data} loading={directory.loading} error={directory.error}
-      retry={directory.retry} selected={selected} configured={Object.keys(draft.models ?? {})} onConfigure={openModel} onBatch={() => { if (selected.length) { setBatchOpen(true); onTitle?.('批量配置') } }}
+      retry={directory.retry} selected={selected} configurations={configurations} onConfigure={openModel} onBatch={() => { if (selected.length) { setBatchOpen(true); onTitle?.('批量配置') } }}
       discovered={item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : undefined} onChange={next => patch({selected:next})} />
     {formError && <FieldError role="alert">{formError}</FieldError>}
   </fieldset><Footer busy={busy} close={close} label="保存供应商" /></form>
