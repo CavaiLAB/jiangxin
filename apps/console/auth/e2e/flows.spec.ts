@@ -3,6 +3,7 @@ import {
   accessible, collectCspViolations, connectorLanding, expectVisibleFocus, expectWellFormedCalls, fillLogin, home, identity, loginPage, noLeak, observe, openLogin, openSession,
   operatorApi, person, rp, selectPage, startDex, temporaryPassword, temporaryUsername, tenant,
 } from './support.ts'
+import { fillSecret } from './secret.ts'
 
 // 对真实的 Kun 身份服务跑认证页（README「验收」）：外壳（网关 BFF）是依赖方，身份服务托管本应用的构建产物。
 // 每条用例结束都核对零 CSP 违规；走过的页面各扫一次 axe；涉及票据的流程核对票据没有进存储和地址、请求体只有规定的字段、每个 POST 前都新取了防伪令牌。
@@ -110,23 +111,23 @@ test('强制改密：运营重置丙方管理员的密码 → 临时密码登录
   // 两次不一致：就近提示，不发请求。
   const posts = () => seen.calls.filter(call => call.method === 'POST').length
   const before = posts()
-  await page.getByLabel('新密码', { exact: true }).fill(temporaryPassword())
-  await page.getByLabel('确认新密码', { exact: true }).fill(temporaryPassword())
+  await fillSecret(page.getByLabel('新密码', { exact: true }), temporaryPassword())
+  await fillSecret(page.getByLabel('确认新密码', { exact: true }), temporaryPassword())
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   await expect(page.getByText('两次输入的新密码不一致。')).toBeVisible()
   expect(posts()).toBe(before)
 
   // 太短：身份服务按密码策略拒绝，页面照规则说，留在这一步。
-  await page.getByLabel('新密码', { exact: true }).fill('short1')
-  await page.getByLabel('确认新密码', { exact: true }).fill('short1')
+  await fillSecret(page.getByLabel('新密码', { exact: true }), 'short1')
+  await fillSecret(page.getByLabel('确认新密码', { exact: true }), 'short1')
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: '新密码至少要 8 个字符。' })).toBeVisible()
   await expect(page.getByLabel('新密码', { exact: true })).toHaveValue('')
   await accessible(page, '设置新密码（策略不过）')
 
   const fresh = temporaryPassword()
-  await page.getByLabel('新密码', { exact: true }).fill(fresh)
-  await page.getByLabel('确认新密码', { exact: true }).fill(fresh)
+  await fillSecret(page.getByLabel('新密码', { exact: true }), fresh)
+  await fillSecret(page.getByLabel('确认新密码', { exact: true }), fresh)
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   // 丙方管理员只属于丙方：改完直接回到外壳。
   await expect(page).toHaveURL(home)
@@ -149,8 +150,8 @@ test('强制改密以后没有可进的企业：回到登录视图说明原因',
   await fillLogin(page, account)
   await expect(page.getByRole('heading', { name: '设置新密码', exact: true })).toBeVisible()
   const fresh = temporaryPassword()
-  await page.getByLabel('新密码', { exact: true }).fill(fresh)
-  await page.getByLabel('确认新密码', { exact: true }).fill(fresh)
+  await fillSecret(page.getByLabel('新密码', { exact: true }), fresh)
+  await fillSecret(page.getByLabel('确认新密码', { exact: true }), fresh)
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   await expect(page.getByTestId('identity-login-error')).toHaveText('这个账号还没有加入任何企业，请联系企业管理员。')
   await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeFocused()
@@ -278,7 +279,7 @@ test('键盘：登录页（展开单点登录）与选择工作空间，每个�
     expect(login.some(name => expected.test(name)), `登录页的 Tab 顺序里有 ${expected}：${login.join(' / ')}`).toBe(true)
   }
   await page.getByLabel('用户名、手机号或邮箱').fill(person('owner').username)
-  await page.getByLabel('密码', { exact: true }).fill(person('owner').password)
+  await fillSecret(page.getByLabel('密码', { exact: true }), person('owner').password)
   await page.getByLabel('密码', { exact: true }).press('Enter')
   await expect(page.getByRole('heading', { name: '选择要进入的工作空间', exact: true })).toBeVisible()
   const chooser = await expectVisibleFocus(page, '选择工作空间')
@@ -305,7 +306,7 @@ test.describe('英文', () => {
     await accessible(page, '英文登录页')
     const missing = page.waitForResponse(response => response.url() === `${identity}/api/identity/login`)
     await page.getByLabel('Username, phone or email').fill(temporaryUsername('nobody'))
-    await page.getByLabel('Password', { exact: true }).fill(temporaryPassword())
+    await fillSecret(page.getByLabel('Password', { exact: true }), temporaryPassword())
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     expect((await missing).status()).toBe(401)
     await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')

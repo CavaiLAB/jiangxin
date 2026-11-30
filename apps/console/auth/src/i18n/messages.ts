@@ -132,6 +132,7 @@ export const zhCN = {
   'select.switchFailed': '没能读取可以切换的工作空间，当前的工作空间不变。',
   'select.retry': '重试',
   'select.toLogin': '登录已失效，正在回到登录页…',
+  'select.expired': '选择已过期，请重新选择。',
 
   'password.heading': '设置新密码',
   'password.description': '这是首次登录，或者管理员重置了你的密码。设置新密码以后继续登录。',
@@ -152,6 +153,7 @@ export const zhCN = {
   'connector.bindHeading': '确认绑定',
   'connector.bindDescription': '企业身份 {name} 尚未绑定账号，请选择怎么处理。',
   'connector.verifyHint': '先用这家企业的账号和密码验证身份，再完成绑定。',
+  'connector.reverify': '身份验证已经过了有效时间，请重新验证后再绑定。',
   'connector.linkTo': '绑定到已验证账号：{name}',
   'connector.link': '绑定到已验证账号',
   'connector.create': '创建新账号并绑定',
@@ -327,6 +329,7 @@ export const enUS: Messages = {
   'select.switchFailed': 'Could not load the workspaces you can switch to. Your current workspace is unchanged.',
   'select.retry': 'Try again',
   'select.toLogin': 'Your sign-in has expired. Going back to the sign-in page…',
+  'select.expired': 'Your selection has expired. Choose again.',
 
   'password.heading': 'Set a new password',
   'password.description': 'This is your first sign-in, or an administrator reset your password. Set a new password to continue.',
@@ -347,6 +350,7 @@ export const enUS: Messages = {
   'connector.bindHeading': 'Confirm the link',
   'connector.bindDescription': 'The enterprise identity {name} is not linked to an account yet. Choose how to proceed.',
   'connector.verifyHint': 'Verify with your account and password in this company first, then complete the link.',
+  'connector.reverify': 'Your verification has expired. Verify again, then complete the link.',
   'connector.linkTo': 'Link to the verified account: {name}',
   'connector.link': 'Link to the verified account',
   'connector.create': 'Create a new account and link it',

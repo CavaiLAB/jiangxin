@@ -47,12 +47,41 @@ describe('切换工作空间', () => {
     expect(api.select).not.toHaveBeenCalled()
   })
 
-  it('票据失效：重新取一张，提示原因', async () => {
+  it('票据失效：重新取一张、重新列出选项，提示选择已过期、请重新选择（不叫人重新登录）', async () => {
     const api = fakeApi({ select: async () => { throw apiError(400, 'LOGIN_TICKET_INVALID') } })
     const { user } = renderAt(SWITCH_URL, api)
     await user.click(await screen.findByRole('button', { name: '甲方科技' }))
-    expect(await screen.findByText('登录已失效：停留得太久，或者已经在别处完成。请重新登录。')).toBeTruthy()
+    expect(await screen.findByText('选择已过期，请重新选择。')).toBeTruthy()
+    expect(screen.queryByText('登录已失效：停留得太久，或者已经在别处完成。请重新登录。')).toBeNull()
+    expect(screen.getByRole('button', { name: '乙方贸易' })).toBeTruthy()
     expect(api.beginSwitch).toHaveBeenCalledTimes(2)
+    // 换语言：提示跟着换。
+    await user.click(screen.getByRole('button', { name: 'English' }))
+    expect(await screen.findByText('Your selection has expired. Choose again.')).toBeTruthy()
+  })
+
+  it('票据失效后重取失败，点「重试」成功：上一次的提示不再挂着', async () => {
+    const api = fakeApi({ select: async () => { throw apiError(400, 'LOGIN_TICKET_INVALID') } })
+    const { user } = renderAt(SWITCH_URL, api)
+    const first = await screen.findByRole('button', { name: '甲方科技' })
+    api.beginSwitch.mockRejectedValueOnce(apiError(503, 'UNAVAILABLE'))
+    await user.click(first)
+    expect(await screen.findByText('没能读取可以切换的工作空间，当前的工作空间不变。')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(await screen.findByRole('button', { name: '甲方科技' })).toBeTruthy()
+    expect(api.beginSwitch).toHaveBeenCalledTimes(3)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('选择时的错误：重新列选项以后不再挂着', async () => {
+    const api = fakeApi({ select: async () => { throw apiError(403, 'TENANT_NOT_ACTIVE') } })
+    const { user } = renderAt(SWITCH_URL, api)
+    await user.click(await screen.findByRole('button', { name: '甲方科技' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    api.select.mockRejectedValueOnce(apiError(400, 'LOGIN_TICKET_INVALID'))
+    await user.click(screen.getByRole('button', { name: '乙方贸易' }))
+    expect(await screen.findByText('选择已过期，请重新选择。')).toBeTruthy()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
   it('return_url 不对：入口无效，不调接口', async () => {

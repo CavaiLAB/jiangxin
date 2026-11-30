@@ -36,8 +36,9 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
   const api = useApi()
   const [phase, setPhase] = useState<Phase>({ name: 'loading' })
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  // 选择上方的提示：这一步的错误，或者「选择已过期」（票据失效，已经重取票据、重新列出了选项）。
   // 存错误本身，渲染时再按当前语言出文案：中途换语言，提示也跟着换。
-  const [stepError, setStepError] = useState<unknown>(null)
+  const [stepError, setStepError] = useState<{ kind: 'error'; error: unknown } | { kind: 'expired' } | null>(null)
   const inflight = useRef<AbortController | null>(null)
   useDocumentTitle('select.title')
 
@@ -46,6 +47,8 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
     const controller = new AbortController()
     inflight.current = controller
     setPhase({ name: 'loading' })
+    // 重新取票据、重新列选项：上一次的提示不留到新的选项上。
+    setStepError(null)
     api.beginSwitch(controller.signal).then(outcome => {
       if (controller.signal.aborted) return
       if (outcome.kind === 'select') setPhase({ name: 'choose', ticket: outcome.ticket, choices: outcome.choices })
@@ -84,10 +87,10 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
       } catch (error) {
         if (isAbort(error)) return
         setBusyKey(null)
-        // 票据失效（停留太久）：重新取一张，提示原因。
+        // 票据失效（停留太久）：重新取一张、重新列出选项，提示重新选。
         if (errorAction(error) === 'restart') {
           load()
-          setStepError(error)
+          setStepError({ kind: 'expired' })
           return
         }
         if (errorAction(error) === 'reauthenticate') {
@@ -95,12 +98,12 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
           navigation.replace(loginPageUrl(entry.returnUrl))
           return
         }
-        setStepError(error)
+        setStepError({ kind: 'error', error })
       }
     }
     return (
       <AuthLayout width="wide">
-        <TenantChooser choices={phase.choices} busyKey={busyKey} error={stepError ? describeError(stepError, t) : null} onChoose={choice => void choose(choice)} actions={cancel} />
+        <TenantChooser choices={phase.choices} busyKey={busyKey} error={stepError?.kind === 'expired' ? t('select.expired') : stepError ? describeError(stepError.error, t) : null} onChoose={choice => void choose(choice)} actions={cancel} />
       </AuthLayout>
     )
   }

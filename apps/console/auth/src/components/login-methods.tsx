@@ -124,6 +124,8 @@ export function LoginMethodsForm({
   }, [onAuthenticated])
 
   // 认证流程内核绑定 clientId、returnUrl 与上游地址校验，渠道插件不接触 returnUrl 或 window.location。
+  // 发起单点登录时，发起方取消了（组件卸载、页面换了视图）就不跳：请求在途时取消由 fetch 拒绝；已经返回、还没跳时
+  // 在跳之前再看一次。
   const channelApi = useMemo<AuthChannelApi>(() => ({
     loginWithPassword: ({ identifier, password }, signal) =>
       api.login({ clientId: entry.clientId, identifier, password }, signal),
@@ -139,6 +141,7 @@ export function LoginMethodsForm({
     async beginConnector({ connectorId, tenant }, signal) {
       const input = { connectorId, clientId: entry.clientId, tenant, returnUrl: entry.returnUrl }
       const upstream = await (signal ? api.beginConnector(input, signal) : api.beginConnector(input))
+      if (signal?.aborted) throw new DOMException('发起单点登录已取消', 'AbortError')
       navigation.assign(upstream)
     },
   }), [api, entry.clientId, entry.returnUrl])

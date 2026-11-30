@@ -33,9 +33,12 @@ type Phase =
  *
  *   - wait：上游还在处理，每 1.5 秒再读一次；
  *   - bind：上游身份还没绑定账号。没验证过的先用这家企业的账号密码验证（signin），再选「绑定到已验证账号」或
- *     （租户允许时）「创建新账号并绑定」，也可以放弃；绑定成功的响应不带去处，所以再读一次流程拿到回去的地址；
+ *     （租户允许时）「创建新账号并绑定」，也可以放弃；绑定成功以后再读一次流程拿回去的地址，读完以前按钮一直不可点；
  *   - done：回到流程里的 return_url（校验过的授权请求）；
  *   - error、restart、读不到（不是发起它的浏览器、流程不存在）：出错，请人回到应用重新登录。
+ *
+ * 验证或绑定出错（取消除外）：记下错误，再读一次流程，界面跟服务端的状态走。绑定冲突、建号失败时服务端已经把流程
+ * 置为失败，读到出错；「已验证」过了重新认证的时限，读到没验证，回到验证表单；流程过期或者没了，读到出错或读不到。
  */
 export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorId: string; pollInterval?: number }) {
   const { t } = useI18n()
@@ -63,22 +66,26 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
     setPhase({ name: 'flow', flow })
   }, [connectorId])
 
-  const read = useCallback((id: string) => {
+  /**
+   * 读一次流程，按它决定界面；读到等待就隔一会儿再读。返回的 Promise 在这一次读到的结果落定（或者被取消）以后完成。
+   * afterStepError：一步出错以后的重读。读本身失败（连不上、服务端出错）时留在原来的界面，显示那一步的错误。
+   */
+  const read = useCallback((id: string, afterStepError = false): Promise<void> => {
     inflight.current?.abort()
     const controller = new AbortController()
     inflight.current = controller
-    api.readFlow(id, controller.signal).then(flow => {
+    return api.readFlow(id, controller.signal).then(flow => {
       if (controller.signal.aborted) return
       settle(flow)
-      if (flow?.next === 'wait' && flow.connector.id === connectorId) timer.current = setTimeout(() => read(id), pollInterval)
+      if (flow?.next === 'wait' && flow.connector.id === connectorId) timer.current = setTimeout(() => void read(id), pollInterval)
     }, (error: unknown) => {
-      if (controller.signal.aborted || isAbort(error)) return
+      if (controller.signal.aborted || isAbort(error) || afterStepError) return
       setPhase({ name: 'failed', message: 'connector.failed' })
     })
   }, [api, connectorId, pollInterval, settle])
 
   useEffect(() => {
-    if (flowId) read(flowId)
+    if (flowId) void read(flowId)
     return () => {
       inflight.current?.abort()
       if (timer.current) clearTimeout(timer.current)
@@ -91,10 +98,15 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
       settle(await api.flowSignIn({ flow: flow.flow, ...credentials }))
       return { clearPassword: false }
     } catch (error) {
+      if (isAbort(error)) return { clearPassword: false }
       setStepError(error)
+      await read(flow.flow, true)
       return { clearPassword: errorAction(error) === 'retype-password' }
     }
   }
+
+  // 过了重新认证的时限再绑定，身份服务回 401，重读的流程回到没验证：提示先重新验证，不说笼统的「没有完成」。
+  const describeStep = (error: unknown) => (errorAction(error) === 'reauthenticate' ? t('connector.reverify') : describeError(error, t))
 
   const bind = async (flow: ConnectorFlow, mode: 'link' | 'create' | 'cancel') => {
     if (busy) return
@@ -103,10 +115,12 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
     try {
       const result = await api.flowBind({ flow: flow.flow, mode })
       if (result === 'cancelled') setPhase({ name: 'cancelled' })
-      else read(flow.flow)
+      // 等重读的流程落定再放开按钮：中间再点一次只会拿到状态失效。
+      else await read(flow.flow)
     } catch (error) {
-      if (errorAction(error) === 'restart') setPhase({ name: 'failed', message: 'connector.failed', detail: 'error.bindingExpired' })
-      else setStepError(error)
+      if (isAbort(error)) return
+      setStepError(error)
+      await read(flow.flow, true)
     } finally {
       setBusy(false)
     }
@@ -119,7 +133,7 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
       {phase.name === 'flow' && phase.flow.next === 'wait' && <Waiting message={t('connector.waiting')} />}
       {phase.name === 'flow' && phase.flow.next === 'bind' && (
         // 验证过身份以后换一批按钮：换 key 让标题重新拿到焦点，原来的提交按钮没了，焦点不至于掉到页面上。
-        <Bind key={phase.flow.binding?.verified || phase.flow.binding?.account ? 'choose' : 'verify'} flow={phase.flow} busy={busy} error={stepError ? describeError(stepError, t) : null} onVerify={verify} onBind={bind} connectorId={connectorId} />
+        <Bind key={phase.flow.binding?.verified || phase.flow.binding?.account ? 'choose' : 'verify'} flow={phase.flow} busy={busy} error={stepError ? describeStep(stepError) : null} onVerify={verify} onBind={bind} connectorId={connectorId} />
       )}
       {phase.name === 'cancelled' && (
         <section aria-labelledby="connector-heading" className="jx-stack-md" data-testid="identity-connector-cancelled">

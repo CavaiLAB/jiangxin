@@ -19,7 +19,11 @@ describe('验证码与注册', () => {
     await user.click(await screen.findByRole('button', { name: '注册账号' }))
     await user.type(screen.getByLabelText('邮箱'), 'new@example.test')
     await user.type(screen.getByLabelText('用户名'), 'new-user')
-    await user.type(screen.getByLabelText('创建密码'), 'example-password')
+    const password = screen.getByLabelText('创建密码') as HTMLInputElement
+    await user.type(password, 'example-password')
+    // 设密码的框不受控：口令不进 DOM 的 value 属性。
+    expect(password.getAttribute('value')).toBeNull()
+    expect(password.outerHTML).not.toContain('example-password')
     await user.click(screen.getByRole('button', { name: '继续' }))
     const target = await screen.findByLabelText('六位验证码')
     expect(api.requestCode).toHaveBeenCalledWith(
@@ -31,6 +35,11 @@ describe('验证码与注册', () => {
     expect(target.getAttribute('autocomplete')).toBe('one-time-code')
     expect(document.activeElement).toBe(target)
     await user.click(screen.getByRole('button', { name: '返回修改' }))
+    // 回来修改时密码框重新挂上：先前填的密码写回输入框，仍然不进 value 属性。
+    const restored = screen.getByLabelText('创建密码') as HTMLInputElement
+    expect(restored.value).toBe('example-password')
+    expect(restored.getAttribute('value')).toBeNull()
+    expect(document.body.innerHTML).not.toContain('example-password')
     await user.clear(screen.getByLabelText('用户名'))
     await user.type(screen.getByLabelText('用户名'), 'changed-user')
     await user.click(screen.getByRole('button', { name: '继续' }))
