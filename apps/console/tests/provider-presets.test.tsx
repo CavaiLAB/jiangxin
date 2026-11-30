@@ -1,0 +1,22 @@
+// @vitest-environment jsdom
+import { render } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import jiangxinMark from '../../../brand/source/icon-192.png'
+import type { Upstream } from '../src/api'
+import { Brand, presetFor, providers } from '../src/providers'
+
+test('匠心模型服务排在首位，识别已有 GPUStack 连接并保留模型发布者图标', () => {
+  const preset = providers[0]!
+  expect(preset).toMatchObject({ id: 'gpustack', label: 'Jiangxi-匠心模型服务', group: '自托管', url: '' })
+  const legacy: Upstream = {
+    id: 'factory-gpu', label: '车间推理服务', provider: 'gpustack', baseUrl: 'https://models.example.test/v1',
+    credentialRef: null, revision: 3, active: null, reviewed: true, health: 'healthy', checkedAt: null, discovered: [],
+  }
+  expect(presetFor(legacy)).toBe(preset)
+  expect(presetFor({ ...legacy, catalogId: 'gpustack' })).toBe(preset)
+
+  const view = render(<Brand preset={preset} />)
+  expect(view.container.querySelector('img')?.getAttribute('src')).toBe(jiangxinMark)
+  view.rerender(<Brand preset={preset} modelId="qwen/deployed" />)
+  expect(view.container.querySelector('img')?.getAttribute('src')).toMatch(/\/model-brands\/qwen\.svg$/)
+})

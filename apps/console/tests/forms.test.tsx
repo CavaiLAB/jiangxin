@@ -1,23 +1,73 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ModelForm, ProviderForm } from '../src/Forms'
-import type { Upstream } from '../src/api'
+import type { ConsoleApi, Directory, Upstream } from '../src/api'
+import type { Preset } from '../src/providers'
 
 afterEach(cleanup)
 const supplier: Upstream = { id:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:null,
   active:null,reviewed:true,revision:1,health:'unknown',checkedAt:null,discovered:[] }
 
-test('从供应商预设带入兼容地址并保存凭据引用', async () => {
+const directory: Directory = { source:'models.dev', stale:false, fetchedAt:null, models: [
+  { id:'remote-a', name:'模型甲', limit:{context:8192}, modalities:{input:['text'],output:['text']} },
+] }
+function AddForm({ readDirectory, save }: { readDirectory: ConsoleApi['directory']; save: Parameters<typeof ProviderForm>[0]['save'] }) {
+  const [preset, choose] = useState<Preset>()
+  return <ProviderForm busy={false} preset={preset} choose={choose} readDirectory={readDirectory} save={save} close={vi.fn()} />
+}
+
+test('选择供应商即显示模型目录和兼容地址，保存时带上已选模型', async () => {
   const user = userEvent.setup(), save=vi.fn()
-  render(<ProviderForm busy={false} save={save} close={vi.fn()} />)
+  const read = vi.fn(async () => ({ ...directory, baseUrl:'https://api.example.test/v1' }))
+  render(<AddForm readDirectory={read} save={save} />)
   await user.type(screen.getByRole('searchbox',{name:'搜索供应商'}),'deepseek')
   await user.click(screen.getByRole('button',{name:/DeepSeek/}))
-  expect((screen.getByLabelText('API 基础地址') as HTMLInputElement).value).toBe('https://api.deepseek.com')
+  await user.click(await screen.findByRole('checkbox',{name:/remote-a/}))
+  expect(read).toHaveBeenCalledWith('deepseek', expect.any(AbortSignal))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://api.example.test/v1')
   await user.type(screen.getByLabelText('凭据引用'),'secretRef://platform/models/test')
   await user.click(screen.getByRole('button',{name:'保存供应商'}))
-  expect(save).toHaveBeenCalledWith({id:'deepseek',catalogId:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:'secretRef://platform/models/test',revision:0})
+  expect(save).toHaveBeenCalledWith({id:'deepseek',catalogId:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.example.test/v1',credentialRef:'secretRef://platform/models/test',revision:0,candidateModels:['remote-a']})
+})
+
+test('目录延迟返回时保留手填地址，切换供应商时模型和草稿各自独立', async () => {
+  const user=userEvent.setup()
+  let finish!: (result: Directory) => void
+  const read = vi.fn<ConsoleApi['directory']>().mockImplementation(id => id === 'deepseek' ? new Promise(resolve => { finish = resolve }) :
+    Promise.resolve({ ...directory, models:[{id:'only-openai'}] }))
+  render(<AddForm readDirectory={read} save={vi.fn()} />)
+  await user.click(screen.getByRole('button',{name:/DeepSeek/}))
+  const url = screen.getByLabelText(/API 基础地址/) as HTMLInputElement
+  expect(url.value).toBe('https://api.deepseek.com')
+  await user.clear(url); await user.type(url,'https://site.example/v1')
+  await act(async () => finish({...directory,baseUrl:'https://catalog.example/v1'}))
+  expect(url.value).toBe('https://site.example/v1')
+  await user.click(screen.getByRole('checkbox',{name:/remote-a/}))
+  await user.click(screen.getByRole('button',{name:'重新选择'}))
+  await user.click(screen.getByRole('button',{name:/^OpenAI/}))
+  expect((await screen.findByRole('checkbox',{name:/only-openai/}) as HTMLInputElement).checked).toBe(false)
+  expect(screen.queryByRole('checkbox',{name:/remote-a/})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'重新选择'}))
+  await user.click(screen.getByRole('button',{name:/DeepSeek/}))
+  await act(async () => finish(directory))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://site.example/v1')
+  expect((screen.getByRole('checkbox',{name:/remote-a/}) as HTMLInputElement).checked).toBe(true)
+})
+
+test('匠心预设带入本部署已生效的地址和同步模型，管理员可以覆盖地址', async () => {
+  const user=userEvent.setup(), read=vi.fn(), save=vi.fn()
+  const existing: Upstream = { ...supplier, id:'gpustack', provider:'gpustack',baseUrl:'https://local.example/v1',discovered:['site-model'] }
+  const preset={id:'gpustack',label:'Jiangxi-匠心模型服务',group:'自托管',icon:null,url:''}
+  render(<ProviderForm preset={preset} connections={[existing]} choose={vi.fn()} readDirectory={read} save={save} close={vi.fn()} busy={false} />)
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe(existing.baseUrl)
+  expect((screen.getByLabelText('连接编号') as HTMLInputElement).value).toBe('gpustack-2')
+  await user.click(screen.getByRole('checkbox',{name:'选择 site-model'}))
+  await user.click(screen.getByRole('button',{name:'保存供应商'}))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({provider:'gpustack',baseUrl:existing.baseUrl,candidateModels:['site-model']}))
+  expect(read).not.toHaveBeenCalled()
 })
 
 test('采用参考配置保留自定义字段，提交模型能力和指定租户', async () => {

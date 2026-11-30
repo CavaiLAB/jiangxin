@@ -4,8 +4,10 @@ import {
   Button, DialogFooter, Field, FieldDescription, FieldError, FieldLabel, Input, Select, SelectContent,
   SelectItem, SelectTrigger, SelectValue, Textarea,
 } from '@jx/ui-kit/standalone'
-import type { Capabilities, Model, ModelInput, Upstream, UpstreamInput } from './api'
-import { Brand, effortLevels, kindFor, modalities, presetFor, providers, referenceFor, type ModelRow, type Preset } from './providers'
+import { ProviderModelPicker } from './provider-model-picker'
+import { useProviderDirectory } from './use-provider-directory'
+import type { Capabilities, ConsoleApi, Model, ModelInput, Upstream, UpstreamInput } from './api'
+import { Brand, effortLevels, kindFor, modalities, providers, referenceFor, type ModelRow, type Preset } from './providers'
 
 interface Actions { busy: boolean; close(): void }
 const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
@@ -32,30 +34,57 @@ export function Footer({ busy, close, label }: Actions & { label: string }) {
     <Button type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button></DialogFooter>
 }
 
-export function ProviderForm({ item, busy, close, save }: Actions & { item?: Upstream; save(input: UpstreamInput): void }) {
-  const [preset,setPreset] = useState<Preset | undefined>(item ? presetFor(item) : undefined)
-  const [query,setQuery] = useState('')
+interface ProviderDraft {
+  label?: string; id?: string; url?: string; credential?: string; selected?: string[]; sourceId?: string
+}
+
+export function ProviderForm({ item, preset, choose, readDirectory, connections = [], busy, close, save }: Actions & {
+  item?: Upstream; connections?: Upstream[]; preset?: Preset; choose(preset?: Preset): void
+  readDirectory: ConsoleApi['directory']; save(input: UpstreamInput): void
+}) {
+  const [query, setQuery] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, ProviderDraft>>({})
+  const directory = useProviderDirectory(readDirectory, preset?.group === '自托管' ? undefined : preset?.id)
   const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
   if (!preset) return <div className="supplier-picker">
     <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索供应商" placeholder="搜索名称，例如 DeepSeek、百炼" value={query} onChange={e => setQuery(e.target.value)} /></div>
-    <div className="supplier-options">{filtered.map(p => <Button key={p.id} variant="outline" className="supplier-pick" onClick={() => setPreset(p)}>
+    <div className="supplier-options">{filtered.map(p => <Button key={p.id} variant="outline" className="supplier-pick" onClick={() => choose(p)}>
       <Brand preset={p} /><span>{p.label}<small>{p.group}</small></span><ChevronRight size={15} /></Button>)}</div>
     {!filtered.length && <p role="status">没有匹配的供应商。</p>}
   </div>
+  const draft = drafts[preset.id] ?? {}
+  const patch = (change: ProviderDraft) => setDrafts(previous => ({
+    ...previous, [preset.id]: { ...previous[preset.id], ...change },
+  }))
+  const deployments = !item && preset.id === 'gpustack' ? connections.filter(s => s.provider === 'gpustack' && s.reviewed) : []
+  const deployment = draft.sourceId !== undefined ? deployments.find(s => s.id === draft.sourceId) :
+    deployments.length === 1 ? deployments[0] : undefined
+  let suggestedId = preset.id
+  for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
+  const selected = draft.selected ?? item?.candidateModels ?? []
+  const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? directory.data?.baseUrl ?? preset.url
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     save({ id: item?.id ?? value(form,'id'), label: value(form,'label'), baseUrl: value(form,'url'), credentialRef: value(form,'ref') || null,
-      catalogId: preset!.id, provider: preset!.id === 'gpustack' ? 'gpustack' : 'openai-compatible', revision: item?.revision ?? 0 })
+      catalogId: preset!.id, provider: preset!.id === 'gpustack' ? 'gpustack' : 'openai-compatible', revision: item?.revision ?? 0,
+      candidateModels: selected })
   }
   return <form className="editor-form" onSubmit={submit}><fieldset className="editor-scroll" disabled={busy}>
-    <div className="supplier-choice"><Brand preset={preset} size={34} /><strong>{preset.label}</strong>
-      {!item && <Button type="button" size="sm" variant="ghost" onClick={() => setPreset(undefined)}><ArrowLeft />重新选择</Button>}</div>
-    <div className="field-grid"><TextField label="供应商名称" name="label" required maxLength={100} defaultValue={item?.label ?? preset.label} />
-      <TextField label="连接编号" name="id" required readOnly={!!item} pattern={idPattern} defaultValue={item?.id ?? preset.id} /></div>
-    <TextField label="API 基础地址" name="url" type="url" required defaultValue={item?.baseUrl ?? preset.url} placeholder="https://…" />
-    <TextField label="凭据引用" name="ref" defaultValue={item?.credentialRef ?? ''} pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
-      hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" />
+    <section className="form-section"><div className="supplier-choice"><Brand preset={preset} size={32} /><strong>{preset.label}</strong>
+      {!item && <Button type="button" size="sm" variant="ghost" onClick={() => choose()}><ArrowLeft />重新选择</Button>}</div>
+      <div className="field-grid"><TextField label="供应商名称" name="label" required maxLength={100} value={draft.label ?? item?.label ?? preset.label} onChange={e => patch({label:e.target.value})} />
+        <TextField label="连接编号" name="id" required readOnly={!!item} pattern={idPattern} value={draft.id ?? item?.id ?? suggestedId} onChange={e => patch({id:e.target.value})} /></div>
+      {deployments.length > 1 && <Choice label="已有部署" current={deployment?.id ?? ''}
+        choices={[{value:'',label:'手动填写'}, ...deployments.map(s => ({value:s.id,label:s.label}))]}
+        change={sourceId => patch({sourceId, url:undefined, selected:[]})} />}
+      <TextField label="Base URL（API 基础地址）" name="url" type="url" required value={baseUrl} onChange={e => patch({url:e.target.value})}
+        placeholder={preset.group === '自托管' ? '输入部署环境的模型 API 地址' : 'https://…'} />
+      <TextField label="凭据引用" name="ref" value={draft.credential ?? item?.credentialRef ?? ''} onChange={e => patch({credential:e.target.value})}
+        pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
+        hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" /></section>
+    <ProviderModelPicker key={preset.id} preset={preset} directory={directory.data} loading={directory.loading} error={directory.error}
+      retry={directory.retry} selected={selected} discovered={item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : undefined} onChange={next => patch({selected:next})} />
   </fieldset><Footer busy={busy} close={close} label="保存供应商" /></form>
 }
 

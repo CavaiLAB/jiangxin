@@ -1,0 +1,27 @@
+.provider-model-picker { min-width:0; display:grid; gap:10px; color:var(--jx-color-text); }
+.picker-heading,.picker-tools,.picker-model,.picker-pagination,.picker-pagination>div,.picker-source,.picker-manual { display:flex; align-items:center; gap:8px; }
+.picker-heading,.picker-pagination { justify-content:space-between; }
+.picker-heading h3 { font-size:15px; font-weight:650; }
+.picker-heading>span,.picker-pagination,.picker-source,.picker-error,.picker-grid small,.picker-model code { color:var(--jx-color-text-muted); font-size:12px; }
+.picker-heading strong { font-weight:600; color:var(--jx-color-text); }
+.picker-tools .model-search,.picker-manual input { flex:1; min-width:0; }
+.picker-tools button[aria-pressed=true] { background:var(--jx-color-hover); color:var(--jx-color-link); }
+.picker-grid { overflow:hidden; border:1px solid var(--jx-color-border); border-radius:8px; }
+.picker-grid table { width:100%; min-width:390px; table-layout:fixed; }
+.picker-check-col { width:36px; }
+.picker-name-col { width:42%; }
+.picker-grid th,.picker-grid td { padding:7px 9px; font-size:12px; overflow-wrap:anywhere; }
+.picker-grid th { height:32px; border-top:0; }
+.picker-grid th:first-child,.picker-grid td:first-child:not([colspan]) { text-align:center; }
+.picker-grid input[type=checkbox] { width:15px; height:15px; vertical-align:middle; accent-color:var(--jx-color-brand); cursor:pointer; }
+.picker-grid tr[data-selected=true] { background:color-mix(in srgb,var(--jx-color-link) 5%,var(--jx-color-surface)); }
+.picker-model { min-width:0; }
+.picker-model strong { font-weight:550; }
+.picker-model code,.picker-grid small { display:block; line-height:1.5; font-size:11px; }
+.picker-empty { height:64px; text-align:center; color:var(--jx-color-text-muted); }
+.picker-pagination { border-top:1px solid var(--jx-color-border); padding:3px 8px 3px 12px; font-variant-numeric:tabular-nums; }
+.picker-pagination>div { gap:2px; }
+.picker-source { min-height:18px; flex-wrap:wrap; gap:4px; }
+.picker-source button { height:22px; padding-inline:4px; }
+.picker-manual input { height:34px; }
+.picker-error { color:var(--jx-color-danger); }
