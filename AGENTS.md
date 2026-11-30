@@ -46,7 +46,7 @@
 | [`contracts/`](contracts/README.md) | 以后从后端契约生成的类型，占位 | — |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
 
-登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；全部前端页面（管理端与认证页）均基于 Cordis 插件实现并统一采用 DSH 视觉与组件规范（DSH 原语优先，缺失部分由 `@jx/ui-kit` 补齐，品牌配色由 `@jx/brand-theme` 提供）。各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)；写界面先看 [docs/16-design.md](docs/16-design.md)。
+登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；全部前端页面（管理端与认证页）均基于 Cordis 插件实现。界面照匠心自己的设计规范：以 DSH 的视觉变量和组件为底，加匠心红，匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。落到代码上就是 DSH 原语优先，缺失部分由 `@jx/ui-kit` 补齐，品牌配色由 `@jx/brand-theme` 提供。各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)；写界面先看 [docs/16-design.md](docs/16-design.md)。
 
 改代码时守这几条：
 

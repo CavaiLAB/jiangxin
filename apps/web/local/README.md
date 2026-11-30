@@ -1,6 +1,6 @@
 # 本机连接单机版
 
-在 Mac 上用 Ego Lite 打开单机版 Web 管理端，登录 Kun、管理上游服务和开放模型。管理端由现场网关提供，只需本机 Docker Compose 和 Ego Lite。普通成员默认用桌面工作区，在自己的电脑上运行 DSH。
+在 Mac 上用 Ego Lite 打开单机版 Web 管理端，登录 Kun、管理上游服务和开放模型。管理端由现场网关提供，只需本机 Docker Compose 和 Ego Lite。单机版的成员用桌面工作区，在自己的电脑上运行 DSH；单机版不带托管的 Web 工作区（已定）。
 
 ## 启动管理端
 
@@ -14,13 +14,15 @@ Compose 从 `compose.yaml` 和同目录的 `.env` 读取配置，进程环境中
 
 在仓库根目录运行 `pnpm --filter @jx/console build`（首次安装见[管理端说明](../../console/README.md)）。在本目录的 `.env` 设置 `COMPOSE_FILE=compose.yaml:compose.console.yaml`，再运行 `./open.command`。管理端（`apps/console/dist/admin/`）与认证页（`apps/console/dist/auth/`）静态资源均由本机提供，登录校验、会话和模型数据继续使用现场 Kun。前端重新构建后刷新页面即可看到修改。也开发托管前端时，将 `compose.workspace.yaml` 追加到同一个 `COMPOSE_FILE`。
 
-## 选配托管 Web 工作区
+## 联调托管工作区的过渡实现
 
-现场已为成员分配专属 DSH 实例时，在 `.env` 设置 `JX_WORKSPACE_HOST`，用 `./open.command --workspace` 打开 `http://work.jx.localhost:3180/`。页面、文件、对话和开放模型都来自现场。
+托管的 Web 工作区只在企业版；仓库里现在的工作区服务是过渡的实现，见 [Web 端的说明](../README.md)第 4 节。这一节只用于联调它：现场装了这套过渡实现、已为成员分配专属 DSH 实例时，在 `.env` 设置 `JX_WORKSPACE_HOST`，用 `./open.command --workspace` 打开 `http://work.jx.localhost:3180/`。页面、文件、对话和开放模型都来自现场。
 
 要联调本机的工作区前端资源，在仓库的 `distribution/` 执行 `npm ci --ignore-scripts`，并在 `.env` 设置 `COMPOSE_FILE=compose.yaml:compose.workspace.yaml`。再运行工作区启动器，本机将提供对应的静态资源。
 
 ## 连接数据库和缓存
+
+这一节和 `data-access.compose.yaml` 只用于开发，不得用于正式环境。
 
 需要直连数据层时，在同一份 `.env` 填写分配的开发账号。数据库口令只注入 `psql` 容器，Redis 口令只注入 `redis` 容器。工作区访问业务数据和模型继续经过 Kun 的成员权限校验。
 

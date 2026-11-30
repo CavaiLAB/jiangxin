@@ -1,6 +1,6 @@
 # 匠心 Web 前端宿主（apps/console）
 
-单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主与 DSH 视觉/组件规范：
+单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主；界面照匠心的设计规范，以 DSH 的视觉变量和组件为底、加匠心红：
 
 - **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `plugins/model-services`（`@jx/model-services`）和 `plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
 - **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`plugins/auth-wechat/miniprogram/`](../../plugins/auth-wechat/miniprogram/README.md)。
