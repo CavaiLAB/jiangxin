@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { accessible, collectCspViolations, connectorLanding, fillLogin, identity, openLogin, operatorApi, person, rp, startDex, temporaryPassword, temporaryUsername } from './support.ts'
+import { fillSecret } from './secret.ts'
 
 // 认证页各个状态的截图：宽屏与 375 宽，浅色与深色，中文；英文至少有登录页。截图前在同一配色下扫一次 axe（深色的对比度也要过）。
 // 全部是真实的身份服务给出的状态：强制改密和确认绑定都停在那一步不提交，所以四种视口与配色可以反复进同一个状态。
@@ -77,7 +78,7 @@ for (const variant of variants) {
       await shot(page, 'error-wrong-password_zh')
 
       await page.getByLabel('用户名、手机号或邮箱').fill(locked.username)
-      await page.getByLabel('密码', { exact: true }).fill(temporaryPassword())
+      await fillSecret(page.getByLabel('密码', { exact: true }), temporaryPassword())
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await expect(page.getByTestId('identity-login-error')).toContainText('已暂时锁定')
       await shot(page, 'error-locked_zh')
@@ -113,14 +114,14 @@ for (const variant of variants) {
         await shot(page, 'login_en')
 
         await page.getByLabel('Username, phone or email').fill('nobody')
-        await page.getByLabel('Password', { exact: true }).fill(temporaryPassword())
+        await fillSecret(page.getByLabel('Password', { exact: true }), temporaryPassword())
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')
         await shot(page, 'error-wrong-password_en')
 
         await openLogin(page)
         await page.getByLabel('Username, phone or email').fill(person('owner').username)
-        await page.getByLabel('Password', { exact: true }).fill(person('owner').password)
+        await fillSecret(page.getByLabel('Password', { exact: true }), person('owner').password)
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByRole('heading', { name: 'Choose a workspace', exact: true })).toBeVisible()
         await shot(page, 'select-workspace_en')

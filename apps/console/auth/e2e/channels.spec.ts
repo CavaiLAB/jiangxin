@@ -1,6 +1,7 @@
 import { basename, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { fillSecret } from './secret.ts'
 
 // 运行真实构建产物，在浏览器的网络边界提供测试消息渠道。测试不向外部地址投递。
 const origin = 'https://identity.example.test'
@@ -93,7 +94,7 @@ test('桌面两步注册、六格验证码与重发倒计时', async ({ page }) 
   await page.getByRole('button', { name: '注册账号' }).click()
   await page.getByLabel('邮箱', { exact: true }).fill('new@example.test')
   await page.getByLabel('用户名').fill('workshop-user')
-  await page.getByLabel('创建密码').fill('sample-passphrase')
+  await fillSecret(page.getByLabel('创建密码'), 'sample-passphrase')
   await page.getByRole('button', { name: '继续' }).click()
   await expect(page.getByRole('heading', { name: '验证邮箱' })).toBeVisible()
   await expect(page.getByRole('button', { name: /秒后可重发/ })).toBeDisabled()

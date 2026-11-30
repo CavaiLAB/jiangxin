@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { fillSecret } from './secret.ts'
 
 /**
  * 浏览器流程的共用件：地址、种子账号、CSP 违规收集、axe 扫描、请求与泄露检查、运营接口。
  * 种子账号和上游 Dex 的用户在运行时从 Kun 的检出里读，口令只在内存里；临时口令现场生成，同样不打印、不落盘。
+ * 填口令一律经 fillSecret（secret.ts）：填失败时报错里的口令换成 ***。
  */
 
 export const identity = (process.env.JX_AUTH_E2E_IDENTITY ?? 'http://127.0.0.1:5090').replace(/\/$/, '')
@@ -117,7 +119,7 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
 /** 账号密码表单（登录页和单点登录落点的验证共用）。 */
 export async function fillLogin(scope: Page | ReturnType<Page['getByTestId']>, account: { username: string; password: string }): Promise<void> {
   await scope.getByLabel('用户名、手机号或邮箱').fill(account.username)
-  await scope.getByLabel('密码', { exact: true }).fill(account.password)
+  await fillSecret(scope.getByLabel('密码', { exact: true }), account.password)
   await expect(scope.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'password')
   await scope.getByRole('button', { name: '登录', exact: true }).click()
 }
@@ -284,7 +286,7 @@ export async function startDex(page: Page, tenantCode: string): Promise<void> {
   await page.waitForURL(url => url.pathname.startsWith('/dex/') || url.href.startsWith(`${identity}/login/connector/`))
   if (new URL(page.url()).pathname.startsWith('/dex/auth')) {
     await page.locator('input[name=login]').fill(dexUser.email)
-    await page.locator('input[name=password]').fill(dexUser.password)
+    await fillSecret(page.locator('input[name=password]'), dexUser.password)
     await page.locator('#submit-login').click()
   }
 }
