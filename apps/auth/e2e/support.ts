@@ -116,7 +116,7 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
 
 /** 账号密码表单（登录页和单点登录落点的验证共用）。 */
 export async function fillLogin(scope: Page | ReturnType<Page['getByTestId']>, account: { username: string; password: string }): Promise<void> {
-  await scope.getByLabel('手机号或邮箱').fill(account.username)
+  await scope.getByLabel('用户名、手机号或邮箱').fill(account.username)
   await scope.getByLabel('密码', { exact: true }).fill(account.password)
   await expect(scope.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'password')
   await scope.getByRole('button', { name: '登录', exact: true }).click()

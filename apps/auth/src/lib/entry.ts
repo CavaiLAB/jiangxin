@@ -96,6 +96,7 @@ export function validateUpstreamUrl(raw: unknown): UpstreamUrl | null {
 
 /** 页面的三个落点。别的路径都是无效入口。 */
 export type Route =
+  | { page: 'setup' }
   | { page: 'login' }
   | { page: 'select-tenant' }
   | { page: 'connector'; connectorId: string }
@@ -105,6 +106,7 @@ const CONNECTOR_ID = /^[A-Za-z0-9._:-]{1,100}$/
 
 export function matchRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === LOGIN_PATH + '/setup') return { page: 'setup' }
   if (path === LOGIN_PATH) return { page: 'login' }
   if (path === SELECT_TENANT_PATH) return { page: 'select-tenant' }
   if (path.startsWith(CONNECTOR_PATH_PREFIX)) {

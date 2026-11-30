@@ -11,7 +11,7 @@ beforeEach(() => {
 })
 
 async function signIn(user: ReturnType<typeof renderAt>['user'], identifier = 'demo', password = 'pw-1') {
-  await user.type(screen.getByLabelText('手机号或邮箱'), identifier)
+  await user.type(screen.getByLabelText('用户名、手机号或邮箱'), identifier)
   await user.type(screen.getByLabelText('密码'), password)
   await user.click(screen.getByRole('button', { name: '登录' }))
 }
@@ -93,8 +93,8 @@ describe('登录页的错误', () => {
     const api = fakeApi()
     const { user } = renderAt(LOGIN_URL, api)
     await user.click(screen.getByRole('button', { name: '登录' }))
-    expect(screen.getByText('请输入手机号或邮箱。')).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByLabelText('手机号或邮箱'))
+    expect(screen.getByText('请输入用户名、手机号或邮箱。')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText('用户名、手机号或邮箱'))
     expect(api.login).not.toHaveBeenCalled()
   })
 
@@ -105,7 +105,7 @@ describe('登录页的错误', () => {
     const alert = await screen.findByTestId('identity-login-error')
     expect(alert.textContent).toBe('账号或密码不正确。')
     expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('')
-    expect((screen.getByLabelText('手机号或邮箱') as HTMLInputElement).value).toBe('nobody')
+    expect((screen.getByLabelText('用户名、手机号或邮箱') as HTMLInputElement).value).toBe('nobody')
     expect(document.activeElement).toBe(screen.getByLabelText('密码'))
   })
 

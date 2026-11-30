@@ -8,6 +8,8 @@ type FakeApi = { [K in keyof IdentityApi]: Mock<IdentityApi[K]> }
 /** 单测用的接口替身：每个方法都是 vi.fn（传进来的实现也包成 vi.fn），用例按需改返回值。 */
 export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
   const defaults: IdentityApi = {
+    firstRun: async () => 'complete',
+    createFirstOperator: async () => {},
     loginMethods: async () => ({ registration:false, email:false, sms:false, wechat:false }),
     requestCode: async () => ({ id:'challenge', expiresIn:300, retryAfter:60 }),
     loginWithCode: async () => ({ kind:'authenticated' }),
