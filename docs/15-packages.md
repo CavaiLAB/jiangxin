@@ -4,7 +4,7 @@
 >
 > 「到了哪一步」一列是事实，按目录里的文件与构建脚本核对过，依据写在同一行。「去向」一列里标「已定」的出自产品负责人的裁定，其余是整理时的提议，没有拍板。Kun 那边的包、已发布的包、文档、示例和站点导航，在 Kun 的仓库里整理，这里只列匠心要接替的几样，见第 2.3 节。
 >
-> 认证页与微信扫码确认小程序归属管理端（已定），代码都在 `apps/console/`。认证页按第 3 节的托管方案独立构建。
+> 认证页归属管理端（已定），与管理端合并为同一个前端宿主工程 `apps/console/`（双入口分别输出 `dist/admin/` 与 `dist/auth/`）；全部前端功能插件与认证渠道插件位于 `plugins/`，微信扫码确认小程序位于 `plugins/auth-wechat/miniprogram/`。认证页仍按第 3 节的托管方案独立构建并由身份服务同源托管。
 
 ## 1 怎么读
 
@@ -27,19 +27,22 @@
 |---|---|---|---|---|
 | [`apps/web/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md) | Web 端在本机的启动脚本，和放在反向代理后面的验证 | 已有。本机可使用开发模型，单机托管实例调用 Kun 开放的模型 | `start.sh`、`dev.sh` 调发行目录的启动器 `distribution/bin/jx-dsh`；`proxy-test/run.sh` 在 Docker 里做实际转发的验证 | 照旧，留作本机试用与反向代理的验证。按人托管的那部分放进新建的工作区服务（工作区服务归匠心，已定） |
 | [`apps/desktop/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | 有代码能跑，原型，没有发布过 | `src/` 下是壳的主进程与页面；`package.json` 里有 `dev`、`test`、`smoke`、`pack:mac`；`tests/` 下有单测 | 照旧。桌面端走薄壳（已定） |
-| [`apps/console/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md) | 管理端 | 已有登录与模型管理页面 | 浏览器 Cordis 应用、同源管理 API | 放本仓库；照匠心的设计规范重新设计，Kun 里现有的租户与成员页、平台控制台、旧的应用外壳在这里重做（已定） |
-| [`apps/console/auth/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)（认证页） | 登录、选择租户（界面上叫「选择工作空间」）、强制改密、单点登录的落点这一族页面；找回密码还没有 | 有代码能跑：已通过 Kun 的登录联调，并接入单机版网关 | `src/` 下三个落点的页面；`tests/` 下的单测；`e2e/` 下对着 Kun 联调环境的浏览器流程；`.github/workflows/auth-pages.yml` 在 CI 里跑类型检查、单测与构建 | 归入管理端（已定）。由身份服务托管，见第 3 节。什么时候换上、Kun 里那一套什么时候退，待定，见 [DSH 与企业级平台的对接](09-dsh-integration.md)第 4.1 节 |
-| [`apps/console/wechat-signin/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/wechat-signin/README.md) | 在微信中确认电脑端的扫码登录 | 有代码能跑，支持游客预览 | `miniprogram/` 下的确认页、`prepare.mjs` 和交互测试 | 归入管理端（已定），由部署方用自己的小程序发布 |
-| 工作区服务 | 接工作区域名，登录后将成员送到自己的 DSH 实例 | 已有。单机版接入租户模型目录和对话接口 | `services/workspace/`，C# |
+| [`apps/console/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)（`@jx/console`） | 匠心 Web 前端宿主：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 有代码能跑：管理端已接登录、模型服务与集成中心；认证页已过单测、CSP/axe 浏览器回归与 Kun 联调 | `admin/` 与 `auth/` 双 Vite 入口、统一 Vitest 与 Playwright 配置、构建校验 `scripts/verify-auth-dist.mjs`、CI `.github/workflows/frontend.yml` | 放本仓库；全部基于 Cordis 宿主与 DSH 视觉规范。Kun 里现有的租户与成员页、平台控制台、旧的应用外壳在这里以页面插件形式重做（已定） |
+| [`apps/console/auth/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)（认证页入口） | 登录、注册、验证码、微信扫码、单点登录落点、工作空间选择、强制改密与首次初始化的流程内核；找回密码还没有 | 有代码能跑：通过 139+ 单测与真实浏览器 CSP/axe 渠道回归 | `src/host.tsx` 静态装载 `plugins/auth-*` 四个渠道插件；`src/lib/` 掌握入口校验、`LoginTicket` 与顶层跳转 | 归入管理端（已定），作为 `apps/console` 第二入口独立构建给身份服务在 `/login/` 同源托管，见第 3 节 |
+| 工作区服务 | 接工作区域名，登录后将成员送到自己的 DSH 实例 | 已有。单机版接入租户模型目录和对话接口 | `services/workspace/`，C# | 照旧 |
 
 ### 2.2 包、插件与样板
 
 | 项 | 是什么 | 到了哪一步 | 依据 | 去向 |
 |---|---|---|---|---|
-| [`packages/brand-theme/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md)（`@jx/brand-theme`） | 品牌包：把 DSH 界面上的名称、标志、主题色和文案换成匠心的 | 有代码能跑，装在发行目录里 | `src/` 下有宿主与浏览器两半；`pnpm run check` 跑类型检查、单测、构建；发行目录里有它的打包件和生成的补丁 `70-jx-brand-theme.yml` | 照旧。配色现在是从 logo 取样的初稿，设计规范定稿以后跟着改（提议） |
-| [`packages/enterprise-workbench/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)（`@jx/enterprise-workbench`） | 企业插件的样板：自己的后端接口加一个整页面板，设备台账的数据是假的 | 有代码能跑，作为样板装在发行目录里 | `src/` 下有宿主、浏览器两半和共用的协议；`tests/` 下两组单测；发行目录里有打包件和补丁 `80-sample-jx-enterprise-workbench.yml` | 照旧，当写插件的模板。包的说明写着正式发行前从发行目录拿掉 |
-| [`packages/ui-kit/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)（`@jx/ui-kit`） | 界面组件包：shadcn 生成的基础组件、手写的数据表格和抽屉，和插件的构建脚本 `jx-dsh-plugin-build`；另有不依赖 DSH 的一组 `standalone/`。源码库，不是插件 | 有代码能跑 | `src/` 下给插件用的组件；`standalone/` 下的样式变量与基础组件，认证页在用；`tests/` 下五组单测；`tools/build-plugin.mjs` 是构建脚本 | 照旧，是匠心各处页面共用的组件层。基础组件用 shadcn 加 Tailwind，放这个包（已定）；做成一个插件、各插件共用一份（已定，工作线 9）。认证页和管理端不在 DSH 里跑：把不依赖 DSH 的基础组件分成 `standalone/` 一组，是提议，已照此实现，见第 3 节 |
-| 以后可能加的四个包：`dsh-compat`、`enterprise-auth`、`enterprise-policy`、`enterprise-audit` | DSH 实例一侧的兼容层、登录对接、工具护栏、审计 | 只有文档 | 只写在 [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)里，名字和分工是提议 | 照旧作提议。`enterprise-auth` 管的是 DSH 实例一侧，认证页不放进它（提议） |
+| [`packages/ui-kit/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)（`@jx/ui-kit`） | 统一界面组件库：在 DSH 原语与 `--dsw-*` 变量之上补齐 shadcn 生成的基础组件与手写组件（`Drawer`、`DataTable`、`Field`、`PasswordInput`、`Notice`、`Spinner`、`Separator`）。源码库，不是插件 | 有代码能跑 | `src/` 统一服务 DSH 插件、管理端与认证页；`tests/` 含 React 18 ref 检查、表格排序选择与 Vitest 渲染测试；旧的 `standalone/` 与 `--jx-*` 变量已移除 | 照旧，作为匠心各处页面共用的组件层。基础组件用 shadcn 加 Tailwind，放这个包（已定）；做成一个插件、各插件共用一份（已定，工作线 9） |
+| [`packages/platform/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)（`@jx/platform`） | 平台前端契约（`jx.api`、`jx.session`、`jx.pages`、`jx.auth.channels`）与独立浏览器 Cordis 宿主 SDK（兼容 DSH `slots`/`locale`，输出 DSH 主题 + 品牌静态 CSS 与轻量化 DSH 原语出口） | 有代码能跑 | `src/contracts/`、`src/standalone/`、`tests/standalone-host.test.tsx`（原样挂载 `enterprise-workbench` 验收） | 后续阶段补齐 `@jx/platform/dsh` 桥接层，把管理端页面插件原生装进 DSH |
+| [`packages/plugin-build/`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md)（`@jx/plugin-build`） | 在 DSH 仓库之外构建 DSH 插件包的构建工具 `jx-dsh-plugin-build`（esbuild + lightningcss + Tailwind CLI） | 有代码能跑 | `src/build-plugin.mjs` 与 `tests/tailwind-build.test.ts` | 照旧 |
+| [`plugins/brand-theme/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)（`@jx/brand-theme`） | 品牌包：把 DSH 界面上的名称、标志、主题色和文案换成匠心的，同时导出 `./palette` 供独立宿主生成静态品牌 CSS | 有代码能跑，装在发行目录里 | `src/` 下有宿主与浏览器两半；`pnpm --filter @jx/brand-theme check`；发行目录里有它的打包件和生成的补丁 `70-jx-brand-theme.yml` | 照旧，品牌配色统一驱动 DSH 与独立 Web 宿主 |
+| [`plugins/enterprise-workbench/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/enterprise-workbench/README.md)（`@jx/enterprise-workbench`） | 企业插件的样板：自己的后端接口加一个整页面板，设备台账的数据是假的 | 有代码能跑，作为样板装在发行目录里，同时可原样挂载进独立宿主 | `src/` 下有宿主、浏览器两半和共用的协议；`tests/` 下两组单测；发行目录里有打包件和补丁 `80-sample-jx-enterprise-workbench.yml` | 照旧，当写插件的模板。正式发行前从发行目录拿掉 |
+| [`plugins/model-services/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)（`@jx/model-services`）、`plugins/integrations/`（`@jx/integrations`） | 管理端页面插件（纯浏览器 Cordis 插件）：模型服务与集成中心，通过 `ctx['jx.pages']` 注册到管理端宿主 | 有代码能跑 | 各自 `src/` 与 `apps/console/admin/tests/` 下全部单测 | 照旧；后续经 `@jx/platform/dsh` 原生接入 DSH |
+| [`plugins/auth-password/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)、`auth-code/`、`auth-wechat/`（含 [`miniprogram/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-wechat/miniprogram/README.md)）、`auth-sso/` | 四个认证渠道 Cordis 插件（纯浏览器）：账号密码、短信/邮箱验证码与注册、微信扫码（附确认小程序）、企业单点登录，通过 `ctx['jx.auth.channels']` 注册 | 有代码能跑 | 静态装配于 `apps/console/auth/src/host.tsx`，通过认证页全量单测、CSP 校验与 Playwright 渠道回归；`miniprogram/` 独立验证 | 照旧，继续受认证流程内核的安全边界约束 |
+| 以后可能加的四个包：`dsh-compat`、`enterprise-auth`、`enterprise-policy`、`enterprise-audit` | DSH 实例一侧的兼容层、登录对接、工具护栏、审计 | 只有文档 | 只写在文档里，名字和分工是提议 | 照旧作提议。`enterprise-auth` 管的是 DSH 实例一侧，认证页不放进它（提议） |
 
 ### 2.3 Kun 里由匠心接替的页面
 
@@ -63,7 +66,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
 | [`tests/egress/`](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 有代码能跑，要 Docker | `run.sh`、`build-images.sh` 与三份镜像定义 | 照旧 |
 | [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`；`.github/workflows/docs-site.yml` 在每个 PR 上构建、合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
-| `.github/workflows/` | CI | 文档站、管理端与组件包、工作区的检查 | `docs-site.yml`、`auth-pages.yml`、`workspace.yml`。其中 `auth-pages.yml` 检查 `apps/console/` 下的管理界面、认证页、微信确认小程序和共用的 `packages/ui-kit/` | 照旧。产品代码的检查接进 CI（已定） |
+| `.github/workflows/` | CI | 文档站、前端工作区与工作区服务的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`。其中 `frontend.yml` 在仓库根跑全量 `pnpm run check` 与微信确认小程序测试 | 照旧。产品代码的检查接进 CI（已定） |
 | `deploy/` | 产品的部署清单 | 还没有 | 目录没有建 | 新建。放这里、只有一套、企业版与单机版共用（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
 
@@ -73,9 +76,9 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 
 | | 放在哪 | 状态 |
 |---|---|---|
-| 管理端 | `apps/console/` | 已实现登录与模型服务管理 |
-| 认证页 | `apps/console/auth/`，独立构建成静态页面，由 Kun 身份服务在自己的域名下通过 `/login/` 同源托管 | 归属管理端，认证与会话由 Kun 负责（已定）。托管方案已在本机联调环境跑通 |
-| 微信扫码确认小程序 | `apps/console/wechat-signin/`，由微信打开 `pages/confirm/index` 确认登录 | 归属管理端（已定），随部署方的小程序独立发布 |
+| 管理端 | `apps/console/admin/`（产物 `apps/console/dist/admin/`），挂载 `plugins/model-services`、`plugins/integrations` 等页面插件 | 已实现登录、模型服务与集成中心管理 |
+| 认证页 | `apps/console/auth/`（产物 `apps/console/dist/auth/`），挂载 `plugins/auth-*` 四个渠道插件，由 Kun 身份服务在 `/login/` 同源托管 | 归属管理端，认证与会话由 Kun 负责（已定）。托管方案已在本机联调环境跑通 |
+| 微信扫码确认小程序 | `plugins/auth-wechat/miniprogram/`，由微信打开 `pages/confirm/index` 确认登录 | 归属管理端（已定），随部署方的小程序独立发布 |
 | Agent 工作区 | 界面是 DSH 自己的客户端（已定），从 `distribution/` 启动；Web 端前面是工作区服务 | 工作区服务由匠心维护，C# 实现在 `services/workspace/` |
 
 认证页独立构建，由身份服务托管，依据如下。
@@ -88,9 +91,9 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 
 | 共用的 | 怎么用 |
 |---|---|
-| 基础组件 | `@jx/ui-kit`，shadcn 加 Tailwind（已定）。它原来只按 DSH 插件写：抽屉的壳是 DSH 的弹窗，数据表格用了 DSH 的控件，几处样式照 DSH 量出来，构建脚本产出的是 DSH 插件。认证页和管理端不在 DSH 里跑，所以把不依赖 DSH 的基础组件分成 `standalone/` 一组，由用它的应用各自打包，提议，已照此实现：认证页在用，两个插件包的构建产物没有变；管理端同样使用这一组 |
-| 设计规范 | 同一份，见[设计规范](16-design.md)。规范还是底稿；登录页用到的部分有了第一版，是提议 |
-| 品牌 | 同一份 logo 原图与产品名（已定用匠心的名称与 logo）。品牌包是 DSH 插件，认证页和管理端不装它，从 `brand/` 取原图，配色取设计规范里的那一套；认证页已照此实现 |
+| 基础组件 | DSH 原语（`@deepseek-ai/dsh-client-ui-primitives`）优先，缺失部分统一在 `@jx/ui-kit`（shadcn 加 `jx:` 前缀 Tailwind + CSS Modules + `--dsw-*` 变量）补齐（已定）。不再维护独立的 `@jx/ui-kit/standalone`；管理端、认证页与 DSH 插件共用同一套组件和主题样式表 `@jx/platform/theme.css` |
+| 设计规范 | 同一份，统一到 DSH 视觉与组件规范并叠加 `@jx/brand-theme` 品牌配色，见[设计规范](16-design.md) |
+| 品牌 | 同一份 `brand/source/` logo 原图、产品名与 `@jx/brand-theme` 配色表（已定用匠心的名称与 logo）。DSH 里由 `@jx/brand-theme` 插件注入；独立宿主由 `@jx/platform` 从 `@jx/brand-theme/palette` 在构建期生成静态 CSS（满足认证页严格 CSP） |
 | 登录状态 | 照 Kun 现有的做法，各自做依赖方：浏览器在身份服务那里登录一次，身份服务的域名上留下单点登录的会话；管理端经 Kun 的网关、工作区服务用 Kun 的登录组件，各自走授权码流程换自己的会话，已经登录过就不用再输一遍。令牌不进浏览器的脚本。哪个页面都不另存一套用户 |
 
 ## 4 用登录页跑通前后端：匠心这一侧先要有什么
@@ -101,7 +104,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 |---|---|---|---|
 | 登录页的设计 | 设计规范里登录页的模板：版式、状态、错误态、深浅色、中英文 | 不等 | 第一版有了，是提议，见[设计规范](16-design.md)第 3、5.1 节 |
 | 认证页的应用 | `apps/console/auth/`：构建、本机预览、单测，产物能被身份服务托管 | 不等 | 有了 |
-| 能在 DSH 以外用的基础组件 | 见第 3 节「基础组件」一行 | 不等 | 有了：`@jx/ui-kit/standalone` |
+| 能在 DSH 以外用的基础组件 | 见第 3 节「基础组件」一行 | 不等 | 已统一为 DSH 原语 + `@jx/ui-kit` + `@jx/platform/theme.css` |
 | 调哪些接口 | 身份服务的账号接口（在 `/api/identity` 下：取防伪令牌、登录、选择租户、改密、列连接器等）与 OpenID Connect 的协议端点。接口已有，写在身份服务的说明里 | 要等：账号接口还没有进 Kun 的公开契约。进了以后从契约生成类型放 `contracts/` | 照身份服务的说明手写了封装与类型，契约还没有 |
 | 错误怎么显示 | 结构化错误按 Kun 冻结的契约；页面按错误码分支 | 部分要等：认证相关的错误码在 Kun 的认证页规格里还是提案，要先登记 | 页面按错误码出中英文文案；错误码的登记还在等 Kun |
 | 本机怎么起 | 构建认证页，起 Kun 的身份服务或本机联调的宿主，让它托管这份产物，再起一个最小的依赖方 | 要等：托管目录怎么配、本机联调的宿主怎么起，要写进 Kun 的使用文档 | 本机能起：把产物放进 Kun 联调宿主托管的目录、让它跳过自己的那一套，见认证页的说明。Kun 的使用文档还没有写 |

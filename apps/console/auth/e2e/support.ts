@@ -92,7 +92,7 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
       const own = getComputedStyle(element)
       const holder = own.outlineStyle === 'none' && element.closest('li') ? element.closest('li')! : element
       const style = getComputedStyle(holder)
-      const focus = getComputedStyle(document.documentElement).getPropertyValue('--jx-color-focus').trim()
+      const focus = getComputedStyle(document.body).getPropertyValue('--dsw-alias-state-business-primary').trim()
       const probe = document.createElement('span')
       probe.style.color = focus
       document.body.append(probe)

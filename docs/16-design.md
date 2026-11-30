@@ -28,7 +28,7 @@
 - 第一个工业参考应用做生产日报的填报，再接到排产（已定）。日报先按填报的来排：每人每天填一张单子，主管能看、能汇总（已定）。见[工业智能制造](02-industrial-forms.md)第 2 节。
 - 智能体生成的应用，界面只能是数据描述，由平台的渲染器画出来（已定）。所以填报界面的规范要能落到渲染器上，而不是只给手写的页面用。
 - 车间里的系统包括设备、工艺、质量、排产、仓储这一类；现场分工站、产线、工厂三级（已定）。
-- 插件样板里有设备台账的筛选与表格，数据是假的，见[企业插件样板](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)。
+- 插件样板里有设备台账的筛选与表格，数据是假的，见[企业插件样板](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/enterprise-workbench/README.md)。
 
 要回答的问题：
 
@@ -72,75 +72,51 @@
 
 ## 3 基础层
 
-第一版的取值随登录页样板做出来，下面各小节标「提议（第一版，随登录页样板）」。落在哪里也是提议，已照此实现：样式变量放在 `@jx/ui-kit` 的 `standalone/tokens.css`（变量名以 `--jx-` 开头），`standalone/theme.css` 把它们接到 Tailwind 的名字上；认证页和 Web 管理端共用这一份。在 DSH 里跑的插件现在仍用 DSH 的变量，两边怎么对齐见第 8 节。没写取值的项待设计。见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
+前端（DSH 插件、管理端、认证页）统一采用 **DSH 语义变量（`--dsw-*`）叠加 `@jx/brand-theme` 品牌配色**，不再维护第二套独立变量表（`--jx-*` 与 `@jx/ui-kit/standalone` 已移除）。在 DSH 内由 `@jx/brand-theme` 通过 `ctx.theme.overrideTokens` 覆写品牌色；在独立 Web 宿主（管理端 `/admin/`、认证页 `/login/`）由 `@jx/platform/theme.css` 静态引入 `@deepseek-ai/dsh-client-ui-theme` 样式表与构建期生成的 `brand-palette.css`（零运行时样式注入，满足认证页严格 CSP）。详见[平台 SDK 说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)与[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
 
 ### 3.1 色彩
 
-提议（第一版，随登录页样板）。
+- 基础中性色、背景层（`--dsw-alias-bg-base`、`bg-layer-1`）、文字层（`--dsw-alias-label-primary`、`label-secondary`）、边框（`--dsw-alias-border-l1`~`l3`）与语义状态色（`--dsw-alias-state-{error,warn,success}-*`）统一沿用 DSH 设计变量，深浅两套成对自动跟随 `body[data-ds-dark-theme]`。
+- 品牌主色与链接色统一由 [`plugins/brand-theme/src/client/palette.ts`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/src/client/palette.ts) 维护（匠心红主色：浅色 `#bd3f2b` / 悬停 `#a63522` / 链接 `#b23a26`，深色 `#f0806a` / 悬停 `#f4a08b` / 链接 `#f29480`，强调边框 `#b8860b` / `#e1c650`）；主按钮前景文字使用 `--dsw-alias-label-primary-foreground`（浅色白字、深色深墨字），认证页品牌栏底纹采用与之协调的浅暖/深暖渐变。管理端主题设置允许用户在本地临时切换其他预设强调色，恢复默认后回到匠心红。
+- 文字对底色不低于 4.5:1，控件边框和焦点框不低于 3:1，达到 WCAG 2.2 AA 门槛；品牌包 `tests/contrast.test.ts` 与认证页 Playwright + axe 浏览器回归持续校验浅色与深色两套对比度。
 
-- 共享组件的基础色沿用品牌包。公开认证页覆盖主操作、链接和焦点色，浅色模式分别用 `#245ff4`、`#194dc5`、`#2059db`。品牌标识保留原色。
-- 表单使用冷灰中性色。登录品牌栏使用浅蓝紫渐变衬托工业插画；输入与验证步骤使用纯色背景。
-- 文字对底色不低于 4.5:1，控件边框和焦点框不低于 3:1，是 WCAG 2.2 AA 级的门槛。`@jx/ui-kit` 的单测逐对核对。
-- 深浅两套成对：同一个变量名，深色下换值；默认跟系统，见第 3.4 节。
-
-| 用途 | 浅色 | 深色 |
-|---|---|---|
-| 页面底色、面、下沉面、悬停 | `#ffffff`、`#ffffff`、`#f7f8fa`、`#f0f2f5` | `#111418`、`#171b21`、`#1b2027`、`#232931` |
-| 正文、次要文字、辅助文字 | `#171b21`、`#525b68`、`#6b7482` | `#eef0f3`、`#a9b1bc`、`#8a93a0` |
-| 分隔线、控件边框、焦点框 | `#e4e7ec`、`#7d8693`、`#171b21` | `#2a3039`、`#68727f`、`#eef0f3` |
-| 主按钮（匠心红）、悬停、按钮上的字 | `#bd3f2b`、`#a63522`、`#ffffff` | `#f0806a`、`#f4a08b`、`#171b21` |
-| 链接 | `#b23a26` | `#f29480` |
-| 强调条（安全帽黄） | `#e1c650` | `#e1c650` |
-| 错误的字、底、边 | `#b42318`、`#fef3f2`、`#f2a69d` | `#ff9c8f`、`#2a1614`、`#7a2e25` |
-| 警告的字、底、边 | `#7a4e00`、`#fff7e0`、`#e9c46a` | `#f2c96b`、`#2a2110`、`#6b5418` |
-| 成功的字、底、边 | `#1e6b37`、`#edf7f0`、`#9ccfae` | `#7fd39a`、`#12261a`、`#2f6b44` |
-| 品牌栏的底、字、次要字、边、焦点框 | `#13171d`、`#ffffff`、`#aeb5c0`、`#2a3039`、`#f0f2f5` | `#0b0d10`、`#ffffff`、`#aeb5c0`、`#232830`、`#f0f2f5` |
-
-还没有的：信息色；工业现场的告警色（停机、超限这一类）怎么用。待定的一件见第 10 节：主按钮的匠心红 `#bd3f2b` 和错误红 `#b42318` 挨得近，现在错误提示靠图标、浅底和文字区分，不只靠颜色。
+还没有的：信息色；工业现场的告警色（停机、超限这一类）怎么用。待定的一件见第 10 节：主按钮的匠心红 `#bd3f2b` 和错误红挨得近，现在错误提示靠图标、浅底和文字区分，不只靠颜色。
 
 ### 3.2 字体与字号
 
-提议（第一版，随登录页样板）。
-
-- 只用系统字体，不下载网页字体：中文依次是苹方、冬青黑体、微软雅黑、思源黑体、文泉驿微米黑；英文和数字用系统的无衬线字体。理由：页面的内容安全策略只放行同源的资源；中文的网页字体动辄几 MB，登录页要快。
-- 代码一类的值（比如租户代码）用等宽字体：SF Mono、Cascadia Mono、JetBrains Mono、Menlo、Consolas 等。
-- 字号七级：12、14、16、18、20、24、28px，行高依次是 18、22、24、26、28、32、36px。正文 14；输入框 16（手机上小于 16px 的输入框聚焦时会被放大）；页面标题窄屏 24、宽屏 28；品牌栏上定位句的前半句 28。
-- 字重三级：400；500 给标签和按钮；600 给标题。
-- 表格里数字列的等宽数字待设计。
+- 沿用 DSH `base.css` 的系统无衬线字体栈（不下载网页字体，满足认证页 CSP 且加载快）；代码、租户代码、模型 ID 与六位验证码使用系统等宽字体。
+- 常规管理端与 DSH 面板控件遵循 DSH 尺寸体系（常规正文 13–14px，输入框 14px / 34–36px 高，小号按钮 28px 高）；认证页输入框与主提交按钮放宽至 44px 高以保证移动端触摸目标宽裕（WCAG 2.2 2.5.8 要求 24px）。
+- 表格里数字列的等宽数字使用 `tabular-nums`。
 
 ### 3.3 间距、圆角、控件高度、动效
 
-提议（第一版，随登录页样板）。
-
-- 间距按 4px 的倍数。登录页里：标签和输入框之间 6px，字段之间 20px，区块之间 24px；页面左右留白窄屏 16px、中屏 24px、宽屏 48px。
-- 圆角三级：4px 给链接这类小元素的焦点框，6px 给按钮和输入框，8px 给卡片和面板。
-- 控件高三级：32、40、44px。登录页的输入框和按钮用 44px，触摸目标宽裕（WCAG 2.2 的 2.5.8 只要求 24px）。
-- 焦点框：2px 实线，颜色用焦点色，离开 2px；输入框的压在边框上。
-- 动效只有颜色过渡，150ms 左右，缓动 `cubic-bezier(0.2, 0, 0, 1)`。系统设了减少动效时，过渡和动画都缩到几乎为零，转圈的加载图标停下，旁边总有文字说明在做什么。
+- 间距按 4px 的倍数；圆角与超椭圆（`corner-shape`）、焦点环（`focus.css`）和滚动条（`scrollbar.css`）统一取 DSH 主题变量（`--dsw-radius-sm`、`--dsw-radius-md` 等）。
+- 系统设了减少动效（`prefers-reduced-motion: reduce`）时，`@jx/platform/theme.css` 与 `Spinner` 收敛过渡和动画时长，旁边始终有文字说明当前状态。
 
 ### 3.4 深浅色、图标、密度
 
-- 深浅色，提议（第一版，随登录页样板）：两套都做，默认跟系统；页面根上设 `data-theme` 可以强制，留给以后让人自己选的地方（比如管理端）。认证页不放切换按钮。品牌包在 DSH 里也有深浅两套。
-- 图标，提议（第一版，随登录页样板）：lucide 的线性图标，16、18、20px 三档；只辅助文字，不单独承担意思，单独用作按钮的要有读屏的名字。工业里的设备、状态图标待设计。
+- 深浅色：两套都做，默认跟随系统；独立宿主由 `@jx/platform/standalone` 的 `applyThemeScheme` 同步 `body[data-ds-dark-theme]`（驱动 DSH 主题样式表）与 `html[data-theme]`。认证页默认跟随系统不设手动切换；管理端顶栏与主题抽屉支持手动切换浅色/深色/跟随系统。
+- 图标：业务界面使用 lucide 线性图标，DSH 控件内部图标由独立宿主无内联样式挂载的 SVG 精灵提供；纯装饰图标标 `aria-hidden="true"`，纯图标按钮提供无障碍名称。
 - 密度待设计。要回答：要不要分宽松与紧凑；管理端的表格、车间的终端各用哪一种。
 
 ## 4 组件层
 
 现在有的（已有）：
 
-- `@jx/ui-kit` 里有 shadcn 生成、按 DSH 的规矩适配过的五个基础组件（带搜索的选择器、下拉选择、日期选择、单选组、多行输入），手写的抽屉和数据表格的最小版本，样式是带 `jx:` 前缀的 Tailwind，给在 DSH 里跑的插件用。
-- 不依赖 DSH 的一组 `@jx/ui-kit/standalone` 供认证页和 Web 管理端共用。除按钮、输入框、字段与反馈组件外，模型服务页也从这里复用弹窗、页签、表格、下拉选择、可输入新值的模型选择器和操作菜单。颜色取第 3 节的样式变量。把不依赖 DSH 的基础组件和依赖 DSH 的部分分开，是提议，已照此实现。
+- **DSH 界面原语**（`@deepseek-ai/dsh-client-ui-primitives`）：按钮 `Button`、输入框 `Input`、复选框 `Checkbox`、开关 `Switch`、标签 `Tag`、胶囊 `Pill`、分段页签 `SegmentedTabs`、分段控件 `SegmentedControl`、状态点 `StateDot`、提示 `Tooltip`、轻提示 `Toast`、菜单 `Menu`、弹窗 `Modal` 及图标。在 DSH 插件内由构建脚本外置到 DSH 共享模块；在独立 Web 宿主里由 Vite 别名指向 `@jx/platform/dsh-primitives` 轻量出口，按需打入且避开对话视图重依赖。
+- **匠心补齐组件库**（`@jx/ui-kit`）：只补 DSH 没有的业务组件，全部遵循 `--dsw-*` 变量与 React 18 `forwardRef`：
+  - shadcn 生成、按 DSH 规范适配（Base UI + `jx:` 前缀 Tailwind）：`Combobox`、`Select`、`DatePicker`、`RadioGroup`、`Textarea`；
+  - 手写 CSS Modules 组件：`Drawer`（壳为 DSH `Modal`）、`DataTable`（支持排序、行选择、按行禁用勾选与受控分页 `DataTablePagination`）、`Field` 一组（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`）、`PasswordInput`、`Notice` 一组、`Spinner`、`Separator`。
 
 见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。
 
-已定的：基础组件用 shadcn 这一套，样式用 Tailwind；组件放在 `@jx/ui-kit`。
+已定的：DSH 自带控件优先；基础补齐组件用 shadcn 这一套，样式用 Tailwind，放在 `@jx/ui-kit`；管理端、认证页与 DSH 插件共用同一套组件规范，不再维护独立的 `standalone` 组件组。
 
 要回答的问题：
 
-- 规范里的每个组件，对应 `@jx/ui-kit` 里的哪一个；规范写什么（用法、状态、文案），组件包里写什么（属性、实现）？
-- 两组组件（在 DSH 里跑的插件用的、不在 DSH 里跑的页面用的）长得一样到什么程度；同一个组件要不要只写一份？
+- 规范里的每个组件，对应 DSH 原语或 `@jx/ui-kit` 里的哪一个；规范写什么（用法、状态、文案），组件包里写什么（属性、实现）？
 - 渲染器画数据描述的应用时用哪些组件；Agent 生成界面时看的组件目录从哪里来？
-- 缺的组件按什么顺序补：登录页用到的已经有了，接着补日报填报用得到的。
+- 缺的组件按什么顺序补：登录页、管理端用到的已经补齐，接着补日报填报用得到的。
 
 ## 5 页面模板
 
@@ -223,13 +199,11 @@
 
 ## 8 与 DSH 自带界面的关系
 
-此前定的做法（2026-11-27 认可）：界面上 DSH 自带的控件直接用 DSH 的；DSH 没有的基础组件用 shadcn 加 Tailwind 补进 `@jx/ui-kit`；弹窗的壳用 DSH 的；Tailwind 带前缀。抽屉的壳也用 DSH 的、Tailwind 只在组件包里用，是照在 DSH 里试过的结果定的做法。
+已统一的做法（已有）：
 
-要回答的问题：
-
-- 新的规范以后，这几条在 DSH 里跑的插件上还照旧吗？认证页和管理端不在 DSH 里跑，用不上 DSH 的控件，它们和工作区里的插件怎么保持一致？
-- 品牌包改 DSH 的主题色到什么程度，和规范的色彩怎么对齐？
-- DSH 升级以后界面变了，怎么发现我们的页面跟不上了（见 [DSH 更新之后做什么](10-dsh-upgrade.md)）？
+- **同一套组件与主题规范**：不论是跑在 DSH 进程内的工作区插件，还是跑在独立浏览器里的管理端和认证页，一律优先用 `@deepseek-ai/dsh-client-ui-primitives` 原语，缺失部分用 `@jx/ui-kit`（shadcn Base UI + `jx:` 前缀 Tailwind + CSS Modules）补齐；弹窗和抽屉的壳一律用 DSH `Modal`；色彩与圆角一律取 `--dsw-*` 变量并叠加 `@jx/brand-theme` 的品牌色。
+- **独立宿主复用 DSH 主题与原语**：管理端与认证页通过 `@jx/platform/theme.css` 引入 DSH 主题样式与静态生成的品牌配色表，通过 `@jx/platform/dsh-primitives` 轻量出口按需引入 DSH 控件，保证在工作区、管理端与登录页之间切换时视觉和交互行为一致，并支持管理端页面插件未来以原生组件形式直接挂进 DSH（不经 iframe）。
+- **升级回归**：DSH 升级时对照[接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)同时回归 DSH 插件包与独立宿主（`pnpm run check` 与 `pnpm --filter @jx/console e2e:channels`），见 [DSH 更新之后做什么](10-dsh-upgrade.md)。
 
 ## 9 参考
 

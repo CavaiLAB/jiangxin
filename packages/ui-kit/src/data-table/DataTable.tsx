@@ -7,7 +7,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import clsx from 'clsx'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import {
+  Button,
   IconChevronDownOutlineRegular,
   IconChevronUpOutlineRegular,
   IconChevronsUpDownOutlineRegular,
@@ -62,12 +64,16 @@ function SelectAllBox({ state, label, disabled, onToggle }: {
  */
 export function DataTable<T>({
   columns, rows, getRowId, label, labels, loading = false,
-  sort, onSortChange, selectable = false, selectedIds, onSelectionChange, footer, className,
+  sort, onSortChange, selectable = false, isRowSelectable, selectedIds, onSelectionChange, pagination, footer, className,
 }: DataTableProps<T>) {
   const [ownSelection, setOwnSelection] = useState<readonly string[]>([])
   const selected = selectedIds ?? ownSelection
   const selectedSet = useMemo(() => new Set(selected), [selected])
   const rowIds = useMemo(() => rows.map(getRowId), [rows, getRowId])
+  const selectableIds = useMemo(
+    () => (isRowSelectable ? rows.filter(isRowSelectable).map(getRowId) : rowIds),
+    [rows, isRowSelectable, getRowId, rowIds],
+  )
 
   const changeSelection = (next: string[]): void => {
     if (selectedIds === undefined) setOwnSelection(next)
@@ -86,10 +92,10 @@ export function DataTable<T>({
               {selectable && (
                 <th scope="col" className={clsx(css.headCell, css.selectCell)}>
                   <SelectAllBox
-                    state={selectAllState(rowIds, selectedSet)}
+                    state={selectAllState(selectableIds, selectedSet)}
                     label={labels.selectAll}
-                    disabled={rows.length === 0}
-                    onToggle={() => { changeSelection(toggleAll(rowIds, selected)) }}
+                    disabled={selectableIds.length === 0}
+                    onToggle={() => { changeSelection(toggleAll(selectableIds, selected)) }}
                   />
                 </th>
               )}
@@ -125,18 +131,21 @@ export function DataTable<T>({
           <tbody className={clsx(loading && state === 'ready' && css.stale)}>
             {state === 'ready' ? rows.map((row, index) => {
               const id = rowIds[index] as string
-              const isSelected = selectedSet.has(id)
+              const canSelect = isRowSelectable ? isRowSelectable(row) : true
+              const isSelected = canSelect && selectedSet.has(id)
               return (
-                <tr key={id} className={clsx(css.row, isSelected && css.selected)} aria-selected={selectable ? isSelected : undefined}>
+                <tr key={id} className={clsx(css.row, isSelected && css.selected)} aria-selected={selectable && canSelect ? isSelected : undefined}>
                   {selectable && (
                     <td className={clsx(css.cell, css.selectCell)}>
-                      <input
-                        type="checkbox"
-                        className={css.checkbox}
-                        aria-label={labels.selectRow(index)}
-                        checked={isSelected}
-                        onChange={(event) => { changeSelection(toggleRow(id, event.target.checked, selected)) }}
-                      />
+                      {canSelect && (
+                        <input
+                          type="checkbox"
+                          className={css.checkbox}
+                          aria-label={labels.selectRow(index)}
+                          checked={isSelected}
+                          onChange={(event) => { changeSelection(toggleRow(id, event.target.checked, selected)) }}
+                        />
+                      )}
                     </td>
                   )}
                   {columns.map(column => (
@@ -159,6 +168,30 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+      {pagination !== undefined && (
+        <div className={css.pager}>
+          <span>{pagination.summary ?? ''}</span>
+          <div className={css.pagerControls}>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={pagination.prevLabel}
+              disabled={pagination.page <= 0}
+              onClick={() => { pagination.onPageChange(Math.max(0, pagination.page - 1)) }}
+              icon={<ArrowLeft size={14} aria-hidden="true" />}
+            />
+            <span>{pagination.page + 1} / {Math.max(1, pagination.pageCount)}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={pagination.nextLabel}
+              disabled={pagination.page + 1 >= Math.max(1, pagination.pageCount)}
+              onClick={() => { pagination.onPageChange(pagination.page + 1) }}
+              icon={<ArrowRight size={14} aria-hidden="true" />}
+            />
+          </div>
+        </div>
+      )}
       {footer !== undefined && <div className={css.footer}>{footer}</div>}
     </section>
   )

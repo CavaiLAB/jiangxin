@@ -3,7 +3,7 @@ services:
   web:
     volumes:
       - type: bind
-        source: ../../console/dist
+        source: ../../console/dist/admin
         target: /srv/local-console/admin
         read_only: true
         bind:

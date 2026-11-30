@@ -40,42 +40,48 @@
 
 | 路径 | 内容 |
 |---|---|
-| `src/pages/` | 四个页面：登录、切换工作空间、单点登录的落点、入口无效 |
-| `src/components/` | 品牌栏、注册与验证码表单、微信扫码、账号密码表单、选择工作空间、设新密码、单点登录面板、开通申请的链接、提示 |
-| `src/lib/` | 入口参数与地址的校验、接口封装、错误码到文案、跳转出口 |
+| `src/host.tsx` | 认证页 Cordis 宿主装配：构建期静态安装 `auth-password`、`auth-code`、`auth-wechat`、`auth-sso` 四个渠道插件（不允许运行时加载外部来源） |
+| `src/pages/` | 认证流程内核页面：首次初始化、登录（工作空间选择与强制改密状态机）、切换工作空间、单点登录落点、入口无效 |
+| `src/components/` | 品牌栏、渠道宿主容器 `login-methods.tsx`（消费 `jx.auth.channels`）、选择工作空间、设新密码、开通申请链接、提示 |
+| `src/lib/` | 入口参数与地址的校验、接口封装（`LoginTicket` 只留在内核）、错误码到文案、跳转出口 |
 | `src/i18n/` | 文案与语言切换 |
-| `scripts/` | 构建后核对产物（`verify-dist.mjs`）与 CSP 的内容 |
+| `../scripts/` | 构建后核对产物（`verify-auth-dist.mjs`）与 CSP 定义（`csp.ts`） |
 | `tests/` | 单测（Vitest + jsdom） |
 | `e2e/` | 浏览器流程与截图（Playwright），对着 Kun 的联调环境跑 |
 | `NOTICE.md` | 打进构建产物的第三方代码与各自的许可；logo 图片不在代码许可之内 |
 
-组件来自 [`@jx/ui-kit/standalone`](../../../packages/ui-kit/README.md)（不依赖 DSH 的那一组），登录页沿用该组件包的输入框、按钮、页签和焦点样式。桌面品牌面板采用已确认的工业机械臂插画，WebP 约 120 KiB。logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
+四个登录渠道插件分别位于 `plugins/auth-password`、`plugins/auth-code`、`plugins/auth-wechat`（附 `miniprogram/`）与 `plugins/auth-sso`。界面控件统一采用 [`@deepseek-ai/dsh-client-ui-primitives`](../../../packages/platform/README.md) 与 [`@jx/ui-kit`](../../../packages/ui-kit/README.md)，主题由 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 静态配色表，构建期生成，零运行时样式注入）提供。桌面品牌面板采用工业机械臂插画（WebP 约 120 KiB），logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
 
 ## 装、检查、构建
 
-认证页单独安装依赖，组件通过链接引用 `packages/ui-kit`。从仓库根目录运行以下命令。
+认证页是 `@jx/console` 的第二个入口，共享仓库根目录的 pnpm 工作区。从仓库根目录运行以下命令：
 
 ```bash
-pnpm --dir packages/ui-kit install --frozen-lockfile
-pnpm --dir apps/console/auth install --frozen-lockfile
-pnpm --dir apps/console/auth check
+pnpm install --frozen-lockfile
+pnpm --filter @jx/console check
 ```
 
-`check` 是类型检查、单测、构建三步。构建产物在 `dist/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `scripts/verify-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/qian-*`），没有本机路径与回环地址。有一条不满足就失败。
-
-CI 的 `auth-pages` 工作流在 `apps/console/`、`packages/ui-kit/` 或仓库根 README 有改动时跑同样的几步。以下命令在 `apps/console/auth/` 运行。
-
-浏览器渠道回归可单独运行。用例在真实浏览器中加载生产构建及其 CSP，通过测试响应验证注册、短信后选择工作空间、微信扫码和语义化交互。
+单独构建认证页并核对产物：
 
 ```bash
-pnpm exec playwright install chromium
-pnpm e2e:channels
+pnpm --filter @jx/console build:auth
+```
+
+`build:auth` 的产物输出在 `apps/console/dist/auth/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `apps/console/scripts/verify-auth-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/qian-*`），没有本机路径与回环地址，也没有管理端接口或插件代码（`/api/model-gateway/`、`/api/integrations/`）。有一条不满足就失败。
+
+CI 的 `frontend` 工作流在仓库根对 `packages/`、`plugins/` 与 `apps/console/` 跑全量类型检查、单测与构建。
+
+浏览器渠道回归可单独运行。用例在真实浏览器中加载生产构建 `dist/auth/` 及其 CSP，通过测试响应验证注册、短信后选择工作空间、深色微信扫码、零 CSP 违规与 axe 无障碍扫描：
+
+```bash
+pnpm --filter @jx/console exec playwright install chromium
+pnpm --filter @jx/console e2e:channels
 ```
 
 ## 本机预览
 
 ```bash
-pnpm dev
+pnpm --filter @jx/console dev:auth
 ```
 
 开发服务器在 `http://127.0.0.1:5179/login/`，把 `/api/identity`、`/api/signup`、`/connect`、`/.well-known` 代理到本机的身份服务（缺省 `http://127.0.0.1:5090`，用 `JX_AUTH_DEV_API` 改，只许回环地址；端口用 `JX_AUTH_DEV_PORT` 改）。没有身份服务时只能看「入口无效」这一类不调接口的页面。要走完整的登录，用下一节的办法交给身份服务托管。
@@ -84,8 +90,8 @@ pnpm dev
 
 身份服务有一个配置项指向认证页的构建产物目录，在 `/login` 下托管，见 Kun [身份服务的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Identity.Server/README.md)。在 Kun 的本机联调环境里这样换成这份产物（Kun 一侧怎么装、要哪些工具，见 Kun 仓库里 `scripts/dev-shell.sh` 的说明）：
 
-1. 这里 `pnpm build`。
-2. 把 `dist/` 里的内容放进 Kun 检出里联调宿主托管的目录 `packages/qian-identity-ui/dist/`，整个替换。
+1. 在仓库根目录执行 `pnpm --filter @jx/console build:auth`。
+2. 把 `apps/console/dist/auth/` 里的内容放进 Kun 检出里联调宿主托管的目录 `packages/qian-identity-ui/dist/`，整个替换。
 3. 在 Kun 的检出里设 `QIAN_DEV_SHELL_SKIP_UI_BUILD=1` 再起联调环境（`scripts/dev-shell.sh up`），它就不重建 Kun 自己的那一套。
 4. 浏览器打开网关的地址（缺省 `https://localhost:5443/`，自签名证书），会跳到身份服务域名下的新登录页。
 

@@ -37,7 +37,7 @@
 
 | 东西 | 是什么 | 状态 |
 |---|---|---|
-| 设备台账的样板 | [`packages/enterprise-workbench`](https://github.com/CavaiLAB/jiangxin/blob/main/packages/enterprise-workbench/README.md)：一个企业界面插件的样板，自己的后端接口加一个整页面板 | 已有。台账数据是假的，用来演示插件怎么写，不是一个能用的设备管理应用 |
+| 设备台账的样板 | [`plugins/enterprise-workbench`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/enterprise-workbench/README.md)：一个企业界面插件的样板，自己的后端接口加一个整页面板 | 已有。台账数据是假的，用来演示插件怎么写，不是一个能用的设备管理应用 |
 | 历史系统的接入 | [历史系统接入](07-legacy-systems.md)：连接器的提议，例子是 ERP | 文档。连接器还没有实现，排在里程碑 M6 |
 | 工站、产线、工厂三级 | 第 3 至 5 节 | 文档。排在里程碑 M8 |
 

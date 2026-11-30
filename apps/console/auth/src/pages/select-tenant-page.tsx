@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@jx/ui-kit/standalone'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
 import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
 import { TenantChooser } from '../components/tenant-chooser.tsx'
@@ -107,14 +107,14 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
 
   return (
     <AuthLayout width="wide">
-      <section aria-labelledby="switch-heading" className="flex flex-col gap-6">
+      <section aria-labelledby="switch-heading" className="jx-stack-lg">
         <ViewHeading id="switch-heading" focusOnMount={false}>{t('select.heading')}</ViewHeading>
         {phase.name === 'loading' && <BusyLine message={t('select.loading')} />}
         {phase.name === 'leaving' && <BusyLine message={t(phase.message)} />}
         {phase.name === 'failed' && (
           <>
             <ErrorAlert message={t('select.switchFailed')} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="jx-actions-row">
               <Button variant="outline" onClick={load}>{t('select.retry')}</Button>
               {cancel}
             </div>

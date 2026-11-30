@@ -17,5 +17,5 @@
     "types": [],
     "paths": { "@ui-kit/*": ["./src/*"] }
   },
-  "include": ["src", "standalone"]
+  "include": ["src"]
 }

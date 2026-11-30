@@ -2,7 +2,7 @@
 
 我们的代码直接碰到的 DSH 接口、配置行、环境变量和文件。DSH 改了这些地方，我们的东西就可能悄悄失效，所以升级 DSH 时照这份清单逐项核对。
 
-以后直接引用 DSH 内部接口的代码要收进一个包（提议名 `dsh-compat`），其余的包只引用它，这份清单就是收的依据。现在还分散在三处：发行目录、`packages/` 下的插件包、桌面壳。
+以后直接引用 DSH 内部接口的代码要收进一个包（提议名 `dsh-compat`），其余的包只引用它，这份清单就是收的依据。现在分布在四处：发行目录、`plugins/` 下的插件包、独立前端宿主（`packages/platform/`、`packages/ui-kit/`、`apps/console/`）、桌面壳。
 
 「性质」一栏：**公开**＝DSH 的文档或 README 里写了；**摸出来的**＝文档里没有，从源码、类型声明或 `--dump-config` 看来的；**内部**＝依赖 DSH 的实现细节，上游改了会悄悄失效，不报错。
 
@@ -58,9 +58,9 @@
 - `$DSH_HOME/storages/workspace.json`（登记的默认工作区，排查隔离问题时看）。
 - `<documentsDirectory>/deepseek-harness/default-workspace`（DSH 建；中间那一段写死）。
 
-## 2 插件包
+## 2 插件包与独立前端宿主
 
-`packages/brand-theme/` 与 `packages/enterprise-workbench/`。
+`plugins/brand-theme/`、`plugins/enterprise-workbench/`，以及管理端/认证页的独立宿主 `packages/platform/` 与 `apps/console/`。
 
 ### 宿主一半
 
@@ -88,8 +88,9 @@
 | `@deepseek-ai/dsh-client-locale` | `addLanguage`、`register`、`setLocale`、`getSnapshot`、`subscribe`；被覆盖的 11 个命名空间、48 个键 | 文案、语言 | 接口公开，键名摸出来的 |
 | 同上 | 私有字段 `dicts` | 文案审计（只在开发时用） | 内部 |
 | `@deepseek-ai/dsh-client-ui-settings` | `ctx.configForms.get(ns)` 的 `getSnapshot`、`subscribe`、`set`；命名空间 `locale`、字段 `preference` | 默认语言、语言是否被锁住 | 接口公开，名字来自源码 |
-| `@deepseek-ai/dsh-client-ui-primitives` | `Button`、`Pill`、`Tag`、`Menu`、`Modal`、`StateDot`、若干图标 | 界面 | 公开（共享模块） |
-| 客户端模块格式 | `window.__ModuleLoader__.load({ id, factory })`、`require.asset(…)`、共享模块表 | 插件构建脚本 `packages/ui-kit/tools/build-plugin.mjs` | 公开（构建预设本身没发布） |
+| `@deepseek-ai/dsh-client-ui-primitives` | `Button`、`Input`、`Checkbox`、`Switch`、`Pill`、`Tag`、`Menu`、`Modal`、`SegmentedTabs`、`SegmentedControl`、`StateDot`、`Tooltip`、`Toast` 与图标；独立宿主经 `packages/platform/src/standalone/dsh-primitives.ts` 从 `./src/*` 子路径按需引入，避开 `lib/index.js` 携带的 `shiki`/`katex` 重依赖 | DSH 插件与独立宿主（管理端、认证页） | 公开（共享模块；`./src/*` 子路径导出需升级时核对） |
+| `@deepseek-ai/dsh-client-ui-theme` 静态样式表 | `./src/styles/{design-platform,base,corner-shape,focus,scrollbar}.css` 与 `body[data-ds-dark-theme]` 深色开关 | 独立宿主 `packages/platform/src/standalone/theme.css` | 摸出来的（升级 DSH 时核对样式路径与深色标记） |
+| 客户端模块格式 | `window.__ModuleLoader__.load({ id, factory })`、`require.asset(…)`、共享模块表 | 插件构建脚本 `packages/plugin-build/src/build-plugin.mjs` | 公开（构建预设本身没发布） |
 | 全局 | `__DSH_BOOT__.release.version` | 关于行里的 DSH 版本 | 公开 |
 | 页面约定 | 接口地址相对 `document.baseURI` 拼 | 插件样板 | 摸出来的 |
 | 内部结构 | 选择器 `[data-dsh-boot] > div > div:first-child`、`[data-chat-running] > span:last-child > span[aria-hidden]`；`document.title` 的写入；主题的 `corner-shape` 约定 | 加载页字样、对话进行中的图形、标签页标题、正圆 | 内部 |
@@ -150,5 +151,5 @@
 
 1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。
 2. 配置行和键：对比升级前后的 `--dump-config`，见 [../README.md](../README.md) 的「升级 DSH」。
-3. 插件包用到的接口和插槽：类型检查能抓到一部分；插槽 id、文案键、内部选择器只能起实例看，方法见 `packages/brand-theme/README.md` 的「升级 DSH 时」。
+3. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；插槽 id、文案键、内部选择器以及独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，升级时需跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels` 并起实例核对，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。
 4. 默认工作区的位置、两个状态目录变量有没有生效：现在是跑完以后看目录确认的，还没有自动检查。

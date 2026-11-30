@@ -26,13 +26,14 @@ vendor="$dist/vendor"
 
 # 包名 | 源码目录 | 抄进 patches/ 的文件名（数字决定叠加顺序）| 说明（写进生成的补丁开头）
 packages=(
-  "@jx/brand-theme|packages/brand-theme|70-jx-brand-theme.yml|品牌包：名称、标志、主题色、界面文案。"
-  "@jx/enterprise-workbench|packages/enterprise-workbench|80-sample-jx-enterprise-workbench.yml|样板插件：演示企业插件怎么做，台账数据是假的。正式发行前删掉这个文件，并从 package.json 里去掉 @jx/enterprise-workbench。"
+  "@jx/brand-theme|plugins/brand-theme|70-jx-brand-theme.yml|品牌包：名称、标志、主题色、界面文案。"
+  "@jx/enterprise-workbench|plugins/enterprise-workbench|80-sample-jx-enterprise-workbench.yml|样板插件：演示企业插件怎么做，台账数据是假的。正式发行前删掉这个文件，并从 package.json 里去掉 @jx/enterprise-workbench。"
 )
 
-# 1. 检查并构建。ui-kit 是源码库，另外两个包用它的构建脚本（jx-dsh-plugin-build）。
-echo "vendor: 检查 @jx/ui-kit" >&2
+# 1. 检查并构建。ui-kit 是源码库，plugin-build 是插件构建脚本（jx-dsh-plugin-build）。
+echo "vendor: 检查 @jx/ui-kit 与 @jx/plugin-build" >&2
 (cd "$root/packages/ui-kit" && pnpm run --silent typecheck && pnpm run --silent test >/dev/null)
+(cd "$root/packages/plugin-build" && pnpm run --silent test >/dev/null)
 for entry in "${packages[@]}"; do
   IFS='|' read -r name dir _ _ <<<"$entry"
   echo "vendor: 类型检查、单测、构建 $name" >&2

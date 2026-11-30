@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@jx/ui-kit/standalone'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AuthLayout } from '../components/auth-layout.tsx'
 import { ChangePasswordForm } from '../components/change-password-form.tsx'
 import { BusyLine } from '../components/feedback.tsx'
-import type { Credentials, SubmitResult } from '../components/password-form.tsx'
 import { LoginMethodsForm } from '../components/login-methods.tsx'
 import { TenantChooser } from '../components/tenant-chooser.tsx'
 import { IdentityApiError, type LoginTicket, type SignInOutcome, type WorkspaceChoice } from '../lib/api.ts'
@@ -69,6 +68,11 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
     }
   }, [entry.returnUrl])
 
+  const clearNotice = useCallback(() => {
+    inflight.current?.abort()
+    setNotice(null)
+  }, [])
+
   /** 退回登录视图，从头来（票据作废、选择和新密码都丢掉）。 */
   const restart = (reason: unknown) => {
     inflight.current?.abort()
@@ -77,21 +81,6 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
     setBusyKey(null)
     setReturned(true)
     setView({ name: 'login' })
-  }
-
-  const login = async (credentials: Credentials): Promise<SubmitResult> => {
-    setNotice(null)
-    const signal = start()
-    try {
-      const outcome = await api.login({ clientId: entry.clientId, ...credentials }, signal)
-      if (!signal.aborted) proceed(outcome)
-      return { clearPassword: false }
-    } catch (error) {
-      if (signal.aborted || isAbort(error)) return { clearPassword: false }
-      setNotice(error)
-      // 账号这一侧的拒绝（密码错、锁定、停用等）清掉密码；连不上、服务不可用时留着，方便重试。
-      return { clearPassword: errorAction(error) === 'retype-password' || (error instanceof IdentityApiError && error.status < 500) }
-    }
   }
 
   const choose = async (ticket: LoginTicket, choice: WorkspaceChoice) => {
@@ -154,8 +143,16 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
       </AuthLayout>
     )
   }
-  return <LoginMethodsForm entry={entry} onPassword={login} onAuthenticated={proceed}
-    returned={returned} notice={notice} onChangeMethod={() => { inflight.current?.abort(); setNotice(null) }} />
+  return (
+    <LoginMethodsForm
+      entry={entry}
+      onAuthenticated={proceed}
+      onNotice={setNotice}
+      onClearNotice={clearNotice}
+      returned={returned}
+      notice={notice}
+    />
+  )
 }
 
 function LoginTitle() {

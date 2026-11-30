@@ -98,7 +98,7 @@
 - 存储与会话持久化：`ctx.storage`、`ctx.sessionPersistence`。
 - 凭据：`ctx.credentials`。
 - 连接认证：`ctx.connection.authentication` 只在主干有，rc.5 没有能单独替换的认证接缝。
-- 插件自己的后端接口：rc.5 里精确路径的 HTTP 路由 `ctx.connection.fetch.register` 能用；通用 RPC 通道 `ctx.connection.rpc.handle` 一调用就报错（实测，原因见 `packages/enterprise-workbench/README.md`）。
+- 插件自己的后端接口：rc.5 里精确路径的 HTTP 路由 `ctx.connection.fetch.register` 能用；通用 RPC 通道 `ctx.connection.rpc.handle` 一调用就报错（实测，原因见 `plugins/enterprise-workbench/README.md`）。
 - 文件、子进程、命令行、沙箱：`ctx.fs`、`ctx.subprocess`、`ctx.shell`、`ctx.sandbox`。
 - 子智能体：`ctx.subagents`。
 - 主题：`ctx.theme`，可以注册主题（改别名变量、换图标）。

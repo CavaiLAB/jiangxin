@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": [
+    "src",
+    "tests",
+    "vitest.config.ts",
+    "node_modules/@jx/ui-kit/src/css-modules.d.ts"
+  ]
+}

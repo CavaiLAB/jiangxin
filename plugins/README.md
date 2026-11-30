@@ -1,0 +1,56 @@
+# plugins：Cordis 插件目录
+
+本目录存放匠心前端的全部 **Cordis 插件**。管理端、认证页与 DSH 工作区均基于同一套 Cordis 模型、DSH 原语控件（`@deepseek-ai/dsh-client-ui-primitives`）和 `@jx/ui-kit` 实现，所有页面组件都是原生 React 组件（不经 iframe 嵌套）。
+
+## 插件清单
+
+| 插件目录 | 包名 | 类型 | 注册的能力 / 作用 |
+|---|---|---|---|
+| [`brand-theme/`](brand-theme/README.md) | `@jx/brand-theme` | DSH 宿主 + 浏览器插件 | 把 DSH 界面里的名称、logo、主题色（匠心红）与文案替换为匠心；导出 `./palette` 供独立宿主构建静态品牌 CSS。装在 `distribution/`（`70-jx-brand-theme.yml`） |
+| [`enterprise-workbench/`](enterprise-workbench/README.md) | `@jx/enterprise-workbench` | DSH 宿主 + 浏览器插件（样板） | 带后端路由与整页面板的设备台账样板（假数据），同时作为独立宿主兼容性验收的样板。作为样板装在 `distribution/`（`80-sample-jx-enterprise-workbench.yml`） |
+| `model-services/` | `@jx/model-services` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「模型服务」页面：供应商接入、目录同步、模型能力与积分倍率配置、测试调用、开放与下线 |
+| `integrations/` | `@jx/integrations` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「集成中心」页面：云供应商账号、短信与邮件模板、投递场景绑定 |
+| `auth-password/` | `@jx/auth-password` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册账号密码登录页签，同时导出 `PasswordForm` 供单点登录绑定核验复用 |
+| `auth-code/` | `@jx/auth-code` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册短信登录页签、邮箱验证码登录入口与邮箱注册入口 |
+| `auth-wechat/` | `@jx/auth-wechat` | 认证渠道插件 + 小程序 | 通过 `ctx['jx.auth.channels']` 注册微信小程序扫码登录入口；同目录 [`miniprogram/`](auth-wechat/miniprogram/README.md) 为扫码确认小程序源码 |
+| `auth-sso/` | `@jx/auth-sso` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册企业单点登录（OIDC/SAML 连接器）内嵌面板；跳转地址校验与顶层导航仍由认证流程内核掌控 |
+
+## 检查与打包
+
+在仓库根目录统一安装并运行全量检查：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run check
+```
+
+单独检查某个插件，例如：
+
+```bash
+pnpm --filter @jx/brand-theme check
+pnpm --filter @jx/enterprise-workbench check
+pnpm --filter @jx/model-services typecheck
+```
+
+微信确认小程序独立测试与预览（不进 pnpm 工作区）：
+
+```bash
+cd plugins/auth-wechat/miniprogram
+node --test tests/*.test.cjs
+node prepare.mjs --preview
+```
+
+改了进入发行目录的 DSH 插件（`brand-theme`、`enterprise-workbench`）后，必须在仓库根目录执行：
+
+```bash
+bash distribution/scripts/vendor-packages.sh
+```
+
+并把 `distribution/vendor/`、`distribution/package.json`、`distribution/package-lock.json` 与生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。
+
+## 写插件的约定
+
+- **包名与插件 ID**：包名用 `@jx/` 开头，DSH 插件行 ID 用 `jx-` 开头。
+- **不改 DSH 源码**：只使用 DSH 公开插件接口、插槽与配置；必须依赖的内部细节逐条记录在 `distribution/docs/touchpoints.md`。
+- **界面规范统一**：DSH 自带原语优先（直接从 `@deepseek-ai/dsh-client-ui-primitives` 引入），缺失组件补进 `@jx/ui-kit`，样式一律使用 `--dsw-*` 语义变量。
+- **认证渠道安全边界**：`auth-*` 渠道插件在构建期静态装配进 `apps/console` 的认证入口，不允许运行时动态加载；渠道插件不得接触 `LoginTicket` 原文、`returnUrl` 或直接操作顶层导航。

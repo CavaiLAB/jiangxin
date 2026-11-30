@@ -21,11 +21,11 @@ export function SignupLinks() {
   if (!available) return null
   const next = encodeURIComponent(window.location.pathname + window.location.search)
   return (
-    <p className="text-center text-sm text-balance text-muted-foreground" data-testid="identity-signup-links">
+    <p className="jx-signup-links" data-testid="identity-signup-links">
       {t('signup.prompt')}
-      <a className="ml-1 rounded-sm font-medium whitespace-nowrap text-link underline underline-offset-4 hover:decoration-2" href={`/signup?next=${next}`}>{t('signup.apply')}</a>
+      <a className="jx-inline-link jx-inline-link-lead" href={`/signup?next=${next}`}>{t('signup.apply')}</a>
       <span aria-hidden="true"> · </span>
-      <a className="rounded-sm whitespace-nowrap text-link underline underline-offset-4 hover:decoration-2" href={`/signup/status?next=${next}`}>{t('signup.progress')}</a>
+      <a className="jx-inline-link" href={`/signup/status?next=${next}`}>{t('signup.progress')}</a>
     </p>
   )
 }

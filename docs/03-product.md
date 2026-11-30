@@ -50,7 +50,7 @@
 | 端 | 是什么 | Agent 在哪里跑 | 现状 |
 |---|---|---|---|
 | Web 端的 Agent 工作区 | 浏览器里用 DSH 客户端对话、操作文件 | 服务器上每位成员独占一个托管实例 | 已有。[工作区服务](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md)把已登录的成员送到预先分配的实例。按需创建和空闲回收仍在规划中 |
-| Web 端的管理端 | 管理员共用的网页应用 | 管理页面由网关提供，各请求经 Kun 判权 | 已有。[管理端](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)支持登录、配置上游、开放和下线模型 |
+| Web 端的管理端 | 管理员共用的网页应用 | 管理页面由网关提供，各请求经 Kun 判权 | 已有。[管理端](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)基于 Cordis 宿主挂载 [`plugins/model-services`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md) 与 `plugins/integrations`，支持登录、模型上游与目录管理、短信/邮件集成中心 |
 | 桌面端 | 装在电脑上的应用，外壳也是 DSH 的客户端 | 本人电脑上的 DSH 实例 | 已有：[`apps/desktop/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) 是一个薄的 Electron 壳的原型，没有发布过。走薄壳（已定） |
 | 移动端 | 延期 | — | 延期，到里程碑 M7 做移动端审批时再定。已定的只说了 Web 端和桌面端两个端 |
 
@@ -110,7 +110,7 @@
 已定的：
 
 - **界面不在 Kun。** Kun 只提供登录这类通用的组件，不负责业务；最终的界面放在匠心，也可以放到另一个仓库（已定）。管理端放本仓库（已定）。
-- **现状。** 管理员可登录、登记上游、同步模型、设置开放范围和上下线。
+- **现状。** 管理端宿主在 `apps/console/`，采用单工程双入口构建管理端（`/admin/`）与认证页（`/login/`）；模型服务、集成中心及各登录渠道均为 `plugins/` 下的浏览器 Cordis 插件，统一使用 DSH 视觉与组件规范。管理员可登录、登记上游、同步模型、设置开放范围和上下线，并管理云供应商与短信/邮件投递模板。
 - **用 Cordis，只要浏览器一侧。** 界面是浏览器里的 Cordis 应用，页面是只有浏览器一半的 Cordis 插件。管理端不设多人共用的 Node 运行环境；带后端一半的插件只在各人的 DSH 实例里跑（已定）。同样的内容要能显示在 DSH 右侧的页签里（已定）。
 - **入口过 Kun 的网关**（已定）。
 - **管理端统一管理。** 不管哪一种部署，统一由管理端管理（已定）。两种形态、两个版本用同一个管理端，模型服务也在里面管（已定）。

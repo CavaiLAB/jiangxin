@@ -1,0 +1,17 @@
+.horizontal {
+  width: 100%;
+  height: 0.5px;
+  border: 0;
+  margin: 0;
+  background-color: var(--dsw-alias-border-l2);
+  flex-shrink: 0;
+}
+
+.vertical {
+  width: 0.5px;
+  align-self: stretch;
+  border: 0;
+  margin: 0;
+  background-color: var(--dsw-alias-border-l2);
+  flex-shrink: 0;
+}

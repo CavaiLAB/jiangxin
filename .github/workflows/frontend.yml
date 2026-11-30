@@ -1,0 +1,76 @@
+name: frontend
+
+# 统一检查匠心前端工作区（apps/console、packages/*、plugins/*）与微信确认小程序。
+# 认证页对着真实 Kun 身份服务的浏览器联调见 apps/console/auth/README.md 的「验收」。
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.base.json'
+      - 'apps/console/**'
+      - 'packages/**'
+      - 'plugins/**'
+      - 'brand/**'
+      - 'README.md'
+      - '.github/workflows/frontend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.base.json'
+      - 'apps/console/**'
+      - 'packages/**'
+      - 'plugins/**'
+      - 'brand/**'
+      - 'README.md'
+      - '.github/workflows/frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 安装、检查与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 微信确认页交互与预览构建
+        working-directory: plugins/auth-wechat/miniprogram
+        run: |
+          node --test tests/*.test.cjs
+          node prepare.mjs --preview
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - name: pnpm 缓存目录
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-frontend-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-frontend-${{ runner.os }}-
+
+      - name: 安装前端工作区依赖
+        run: pnpm install --frozen-lockfile
+      - name: 类型检查
+        run: pnpm run typecheck
+      - name: 单元测试
+        run: pnpm run test
+      - name: 构建与产物核对
+        run: pnpm run build

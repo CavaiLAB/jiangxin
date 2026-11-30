@@ -329,7 +329,7 @@ Kun 的审计（已有）：每次权限判定、每次能力调用都留记录�
 - 桌面端：应用名、图标、窗口归桌面壳；界面里面的归品牌包，和 Web 端是同一份。
 - 上游的名字是它的商标，不进我们的产品名；说明关系时写「基于 DSH 构建」。DSH 按 MIT 许可使用，许可全文随产品带着。
 
-品牌包换了哪些位置、哪几处是靠 DSH 的内部结构换掉的，见[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/brand-theme/README.md)。靠内部结构的那几处，DSH 升级以后可能悄悄失效，见 [DSH 更新之后做什么](10-dsh-upgrade.md)。
+品牌包换了哪些位置、哪几处是靠 DSH 的内部结构换掉的，见[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)。靠内部结构的那几处，DSH 升级以后可能悄悄失效，见 [DSH 更新之后做什么](10-dsh-upgrade.md)。
 
 ## 10 升级
 

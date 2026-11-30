@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Boxes, Building2, Fingerprint, Globe, Workflow } from 'lucide-react'
-import logoUrl from '../../../../../packages/brand-theme/src/client/assets/mark-192.png'
+import logoUrl from '../../../../../brand/source/icon-192.png'
 import workcellUrl from '../assets/workcell.webp'
 import { useI18n } from '../i18n/i18n.tsx'
 
@@ -77,12 +77,7 @@ export function ViewHeading({
     if (focusOnMount) ref.current?.focus({ preventScroll: true })
   }, [focusOnMount])
   return (
-    <h1
-      ref={ref}
-      id={id}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight text-foreground outline-none sm:text-3xl"
-    >
+    <h1 ref={ref} id={id} tabIndex={-1} className="jx-view-heading">
       {children}
     </h1>
   )

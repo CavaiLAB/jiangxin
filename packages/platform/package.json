@@ -1,0 +1,55 @@
+{
+  "name": "@jx/platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心前端平台底座：Cordis 服务契约（jx.api / jx.session / jx.pages / jx.auth.channels）、独立宿主与 DSH 主题/控件适配。",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts/index.ts",
+    "./standalone": "./src/standalone/index.ts",
+    "./dsh-primitives": "./src/standalone/dsh-primitives.ts",
+    "./theme.css": "./src/standalone/theme.css",
+    "./brand-palette.css": "./src/standalone/brand-palette.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "gen:brand-css": "node scripts/gen-brand-css.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@deepseek-ai/dsh-client-ui-theme": "catalog:",
+    "@jx/brand-theme": "workspace:*",
+    "clsx": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-client-locale": "catalog:",
+    "@deepseek-ai/dsh-client-ui-layout": "catalog:",
+    "@deepseek-ai/dsh-client-ui-renderer": "catalog:",
+    "@deepseek-ai/dsh-client-ui-sidebar": "catalog:",
+    "@deepseek-ai/dsh-client-ui-slots": "catalog:",
+    "@jx/enterprise-workbench": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

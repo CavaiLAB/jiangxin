@@ -1,5 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { authPasswordPlugin } from '@jx/auth-password'
+import { createStandaloneHost } from '@jx/platform/standalone'
 import { fakeApi, apiError, selection } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
@@ -123,5 +125,19 @@ describe('验证码与注册', () => {
     expect(api.startWechat).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: '返回登录' }))
     expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+  })
+
+  it('登录渠道由 Cordis 插件注册表驱动：仅装载账号密码插件时不渲染其他渠道入口', async () => {
+    const minimalHost = createStandaloneHost({ mountSprite: false })
+    await minimalHost.ctx.plugin(authPasswordPlugin)
+    const api = fakeApi({ loginMethods: async () => ({ ...available, wechat: true }) })
+    renderAt(entry, api, { host: minimalHost })
+    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '微信' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '邮箱' })).toBeNull()
+    expect(screen.queryByTestId('identity-sso')).toBeNull()
+    expect(screen.queryByRole('button', { name: '注册账号' })).toBeNull()
+    minimalHost.dispose()
   })
 })
