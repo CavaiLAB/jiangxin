@@ -3,9 +3,16 @@ import type { Connection, DeliveryTemplate, Integrations, Scene } from './integr
 export interface Session { subject: string; displayName?: string | null; tenantId?: string | null }
 export type Provider = 'openai-compatible' | 'gpustack'
 export interface Binding { provider: Provider; baseUrl: string; credentialRef: string | null }
+export interface CreditRates { input?: number | null; output?: number | null; cache?: number | null }
+export interface CreditWindow { days: number[]; start: string; end: string }
+export interface Credits {
+  mode?: 'unified' | 'peak' | null; unified?: CreditRates | null; peak?: CreditRates | null
+  offPeak?: CreditRates | null; windows?: CreditWindow[] | null
+}
 export interface Capabilities {
   input?: string[] | null; output?: string[] | null; contextTokens?: number | null; maxInputTokens?: number | null; maxOutputTokens?: number | null
   streaming?: boolean | null; toolCalling?: boolean | null; reasoning?: boolean | null; structuredOutput?: boolean | null; gui?: boolean | null; efforts?: string[] | null
+  credits?: Credits | null; tpm?: number | null; fallback?: string | null
 }
 export interface DirectoryModel {
   id: string; name?: string; family?: string; modalities?: { input?: string[]; output?: string[] }
@@ -26,6 +33,7 @@ export interface Model {
 }
 export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId' | 'candidateModels'>
 export type ModelInput = Omit<Model, 'enabled'>
+export type UpstreamWrite = UpstreamInput & { configuredModels?: ModelInput[] }
 export interface Catalog { upstreams: Upstream[]; models: Model[] }
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
 const prefix = '/api/model-gateway'
@@ -43,6 +51,8 @@ export function message(error: unknown) {
   if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用。带凭据的供应商连接须使用 HTTPS。'
   if (error.pointer === '#/capabilities') return '请核对模态、思考档位和 Token 上限。'
   if (error.pointer === '#/candidateModels') return '请核对候选模型 ID，每项最长 200 个字符，最多保存 4096 项。'
+  if (error.pointer === '#/models') return '供应商已核对，但模型配置没有一次保存成功。请检查开放范围、模型 ID 和版本。'
+  if (error.pointer === '#/modules') return '请选择要批量修改的模块。'
   if (error.pointer === '#/tenants') return '请填写一个或多个有效的租户 UUID。'
   if (error.status === 400) return '请核对填写的编号、地址、容量和开放范围。'
   if (error.status === 404) return '模型组件未启用，或所选记录已移除。'
@@ -80,7 +90,16 @@ export function createApi(send: typeof fetch = fetch) {
     },
     directory: (id: string, signal?: AbortSignal) => request<Directory>(prefix + '/provider-catalog/' + encodeURIComponent(id), { signal }),
     probe: (supplier: Upstream, remoteName: string, kind: Model['kind']) => write(prefix + '/upstreams/' + encodeURIComponent(supplier.id) + ':test-model', 'POST', { remoteName, kind, revision: supplier.revision }),
-    saveUpstream: (input: UpstreamInput) => write(prefix + '/upstreams' + (input.revision ? '/' + encodeURIComponent(input.id) : ''), input.revision ? 'PUT' : 'POST', input),
+    saveUpstream: (input: UpstreamWrite) => {
+      const { configuredModels, ...upstream } = input
+      if (configuredModels?.length) {
+        const path = prefix + '/upstreams' + (upstream.revision ? '/' + encodeURIComponent(upstream.id) + ':configure' : ':configure')
+        return write(path, upstream.revision ? 'PUT' : 'POST', { upstream, models: configuredModels })
+      }
+      return write(prefix + '/upstreams' + (upstream.revision ? '/' + encodeURIComponent(upstream.id) : ''), upstream.revision ? 'PUT' : 'POST', upstream)
+    },
+    batchModels: (body: { models: { name: string; revision: number }[]; modules: string[]; capabilities: Capabilities | null; allTenants?: boolean; tenants?: string[] }) =>
+      write(prefix + '/models:batch', 'POST', body),
     saveModel: (input: ModelInput) => write(prefix + '/models' + (input.revision ? '/' + encodeURIComponent(input.name) : ''), input.revision ? 'PUT' : 'POST', input),
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),
     remove: (resource: 'models' | 'upstreams', id: string, revision: number) => write(prefix + '/' + resource + '/' + encodeURIComponent(id), 'DELETE', { revision }),

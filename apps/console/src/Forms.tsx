@@ -7,8 +7,9 @@ import {
 import { ProviderModelPicker } from './provider-model-picker'
 import { ProviderEndpoint } from './provider-endpoint'
 import { useProviderDirectory } from './use-provider-directory'
-import type { Capabilities, ConsoleApi, Model, ModelInput, Upstream, UpstreamInput } from './api'
-import { Brand, effortLevels, kindFor, modalities, providers, referenceFor, type ModelRow, type Preset } from './providers'
+import { BatchForm, CapabilityFields, CreditFields, TpmInput, baseModel, creditDraft, creditsValue, overlayModel, parseTpm } from './model-config'
+import type { Capabilities, ConsoleApi, Model, ModelInput, Upstream, UpstreamWrite } from './api'
+import { Brand, kindFor, logicalId, providers, referenceFor, type ModelRow, type Preset } from './providers'
 
 interface Actions { busy: boolean; close(): void }
 const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
@@ -37,13 +38,18 @@ export function Footer({ busy, close, label }: Actions & { label: string }) {
 
 interface ProviderDraft {
   label?: string; id?: string; url?: string; credential?: string; selected?: string[]; sourceId?: string
+  models?: Record<string, ModelInput>
 }
 
-export function ProviderForm({ item, preset, choose, readDirectory, connections = [], busy, close, save }: Actions & {
-  item?: Upstream; connections?: Upstream[]; preset?: Preset; choose(preset?: Preset): void
-  readDirectory: ConsoleApi['directory']; save(input: UpstreamInput): void
+export function ProviderForm({ item, preset, choose, readDirectory, connections = [], models = [], onTitle, busy, close, save }: Actions & {
+  item?: Upstream; connections?: Upstream[]; models?: Model[]; preset?: Preset; choose(preset?: Preset): void
+  onTitle?(title: string | null): void
+  readDirectory: ConsoleApi['directory']; save(input: UpstreamWrite): void
 }) {
   const [query, setQuery] = useState('')
+  const [focus, setFocus] = useState<string | null>(null)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [formError, setFormError] = useState('')
   const [drafts, setDrafts] = useState<Record<string, ProviderDraft>>({})
   const directory = useProviderDirectory(readDirectory, preset?.group === '自托管' ? undefined : preset?.id)
   const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
@@ -65,12 +71,35 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
   const selected = draft.selected ?? item?.candidateModels ?? []
   // 连接地址由当前供应商预设或管理员草稿决定，目录异步刷新只更新模型参考信息。
   const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
+  const upstreamId = item?.id ?? draft.id ?? suggestedId
+  const supplier: Upstream = item ?? { id: upstreamId, label: draft.label ?? preset.label, provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
+    baseUrl, credentialRef: draft.credential ?? null, revision: 0, active: null, reviewed: false, health: 'unknown', checkedAt: null, discovered: [] }
+  function registeredFor(remote: string) { return models.find(model => model.upstreamId === item?.id && model.remoteName === remote) }
+  function openModel(remote: string) { setFocus(remote); setFormError(''); onTitle?.('配置模型 · ' + remote) }
+  function leaveModel() { setFocus(null); setBatchOpen(false); onTitle?.(null) }
+  if (focus) {
+    const stored = draft.models?.[focus]
+    const registered = registeredFor(focus)
+    return <ModelForm row={{ remote: focus, reference: directory.data?.models.find(model => model.id === focus), registered: stored ? { ...stored, enabled: registered?.enabled ?? false } : registered }}
+      supplier={supplier} draftNote busy={busy} close={leaveModel} save={input => { patch({ models: { ...draft.models, [focus]: input } }); leaveModel() }} />
+  }
+  if (batchOpen) return <BatchForm count={selected.length} allowAccess busy={busy} close={leaveModel} submit={change => {
+    const next = { ...draft.models }
+    for (const remote of selected) next[remote] = overlayModel(next[remote] ?? baseModel(remote, preset.id, upstreamId, registeredFor(remote), directory.data?.models.find(model => model.id === remote)), change)
+    patch({ models: next }); leaveModel()
+  }} />
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!preset) return
     const form = new FormData(e.currentTarget)
-    save({ id: item?.id ?? value(form,'id'), label: value(form,'label'), baseUrl: value(form,'url'), credentialRef: value(form,'ref') || null,
-      catalogId: preset!.id, provider: preset!.id === 'gpustack' ? 'gpustack' : 'openai-compatible', revision: item?.revision ?? 0,
-      candidateModels: selected })
+    const id = item?.id ?? value(form,'id')
+    const configuredModels = selected.flatMap(remote => draft.models?.[remote] ? [{ ...draft.models[remote]!, upstreamId: id }] : [])
+    if (configuredModels.some(model => !model.allTenants && model.tenants.length === 0)) { setFormError('有模型已填写参数，但还没有开放范围。请打开配置补全，或在批量配置里选择开放范围。'); return }
+    if (new Set(configuredModels.map(model => model.name)).size !== configuredModels.length) { setFormError('工作区模型 ID 重复，请分别打开模型配置修改。'); return }
+    setFormError('')
+    const payload: UpstreamWrite = { id, label: value(form,'label'), baseUrl: value(form,'url'), credentialRef: value(form,'ref') || null,
+      catalogId: preset.id, provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible', revision: item?.revision ?? 0, candidateModels: selected }
+    save(configuredModels.length ? { ...payload, configuredModels } : payload)
   }
   return <form className="editor-form" onSubmit={submit}><fieldset className="editor-scroll" disabled={busy}>
     <section className="form-section"><div className="supplier-choice"><Brand preset={preset} size={32} /><strong>{preset.label}</strong>
@@ -85,39 +114,46 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
         pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
         hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" /></section>
     <ProviderModelPicker key={preset.id} preset={preset} directory={directory.data} loading={directory.loading} error={directory.error}
-      retry={directory.retry} selected={selected} discovered={item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : undefined} onChange={next => patch({selected:next})} />
+      retry={directory.retry} selected={selected} configured={Object.keys(draft.models ?? {})} onConfigure={openModel} onBatch={() => { if (selected.length) { setBatchOpen(true); onTitle?.('批量配置') } }}
+      discovered={item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : undefined} onChange={next => patch({selected:next})} />
+    {formError && <FieldError role="alert">{formError}</FieldError>}
   </fieldset><Footer busy={busy} close={close} label="保存供应商" /></form>
 }
 
-const switches = { streaming: '流式输出', toolCalling: '工具调用', reasoning: '深度思考', structuredOutput: '结构化输出', gui: 'GUI 任务处理' } as const
-const tristate = [{ value: '', label: '未声明' }, { value: 'yes', label: '支持' }, { value: 'no', label: '不支持' }]
-function Checks({ label, choices, selected, change }: { label:string; choices: Record<string,string>; selected?:string[] | null; change(values:string[]):void }) {
-  return <fieldset className="check-field"><legend>{label}</legend><div>{Object.entries(choices).map(([k,v]) =>
-    <label key={k}><input type="checkbox" checked={selected?.includes(k) ?? false} onChange={e => change(e.target.checked ? [...(selected ?? []),k] : (selected ?? []).filter(x => x !== k))} />{v}</label>)}</div></fieldset>
-}
-export function ModelForm({ row, supplier, busy, close, save }: Actions & {
-  row: ModelRow; supplier: Upstream; save(input: ModelInput): void
+export function ModelForm({ row, supplier, busy, close, save, draftNote = false }: Actions & {
+  row: ModelRow; supplier: Upstream; draftNote?: boolean; save(input: ModelInput): void
 }) {
   const item = row.registered
   const ref = row.reference ? referenceFor(row.reference) : undefined
   const [caps,setCaps] = useState<Capabilities>({ ...(item ? item.capabilities : ref), contextTokens: item?.capabilities?.contextTokens ?? (item?.kind === 'chat' ? item.capacity : item ? null : ref?.contextTokens) })
+  const [credits,setCredits] = useState(() => creditDraft(item?.capabilities?.credits))
+  const [tpm,setTpm] = useState(item?.capabilities?.tpm == null ? '' : String(item.capabilities.tpm))
+  const [fallback,setFallback] = useState(item?.capabilities?.fallback ?? '')
   const [kind,setKind] = useState<Model['kind']>(kindFor(row))
   const [scope,setScope] = useState(item?.allTenants ? 'all' : 'selected')
   const [validation,setValidation] = useState('')
   const [dimension,setDimension] = useState(item?.kind === 'embedding' ? String(item.capacity) : '')
-  const logical = (row.remote.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^[^a-z0-9]+/,'') || supplier.id).slice(0,96)
-  const set = <K extends keyof Capabilities>(key: K, next: Capabilities[K]) => setCaps(c => ({ ...c, [key]:next, ...(key === 'reasoning' && next === false ? { efforts: [] } : {}) }))
-  const cost = row.reference?.cost
+  const logical = logicalId(row.remote, supplier.id)
   const textScope = useId()
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget), all = scope === 'all'
     const tenants = all ? [] : Array.from(new Set(value(form,'tenants').split(/[\s,，]+/).filter(Boolean)))
+    const priced = creditsValue(credits)
+    const limit = parseTpm(tpm)
+    const spare = fallback.trim()
     if (!all && (!tenants.length || tenants.some(t => !tenantId.test(t)))) { setValidation('请填写有效的租户 UUID，多个租户用逗号或换行分隔。'); return }
     if (caps.contextTokens && [caps.maxInputTokens, caps.maxOutputTokens].some(n => n && n > caps.contextTokens!)) { setValidation('最大输入和输出 Token 均不能超过上下文窗口。'); return }
+    if (caps.efforts?.length === 1 && caps.efforts[0] === 'none') { setValidation('思考档位不能只选择 none。'); return }
+    if (priced === 'invalid') { setValidation('积分倍率需为 0 到 5000，最多两位小数；峰时时段需有星期且开始早于结束。'); return }
+    if (limit === undefined) { setValidation('TPM 需大于 0，或留空表示不限制。单位是百万 Token / 分钟。'); return }
+    if (spare && !/^[a-z0-9][a-z0-9._-]{0,95}$/.test(spare)) { setValidation('备用模型请填写工作区模型 ID。'); return }
+    const name = item?.name ?? value(form,'name')
+    if (spare === name) { setValidation('备用模型不能是当前模型。'); return }
     setValidation('')
-    save({ name: item?.name ?? value(form,'name'), label: value(form,'label'), remoteName: row.remote, upstreamId: supplier.id, revision: item?.revision ?? 0,
-      allTenants: all, tenants, kind, capacity: kind === 'embedding' ? Number(dimension) : Number(caps.contextTokens), capabilities: caps })
+    save({ name, label: value(form,'label'), remoteName: row.remote, upstreamId: supplier.id, revision: item?.revision ?? 0,
+      allTenants: all, tenants, kind, capacity: kind === 'embedding' ? Number(dimension) : Number(caps.contextTokens),
+      capabilities: { ...caps, credits: priced, tpm: limit, fallback: spare || null } })
   }
   return <form className="editor-form" onSubmit={submit}>
     <fieldset className="editor-scroll" disabled={busy}>
@@ -128,16 +164,12 @@ export function ModelForm({ row, supplier, busy, close, save }: Actions & {
           <Choice label="开放范围" current={scope} choices={[{value:'selected',label:'指定租户'},{value:'all',label:'全部租户'}]} change={setScope} /></div>
         {scope === 'selected' && <Field><FieldLabel htmlFor={textScope}>租户 UUID</FieldLabel><Textarea id={textScope} name="tenants" required rows={2} defaultValue={item?.tenants.join(', ')} placeholder="多个租户用逗号或换行分隔" /></Field>}
         {kind === 'embedding' && <TextField label="嵌入维度" type="number" min={1} max={100000000} required value={dimension} onChange={e => setDimension(e.target.value)} />}
+        <TextField label="备用模型" name="fallback" value={fallback} onChange={e => setFallback(e.target.value)} placeholder="工作区模型 ID，可留空" hint="当前模型不可用时打算改用的模型。需已向同一调用方开放。" />
+        {draftNote && <p>这次先留在供应商草稿里，保存供应商时一并写入。</p>}
       </section>
-      <section className="form-section"><div className="section-heading"><div><h3>能力元数据</h3><p>{ref ? '可采用 Models.dev 的参考值，也可以逐项调整。' : '该模型暂无参考规格，可按供应商文档填写。'}</p></div>
-        {ref && <Button variant="outline" type="button" size="sm" onClick={() => setCaps(c => ({ ...c, ...Object.fromEntries(Object.entries(ref).filter(([,v]) => v != null)) }))}>采用参考配置</Button>}</div>
-        <div className="field-grid"><Checks label="输入模态" choices={modalities} selected={caps.input} change={v => set('input',v)} /><Checks label="输出模态" choices={modalities} selected={caps.output} change={v => set('output',v)} /></div>
-        <div className="field-grid three">{([['contextTokens','上下文窗口'],['maxInputTokens','最大输入 Token'],['maxOutputTokens','最大输出 Token']] as const).map(([k,label]) =>
-          <TextField key={k} label={label} type="number" required={k === 'contextTokens' && kind === 'chat'} min={1} max={100000000} value={caps[k] ?? ''} placeholder="未配置" onChange={e => set(k,e.target.value ? Number(e.target.value) : null)} />)}</div>
-        <div className="field-grid three">{(Object.keys(switches) as (keyof typeof switches)[]).map(k => <Choice key={k} label={switches[k]} choices={tristate} current={caps[k] == null ? '' : caps[k] ? 'yes' : 'no'} change={v => set(k,v === '' ? null : v === 'yes')} />)}</div>
-        {caps.reasoning !== false && <Checks label="支持的思考档位" choices={Object.fromEntries(effortLevels.map(v => [v,v]))} selected={caps.efforts} change={v => set('efforts',v)} />}
-      </section>
-      {cost && <section className="form-section"><h3>参考价格</h3><p>Models.dev · 美元 / 百万 Token</p><dl className="pricing">{([['input','输入'],['output','输出'],['cache_read','缓存命中']] as const).map(([k,l]) => <div key={k}><dt>{l}</dt><dd>{cost[k] == null ? '未提供' : '$' + cost[k]}</dd></div>)}</dl></section>}
+      <CapabilityFields caps={caps} set={setCaps} reference={ref} requireContext={kind === 'chat'} adopt={ref ? () => setCaps(current => ({ ...current, ...Object.fromEntries(Object.entries(ref).filter(([, entry]) => entry != null)) })) : undefined} />
+      <CreditFields draft={credits} set={setCredits} cost={row.reference?.cost} />
+      <section className="form-section"><h3>TPM 上限</h3><TpmInput value={tpm} change={setTpm} /></section>
       {validation && <FieldError role="alert">{validation}</FieldError>}
     </fieldset><Footer busy={busy} close={close} label="保存模型配置" />
   </form>

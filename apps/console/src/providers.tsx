@@ -36,6 +36,9 @@ export function Brand({ preset, modelId, size = 28 }: { preset: Preset; modelId?
   </span>
 }
 export const modalities: Record<string, string> = { text: '文本', image: '图片', audio: '音频', video: '视频', pdf: 'PDF', embedding: '向量' }
+export function logicalId(remote: string, fallback: string) {
+  return (remote.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+/, '') || fallback).slice(0, 96)
+}
 export const effortLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 export function referenceFor(model: DirectoryModel): Capabilities {
   const known = (values?: string[]) => values?.filter(x => x in modalities) ?? null

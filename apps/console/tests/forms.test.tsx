@@ -117,3 +117,45 @@ test('采用参考配置保留自定义字段，提交模型能力和指定租�
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ name:'model-a',upstreamId:'deepseek',allTenants:false,tenants:[tenant],capacity:4096,
     capabilities:expect.objectContaining({input:['text'],contextTokens:4096,maxOutputTokens:1024,toolCalling:true}) }))
 })
+
+test('积分倍率和 TPM 随模型保存，超额倍率不会提交', async () => {
+  const user = userEvent.setup(), save = vi.fn(), tenant = '00000000-0000-4000-8000-000000000011'
+  render(<ModelForm busy={false} supplier={supplier} row={{ remote:'model-a', reference:{ id:'model-a', limit:{ context:4096 }, modalities:{ input:['text'], output:['text'] }, cost:{ input:2, output:8 } } }} close={vi.fn()} save={save} />)
+  await user.type(screen.getByLabelText('统一输入 Token'), '12.5')
+  await user.type(screen.getByLabelText('TPM（百万 Token / 分钟）'), '1.5')
+  await user.click(screen.getByRole('button', { name:'填入参考报价' }))
+  await user.type(screen.getByLabelText('租户 UUID'), tenant)
+  await user.click(screen.getByRole('button', { name:'保存模型配置' }))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({
+    capabilities: expect.objectContaining({ tpm: 1.5, credits: expect.objectContaining({ mode:'unified', unified: expect.objectContaining({ input:2, output:8 }) }) }),
+  }))
+  save.mockClear()
+  await user.clear(screen.getByLabelText('统一输入 Token'))
+  await user.type(screen.getByLabelText('统一输入 Token'), '5001')
+  await user.click(screen.getByRole('button', { name:'保存模型配置' }))
+  expect(save).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toContain('积分倍率')
+})
+
+test('添加供应商时填写的模型参数随连接一次保存，缺少开放范围时不提交', async () => {
+  const user = userEvent.setup(), save = vi.fn()
+  render(<AddForm readDirectory={async () => directory} save={save} />)
+  await user.click(screen.getByRole('button', { name:/DeepSeek/ }))
+  await user.click(await screen.findByRole('checkbox', { name:/remote-a/ }))
+  await user.click(screen.getByRole('button', { name:'批量配置' }))
+  await user.click(screen.getByRole('checkbox', { name:'TPM' }))
+  await user.type(screen.getByLabelText('TPM（百万 Token / 分钟）'), '2')
+  await user.click(screen.getByRole('button', { name:'应用批量配置' }))
+  await user.click(screen.getByRole('button', { name:'保存供应商' }))
+  expect(save).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toContain('开放范围')
+  await user.click(screen.getByRole('button', { name:'批量配置' }))
+  await user.click(screen.getByRole('checkbox', { name:'开放范围' }))
+  await user.click(screen.getByRole('button', { name:'全部租户' }))
+  await user.click(screen.getByRole('button', { name:'应用批量配置' }))
+  await user.click(screen.getByRole('button', { name:'保存供应商' }))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({
+    id:'deepseek', candidateModels:['remote-a'],
+    configuredModels:[expect.objectContaining({ name:'remote-a', allTenants:true, tenants:[], capabilities:expect.objectContaining({ tpm:2, contextTokens:8192 }) })],
+  }))
+})

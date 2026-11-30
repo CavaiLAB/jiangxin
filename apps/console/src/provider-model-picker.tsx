@@ -14,6 +14,9 @@ interface Props {
   selected: string[]
   onChange(next: string[]): void
   discovered?: string[]
+  configured?: string[]
+  onConfigure?(id: string): void
+  onBatch?(): void
 }
 
 const pageSize = 5
@@ -32,7 +35,7 @@ function capabilityNames(model?: DirectoryModel) {
   ].filter(Boolean).join(' · ')
 }
 
-export function ProviderModelPicker({ preset, directory, loading, error, retry, selected, onChange, discovered = emptyIds }: Props) {
+export function ProviderModelPicker({ preset, directory, loading, error, retry, selected, onChange, discovered = emptyIds, configured = emptyIds, onConfigure, onBatch }: Props) {
   const [query, setQuery] = useState('')
   const [onlySelected, setOnlySelected] = useState(false)
   const [page, setPage] = useState(0)
@@ -91,7 +94,8 @@ export function ProviderModelPicker({ preset, directory, loading, error, retry, 
   else if (loading) empty = '正在加载模型…'
 
   return <section className="form-section provider-model-picker" aria-label="模型配置">
-    <div className="picker-heading"><h3>模型配置</h3><span>已选 <strong>{chosen.size}</strong> / {ids.length}</span></div>
+    <div className="picker-heading"><h3>模型配置</h3><span>已选 <strong>{chosen.size}</strong> / {ids.length}</span>
+      {onBatch && <Button type="button" variant="outline" size="sm" disabled={!chosen.size} onClick={onBatch}>批量配置</Button>}</div>
     <div className="picker-tools">
       <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索供应商模型" placeholder="搜索模型名称或 ID" value={query}
         onChange={e => { setQuery(e.target.value); setPage(0) }} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></div>
@@ -99,12 +103,13 @@ export function ProviderModelPicker({ preset, directory, loading, error, retry, 
     </div>
     <div className="picker-grid">
       <Table aria-label="供应商模型配置">
-        <colgroup><col className="picker-check-col" /><col className="picker-name-col" /><col /><col /></colgroup>
+        <colgroup><col className="picker-check-col" /><col className="picker-name-col" /><col /><col />{onConfigure && <col className="picker-action-col" />}</colgroup>
         <TableHeader><TableRow><TableHead><input type="checkbox" aria-label="选中本页模型" disabled={!visible.length}
           checked={visible.length > 0 && selectedOnPage === visible.length}
           ref={input => { if (input) input.indeterminate = selectedOnPage > 0 && selectedOnPage < visible.length }}
           onChange={e => toggle(visible, e.target.checked)} /></TableHead>
           <TableHead>模型</TableHead><TableHead>输入 / 输出</TableHead><TableHead>上下文与能力</TableHead>
+          {onConfigure && <TableHead>操作</TableHead>}
         </TableRow></TableHeader>
         <TableBody>{visible.map(id => {
           const model = reference.get(id)
@@ -118,9 +123,11 @@ export function ProviderModelPicker({ preset, directory, loading, error, retry, 
             <TableCell>{model?.modalities ? <><span>{modalityNames(model.modalities.input)}</span><small>输出 · {modalityNames(model.modalities.output)}</small></> : '—'}</TableCell>
             <TableCell><span>{model?.limit?.context ? model.limit.context.toLocaleString('zh-CN') + ' tokens' : '—'}</span>
               {capabilities && <small>{capabilities}</small>}</TableCell>
+            {onConfigure && <TableCell><Button type="button" size="sm" variant="link" className="picker-configure" aria-label={'配置 ' + id} onClick={() => onConfigure(id)}>配置</Button>
+              {configured.includes(id) && <small>已填写</small>}</TableCell>}
           </TableRow>
         })}
-          {!visible.length && <TableRow><TableCell colSpan={4} className="picker-empty">{empty}</TableCell></TableRow>}
+          {!visible.length && <TableRow><TableCell colSpan={onConfigure ? 5 : 4} className="picker-empty">{empty}</TableCell></TableRow>}
         </TableBody>
       </Table>
       <div className="picker-pagination"><span>共 {filtered.length} 项</span><div>
