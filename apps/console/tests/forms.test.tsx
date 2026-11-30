@@ -19,7 +19,7 @@ function AddForm({ readDirectory, save }: { readDirectory: ConsoleApi['directory
   return <ProviderForm busy={false} preset={preset} choose={choose} readDirectory={readDirectory} save={save} close={vi.fn()} />
 }
 
-test('选择供应商即显示模型目录和兼容地址，保存时带上已选模型', async () => {
+test('选择供应商即显示预设地址，目录地址不覆盖连接，保存时带上已选模型', async () => {
   const user = userEvent.setup(), save=vi.fn()
   const read = vi.fn(async () => ({ ...directory, baseUrl:'https://api.example.test/v1' }))
   render(<AddForm readDirectory={read} save={save} />)
@@ -27,10 +27,46 @@ test('选择供应商即显示模型目录和兼容地址，保存时带上已�
   await user.click(screen.getByRole('button',{name:/DeepSeek/}))
   await user.click(await screen.findByRole('checkbox',{name:/remote-a/}))
   expect(read).toHaveBeenCalledWith('deepseek', expect.any(AbortSignal))
-  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://api.example.test/v1')
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://api.deepseek.com')
   await user.type(screen.getByLabelText('凭据引用'),'secretRef://platform/models/test')
   await user.click(screen.getByRole('button',{name:'保存供应商'}))
-  expect(save).toHaveBeenCalledWith({id:'deepseek',catalogId:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.example.test/v1',credentialRef:'secretRef://platform/models/test',revision:0,candidateModels:['remote-a']})
+  expect(save).toHaveBeenCalledWith({id:'deepseek',catalogId:'deepseek',label:'DeepSeek',provider:'openai-compatible',baseUrl:'https://api.deepseek.com',credentialRef:'secretRef://platform/models/test',revision:0,candidateModels:['remote-a']})
+})
+
+test('连续切换供应商立即更新地址，前一个目录晚到不能覆盖当前表单', async () => {
+  const user=userEvent.setup()
+  const pending: Record<string, (directory: Directory) => void> = {}
+  const read=vi.fn<ConsoleApi['directory']>(id => new Promise(resolve => { pending[id] = resolve }))
+  render(<AddForm readDirectory={read} save={vi.fn()} />)
+  await user.click(screen.getByRole('button',{name:/DeepSeek/}))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://api.deepseek.com')
+  await user.click(screen.getByRole('button',{name:'重新选择'}))
+  await user.click(screen.getByRole('button',{name:/OpenRouter/}))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://openrouter.ai/api/v1')
+  await act(async () => pending.deepseek!({...directory,baseUrl:'https://previous.example/v1'}))
+  expect(screen.queryByRole('checkbox',{name:/remote-a/})).toBeNull()
+  await act(async () => pending.openrouter!({...directory,baseUrl:'https://catalog.example/anthropic/v1',models:[{id:'router-model'}]}))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://openrouter.ai/api/v1')
+  expect(screen.getByRole('checkbox',{name:'选择 router-model'})).toBeTruthy()
+  await user.click(screen.getByRole('button',{name:'重新选择'}))
+  await user.click(screen.getByRole('button',{name:/自定义兼容服务/}))
+  expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('')
+})
+
+test('编辑连接保留已有地址，默认地址只能由管理员显式恢复', async () => {
+  const user=userEvent.setup(),save=vi.fn()
+  const preset={id:'minimax-cn',label:'MiniMax（中国）',group:'国内',icon:'minimax',url:'https://api.minimax.cn/v1'}
+  const existing={...supplier,id:'enterprise',catalogId:preset.id,baseUrl:'https://proxy.example/v1',candidateModels:['kept-model']}
+  render(<ProviderForm item={existing} preset={preset} choose={vi.fn()} readDirectory={async () => ({...directory,baseUrl:'https://catalog.example/v1'})} save={save} close={vi.fn()} busy={false} />)
+  await screen.findByRole('checkbox',{name:'选择 remote-a'})
+  const url=screen.getByLabelText(/API 基础地址/) as HTMLInputElement
+  expect(url.value).toBe(existing.baseUrl)
+  await user.click(screen.getByRole('button',{name:'保存供应商'}))
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({baseUrl:existing.baseUrl,candidateModels:['kept-model']}))
+  await user.click(screen.getByRole('button',{name:'使用供应商默认地址'}))
+  expect(url.value).toBe(preset.url)
+  await user.click(screen.getByRole('button',{name:'保存供应商'}))
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({baseUrl:preset.url,candidateModels:['kept-model']}))
 })
 
 test('目录延迟返回时保留手填地址，切换供应商时模型和草稿各自独立', async () => {

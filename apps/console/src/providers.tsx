@@ -3,13 +3,16 @@ import jiangxinMark from '../../../brand/source/icon-192.png'
 import presets from './provider-presets.json'
 import type { Capabilities, DirectoryModel, Model, Upstream } from './api'
 
-export const providers = presets
-export type Preset = typeof presets[number]
+export interface Preset {
+  id: string; label: string; icon: string | null; group: string; url: string
+  documentation?: string; endpointNote?: string; legacyUrls?: string[]
+}
+export const providers: Preset[] = presets
 
 export function presetFor(item: Upstream) {
   if (item.provider === 'gpustack') return providers.find(p => p.id === 'gpustack')!
   const exact = providers.find(p => p.id === (item.catalogId || item.id))
-  return exact ?? providers.find(p => p.url && p.url === item.baseUrl) ?? providers.find(p => p.id === 'custom')!
+  return exact ?? providers.find(p => (p.url && p.url === item.baseUrl) || p.legacyUrls?.includes(item.baseUrl)) ?? providers.find(p => p.id === 'custom')!
 }
 const publisherIcons: Record<string, string> = {
   openai:'openai', anthropic:'anthropic', google:'gemini', deepseek:'deepseek', 'deepseek-ai':'deepseek',
