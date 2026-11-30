@@ -33,21 +33,21 @@
 }
 
 .danger {
-  background-color: var(--dsw-alias-state-error-secondary);
+  background-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, var(--dsw-alias-bg-layer-1));
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
-  color: var(--dsw-alias-state-error-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 80%, var(--dsw-alias-label-primary));
 }
 
 .warning {
-  background-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, var(--dsw-alias-bg-base));
+  background-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-layer-1));
   border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 40%, transparent);
-  color: var(--dsw-alias-state-warn-label);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 55%, var(--dsw-alias-label-primary));
 }
 
 .success {
-  background-color: var(--dsw-alias-state-success-tertiary);
+  background-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, var(--dsw-alias-bg-layer-1));
   border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
-  color: var(--dsw-alias-state-success-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
 }
 
 .title {
