@@ -6,11 +6,18 @@ import type { JxSessionService } from './session.ts'
 
 export { JxRequestError, RequestError, type JxApiService, type JxRequestOptions } from './api.ts'
 export {
+  type AuthChannelApi,
   type AuthChannelDescriptor,
+  type AuthChannelErrorInfo,
   type AuthChannelPlacement,
   type AuthChannelViewProps,
+  type AuthCodeChallenge,
+  type AuthConnector,
   type AuthLoginMethods,
   type AuthSignInOutcome,
+  type AuthTranslate,
+  type AuthWechatChallenge,
+  type AuthWechatStatus,
   type AuthWorkspaceChoice,
   type JxAuthChannelsService,
 } from './auth.ts'

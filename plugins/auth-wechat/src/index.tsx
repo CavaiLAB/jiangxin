@@ -1,0 +1,27 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { AuthChannelViewProps } from '@jx/platform/contracts'
+import { WechatLogin, WechatMark } from './WechatLogin.tsx'
+
+export { WechatLogin, WechatMark } from './WechatLogin.tsx'
+
+function WechatChannel(props: AuthChannelViewProps) {
+  return <WechatLogin {...props} />
+}
+
+export const authWechatPlugin = {
+  name: 'jx.auth-wechat',
+  inject: ['jx.auth.channels'] as const,
+  apply(ctx: Context) {
+    ctx.effect(() => ctx['jx.auth.channels'].register({
+      id: 'wechat',
+      placement: 'secondary',
+      order: 10,
+      label: t => t('method.wechat'),
+      titleKey: 'wechat.title',
+      unavailableKey: 'wechat.unavailable',
+      icon: () => <WechatMark />,
+      available: methods => !!methods?.wechat,
+      View: WechatChannel,
+    }), 'jx.auth-wechat: channel')
+  },
+}

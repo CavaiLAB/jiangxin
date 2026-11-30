@@ -1,14 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Button, Field, FieldDescription, FieldLabel, Input, PasswordInput, Spinner } from '@jx/ui-kit/standalone'
-import { ArrowLeft, CircleCheck } from 'lucide-react'
-import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
-import { IdentityApiError, type CodeChallenge, type SignInOutcome } from '../lib/api.ts'
-import { useApi } from '../lib/api-context.tsx'
-import { describeError, isAbort } from '../lib/errors.ts'
-import { ErrorAlert } from './feedback.tsx'
-import { ViewHeading } from './auth-layout.tsx'
+import { ArrowLeft, CircleAlert, CircleCheck } from 'lucide-react'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { AuthChannelViewProps, AuthCodeChallenge } from '@jx/platform/contracts'
+import { Field, FieldDescription, FieldLabel, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 
-type Mode = 'email' | 'sms' | 'register'
+export type CodeMode = 'email' | 'sms' | 'register'
 
 function digits(value: string) {
   return value.normalize('NFKC').replace(/\D/g, '').slice(0, 6)
@@ -89,19 +85,30 @@ function useSeconds(deadline: number) {
   return Math.max(0, Math.ceil((deadline - now) / 1000))
 }
 
+function StepHeading({ id, children }: { id?: string; children: string }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <h1 ref={ref} id={id} tabIndex={-1} className="jx-view-heading">
+      {children}
+    </h1>
+  )
+}
+
 export function CodeLogin({
   mode,
-  clientId,
+  t,
+  setDocumentTitle,
+  describeError,
+  inspectError,
+  api,
   onBack,
   onAuthenticated,
-}: {
-  mode: Mode
-  clientId: string
-  onBack: () => void
-  onAuthenticated: (outcome: SignInOutcome) => void
+}: Pick<AuthChannelViewProps, 't' | 'setDocumentTitle' | 'describeError' | 'inspectError' | 'api' | 'onBack' | 'onAuthenticated'> & {
+  mode: CodeMode
 }) {
-  const { t } = useI18n()
-  const api = useApi()
   const id = useId()
   const registration = mode === 'register'
   const phone = mode === 'sms'
@@ -109,7 +116,7 @@ export function CodeLogin({
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
-  const [challenge, setChallenge] = useState<CodeChallenge | null>(null)
+  const [challenge, setChallenge] = useState<AuthCodeChallenge | null>(null)
   const [editing, setEditing] = useState(false)
   const [code, setCode] = useState('')
   const [done, setDone] = useState(false)
@@ -134,7 +141,11 @@ export function CodeLogin({
         : phone
           ? 'code.phoneTitle'
           : 'code.emailTitle'
-  useDocumentTitle(title)
+
+  useEffect(() => {
+    setDocumentTitle(title)
+  }, [setDocumentTitle, title])
+
   const back = () => {
     if (!verifying || done) return onBack()
     request.current?.abort()
@@ -144,6 +155,7 @@ export function CodeLogin({
     setError(null)
     setBusy(false)
   }
+
   const run = async (work: (signal: AbortSignal) => Promise<void>) => {
     if (request.current) return
     const controller = new AbortController()
@@ -153,17 +165,19 @@ export function CodeLogin({
     try {
       await work(controller.signal)
     } catch (cause) {
-      if (!controller.signal.aborted && !isAbort(cause)) {
+      const info = inspectError(cause)
+      if (!controller.signal.aborted && !info.isAbort) {
         setError(cause)
         // 存储层在验证邮箱后才查重。冲突会消耗旧码，返回表单后需重新验证。
-        if (registration && cause instanceof IdentityApiError && cause.code === 'IDENTIFIER_IN_USE') {
+        if (registration && info.isApiError && info.code === 'IDENTIFIER_IN_USE') {
           setChallenge(null)
           setExpiresAt(0)
           setEditing(true)
           setCode('')
         }
-        if (cause instanceof IdentityApiError && cause.status === 429 && cause.retryAfterSeconds)
-          setResendAt(Date.now() + cause.retryAfterSeconds * 1000)
+        if (info.isApiError && info.status === 429 && info.retryAfterSeconds) {
+          setResendAt(Date.now() + info.retryAfterSeconds * 1000)
+        }
       }
     } finally {
       if (request.current === controller && !controller.signal.aborted) {
@@ -172,11 +186,12 @@ export function CodeLogin({
       }
     }
   }
+
   const send = () =>
     run(async (signal) => {
       const next = await api.requestCode(
-        { clientId, identifier: identifier.trim(), channel, purpose: registration ? 'register' : 'login' },
-        signal
+        { identifier: identifier.trim(), channel, purpose: registration ? 'register' : 'login' },
+        signal,
       )
       if (signal.aborted) return
       const now = Date.now()
@@ -187,6 +202,7 @@ export function CodeLogin({
       setEditing(false)
       setChallenge(next)
     })
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!verifying) {
@@ -199,9 +215,11 @@ export function CodeLogin({
     }
     if (code.length !== 6 || !remaining) return
     void run(async (signal) => {
-      const common = { clientId, code, challengeId: challenge.id }
       if (registration) {
-        await api.register({ ...common, email: identifier.trim(), username: username.trim(), password }, signal)
+        await api.registerWithCode(
+          { email: identifier.trim(), username: username.trim(), password, challengeId: challenge.id, code },
+          signal,
+        )
         if (!signal.aborted) {
           setDone(true)
           setPassword('')
@@ -211,32 +229,40 @@ export function CodeLogin({
           setResendAt(0)
         }
       } else {
-        const outcome = await api.loginWithCode({ ...common, channel, identifier: identifier.trim() }, signal)
+        const outcome = await api.loginWithCode(
+          { channel, identifier: identifier.trim(), challengeId: challenge.id, code },
+          signal,
+        )
         if (!signal.aborted) onAuthenticated(outcome)
       }
     })
   }
-  if (done)
+
+  if (done) {
     return (
       <section className="jx-step">
         <CircleCheck className="jx-success-mark" aria-hidden="true" />
-        <ViewHeading>{t('registration.done')}</ViewHeading>
-        <p className="text-muted-foreground">{t('registration.success')}</p>
-        <Button size="lg" onClick={onBack}>
+        <StepHeading>{t('registration.done')}</StepHeading>
+        <p className="jx-muted-copy">{t('registration.success')}</p>
+        <Button variant="primary" className="jx-auth-submit" onClick={onBack}>
           {t('registration.toLogin')}
         </Button>
       </section>
     )
+  }
+
+  const errorInfo = error ? inspectError(error) : null
   const codeError =
     verifying &&
-    error instanceof IdentityApiError &&
-    ['INVALID_CREDENTIALS', 'LOGIN_TICKET_INVALID'].includes(error.code ?? '')
-  const registrationConflict = registration && error instanceof IdentityApiError && error.code === 'IDENTIFIER_IN_USE'
+    errorInfo?.isApiError &&
+    ['INVALID_CREDENTIALS', 'LOGIN_TICKET_INVALID'].includes(errorInfo.code ?? '')
+  const registrationConflict = registration && errorInfo?.isApiError && errorInfo.code === 'IDENTIFIER_IN_USE'
   const feedback = codeError
     ? t('code.invalid')
     : registrationConflict
       ? t('registration.conflict')
-      : describeError(error, t)
+      : describeError(error)
+
   return (
     <section className="jx-step" aria-labelledby={id + '-heading'}>
       {(mode !== 'sms' || verifying) && (
@@ -245,31 +271,36 @@ export function CodeLogin({
           {t(verifying ? 'code.edit' : 'select.back')}
         </button>
       )}
-      {(mode !== 'sms' || verifying) && <ViewHeading id={id + '-heading'}>{t(title)}</ViewHeading>}
+      {(mode !== 'sms' || verifying) && <StepHeading id={id + '-heading'}>{t(title)}</StepHeading>}
       {mode === 'sms' && !verifying && (
-        <h2 id={id + '-heading'} className="sr-only">
+        <h2 id={id + '-heading'} className="jx-sr-only">
           {t(title)}
         </h2>
       )}
       {verifying ? (
-        <p className="text-muted-foreground">
-          {t('code.sent')} <bdi className="font-medium break-all text-foreground">{identifier.trim()}</bdi>
+        <p className="jx-muted-copy">
+          {t('code.sent')} <bdi className="jx-sent-target">{identifier.trim()}</bdi>
         </p>
       ) : (
         mode !== 'sms' && (
-          <p className="text-muted-foreground">
+          <p className="jx-muted-copy">
             {t(registration ? 'registration.description' : 'code.emailDescription')}
           </p>
         )
       )}
-      {error ? <ErrorAlert message={feedback} /> : null}
+      {error ? (
+        <Notice tone="danger" role="alert">
+          <CircleAlert aria-hidden="true" />
+          <NoticeDescription>{feedback}</NoticeDescription>
+        </Notice>
+      ) : null}
       <form onSubmit={submit} aria-busy={busy} className="jx-step">
         {verifying ? (
           <>
             <CodeDigits key={challenge.id} label={t('code.label')} value={code} onChange={setCode} disabled={busy} />
             <div className="jx-otp-status">
               <span>{remaining ? t('code.validFor', { n: remaining }) : t('code.expired')}</span>
-              <Button type="button" variant="link" disabled={busy || wait > 0} onClick={() => void send()}>
+              <Button type="button" variant="ghost" size="sm" className="jx-auth-link-btn" disabled={busy || wait > 0} onClick={() => void send()}>
                 {wait > 0 ? t('code.resendIn', { n: wait }) : t('code.resend')}
               </Button>
             </div>
@@ -284,7 +315,7 @@ export function CodeLogin({
                 type={phone ? 'tel' : 'email'}
                 autoComplete={phone ? 'tel' : 'email'}
                 dir="auto"
-                className="h-11"
+                className="jx-auth-input"
                 required
                 maxLength={phone ? 32 : 254}
                 value={identifier}
@@ -310,7 +341,7 @@ export function CodeLogin({
                     id={id + '-username'}
                     name="username"
                     autoComplete="username"
-                    className="h-11"
+                    className="jx-auth-input"
                     required
                     maxLength={32}
                     pattern={'[a-zA-Z][a-zA-Z0-9_.\\-]{2,31}'}
@@ -329,7 +360,7 @@ export function CodeLogin({
                     id={id + '-password'}
                     name="password"
                     autoComplete="new-password"
-                    className="h-11"
+                    className="jx-auth-input"
                     required
                     minLength={8}
                     disabled={busy}
@@ -347,9 +378,9 @@ export function CodeLogin({
         )}
         <Button
           type="submit"
-          size="lg"
+          variant="primary"
+          className="jx-auth-submit"
           disabled={busy || (verifying ? !remaining || code.length !== 6 : (!challenge || !remaining) && wait > 0)}
-          focusableWhenDisabled
         >
           {busy && <Spinner />}
           {t(
@@ -359,11 +390,11 @@ export function CodeLogin({
                 : 'code.signIn'
               : registration || (challenge && remaining)
                 ? 'registration.continue'
-                : 'code.send'
+                : 'code.send',
           )}
         </Button>
         {!verifying && (!challenge || !remaining) && wait > 0 && (
-          <p className="text-sm text-muted-foreground">{t('code.resendIn', { n: wait })}</p>
+          <p className="jx-muted-copy jx-small-copy">{t('code.resendIn', { n: wait })}</p>
         )}
       </form>
     </section>

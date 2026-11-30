@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Button, Field, FieldError, FieldGroup, FieldLabel, PasswordInput, Spinner } from '@jx/ui-kit/standalone'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldError, FieldGroup, FieldLabel, PasswordInput, Spinner } from '@jx/ui-kit'
 import { useI18n } from '../i18n/i18n.tsx'
 import { ViewHeading } from './auth-layout.tsx'
 import { ErrorAlert } from './feedback.tsx'
@@ -57,13 +58,13 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
 
   const fieldError = (field: 'new' | 'confirm') => (problem?.field === field ? <FieldError id={ids.error}>{problem.message}</FieldError> : null)
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+    <section aria-labelledby={`${id}-heading`} className="jx-stack-lg">
+      <div className="jx-stack-sm">
         <ViewHeading id={`${id}-heading`}>{t('password.heading')}</ViewHeading>
-        <p className="text-sm text-muted-foreground">{t('password.description')}</p>
+        <p className="jx-muted-copy jx-small-copy">{t('password.description')}</p>
       </div>
       {error && <ErrorAlert message={error} />}
-      <form noValidate onSubmit={event => void submit(event)} aria-busy={busy} className="flex flex-col gap-6">
+      <form noValidate onSubmit={event => void submit(event)} aria-busy={busy} className="jx-auth-form">
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor={ids.new}>{t('password.new')}</FieldLabel>
@@ -72,7 +73,7 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
               id={ids.new}
               name="new-password"
               autoComplete="new-password"
-              className="h-11"
+              className="jx-auth-input"
               value={next}
               visible={visible}
               onVisibleChange={setVisible}
@@ -91,7 +92,7 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
               id={ids.confirm}
               name="confirm-password"
               autoComplete="new-password"
-              className="h-11"
+              className="jx-auth-input"
               value={confirm}
               visible={visible}
               onVisibleChange={setVisible}
@@ -103,13 +104,13 @@ export function ChangePasswordForm({ onSubmit, error, actions }: {
             {fieldError('confirm')}
           </Field>
         </FieldGroup>
-        <Button type="submit" size="lg" className="w-full" disabled={busy} focusableWhenDisabled>
+        <Button type="submit" variant="primary" className="jx-auth-submit" disabled={busy}>
           {busy && <Spinner />}
           {t('password.submit')}
         </Button>
-        <span role="status" className="sr-only">{busy ? t('password.submitting') : ''}</span>
+        <span role="status" className="jx-sr-only">{busy ? t('password.submitting') : ''}</span>
       </form>
-      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      <div className="jx-actions-row">{actions}</div>
     </section>
   )
 }

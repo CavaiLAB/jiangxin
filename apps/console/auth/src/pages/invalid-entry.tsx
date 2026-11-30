@@ -10,9 +10,9 @@ export function InvalidEntry() {
   useDocumentTitle('invalid.title')
   return (
     <AuthLayout>
-      <section aria-labelledby="invalid-heading" className="flex flex-col gap-2" data-testid="identity-invalid-entry">
+      <section aria-labelledby="invalid-heading" className="jx-stack-sm" data-testid="identity-invalid-entry">
         <ViewHeading id="invalid-heading" focusOnMount={false}>{t('invalid.heading')}</ViewHeading>
-        <p className="text-sm text-muted-foreground">{t('invalid.description')}</p>
+        <p className="jx-muted-copy jx-small-copy">{t('invalid.description')}</p>
       </section>
     </AuthLayout>
   )

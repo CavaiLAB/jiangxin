@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@jx/ui-kit/standalone'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { PasswordForm, type Credentials, type SubmitResult } from '@jx/auth-password'
 import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
 import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
-import { PasswordForm, type Credentials, type SubmitResult } from '../components/password-form.tsx'
 import type { ConnectorFlow } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
 import { parseFlowId, validateReturnUrl } from '../lib/entry.ts'
@@ -122,13 +122,13 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
         <Bind key={phase.flow.binding?.verified || phase.flow.binding?.account ? 'choose' : 'verify'} flow={phase.flow} busy={busy} error={stepError ? describeError(stepError, t) : null} onVerify={verify} onBind={bind} connectorId={connectorId} />
       )}
       {phase.name === 'cancelled' && (
-        <section aria-labelledby="connector-heading" className="flex flex-col gap-4" data-testid="identity-connector-cancelled">
+        <section aria-labelledby="connector-heading" className="jx-stack-md" data-testid="identity-connector-cancelled">
           <ViewHeading id="connector-heading">{t('connector.title')}</ViewHeading>
-          <p className="text-sm text-muted-foreground">{t('connector.cancelled')}</p>
+          <p className="jx-muted-copy jx-small-copy">{t('connector.cancelled')}</p>
         </section>
       )}
       {phase.name === 'failed' && (
-        <section aria-labelledby="connector-heading" className="flex flex-col gap-4" data-testid="identity-connector-error">
+        <section aria-labelledby="connector-heading" className="jx-stack-md" data-testid="identity-connector-error">
           <ViewHeading id="connector-heading">{t('connector.failedHeading')}</ViewHeading>
           <ErrorAlert message={phase.detail ? `${t(phase.detail)} ${t(phase.message)}` : t(phase.message)} />
         </section>
@@ -140,7 +140,7 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
 function Waiting({ message }: { message: string }) {
   const { t } = useI18n()
   return (
-    <section aria-labelledby="connector-heading" className="flex flex-col gap-4">
+    <section aria-labelledby="connector-heading" className="jx-stack-md">
       <ViewHeading id="connector-heading" focusOnMount={false}>{t('connector.title')}</ViewHeading>
       <BusyLine message={message} />
     </section>
@@ -156,41 +156,42 @@ function Bind({ flow, busy, error, onVerify, onBind, connectorId }: {
   connectorId: string
 }) {
   const { t } = useI18n()
+  const translate = useCallback((key: string, values?: Record<string, string | number>) => t(key as MessageKey, values), [t])
   const binding = flow.binding
   const external = binding?.external.displayName ?? binding?.external.email ?? binding?.external.username ?? flow.connector.displayName ?? connectorId
   const needsVerification = binding !== null && !binding.verified && binding.account === null
   return (
-    <section aria-labelledby="bind-heading" className="flex flex-col gap-6" data-testid="identity-connector-bind">
-      <div className="flex flex-col gap-2">
+    <section aria-labelledby="bind-heading" className="jx-stack-lg" data-testid="identity-connector-bind">
+      <div className="jx-stack-sm">
         <ViewHeading id="bind-heading">{t('connector.bindHeading')}</ViewHeading>
-        <p className="text-sm text-muted-foreground">{t('connector.bindDescription', { name: external })}</p>
+        <p className="jx-muted-copy jx-small-copy">{t('connector.bindDescription', { name: external })}</p>
       </div>
       {error && <ErrorAlert message={error} />}
       {needsVerification ? (
         <>
-          <p className="text-sm text-foreground">{t('connector.verifyHint')}</p>
-          <PasswordForm onSubmit={credentials => onVerify(flow, credentials)} />
+          <p className="jx-body-copy jx-small-copy">{t('connector.verifyHint')}</p>
+          <PasswordForm t={translate} onSubmit={credentials => onVerify(flow, credentials)} />
           {binding.allowJit && (
-            <Button variant="outline" size="lg" className="w-full" disabled={busy} focusableWhenDisabled onClick={() => void onBind(flow, 'create')}>
+            <Button variant="outline" className="jx-auth-submit" disabled={busy} onClick={() => void onBind(flow, 'create')}>
               {t('connector.create')}
             </Button>
           )}
         </>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="jx-stack-sm">
           {binding?.account && (
-            <Button size="lg" className="w-full" disabled={busy} focusableWhenDisabled onClick={() => void onBind(flow, 'link')}>
+            <Button variant="primary" className="jx-auth-submit" disabled={busy} onClick={() => void onBind(flow, 'link')}>
               {binding.account.displayName ? t('connector.linkTo', { name: binding.account.displayName }) : t('connector.link')}
             </Button>
           )}
           {binding?.allowJit && (
-            <Button variant="outline" size="lg" className="w-full" disabled={busy} focusableWhenDisabled onClick={() => void onBind(flow, 'create')}>
+            <Button variant="outline" className="jx-auth-submit" disabled={busy} onClick={() => void onBind(flow, 'create')}>
               {t('connector.create')}
             </Button>
           )}
         </div>
       )}
-      <Button variant="ghost" className="self-start" disabled={busy} focusableWhenDisabled onClick={() => void onBind(flow, 'cancel')}>
+      <Button variant="ghost" className="jx-self-start" disabled={busy} onClick={() => void onBind(flow, 'cancel')}>
         {t('connector.cancel')}
       </Button>
     </section>

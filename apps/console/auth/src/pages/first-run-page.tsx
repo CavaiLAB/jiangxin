@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, CircleCheck, KeyRound } from 'lucide-react'
-import { Button, Field, FieldDescription, FieldGroup, FieldLabel, Input, PasswordInput, Spinner } from '@jx/ui-kit/standalone'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldDescription, FieldGroup, FieldLabel, PasswordInput, Spinner } from '@jx/ui-kit'
 import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
 import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
@@ -80,7 +81,7 @@ export function FirstRunPage() {
     {complete ? <>
       <CircleCheck className="jx-setup-icon" aria-hidden="true" />
       <ViewHeading>{t('setup.ready')}</ViewHeading><p>{t('setup.next')}</p>
-      {entry ? <Button size="lg" onClick={() => navigation.replace(loginPageUrl(entry.returnUrl))}>{t('setup.open')}</Button> : <p>{t('setup.fromConsole')}</p>}
+      {entry ? <Button variant="primary" className="jx-auth-submit" onClick={() => navigation.replace(loginPageUrl(entry.returnUrl))}>{t('setup.open')}</Button> : <p>{t('setup.fromConsole')}</p>}
     </> : state === 'installer' ? <>
       <KeyRound className="jx-setup-icon" aria-hidden="true" />
       <ViewHeading>{t('setup.installer')}</ViewHeading><p>{t('setup.installerDetail')}</p>
@@ -94,25 +95,25 @@ export function FirstRunPage() {
         <form onSubmit={event => void submit(event)} aria-busy={busy}>
           <FieldGroup>
             <Field><FieldLabel htmlFor="setup-name">{t('registration.username')}</FieldLabel>
-              <Input id="setup-name" name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false}
+              <Input id="setup-name" name="username" className="jx-auth-input" required autoComplete="username" autoCapitalize="none" spellCheck={false}
                 minLength={3} maxLength={32} pattern={'[a-zA-Z][a-zA-Z0-9_.\\-]{2,31}'} title={t('registration.usernameHint')} aria-describedby="setup-name-hint" />
               <FieldDescription id="setup-name-hint">{t('registration.usernameHint')}</FieldDescription>
             </Field>
             <Field><FieldLabel htmlFor="setup-password">{t('registration.password')}</FieldLabel>
-              <PasswordInput id="setup-password" name="password" autoComplete="new-password" required visible={visible} onVisibleChange={setVisible}
+              <PasswordInput id="setup-password" name="password" className="jx-auth-input" autoComplete="new-password" required visible={visible} onVisibleChange={setVisible}
                 showLabel={t('password.show')} capsLockLabel={t('login.capsLock')} onChange={e => {
                   const confirm = e.currentTarget.form?.elements.namedItem('confirm') as HTMLInputElement | null
                   confirm?.setCustomValidity('')
                 }} />
             </Field>
             <Field><FieldLabel htmlFor="setup-confirm">{t('setup.confirm')}</FieldLabel>
-              <Input id="setup-confirm" name="confirm" type="password" autoComplete="new-password" required onInput={e => e.currentTarget.setCustomValidity('')} />
+              <Input id="setup-confirm" name="confirm" type="password" className="jx-auth-input" autoComplete="new-password" required onInput={e => e.currentTarget.setCustomValidity('')} />
             </Field>
             {state === 'key' && <Field><FieldLabel htmlFor="setup-key">{t('setup.key')}</FieldLabel>
-              <Input id="setup-key" name="setupKey" type="password" autoComplete="off" required aria-describedby="setup-key-hint" />
+              <Input id="setup-key" name="setupKey" type="password" className="jx-auth-input" autoComplete="off" required aria-describedby="setup-key-hint" />
               <FieldDescription id="setup-key-hint">{t('setup.keyHint')}</FieldDescription></Field>}
           </FieldGroup>
-          <Button size="lg" type="submit" disabled={busy}>{busy && <Spinner />}{t('setup.create')}</Button>
+          <Button variant="primary" className="jx-auth-submit" type="submit" disabled={busy}>{busy && <Spinner />}{t('setup.create')}</Button>
         </form>}
     </>}
   </section></AuthLayout>

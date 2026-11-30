@@ -77,12 +77,7 @@ export function ViewHeading({
     if (focusOnMount) ref.current?.focus({ preventScroll: true })
   }, [focusOnMount])
   return (
-    <h1
-      ref={ref}
-      id={id}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight text-foreground outline-none sm:text-3xl"
-    >
+    <h1 ref={ref} id={id} tabIndex={-1} className="jx-view-heading">
       {children}
     </h1>
   )

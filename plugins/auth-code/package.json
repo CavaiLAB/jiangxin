@@ -1,0 +1,30 @@
+{
+  "name": "@jx/auth-code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心认证页短信/邮箱验证码登录与邮箱注册渠道 Cordis 插件。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}
