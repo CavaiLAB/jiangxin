@@ -1,16 +1,16 @@
-import { useState } from 'react'
-import { Cable, CheckCircle2, CircleAlert, Cloud, FileText, Mail, MessageSquare, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, CircleAlert, Cloud, FileText, Mail, MessageSquare, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger } from '@jx/ui-kit/standalone'
 import { Choice, Footer } from './Forms'
 import { ConnectionForm, TemplateForm } from './integration-forms'
 import { RequestError, type ConsoleApi } from './api'
+import type { IntegrationTab } from './console-route'
 import { connectionName, kindNames, sceneNames, type Channel, type Connection, type DeliveryTemplate, type Integrations, type Scene } from './integration-types'
 
-type Section = 'providers' | 'sms' | 'email'
 type Editor = { kind: 'connection'; channel: Channel; item?: Connection } | { kind: 'template'; channel: Channel; item?: DeliveryTemplate } |
   { kind: 'route'; scene: Scene } | { kind: 'remove'; section: 'connections' | 'templates'; id: string; name: string }
-const labels: Record<Section, string> = { providers: '供应商配置', sms: '短信服务', email: '邮件服务' }
+const labels: Record<IntegrationTab, string> = { providers: '供应商配置', sms: '短信服务', email: '邮件服务' }
 
 export function integrationError(e: unknown): string {
   if (!(e instanceof RequestError)) return '连接失败，请检查网络后重试。'
@@ -32,12 +32,15 @@ function SceneForm({ scene, data, busy, close, save }: { scene: Scene; data: Int
     <Footer busy={busy} close={close} label="保存场景" /></form>
 }
 
-export function IntegrationCenter({ api, data, onChange, onAccessError }: {
+export function IntegrationCenter({ api, data, onChange, onAccessError, tab: controlledTab, onTabChange }: {
   api: ConsoleApi; data: Integrations; onChange(v: Integrations): void; onAccessError(e: unknown): void
+  tab?: IntegrationTab; onTabChange?(tab: IntegrationTab): void
 }) {
-  const [tab, setTab] = useState<Section>('providers')
+  const [localTab, setLocalTab] = useState<IntegrationTab>('providers')
+  const tab = controlledTab ?? localTab
   const [editor, setEditor] = useState<Editor>()
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
+  useEffect(() => { setEditor(undefined); setError(''); setNotice('') }, [tab])
   function open(e: Editor) { setError(''); setNotice(''); setEditor(e) }
   function close() { if (!busy) { setEditor(undefined); setError('') } }
   async function update(action?: () => Promise<void>) {
@@ -70,10 +73,10 @@ export function IntegrationCenter({ api, data, onChange, onAccessError }: {
             <Button size="icon-sm" variant="ghost" aria-label={'移除 ' + c.name} onClick={() => open({kind:'remove',section:'connections',id:c.id,name:c.name})}><Trash2 /></Button></div>}</TableCell></TableRow>)}
           {!profiles.length && <TableRow><TableCell colSpan={5} className="models-empty">{cloud ? '尚未添加云供应商账号' : '尚未配置发件邮箱'}</TableCell></TableRow>}</TableBody></Table></section>
   }
-  return <section className="model-page integration-page"><header className="model-heading"><div><span className="section-kicker"><Cable size={16} /> 平台管理</span>
+  return <section className="model-page integration-page"><header className="model-heading"><div>
     <h1>集成中心</h1><p>管理云账号、短信与邮件投递，以及注册和登录使用的模板。</p></div>
     <Button variant="outline" disabled={busy} onClick={() => void update()}><RefreshCw />刷新</Button></header>
-    <Tabs value={tab} onValueChange={v => { setTab(v as Section); setError(''); setNotice('') }}><TabsList aria-label="集成服务">
+    <Tabs value={tab} onValueChange={v => (onTabChange ?? setLocalTab)(v as IntegrationTab)}><TabsList aria-label="集成服务">
       <TabsTrigger value="providers"><Cloud />{labels.providers}</TabsTrigger><TabsTrigger value="sms"><MessageSquare />{labels.sms}</TabsTrigger>
       <TabsTrigger value="email"><Mail />{labels.email}</TabsTrigger></TabsList></Tabs>
     {!editor && failure}{notice && <Alert role="status"><CheckCircle2 /><AlertDescription>{notice}</AlertDescription></Alert>}
@@ -98,7 +101,8 @@ export function IntegrationCenter({ api, data, onChange, onAccessError }: {
               <Button variant="ghost" size="icon-sm" aria-label={'移除 ' + t.name} onClick={() => open({kind:'remove',section:'templates',id:t.id,name:t.name})}><Trash2 /></Button></div></TableCell>
           </TableRow>)}{!currentTemplates.length && <TableRow><TableCell colSpan={5} className="models-empty">暂无模板</TableCell></TableRow>}</TableBody></Table></section>
     </>}
-    <Dialog open={!!editor} onOpenChange={v => { if (!v) close() }}><DialogContent closeLabel="关闭" closeDisabled={busy} className={editor?.kind === 'template' ? 'model-sheet' : 'provider-dialog'}>
+    <Dialog open={!!editor} onOpenChange={v => { if (!v) close() }}><DialogContent closeLabel="关闭" closeDisabled={busy}
+      placement={editor?.kind === 'template' ? 'right' : 'center'} className={editor?.kind === 'template' ? 'model-sheet' : 'provider-dialog'}>
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{editor?.kind === 'remove' ? '移除「' + editor.name + '」。正在使用的配置须先解除关联。' :
         editor?.kind === 'template' ? '选择投递连接并编辑模板内容。' : editor?.kind === 'route' ? '选择本场景使用的模板及其投递连接。' : '凭据保存后仅供服务端投递使用。'}</DialogDescription></DialogHeader>
       {failure && <div className="editor-error">{failure}</div>}

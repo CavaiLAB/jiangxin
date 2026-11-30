@@ -62,8 +62,8 @@ export function createApi(send: typeof fetch = fetch) {
     await request<void>(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) })
   }
   return {
-    session: () => request<Session>('/auth/session'),
-    integrations: () => request<Integrations>('/api/integrations/'),
+    session: (signal?: AbortSignal) => request<Session>('/auth/session', { signal }),
+    integrations: (signal?: AbortSignal) => request<Integrations>('/api/integrations/', { signal }),
     saveConnection: (connection: Connection, revision: number, accessId?: string, secret?: string) =>
       write('/api/integrations/connections/' + encodeURIComponent(connection.id), 'PUT', { connection, revision, accessId, secret }),
     saveTemplate: (template: DeliveryTemplate, revision: number) =>
@@ -72,8 +72,8 @@ export function createApi(send: typeof fetch = fetch) {
       write('/api/integrations/routes/' + scene, 'PUT', { templateId, revision }),
     removeIntegration: (section: 'connections' | 'templates', id: string, revision: number) =>
       write('/api/integrations/' + section + '/' + encodeURIComponent(id), 'DELETE', { revision }),
-    async catalog(): Promise<Catalog> {
-      const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams'), request<Model[]>(prefix + '/models')])
+    async catalog(signal?: AbortSignal): Promise<Catalog> {
+      const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams', { signal }), request<Model[]>(prefix + '/models', { signal })])
       return { upstreams, models }
     },
     directory: (id: string, signal?: AbortSignal) => request<Directory>(prefix + '/provider-catalog/' + encodeURIComponent(id), { signal }),

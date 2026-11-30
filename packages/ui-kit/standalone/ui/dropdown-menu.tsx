@@ -7,11 +7,12 @@ export const DropdownMenu = Primitive.Root
 export const DropdownMenuTrigger = Primitive.Trigger
 
 export const DropdownMenuContent = React.forwardRef(function DropdownMenuContent(
-  { className, ...props }: Primitive.Popup.Props, ref: React.ForwardedRef<HTMLDivElement>
+  { className, side = 'bottom', align = 'end', ...props }: Primitive.Popup.Props & Pick<Primitive.Positioner.Props, 'side' | 'align'>,
+  ref: React.ForwardedRef<HTMLDivElement>
 ) {
   return (
     <Primitive.Portal>
-      <Primitive.Positioner align="end" sideOffset={4} className="z-60">
+      <Primitive.Positioner side={side} align={align} sideOffset={4} className="z-60">
         <Primitive.Popup ref={ref} data-slot="dropdown-menu-content" className={cn('min-w-36 rounded-md border border-border bg-surface p-1 text-sm text-foreground shadow-lg', className)} {...props} />
       </Primitive.Positioner>
     </Primitive.Portal>

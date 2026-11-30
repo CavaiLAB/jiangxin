@@ -1,90 +1,118 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
-import { Boxes, CircleAlert, CircleUserRound, LogOut, RefreshCw } from 'lucide-react'
+import { Boxes, CircleAlert, RefreshCw } from 'lucide-react'
 import { Alert, AlertDescription, Button, Spinner, buttonVariants } from '@jx/ui-kit/standalone'
-import brand from '../../../brand/source/icon-192.png'
-import { createApi, loginUrl, message, RequestError, type Catalog, type Session } from './api'
-import { IntegrationCenter } from './integration-center'
+import { createApi, message, RequestError, type Catalog, type ConsoleApi, type Session } from './api'
+import { ConsoleShell } from './ConsoleShell'
+import { signInPath, useConsoleRoute, type ConsoleRoute } from './console-route'
+import { IntegrationCenter, integrationError } from './integration-center'
 import type { Integrations } from './integration-types'
 import type { PageProps } from './model-page'
 
-const api = createApi()
-const centerUrl = '/admin/?section=integrations'
-const showCenter = new URLSearchParams(location.search).get('section') === 'integrations'
-const signIn = showCenter ? '/auth/login?returnTo=' + encodeURIComponent(centerUrl) : loginUrl
-type State = { mode: 'loading' | 'signed-out' | 'failed' | 'forbidden' | 'expired'; error?: string; session?: Session } |
-  { mode: 'ready'; session: Session; catalog: Catalog } | { mode: 'integrations'; session: Session; data: Integrations }
+const defaultApi = createApi()
+type AccessState = 'loading' | 'signed-out' | 'failed' | 'forbidden' | 'expired'
+type Notice = { mode: AccessState; error?: string }
+type Auth = Notice | { mode: 'ready'; session: Session }
+type ModuleState = Notice | { mode: 'models'; catalog: Catalog } | { mode: 'integrations'; data: Integrations }
 
-export function App({ Page }: { Page: ComponentType<PageProps> }) {
-  const [state, setState] = useState<State>({ mode: 'loading' })
-  const [busy, setBusy] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
-  const load = useCallback(async () => {
-    setState({ mode: 'loading' })
-    let session: Session | undefined
-    try {
-      session = await api.session()
-      if (showCenter) setState({ mode: 'integrations', session, data: await api.integrations() })
-      else setState({ mode: 'ready', session, catalog: await api.catalog() })
-    } catch (e) {
-      if (e instanceof RequestError && e.status === 401 && !session) { location.replace(signIn); return }
-      const mode = e instanceof RequestError && e.status === 403 ? 'forbidden' : e instanceof RequestError && e.status === 401 ? 'expired' : 'failed'
-      setState({ mode, error: message(e), session })
-    }
-  }, [])
+function StatusPanel({ state, retry }: { state: Notice; retry(): void }) {
+  const headings: Record<AccessState, string> = {
+    loading: '正在加载', 'signed-out': '已退出登录', forbidden: '需要平台管理权限', expired: '请重新登录', failed: '暂时无法加载',
+  }
+  return <section className="console-status" aria-busy={state.mode === 'loading'}>
+    {state.mode === 'loading' ? <Spinner /> : <Boxes aria-hidden="true" />}
+    <h1>{headings[state.mode]}</h1>
+    {state.error && <p role="alert">{state.error}</p>}
+    {state.mode === 'failed' && <Button variant="outline" onClick={retry}><RefreshCw />重试</Button>}
+    {(state.mode === 'signed-out' || state.mode === 'expired') && <a className={buttonVariants()} href={signInPath()}>登录管理端</a>}
+    {state.mode === 'forbidden' && <a className={buttonVariants({ variant: 'outline' })} href={signInPath(true)}>切换工作空间</a>}
+  </section>
+}
+
+function ConsoleModule({ api, Page, route, navigate, expire }: {
+  api: ConsoleApi; Page: ComponentType<PageProps>; route: ConsoleRoute; navigate(route: ConsoleRoute): void; expire(): void
+}) {
+  const section = route === 'models' ? 'models' : 'integrations'
+  const [state, setState] = useState<ModuleState>({ mode: 'loading' })
+  const [attempt, retry] = useState(0)
   useEffect(() => {
-    document.title = (showCenter ? '集成中心' : '模型服务') + ' · 匠心管理端'
-    if (new URLSearchParams(location.search).has('signed-out')) setState({ mode: 'signed-out' })
-    else void load()
-    function restore(event: PageTransitionEvent) { if (event.persisted) void load() }
-    window.addEventListener('pageshow', restore)
-    return () => window.removeEventListener('pageshow', restore)
-  }, [load])
-  async function logout() {
-    setBusy(true); setLogoutError('')
-    try { const target = await api.logout(); setState({ mode: 'signed-out' }); location.replace(target) }
-    catch (e) { setLogoutError(message(e)) }
-    finally { setBusy(false) }
-  }
-  function requireLogin(e: unknown) {
-    if (e instanceof RequestError && [401, 403].includes(e.status)) {
-      setState({ mode: e.status === 403 ? 'forbidden' : 'expired', error: message(e), session: state.session })
+    const abort = new AbortController()
+    async function load() {
+      setState({ mode: 'loading' })
+      try {
+        const result = section === 'models'
+          ? { mode: section, catalog: await api.catalog(abort.signal) } as const
+          : { mode: section, data: await api.integrations(abort.signal) } as const
+        if (!abort.signal.aborted) setState(result)
+      } catch (error) {
+        if (abort.signal.aborted) return
+        if (error instanceof RequestError && error.status === 401) { expire(); return }
+        const forbidden = error instanceof RequestError && error.status === 403
+        setState({ mode: forbidden ? 'forbidden' : 'failed', error: section === 'models' ? message(error) : integrationError(error) })
+      }
     }
+    void load()
+    return () => abort.abort()
+  }, [api, section, attempt, expire])
+
+  function onAccessError(error: unknown) {
+    if (!(error instanceof RequestError)) return
+    if (error.status === 401) expire()
+    if (error.status === 403) setState({ mode: 'forbidden', error: message(error) })
   }
-  return <div className="min-h-dvh bg-sunken">
-    <header className="console-bar">
-      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
-        <a href="/admin/" aria-label="匠心管理端首页" className="flex shrink-0 items-center gap-3 rounded-sm focus-visible:outline-panel-foreground">
-          <img src={brand} alt="" className="size-9 rounded-md bg-surface object-contain" />
-          <strong className="text-lg font-semibold tracking-wide">匠心</strong>
-          <span aria-hidden="true" className="h-4 w-px bg-border" />
-          <span className="header-caption text-sm">管理端</span>
-        </a>
-        {state.session && <nav aria-label="管理端导航" className="console-nav">
-          <a href="/admin/" aria-current={!showCenter ? 'page' : undefined}>模型服务</a>
-          <a href={centerUrl} aria-current={showCenter ? 'page' : undefined}>集成中心</a>
-        </nav>}
-        {state.session && <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <CircleUserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate text-sm">{state.session.displayName || state.session.subject}</span>
-          <Button size="icon-sm" variant="ghost" className="text-muted-foreground hover:bg-muted"
-            aria-label="退出登录" title="退出登录" onClick={() => void logout()} disabled={busy}><LogOut /></Button>
-        </div>}
-      </div>
-    </header>
-    <main id={showCenter ? "integration-center" : "model-services"} className="mx-auto max-w-[90rem] px-4 py-7 sm:px-8 sm:py-10 lg:px-12">
-      {logoutError && <Alert variant="danger" className="mb-4"><CircleAlert /><AlertDescription>{logoutError}</AlertDescription></Alert>}
-      {state.mode === 'integrations' ? <IntegrationCenter api={api} data={state.data}
-        onChange={data => setState(prev => prev.mode === 'integrations' ? { ...prev, data } : prev)} onAccessError={requireLogin} />
-        : state.mode === 'ready'
-        ? <Page api={api} catalog={state.catalog} onCatalog={catalog => setState(previous => previous.mode === 'ready' ? { ...previous, catalog } : previous)} onAccessError={requireLogin} />
-        : <section className="mx-auto mt-12 flex max-w-md flex-col items-center gap-4 rounded-lg border border-border bg-surface p-8 text-center shadow-xs">
-            <div className="grid size-12 place-items-center rounded-lg bg-muted text-muted-foreground">{state.mode === 'loading' ? <Spinner /> : <Boxes size={24} />}</div>
-            <h1 className="text-xl font-semibold">{({ loading: '正在读取管理端', 'signed-out': '已退出登录', forbidden: '需要平台管理权限', expired: '请重新登录', failed: '管理端暂时无法打开' })[state.mode]}</h1>
-            {state.error && <p role="alert" className="text-muted-foreground">{state.error}</p>}
-            {state.mode === 'failed' && <Button variant="outline" onClick={() => void load()}><RefreshCw size={16} />重试</Button>}
-            {(state.mode === 'signed-out' || state.mode === 'expired') && <a className={buttonVariants()} href={signIn}>登录管理端</a>}
-            {state.mode === 'forbidden' && <a className={buttonVariants({ variant: 'outline' })} href="/">返回平台入口</a>}
-          </section>}
-    </main>
-  </div>
+  if (state.mode === 'models') return <Page api={api} catalog={state.catalog}
+    onCatalog={catalog => setState({ mode: 'models', catalog })} onAccessError={onAccessError} />
+  if (state.mode === 'integrations' && route !== 'models') return <IntegrationCenter api={api} data={state.data} tab={route}
+    onTabChange={navigate} onChange={data => setState({ mode: 'integrations', data })} onAccessError={onAccessError} />
+  return <StatusPanel state={state.mode === 'integrations' ? { mode: 'loading' } : state} retry={() => retry(n => n + 1)} />
+}
+
+export function App({ Page, api = defaultApi }: { Page: ComponentType<PageProps>; api?: ConsoleApi }) {
+  const { route, navigate } = useConsoleRoute()
+  const section = route === 'models' ? 'models' : 'integrations'
+  const [auth, setAuth] = useState<Auth>({ mode: 'loading' })
+  const [attempt, retry] = useState(0)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const expire = useCallback(() => setAuth({ mode: 'expired' }), [])
+
+  useEffect(() => {
+    document.title = (section === 'models' ? '模型服务' : '集成中心') + ' · 匠心管理端'
+  }, [section])
+  useEffect(() => {
+    const abort = new AbortController()
+    if (new URLSearchParams(location.search).has('signed-out')) setAuth({ mode: 'signed-out' })
+    else {
+      setAuth({ mode: 'loading' })
+      api.session(abort.signal).then(session => {
+        if (!abort.signal.aborted) setAuth({ mode: 'ready', session })
+      }).catch(error => {
+        if (abort.signal.aborted) return
+        if (error instanceof RequestError && error.status === 401) { location.replace(signInPath()); return }
+        setAuth({ mode: error instanceof RequestError && error.status === 403 ? 'forbidden' : 'failed', error: '无法读取管理端会话，请重试。' })
+      })
+    }
+    function restore(event: PageTransitionEvent) { if (event.persisted) retry(n => n + 1) }
+    window.addEventListener('pageshow', restore)
+    return () => { abort.abort(); window.removeEventListener('pageshow', restore) }
+  }, [api, attempt])
+
+  async function logout() {
+    if (loggingOut) return
+    setLoggingOut(true)
+    setLogoutError('')
+    try {
+      const target = await api.logout()
+      setAuth({ mode: 'signed-out' })
+      location.replace(target)
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 401) expire()
+      else setLogoutError('退出未完成，请重试。')
+    } finally { setLoggingOut(false) }
+  }
+
+  if (auth.mode !== 'ready') return <main className="console-gate"><StatusPanel state={auth} retry={() => retry(n => n + 1)} /></main>
+  return <ConsoleShell route={route} navigate={navigate} session={auth.session} loggingOut={loggingOut} logout={() => void logout()}>
+    {logoutError && <Alert variant="danger"><CircleAlert /><AlertDescription>{logoutError}</AlertDescription></Alert>}
+    <ConsoleModule key={section} Page={Page} api={api} route={route} navigate={navigate} expire={expire} />
+  </ConsoleShell>
 }
