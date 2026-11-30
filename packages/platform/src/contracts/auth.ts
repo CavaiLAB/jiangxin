@@ -85,6 +85,10 @@ export interface AuthChannelApi {
   startWechat(signal?: AbortSignal): Promise<AuthWechatChallenge>
   pollWechat(input: { challengeId: string }, signal?: AbortSignal): Promise<AuthWechatStatus>
   listConnectors(tenant: string | null, signal?: AbortSignal): Promise<AuthConnector[]>
+  /**
+   * 发起单点登录：内核取上游地址、校验后顶层跳转。signal 可选；取消以后（不管请求还在途、还是已经返回）内核不再跳转，
+   * Promise 以 AbortError 拒绝。渠道插件在卸载时取消，免得换了视图以后还被拉走。
+   */
   beginConnector(input: { connectorId: string; tenant: string }, signal?: AbortSignal): Promise<void>
 }
 

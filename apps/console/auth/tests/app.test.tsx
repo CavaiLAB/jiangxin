@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { UpstreamUrl } from '../src/lib/entry.ts'
 import { fakeApi } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
@@ -61,8 +62,47 @@ describe('单点登录面板', () => {
     await user.type(screen.getByLabelText('租户代码'), 'acme')
     await waitFor(() => expect(api.listConnectors).toHaveBeenCalledWith('acme', expect.anything()))
     await user.click(await screen.findByRole('button', { name: '甲方统一认证' }))
-    expect(api.beginConnector).toHaveBeenCalledWith({ connectorId: 'corp', clientId: 'jx-shell', tenant: 'acme', returnUrl: AUTHORIZE })
+    expect(api.beginConnector).toHaveBeenCalledWith({ connectorId: 'corp', clientId: 'jx-shell', tenant: 'acme', returnUrl: AUTHORIZE }, expect.any(AbortSignal))
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith('https://sso.example.test/auth'))
+  })
+
+  /** 发起单点登录，让上游地址迟一点回来：返回放行函数和发起时带的取消信号。 */
+  async function beginDex(api: ReturnType<typeof fakeApi>, user: ReturnType<typeof renderAt>['user']) {
+    let release: (url: UpstreamUrl) => void = () => {}
+    api.beginConnector.mockImplementation(() => new Promise<UpstreamUrl>(resolve => { release = resolve }))
+    await user.click(screen.getByTestId('identity-sso'))
+    await user.type(screen.getByLabelText('租户代码'), 'acme')
+    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
+    await waitFor(() => expect(api.beginConnector).toHaveBeenCalledTimes(1))
+    const signal = api.beginConnector.mock.calls[0]![1]!
+    return { release: (url: string) => release(url as UpstreamUrl), signal }
+  }
+
+  it('发起以后组件卸载：取消发起，上游地址回来了也不跳', async () => {
+    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const { user, unmount } = renderAt(LOGIN_URL, api)
+    const { release, signal } = await beginDex(api, user)
+    expect(signal.aborted).toBe(false)
+    unmount()
+    expect(signal.aborted).toBe(true)
+    release('https://sso.example.test/auth')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(nav.assign).not.toHaveBeenCalled()
+  })
+
+  it('发起单点登录时账号密码先登录成功：页面换了视图，只回到授权请求，不再跳到上游', async () => {
+    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const { user } = renderAt(LOGIN_URL, api)
+    const { release, signal } = await beginDex(api, user)
+    await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
+    expect(signal.aborted).toBe(true)
+    release('https://sso.example.test/auth')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(nav.assign).toHaveBeenCalledTimes(1)
+    expect(nav.assign).not.toHaveBeenCalledWith('https://sso.example.test/auth')
   })
 
   it('这个租户没有可用方式：照实说', async () => {

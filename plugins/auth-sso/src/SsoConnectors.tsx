@@ -9,7 +9,8 @@ import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescript
  *
  * 租户代码在上，连接器目录先按全局列出；填了租户代码后停顿 300ms 按租户重列。
  * 发起跳转委托给认证流程内核的 api.beginConnector，由内核补齐 returnUrl、校验上游地址并执行顶层导航，
- * 渠道插件不直接接触 returnUrl 或 window.location。
+ * 渠道插件不直接接触 returnUrl 或 window.location。发起时带上取消信号，组件卸载（别的登录方式先完成、页面换了
+ * 视图）就取消，内核不再跳到上游。
  */
 export function SsoConnectors({
   t,
@@ -25,7 +26,10 @@ export function SsoConnectors({
   const [listedFor, setListedFor] = useState<string | null>(null)
   const [starting, setStarting] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  const beginning = useRef<AbortController | null>(null)
   const code = tenant.trim()
+
+  useEffect(() => () => beginning.current?.abort(), [])
 
   useEffect(() => {
     if (!open) return
@@ -53,10 +57,13 @@ export function SsoConnectors({
       tenantRef.current?.focus()
       return
     }
+    const controller = new AbortController()
+    beginning.current = controller
     setStarting(connector.id)
     try {
-      await api.beginConnector({ connectorId: connector.id, tenant: code })
+      await api.beginConnector({ connectorId: connector.id, tenant: code }, controller.signal)
     } catch (error) {
+      if (controller.signal.aborted) return
       if (!inspectError(error).isAbort) setFailed(true)
       setStarting(null)
     }
