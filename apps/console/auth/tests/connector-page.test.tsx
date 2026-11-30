@@ -91,12 +91,92 @@ describe('单点登录落点：next 的五种值', () => {
     expect(await screen.findByTestId('identity-connector-cancelled')).toBeTruthy()
   })
 
-  it('绑定冲突：留在绑定上说明', async () => {
-    const verified = flow({ binding: { external: { displayName: null, email: 'alice@dex.local', username: null }, allowJit: false, verified: true, account: { displayName: '演示用户' } } })
-    const api = fakeApi({ readFlow: flows(verified), flowBind: async () => { throw apiError(409, 'AUTH_BINDING_CONFLICT') } })
+})
+
+describe('单点登录落点：出错以后跟服务端的流程状态走', () => {
+  const verified = flow({ binding: { external: { displayName: null, email: 'alice@dex.local', username: null }, allowJit: false, verified: true, account: { displayName: '演示用户' } } })
+
+  it('绑定冲突：服务端已把流程置为失败，重读以后进入出错，不再给绑定按钮', async () => {
+    const api = fakeApi({
+      readFlow: flows(verified, flow({ next: 'error', binding: null, errorCode: 'AUTH_BINDING_CONFLICT' })),
+      flowBind: async () => { throw apiError(409, 'AUTH_BINDING_CONFLICT') },
+    })
     const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
     await user.click(await screen.findByRole('button', { name: '绑定到已验证账号：演示用户' }))
-    expect(await screen.findByText('这个企业身份已经关联到这家企业的其他账号。')).toBeTruthy()
+    const failed = await screen.findByTestId('identity-connector-error')
+    expect(failed.textContent).toContain('这个企业身份已经关联到这家企业的其他账号。')
+    expect(failed.textContent).toContain('请回到应用重新登录')
+    expect(screen.queryByTestId('identity-connector-bind')).toBeNull()
+    expect(screen.queryByRole('button', { name: /绑定到已验证账号/ })).toBeNull()
+    expect(api.readFlow).toHaveBeenCalledTimes(2)
+  })
+
+  it('过了重新认证的时限（401）：重读到没验证，回到验证表单，验证以后能接着绑定', async () => {
+    const api = fakeApi({
+      readFlow: flows(verified, flow(), flow({ next: 'done', binding: null, returnUrl: AUTHORIZE })),
+      flowSignIn: async () => verified,
+    })
+    api.flowBind.mockRejectedValueOnce(apiError(401, 'UNAUTHENTICATED')).mockResolvedValueOnce('authenticated')
+    const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
+    await user.click(await screen.findByRole('button', { name: '绑定到已验证账号：演示用户' }))
+    expect(await screen.findByText('身份验证已经过了有效时间，请重新验证后再绑定。')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /绑定到已验证账号/ })).toBeNull()
+    await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    await user.click(await screen.findByRole('button', { name: '绑定到已验证账号：演示用户' }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
+    expect(api.flowBind).toHaveBeenCalledTimes(2)
+  })
+
+  it('绑定成功到重读的流程落定之间，按钮一直不可点', async () => {
+    let settle: (value: ConnectorFlow) => void = () => {}
+    const pending = new Promise<ConnectorFlow>(resolve => { settle = resolve })
+    const api = fakeApi({ readFlow: flows(verified) })
+    const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
+    const link = await screen.findByRole('button', { name: '绑定到已验证账号：演示用户' })
+    api.readFlow.mockReturnValueOnce(pending)
+    await user.click(link)
+    await waitFor(() => expect(api.readFlow).toHaveBeenCalledTimes(2))
+    expect((link as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '放弃这次登录' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.click(link)
+    expect(api.flowBind).toHaveBeenCalledTimes(1)
+    settle(flow({ next: 'done', binding: null, returnUrl: AUTHORIZE }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
+  })
+
+  it('验证时流程已经没了（404）：重读不到，进入出错，不再留着表单', async () => {
+    const api = fakeApi({ readFlow: flows(flow(), null), flowSignIn: async () => { throw apiError(404, 'NOT_FOUND') } })
+    const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
+    await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    expect((await screen.findByTestId('identity-connector-error')).textContent).toContain('请回到应用重新登录')
+    expect(screen.queryByLabelText('密码')).toBeNull()
+  })
+
+  it('验证时绑定请求已经过期：重读到流程失败，照流程里的原因说', async () => {
+    const api = fakeApi({
+      readFlow: flows(flow(), flow({ next: 'error', binding: null, errorCode: 'AUTH_BINDING_EXPIRED' })),
+      flowSignIn: async () => { throw apiError(410, 'AUTH_BINDING_EXPIRED') },
+    })
+    const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
+    await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    expect((await screen.findByTestId('identity-connector-error')).textContent).toContain('关联请求已经超时')
+  })
+
+  it('出错以后重读也失败（连不上）：留在原来的界面，显示那一步的错误', async () => {
+    const api = fakeApi({ readFlow: flows(verified), flowBind: async () => { throw apiError(503, 'UNAVAILABLE') } })
+    const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
+    const link = await screen.findByRole('button', { name: '绑定到已验证账号：演示用户' })
+    api.readFlow.mockRejectedValueOnce(new Error('连不上'))
+    await user.click(link)
+    expect(await screen.findByText('身份服务暂时不可用，请稍后再试。')).toBeTruthy()
+    expect(screen.getByTestId('identity-connector-bind')).toBeTruthy()
+    await waitFor(() => expect((screen.getByRole('button', { name: '绑定到已验证账号：演示用户' }) as HTMLButtonElement).disabled).toBe(false))
   })
 })
 
