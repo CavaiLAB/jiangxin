@@ -1,5 +1,12 @@
 [
   {
+    "id": "gpustack",
+    "label": "Jiangxi-匠心模型服务",
+    "icon": null,
+    "group": "自托管",
+    "url": ""
+  },
+  {
     "id": "openai",
     "label": "OpenAI",
     "icon": "openai",
@@ -180,13 +187,6 @@
     "icon": "ollama",
     "group": "国际",
     "url": "https://ollama.com/v1"
-  },
-  {
-    "id": "gpustack",
-    "label": "GPUStack · 匠心模型广场",
-    "icon": null,
-    "group": "自托管",
-    "url": ""
   },
   {
     "id": "custom",

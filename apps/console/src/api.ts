@@ -12,10 +12,11 @@ export interface DirectoryModel {
   limit?: { context?: number; input?: number; output?: number }; reasoning?: boolean; toolCalling?: boolean; structuredOutput?: boolean
   reasoningOptions?: { type: string; values?: string[] }[]; cost?: { input?: number; output?: number; cache_read?: number }
 }
-export interface Directory { source: string; fetchedAt: string | null; stale: boolean; models: DirectoryModel[] }
+export interface Directory { source: string; fetchedAt: string | null; stale: boolean; baseUrl?: string | null; models: DirectoryModel[] }
 export interface Probe { remoteName: string; kind: string; at: string; elapsedMs: number; outcome: string; answer: string | null }
 export interface Upstream extends Binding {
   catalogId?: string | null; probe?: Probe | null
+  candidateModels?: string[]
   id: string; label: string; revision: number; active: Binding | null; reviewed: boolean
   health: 'unknown' | 'healthy' | 'unavailable'; checkedAt: string | null; discovered: string[]
 }
@@ -23,7 +24,7 @@ export interface Model {
   name: string; label: string; upstreamId: string; remoteName: string; kind: 'chat' | 'embedding'
   capabilities?: Capabilities | null; capacity: number; allTenants: boolean; tenants: string[]; enabled: boolean; revision: number
 }
-export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId'>
+export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId' | 'candidateModels'>
 export type ModelInput = Omit<Model, 'enabled'>
 export interface Catalog { upstreams: Upstream[]; models: Model[] }
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
@@ -41,6 +42,7 @@ export function message(error: unknown) {
   if (error.status === 409) return '记录已被修改或编号已存在，请刷新后核对。'
   if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用。带凭据的供应商连接须使用 HTTPS。'
   if (error.pointer === '#/capabilities') return '请核对模态、思考档位和 Token 上限。'
+  if (error.pointer === '#/candidateModels') return '请核对候选模型 ID，每项最长 200 个字符，最多保存 4096 项。'
   if (error.pointer === '#/tenants') return '请填写一个或多个有效的租户 UUID。'
   if (error.status === 400) return '请核对填写的编号、地址、容量和开放范围。'
   if (error.status === 404) return '模型组件未启用，或所选记录已移除。'

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Ellipsis, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2 } from 'lucide-react'
 import {
@@ -8,11 +8,12 @@ import {
 } from '@jx/ui-kit/standalone'
 import { message, type Catalog, type ConsoleApi, type Directory, type Model, type Probe, type Upstream } from './api'
 import { ModelForm, ProviderForm } from './Forms'
+import { useProviderDirectory } from './use-provider-directory'
 import workshop from './assets/model-workshop.webp'
-import { Brand, kindFor, modalities, presetFor, rowsFor, type ModelRow } from './providers'
+import { Brand, kindFor, modalities, presetFor, rowsFor, type ModelRow, type Preset } from './providers'
 
 export interface PageProps { api: ConsoleApi; catalog: Catalog; onCatalog(value: Catalog): void; onAccessError(error: unknown): void }
-type Editor = { type: 'provider'; item?: Upstream } | {type:'model'; row:ModelRow; supplier:Upstream} | {type:'remove'; item: Model | Upstream}
+type Editor = { type: 'provider'; item?: Upstream; preset?: Preset } | {type:'model'; row:ModelRow; supplier:Upstream} | {type:'remove'; item: Model | Upstream}
 const emptyModels: Directory['models'] = []
 const chunk = 15
 function Feedback({ error,text }: { error?:boolean; text:string }) {
@@ -28,36 +29,18 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   const supplier = catalog.upstreams.find(s => s.id === selected) ?? catalog.upstreams[0]
   const preset = supplier && presetFor(supplier)
   const [editor,setEditor] = useState<Editor | undefined>(() => location.hash === '#add-provider' ? {type:'provider'} : undefined)
-  const [directory,setDirectory] = useState<{id:string; data?:Directory; error?:string}>()
-  const [query,setQuery] = useState(''), [tab,setTab] = useState('all'), [page,setPage] = useState(0)
+  const [query,setQuery] = useState(''), [tab,setTab] = useState(supplier?.candidateModels?.length ? 'picked' : 'all'), [page,setPage] = useState(0)
   const [manual,setManual] = useState(''), [busy,setBusy] = useState(false), [notice,setNotice] = useState(''), [error,setError] = useState('')
   const add = useRef<HTMLButtonElement>(null), trigger = useRef<HTMLElement | null>(null)
   const dirId = preset?.group === '自托管' ? undefined : preset?.id
-  useEffect(() => {
-    if (!dirId) return
-    const controller = new AbortController()
-    let retry: ReturnType<typeof setTimeout> | undefined
-    async function read(id: string) {
-      try {
-        const data = await api.directory(id, controller.signal)
-        if (controller.signal.aborted) return
-        setDirectory({id,data})
-        if (data.stale) retry = setTimeout(() => { void read(id) }, 30000)
-      } catch (e) {
-        if (!controller.signal.aborted) setDirectory({id,error:message(e)})
-      }
-    }
-    void read(dirId)
-    return () => { controller.abort(); clearTimeout(retry) }
-  },[dirId,api])
-  const currentDirectory = dirId && directory?.id === dirId ? directory : undefined
+  const currentDirectory = useProviderDirectory(api.directory, dirId)
   const references = currentDirectory?.data?.models ?? emptyModels
   const rows = useMemo(() => supplier ? rowsFor(supplier,catalog.models,references) : [],[supplier,catalog.models,references])
   const needle = query.trim().toLowerCase()
-  const filtered = rows.filter(r => (tab === 'all' || (tab === 'configured' ? r.registered : r.discovered)) &&
+  const filtered = rows.filter(r => (tab === 'all' || (tab === 'picked' && r.candidate) || (tab === 'configured' && r.registered) || (tab === 'account' && r.discovered)) &&
     (!needle || [r.remote,r.reference?.name,r.registered?.name,r.registered?.label].some(x => x?.toLowerCase().includes(needle))))
   const pages = Math.max(1,Math.ceil(filtered.length / chunk)), currentPage = Math.min(page,pages - 1)
-  function select(id:string) { setSelected(id); setQuery(''); setManual(''); setTab('all'); setPage(0); setNotice(''); setError('') }
+  function select(id:string) { setSelected(id); setQuery(''); setManual(''); setTab(catalog.upstreams.find(s => s.id === id)?.candidateModels?.length ? 'picked' : 'all'); setPage(0); setNotice(''); setError('') }
   function open(value:Editor) { trigger.current = document.activeElement as HTMLElement; setError(''); setNotice(''); setEditor(value) }
   function close() { setEditor(undefined); setError(''); if (location.hash === '#add-provider') history.replaceState(null,'',location.pathname + location.search) }
   async function update(action: () => Promise<void>, success:string, after?: (c:Catalog)=>void) {
@@ -67,7 +50,8 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     catch (e) { onAccessError(e); setError(message(e)) } finally { setBusy(false) }
   }
   const hasConfig = rows.filter(x => x.registered).length
-  const isSheet = editor?.type === 'model' || (editor?.type === 'provider' && !!editor.item)
+  const editingPreset = editor?.type === 'provider' ? (editor.item ? presetFor(editor.item) : editor.preset) : undefined
+  const isSheet = editor?.type === 'model' || !!editingPreset
   return <section className="model-page">
     <header className="model-heading model-hero"><div><h1>模型服务</h1><p>连接模型供应商，配置能力，并向租户工作区开放模型。</p>
       <dl className="catalog-summary"><div><dt>已配置模型</dt><dd>{catalog.models.length}</dd></div>
@@ -94,14 +78,14 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
           <span>已配置 <b>{hasConfig}</b></span><span>已开放 <b>{rows.filter(x => x.registered?.enabled).length}</b></span>
           {supplier.checkedAt && <span>账号同步 <time>{new Date(supplier.checkedAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time></span>}</div>
         <div className="model-toolbar"><Tabs value={tab} onValueChange={v => { setTab(String(v)); setPage(0) }}>
-          <TabsList aria-label="模型筛选"><TabsTrigger value="all">全部模型</TabsTrigger><TabsTrigger value="account">账号可用</TabsTrigger><TabsTrigger value="configured">已配置</TabsTrigger></TabsList></Tabs>
+          <TabsList aria-label="模型筛选"><TabsTrigger value="all">全部模型</TabsTrigger><TabsTrigger value="picked">已选模型</TabsTrigger><TabsTrigger value="account">账号可用</TabsTrigger><TabsTrigger value="configured">已配置</TabsTrigger></TabsList></Tabs>
           <div className="model-search"><Search size={15} /><Input type="search" aria-label="搜索模型" placeholder="搜索模型名称或 ID" value={query} onChange={e => {setQuery(e.target.value); setPage(0)}} /></div></div>
         {dirId && <div className="directory-caption">{currentDirectory?.error ? '公开目录暂不可用，可同步账号或手动配置。' : !currentDirectory?.data ? '正在读取 Models.dev 参考目录…' : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步结果为准。'}</div>}
         <Table><TableHeader><TableRow><TableHead>模型</TableHead><TableHead>输入模态</TableHead><TableHead>开放状态</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
           <TableBody>{filtered.slice(currentPage * chunk,(currentPage + 1) * chunk).map(r => <TableRow key={r.registered ? 'configured:' + r.registered.name : 'catalog:' + r.remote}>
             <TableCell><div className="table-model"><Brand preset={preset} modelId={r.remote} size={21}/><div><strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong><code>{r.remote}</code></div></div></TableCell>
             <TableCell><div className="mode-list">{(r.registered?.capabilities?.input ?? r.reference?.modalities?.input ?? []).map(v => <small key={v}>{modalities[v] ?? v}</small>)}</div></TableCell>
-            <TableCell><span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>{r.registered ? r.registered.enabled ? '已开放' : '未开放' : r.discovered ? '账号可用' : '参考目录'}</span></TableCell>
+            <TableCell><span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>{r.registered ? r.registered.enabled ? '已开放' : '未开放' : r.discovered ? '账号可用' : r.candidate ? '已选候选' : '参考目录'}</span></TableCell>
             <TableCell><div className="row-actions"><Button size="sm" variant="link" disabled={busy} onClick={() => open({type:'model',row:r,supplier})}>配置</Button>
               <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={r.remote + ' 操作'} />}><Ellipsis /></DropdownMenuTrigger>
                 <DropdownMenuContent><DropdownMenuItem disabled={busy || !supplier.reviewed} onClick={() => void update(() => api.probe(supplier,r.remote,kindFor(r)),'')}><Radio />测试调用</DropdownMenuItem>
@@ -120,10 +104,17 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     <Dialog open={!!editor} onOpenChange={(next,details) => { if (!next) { if (busy) details.cancel(); else close() } }}>
       {editor && <DialogContent closeLabel="关闭" closeDisabled={busy} finalFocus={() => trigger.current?.isConnected ? trigger.current : add.current}
         placement={isSheet ? 'right' : 'center'} className={isSheet ? 'model-sheet' : editor.type === 'provider' ? 'provider-dialog' : ''}>
-        <DialogHeader><DialogTitle className="text-lg font-semibold">{editor.type === 'provider' ? (editor.item ? '编辑供应商连接' : '添加供应商') : editor.type === 'model' ? '配置模型 · ' + editor.row.remote : '确认移除'}</DialogTitle>
+        <DialogHeader><DialogTitle className="text-lg font-semibold">{editor.type === 'provider' ? (editor.item ? '编辑供应商连接' : editingPreset ? '配置供应商 · ' + editingPreset.label : '添加供应商') : editor.type === 'model' ? '配置模型 · ' + editor.row.remote : '确认移除'}</DialogTitle>
           {editor.type === 'model' && <DialogDescription className="text-muted-foreground">{editor.supplier.label}</DialogDescription>}</DialogHeader>
         {error && <div className="editor-error"><Feedback error text={error} /></div>}
-        {editor.type === 'provider' && <ProviderForm item={editor.item} busy={busy} close={close} save={input => void update(() => api.saveUpstream(input),'供应商连接已保存。',() => select(input.id))} />}
+        {editor.type === 'provider' && <ProviderForm item={editor.item} connections={catalog.upstreams} preset={editingPreset} choose={next => setEditor({ ...editor, preset: next })}
+          readDirectory={api.directory} busy={busy} close={close} save={input => void update(() => api.saveUpstream(input),'供应商配置已保存。', next => {
+            select(input.id)
+            if (!input.candidateModels?.length) return
+            const saved = next.upstreams.find(s => s.id === input.id)
+            if (!saved?.candidateModels) setError('连接已保存。当前 Kun 版本未保存候选模型，请升级后编辑连接并重新选择。')
+            else setTab('picked')
+          })} />}
         {editor.type === 'model' && <ModelForm row={editor.row} supplier={editor.supplier} busy={busy} close={close} save={input => void update(() => api.saveModel(input),'模型配置已保存。')} />}
         {editor.type === 'remove' && <><DialogDescription className="px-6 py-4">确定移除「{editor.item.label}」？</DialogDescription><DialogFooter>
           <Button variant="outline" disabled={busy} onClick={close}>取消</Button><Button variant="destructive" disabled={busy} onClick={() => {
