@@ -1,6 +1,6 @@
 # 在平台上做开发
 
-> 状态：2026-11-26，2026-11-27 跟上产品负责人对待定事项的答复和产品页面的新方向。本文是一张地图：能在哪几层做东西、各从哪开始、现在哪些能用。步骤写在代码旁边的说明和 Kun 的文档里，这里只指路，不抄。「已有」指现在就能照着做；「规划」指还没有实现；产品负责人没有裁定的做法标「提议」，定了先放着的标「延期」。
+> 状态：2026-11-26，2026-11-27 跟上产品负责人对待定事项的答复和产品页面的新方向，2026-12-01 又跟上他的一次答复。本文是一张地图：能在哪几层做东西、各从哪开始、现在哪些能用。步骤写在代码旁边的说明和 Kun 的文档里，这里只指路，不抄。「已有」指现在就能照着做；「规划」指还没有实现；产品负责人没有裁定的做法标「提议」，定了先放着的标「延期」。
 
 ## 1 先认三样东西
 
@@ -140,7 +140,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 照这个提议，做应用的人只面向调用面；要接一种新的模型服务的人只写接入面的适配；两种形态的差别落在装哪个适配上。
 
-**现状。** 都没有实现。Kun 里的模型服务组件现在只有清单与配置的骨架，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；现在的写法在 Kun 的 [ADR-024](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-024-model-entry-no-gateway.md) 与[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)，草案是提议；此前照 Higress 写的设计在 [ADR-015](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-015-model-gateway.md)（已标部分取代）与需求文档[第 7 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/07-s1-foundation.md)的第 7.16 节、[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
+**现状。** Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与 OpenAI 兼容的对话转发，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；入口现在跑在平台进程里，调用面拆成独立的服务已定、还没有做，见[总体架构](04-architecture.md)第 2.2 节。接入面的适配接口还没有。设计的写法在 Kun 的 [ADR-024](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-024-model-entry-no-gateway.md) 与[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)，草案是提议；此前照 Higress 写的设计在 [ADR-015](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-015-model-gateway.md)（已标部分取代）与需求文档[第 7 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/07-s1-foundation.md)的第 7.16 节、[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
 
 ## 9 动手之前
 
@@ -171,7 +171,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 ### 10.2 缺什么，建议放在哪
 
-都是提议，没有拍板：
+先做哪几样已定，见表后；每一样做成什么样、放在哪，是提议：
 
 | 缺的 | 建议 | 放在哪 |
 |---|---|---|
@@ -182,7 +182,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 | 命令行 | 一个 `jx` 命令：在本机起工作区与假模型、照样板新建插件、查组件。Kun 一侧照旧用 `qian` | `tools/` 下单独一个目录 |
 | 可运行的示例 | 登录页跑通前后端以后，把它整理成第一个从匠心页面到 Kun 接口的示例，本机照说明能起来。提议，已照此实现：认证页的说明里写了本机怎么接 Kun 的联调环境、怎么跑验收 | 随认证页放，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)与[包与应用的去向](15-packages.md)第 4 节 |
 
-先做哪几样（提议）：先开文档站的给大模型的入口，改动小；再随登录页跑通，把它做成第一个示例；然后做组件目录，和生成应用要的组件目录合成一份；MCP 服务与命令行排在组件目录之后，因为它们要查的就是这份目录。
+先做哪几样（已定）：先给匠心的文档站开给大模型的入口；把登录页写成第一个从匠心页面到 Kun 接口的可运行示例；再做组件目录；然后做只读的 MCP 服务与 `jx` 命令行。现在第一样还没有做；第二样有了一部分，认证页的说明里写了本机怎么接 Kun 的联调环境、怎么跑验收；后两样还没有。组件目录和生成应用要的组件目录合成一份，是提议。
 
 ## 11 待定
 

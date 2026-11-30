@@ -7,7 +7,7 @@ import type { Upstream } from '../src/api'
 
 test('匠心模型服务排在首位，识别已有 GPUStack 连接并保留模型发布者图标', () => {
   const preset = providers[0]!
-  expect(preset).toMatchObject({ id: 'gpustack', label: 'Jiangxi-匠心模型服务', group: '自托管', url: '' })
+  expect(preset).toMatchObject({ id: 'gpustack', label: 'Jiangxin-匠心模型服务', group: '自托管', url: '' })
   const legacy: Upstream = {
     id: 'factory-gpu', label: '车间推理服务', provider: 'gpustack', baseUrl: 'https://models.example.test/v1',
     credentialRef: null, revision: 3, active: null, reviewed: true, health: 'healthy', checkedAt: null, discovered: [],
