@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { ArrowLeft, ArrowRight, Boxes, CheckCircle2, CircleAlert, Ellipsis, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Ellipsis, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2 } from 'lucide-react'
 import {
   Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -8,6 +8,7 @@ import {
 } from '@jx/ui-kit/standalone'
 import { message, type Catalog, type ConsoleApi, type Directory, type Model, type Probe, type Upstream } from './api'
 import { ModelForm, ProviderForm } from './Forms'
+import workshop from './assets/model-workshop.webp'
 import { Brand, kindFor, modalities, presetFor, rowsFor, type ModelRow } from './providers'
 
 export interface PageProps { api: ConsoleApi; catalog: Catalog; onCatalog(value: Catalog): void; onAccessError(error: unknown): void }
@@ -66,15 +67,19 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     catch (e) { onAccessError(e); setError(message(e)) } finally { setBusy(false) }
   }
   const hasConfig = rows.filter(x => x.registered).length
+  const isSheet = editor?.type === 'model' || (editor?.type === 'provider' && !!editor.item)
   return <section className="model-page">
-    <header className="model-heading"><div><span className="section-kicker"><Boxes size={16} /> 服务管理</span><h1>模型服务</h1><p>连接模型供应商，配置能力，并向租户工作区开放模型。</p></div>
+    <header className="model-heading model-hero"><div><h1>模型服务</h1><p>连接模型供应商，配置能力，并向租户工作区开放模型。</p>
+      <dl className="catalog-summary"><div><dt>已配置模型</dt><dd>{catalog.models.length}</dd></div>
+        <div><dt>已开放</dt><dd>{catalog.models.filter(model => model.enabled).length}</dd></div></dl></div>
+      <img className="workshop-art" src={workshop} alt="" />
       <Button ref={add} onClick={() => open({type:'provider'})} disabled={busy}><Plus size={16} />添加供应商</Button></header>
     {!editor && (error || notice) && <Feedback error={!!error} text={error || notice} />}
     <div className="provider-workbench">
-      <aside className="supplier-rail" aria-label="已接入供应商"><h2>已接入供应商 <span>{catalog.upstreams.length}</span></h2>
+      {catalog.upstreams.length > 0 && <aside className="supplier-rail" aria-label="已接入供应商"><h2>已接入供应商 <span>{catalog.upstreams.length}</span></h2>
         {catalog.upstreams.map(s => <Button key={s.id} variant="ghost" aria-pressed={s.id === supplier?.id} className="supplier-item" onClick={() => select(s.id)}>
           <Brand preset={presetFor(s)} /><span>{s.label}</span></Button>)}
-      </aside>
+      </aside>}
       {supplier && preset ? <div className="supplier-surface">
         <div className="supplier-overview"><div className="supplier-identity"><Brand preset={preset} size={44} />
           <div><h2>{supplier.label}</h2><code>{supplier.baseUrl}</code></div></div>
@@ -114,7 +119,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     </div>
     <Dialog open={!!editor} onOpenChange={(next,details) => { if (!next) { if (busy) details.cancel(); else close() } }}>
       {editor && <DialogContent closeLabel="关闭" closeDisabled={busy} finalFocus={() => trigger.current?.isConnected ? trigger.current : add.current}
-        className={editor.type === 'model' || (editor.type === 'provider' && editor.item) ? 'model-sheet' : editor.type === 'provider' ? 'provider-dialog' : ''}>
+        placement={isSheet ? 'right' : 'center'} className={isSheet ? 'model-sheet' : editor.type === 'provider' ? 'provider-dialog' : ''}>
         <DialogHeader><DialogTitle className="text-lg font-semibold">{editor.type === 'provider' ? (editor.item ? '编辑供应商连接' : '添加供应商') : editor.type === 'model' ? '配置模型 · ' + editor.row.remote : '确认移除'}</DialogTitle>
           {editor.type === 'model' && <DialogDescription className="text-muted-foreground">{editor.supplier.label}</DialogDescription>}</DialogHeader>
         {error && <div className="editor-error"><Feedback error text={error} /></div>}

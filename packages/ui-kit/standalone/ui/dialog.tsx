@@ -10,16 +10,20 @@ export const DialogTitle = Primitive.Title
 export const DialogDescription = Primitive.Description
 
 export const DialogContent = React.forwardRef(function DialogContent(
-  { className, closeLabel, closeDisabled, children, ...props }: Primitive.Popup.Props & {
+  { className, closeLabel, closeDisabled, placement = 'center', children, ...props }: Primitive.Popup.Props & {
     closeLabel: string
     closeDisabled?: boolean
+    placement?: 'center' | 'right'
   }, ref: React.ForwardedRef<HTMLDivElement>
 ) {
   return (
     <Primitive.Portal>
       <Primitive.Backdrop className="fixed inset-0 z-40 bg-panel/55" />
       <Primitive.Popup ref={ref} data-slot="dialog-content"
-        className={cn('fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface text-foreground shadow-xl', className)} {...props}>
+        className={cn('fixed z-50 overflow-y-auto overscroll-contain border border-border bg-surface text-foreground shadow-xl',
+          placement === 'right' ? 'inset-y-0 right-0 h-dvh max-h-dvh w-[min(32rem,96vw)]' :
+            'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg',
+          className)} {...props}>
         {children}
         <Primitive.Close disabled={closeDisabled} aria-label={closeLabel}
           render={<Button size="icon-sm" variant="ghost" className="absolute top-4 right-4" />}>
