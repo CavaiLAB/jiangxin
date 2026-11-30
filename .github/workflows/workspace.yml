@@ -28,14 +28,19 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: work.jx.localhost:3180' http://localhost:3180/)" = 421
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: admin.jx.localhost:3180' -H 'Origin: https://unrelated.invalid' http://localhost:3180/)" = 403
           JX_WORKSPACE_HOST=work.example.test docker compose --env-file .env.example -f compose.yaml -f compose.workspace.yaml config --quiet
-      - name: 预览本地管理端
+      - name: 预览本地管理端与认证页
         run: |
-          mkdir -p ../../console/dist/admin/assets
+          mkdir -p ../../console/dist/admin/assets ../../console/dist/auth/assets
           echo local-console > ../../console/dist/admin/index.html
           echo local-asset > ../../console/dist/admin/assets/probe.txt
+          echo local-auth > ../../console/dist/auth/index.html
+          echo local-auth-asset > ../../console/dist/auth/assets/probe.txt
           docker compose --env-file .env.example -f compose.yaml -f compose.console.yaml up -d web
           test "$(curl -fsS --retry 6 --retry-all-errors --retry-delay 1 -H 'Host: admin.jx.localhost' http://localhost:3180/admin/)" = local-console
           test "$(curl -fsS -H 'Host: admin.jx.localhost' http://localhost:3180/admin/assets/probe.txt)" = local-asset
+          test "$(curl -fsS -H 'Host: id.jx.localhost' http://localhost:3180/login)" = local-auth
+          test "$(curl -fsS -H 'Host: id.jx.localhost' http://localhost:3180/login/select-tenant)" = local-auth
+          test "$(curl -fsS -H 'Host: id.jx.localhost' http://localhost:3180/login/assets/probe.txt)" = local-auth-asset
       - if: always()
         run: docker compose --env-file .env.example down
   portal:

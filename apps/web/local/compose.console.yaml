@@ -1,10 +1,16 @@
-# 在原管理端域名预览本机构建，登录和 API 仍转发到现场 Kun。
+# 在原管理端与身份服务域名预览本机构建，登录提交、会话与 API 仍转发到现场 Kun。
 services:
   web:
     volumes:
       - type: bind
         source: ../../console/dist/admin
         target: /srv/local-console/admin
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../console/dist/auth
+        target: /srv/local-console/login
         read_only: true
         bind:
           create_host_path: false

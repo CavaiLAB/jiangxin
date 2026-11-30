@@ -12,6 +12,11 @@
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/scrollbar.css";
 @import "./brand-palette.css";
 
+body {
+  font-family: var(--dsw-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
 /* 隐藏挂在 body 上的 DSH 图标精灵，不写内联 style 属性，避免触发认证页 CSP。 */
 svg[data-dsh-icon-sprite] {
   position: absolute;

@@ -18,7 +18,7 @@ if (!preview) {
 const dest = new URL('./dist/', import.meta.url)
 await mkdir(dest, { recursive: true })
 await cp(new URL('./miniprogram/', import.meta.url), new URL('miniprogram/', dest), { recursive: true })
-await cp(new URL('../../../brand/source/icon-192.png', import.meta.url), new URL('miniprogram/mark.png', dest))
+await cp(new URL('../../../plugins/brand-theme/src/client/assets/mark-192.png', import.meta.url), new URL('miniprogram/mark.png', dest))
 await writeFile(new URL('miniprogram/config.js', dest), 'module.exports = { identityOrigin: ' + JSON.stringify(identityOrigin) + ' }\n')
 await writeFile(new URL('project.config.json', dest), JSON.stringify({
   appid: appId, compileType: 'miniprogram', projectname: 'jiangxin-signin', miniprogramRoot: 'miniprogram/',
