@@ -73,6 +73,11 @@ body { margin:0; }
 .form-section { display:grid; gap:16px; padding:18px; border:1px solid var(--jx-color-border); background:var(--jx-color-surface); border-radius:9px; }
 .form-section h3 { font-weight:650; font-size:15px; } .form-section p { font-size:12px; }
 .supplier-choice strong { font-size:16px; } .supplier-choice button { margin-inline-start:auto; }
+.endpoint-heading,.endpoint-details { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.endpoint-heading button { height:auto; padding:0; font-size:12px; }
+.endpoint-details { justify-content:flex-start; flex-wrap:wrap; margin-bottom:4px; }
+.endpoint-details a { display:inline-flex; align-items:center; gap:4px; color:var(--jx-color-link); }
+.provider-endpoint input { font-family:ui-monospace,monospace; font-size:13px; }
 .check-field legend { font-size:13px; font-weight:500; margin-bottom:6px; }
 .check-field label { display:flex; gap:5px; align-items:center; padding:3px 7px; border-radius:5px; background:var(--jx-color-surface-sunken); font-size:12px; }
 .check-field input { accent-color:var(--jx-color-brand); }

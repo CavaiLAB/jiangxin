@@ -18,28 +18,34 @@
     "label": "OpenRouter",
     "icon": "openrouter",
     "group": "聚合",
-    "url": "https://openrouter.ai/api/v1"
+    "url": "https://openrouter.ai/api/v1",
+    "documentation": "https://openrouter.ai/docs/quickstart"
   },
   {
     "id": "deepseek",
     "label": "DeepSeek",
     "icon": "deepseek",
     "group": "国内",
-    "url": "https://api.deepseek.com"
+    "url": "https://api.deepseek.com",
+    "documentation": "https://api-docs.deepseek.com/"
   },
   {
     "id": "anthropic",
     "label": "Anthropic",
     "icon": "anthropic",
     "group": "国际",
-    "url": "https://api.anthropic.com/v1"
+    "url": "https://api.anthropic.com/v1",
+    "documentation": "https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk",
+    "endpointNote": "此处使用 Anthropic 的 OpenAI 兼容接口，保留 /v1；原生 Messages 接口需要单独的协议适配。"
   },
   {
     "id": "google",
     "label": "Google Gemini",
     "icon": "gemini",
     "group": "国际",
-    "url": "https://generativelanguage.googleapis.com/v1beta/openai"
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "documentation": "https://ai.google.dev/gemini-api/docs/openai",
+    "endpointNote": "此处使用 Gemini 的 OpenAI 兼容接口，保留 /v1beta/openai。"
   },
   {
     "id": "volcengine",
@@ -95,7 +101,9 @@
     "label": "MiniMax（中国）",
     "icon": "minimax",
     "group": "国内",
-    "url": "https://api.minimaxi.com/v1"
+    "url": "https://api.minimax.cn/v1",
+    "legacyUrls": ["https://api.minimaxi.com/v1"],
+    "documentation": "https://platform.minimax.cn/docs/api-reference/text-openai-api"
   },
   {
     "id": "minimax",
@@ -165,7 +173,9 @@
     "label": "Together AI",
     "icon": "together",
     "group": "聚合",
-    "url": "https://api.together.xyz/v1"
+    "url": "https://api.together.ai/v1",
+    "legacyUrls": ["https://api.together.xyz/v1"],
+    "documentation": "https://docs.together.ai/docs/inference/openai-compatibility"
   },
   {
     "id": "fireworks-ai",

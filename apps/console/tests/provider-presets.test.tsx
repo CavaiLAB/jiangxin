@@ -20,3 +20,15 @@ test('匠心模型服务排在首位，识别已有 GPUStack 连接并保留模�
   view.rerender(<Brand preset={preset} modelId="qwen/deployed" />)
   expect(view.container.querySelector('img')?.getAttribute('src')).toMatch(/\/model-brands\/qwen\.svg$/)
 })
+
+test('旧地址仍能识别供应商，新增连接采用更新后的官方地址', () => {
+  for (const [oldUrl, expectedUrl] of [
+    ['https://api.minimaxi.com/v1', 'https://api.minimax.cn/v1'],
+    ['https://api.together.xyz/v1', 'https://api.together.ai/v1'],
+  ]) {
+    const item: Upstream = {id:'existing',label:'自定义名称',provider:'openai-compatible',baseUrl:oldUrl!,credentialRef:null,
+      revision:1,active:null,reviewed:false,health:'unknown',checkedAt:null,discovered:[]}
+    expect(presetFor(item).url).toBe(expectedUrl)
+    expect(item.baseUrl).toBe(oldUrl)
+  }
+})

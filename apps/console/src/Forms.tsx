@@ -5,6 +5,7 @@ import {
   SelectItem, SelectTrigger, SelectValue, Textarea,
 } from '@jx/ui-kit/standalone'
 import { ProviderModelPicker } from './provider-model-picker'
+import { ProviderEndpoint } from './provider-endpoint'
 import { useProviderDirectory } from './use-provider-directory'
 import type { Capabilities, ConsoleApi, Model, ModelInput, Upstream, UpstreamInput } from './api'
 import { Brand, effortLevels, kindFor, modalities, providers, referenceFor, type ModelRow, type Preset } from './providers'
@@ -62,7 +63,8 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
   let suggestedId = preset.id
   for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
   const selected = draft.selected ?? item?.candidateModels ?? []
-  const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? directory.data?.baseUrl ?? preset.url
+  // 连接地址由当前供应商预设或管理员草稿决定，目录异步刷新只更新模型参考信息。
+  const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -78,8 +80,7 @@ export function ProviderForm({ item, preset, choose, readDirectory, connections 
       {deployments.length > 1 && <Choice label="已有部署" current={deployment?.id ?? ''}
         choices={[{value:'',label:'手动填写'}, ...deployments.map(s => ({value:s.id,label:s.label}))]}
         change={sourceId => patch({sourceId, url:undefined, selected:[]})} />}
-      <TextField label="Base URL（API 基础地址）" name="url" type="url" required value={baseUrl} onChange={e => patch({url:e.target.value})}
-        placeholder={preset.group === '自托管' ? '输入部署环境的模型 API 地址' : 'https://…'} />
+      <ProviderEndpoint key={preset.id} preset={preset} value={baseUrl} change={url => patch({url})} />
       <TextField label="凭据引用" name="ref" value={draft.credential ?? item?.credentialRef ?? ''} onChange={e => patch({credential:e.target.value})}
         pattern="secretRef://platform/models/.+" placeholder={'secretRef://platform/models/' + preset.id}
         hint="填写该部署中已保存的模型凭据引用。无需认证的本机服务可以留空。" /></section>
