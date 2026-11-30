@@ -63,7 +63,7 @@ describe('单点登录落点：next 的五种值', () => {
     const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
     const bind = await screen.findByTestId('identity-connector-bind')
     expect(bind.textContent).toContain('企业身份 alice@dex.local 尚未绑定账号')
-    await user.type(screen.getByLabelText('手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
     await user.type(screen.getByLabelText('密码'), 'pw-1')
     await user.click(screen.getByRole('button', { name: '登录' }))
     expect(api.flowSignIn).toHaveBeenCalledWith({ flow: 'f-1', identifier: 'demo', password: 'pw-1' })
@@ -75,7 +75,7 @@ describe('单点登录落点：next 的五种值', () => {
   it('bind：验证时口令不对，就近提示并清掉口令', async () => {
     const api = fakeApi({ readFlow: flows(flow()), flowSignIn: async () => { throw apiError(401, 'INVALID_CREDENTIALS') } })
     const { user } = renderAt(URL_WITH_FLOW, api, { node: page() })
-    await user.type(await screen.findByLabelText('手机号或邮箱'), 'demo')
+    await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
     await user.type(screen.getByLabelText('密码'), 'wrong')
     await user.click(screen.getByRole('button', { name: '登录' }))
     expect(await screen.findByText('账号或密码不正确。')).toBeTruthy()

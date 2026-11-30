@@ -58,6 +58,9 @@ export type SignInOutcome =
   | { kind: 'select'; ticket: LoginTicket; choices: readonly WorkspaceChoice[] }
   | { kind: 'change-password'; ticket: LoginTicket }
 
+export type FirstRunState = 'local' | 'key' | 'installer' | 'complete'
+export interface FirstOperatorInput { username: string; password: string; setupKey?: string }
+
 export interface LoginMethods {
   registration: boolean
   email: boolean
@@ -150,6 +153,8 @@ export class IdentityNetworkError extends Error {
 }
 
 export interface IdentityApi {
+  firstRun(signal?: AbortSignal): Promise<FirstRunState>
+  createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
   loginMethods(signal?: AbortSignal): Promise<LoginMethods>
   requestCode(input: CodeRequest, signal?: AbortSignal): Promise<CodeChallenge>
   loginWithCode(input: Omit<CodeRequest, 'purpose'> & { challengeId: string; code: string }, signal?: AbortSignal): Promise<SignInOutcome>
@@ -367,6 +372,16 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }
 
   return {
+    async firstRun(signal) {
+      const response = await get(`${API_BASE}/setup`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (isRecord(data) && (data.state === 'local' || data.state === 'key' || data.state === 'installer' || data.state === 'complete')) return data.state
+      throw new IdentityNetworkError('初始化状态无效')
+    },
+    async createFirstOperator(input, signal) {
+      await post(`${API_BASE}/setup`, { ...input }, signal)
+    },
     async loginMethods(signal) {
       const response = await get(`${API_BASE}/login-methods`, signal)
       if (!response.ok) return fail(response)

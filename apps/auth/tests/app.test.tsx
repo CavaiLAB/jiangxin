@@ -36,7 +36,7 @@ describe('落点与入口', () => {
   it('英文界面', () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
     expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
-    expect(screen.getByLabelText('Phone or email')).toBeTruthy()
+    expect(screen.getByLabelText('Username, phone or email')).toBeTruthy()
     expect(screen.getByRole('button', { name: '中文' })).toBeTruthy()
   })
 })

@@ -64,7 +64,7 @@ for (const variant of variants) {
       await shot(page, 'invalid-entry_zh')
 
       await openLogin(page)
-      await expect(page.getByLabel('手机号或邮箱')).toBeFocused()
+      await expect(page.getByLabel('用户名、手机号或邮箱')).toBeFocused()
       await shot(page, 'login_zh')
 
       await page.getByTestId('identity-sso').click()
@@ -76,7 +76,7 @@ for (const variant of variants) {
       await expect(page.getByTestId('identity-login-error')).toHaveText('账号或密码不正确。')
       await shot(page, 'error-wrong-password_zh')
 
-      await page.getByLabel('手机号或邮箱').fill(locked.username)
+      await page.getByLabel('用户名、手机号或邮箱').fill(locked.username)
       await page.getByLabel('密码', { exact: true }).fill(temporaryPassword())
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await expect(page.getByTestId('identity-login-error')).toContainText('已暂时锁定')
@@ -112,14 +112,14 @@ for (const variant of variants) {
         await expect(page.getByRole('heading', { name: 'Welcome to Jiangxin', exact: true })).toBeVisible()
         await shot(page, 'login_en')
 
-        await page.getByLabel('Phone or email').fill('nobody')
+        await page.getByLabel('Username, phone or email').fill('nobody')
         await page.getByLabel('Password', { exact: true }).fill(temporaryPassword())
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')
         await shot(page, 'error-wrong-password_en')
 
         await openLogin(page)
-        await page.getByLabel('Phone or email').fill(person('owner').username)
+        await page.getByLabel('Username, phone or email').fill(person('owner').username)
         await page.getByLabel('Password', { exact: true }).fill(person('owner').password)
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByRole('heading', { name: 'Choose a workspace', exact: true })).toBeVisible()

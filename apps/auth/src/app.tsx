@@ -1,13 +1,16 @@
 import { matchRoute } from './lib/entry.ts'
 import { ConnectorPage } from './pages/connector-page.tsx'
 import { InvalidEntry } from './pages/invalid-entry.tsx'
+import { FirstRunPage } from './pages/first-run-page.tsx'
 import { LoginPage } from './pages/login-page.tsx'
 import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 
-/** 三个落点：/login、/login/select-tenant、/login/connector/{connectorId}；别的路径都是入口无效。 */
+/** 认证页族含首次安装、账号登录、租户选择和外部身份回调。 */
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   const route = matchRoute(pathname)
   switch (route.page) {
+    case 'setup':
+      return <FirstRunPage />
     case 'login':
       return <LoginPage />
     case 'select-tenant':

@@ -332,3 +332,22 @@
     padding: 90px 22px 44px;
   }
 }
+
+.jx-setup .jx-setup-progress {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: 0;
+  margin: 0 0 .75rem;
+  color: var(--jx-color-text-muted);
+  font-size: .8rem;
+  list-style: none;
+}
+.jx-setup-progress li { display: flex; align-items: center; gap: .4rem; }
+.jx-setup-progress li + li::before { content: ''; width: 2rem; height: 1px; background: var(--jx-color-border); margin-inline-end: .4rem; }
+.jx-setup-progress li span { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 1px solid var(--jx-color-border); border-radius: 50%; }
+.jx-setup-progress [aria-current] { color: var(--jx-color-brand); font-weight: 600; }
+.jx-setup-progress [aria-current] span { background: var(--jx-color-brand); color: var(--jx-color-on-brand); border-color: var(--jx-color-brand); }
+.jx-setup .jx-setup-icon { width: 2.75rem; height: 2.75rem; color: var(--jx-color-brand); }
+.jx-setup > p { line-height: 1.6; color: var(--jx-color-text-muted); }
+.jx-setup form { display: grid; gap: 1.5rem; }

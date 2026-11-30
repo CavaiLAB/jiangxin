@@ -274,10 +274,10 @@ test('键盘：登录页（展开单点登录）与选择工作空间，每个�
   await page.getByTestId('identity-sso').click()
   await expect(page.getByTestId('identity-connectors').getByRole('button', { name: 'Dex 本机身份源' })).toBeVisible()
   const login = await expectVisibleFocus(page, '登录页')
-  for (const expected of [/^input 手机号或邮箱$/, /^input 密码$/, /^button 显示密码$/, /^button 登录$/, /^button 单点登录$/, /^input 租户代码$/, /^button Dex 本机身份源$/, /^a 申请开通$/, /^button English$/]) {
+  for (const expected of [/^input 用户名、手机号或邮箱$/, /^input 密码$/, /^button 显示密码$/, /^button 登录$/, /^button 单点登录$/, /^input 租户代码$/, /^button Dex 本机身份源$/, /^a 申请开通$/, /^button English$/]) {
     expect(login.some(name => expected.test(name)), `登录页的 Tab 顺序里有 ${expected}：${login.join(' / ')}`).toBe(true)
   }
-  await page.getByLabel('手机号或邮箱').fill(person('owner').username)
+  await page.getByLabel('用户名、手机号或邮箱').fill(person('owner').username)
   await page.getByLabel('密码', { exact: true }).fill(person('owner').password)
   await page.getByLabel('密码', { exact: true }).press('Enter')
   await expect(page.getByRole('heading', { name: '选择要进入的工作空间', exact: true })).toBeVisible()
@@ -304,7 +304,7 @@ test.describe('英文', () => {
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en-US')
     await accessible(page, '英文登录页')
     const missing = page.waitForResponse(response => response.url() === `${identity}/api/identity/login`)
-    await page.getByLabel('Phone or email').fill(temporaryUsername('nobody'))
+    await page.getByLabel('Username, phone or email').fill(temporaryUsername('nobody'))
     await page.getByLabel('Password', { exact: true }).fill(temporaryPassword())
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     expect((await missing).status()).toBe(401)
