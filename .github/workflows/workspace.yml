@@ -30,9 +30,9 @@ jobs:
           JX_WORKSPACE_HOST=work.example.test docker compose --env-file .env.example -f compose.yaml -f compose.workspace.yaml config --quiet
       - name: 预览本地管理端
         run: |
-          mkdir -p ../../console/dist/assets
-          echo local-console > ../../console/dist/index.html
-          echo local-asset > ../../console/dist/assets/probe.txt
+          mkdir -p ../../console/dist/admin/assets
+          echo local-console > ../../console/dist/admin/index.html
+          echo local-asset > ../../console/dist/admin/assets/probe.txt
           docker compose --env-file .env.example -f compose.yaml -f compose.console.yaml up -d web
           test "$(curl -fsS --retry 6 --retry-all-errors --retry-delay 1 -H 'Host: admin.jx.localhost' http://localhost:3180/admin/)" = local-console
           test "$(curl -fsS -H 'Host: admin.jx.localhost' http://localhost:3180/admin/assets/probe.txt)" = local-asset

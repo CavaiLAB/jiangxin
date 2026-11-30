@@ -22,8 +22,8 @@ async function serve(page: Page) {
   await page.route(origin + '/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
-    if (path === '/login') return route.fulfill({ path: resolve('dist/index.html'), contentType: 'text/html' })
-    if (path.startsWith('/login/assets/')) return route.fulfill({ path: resolve('dist/assets', basename(path)) })
+    if (path === '/login') return route.fulfill({ path: resolve('dist/auth/index.html'), contentType: 'text/html' })
+    if (path.startsWith('/login/assets/')) return route.fulfill({ path: resolve('dist/auth/assets', basename(path)) })
     if (path === '/connect/authorize')
       return route.fulfill({ contentType: 'text/html', body: '<title>授权回调</title>' })
     if (req.method() === 'POST') {

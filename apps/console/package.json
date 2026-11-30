@@ -2,39 +2,49 @@
   "name": "@jx/console",
   "version": "0.1.0",
   "private": true,
+  "description": "匠心 Web 前端宿主：单工程双入口构建，输出管理端（dist/admin，/admin/）与认证页（dist/auth，/login/）。",
   "type": "module",
   "license": "MIT",
-  "packageManager": "pnpm@12.9.1",
   "engines": {
     "node": ">=22.18.0"
   },
   "scripts": {
-    "dev": "vite",
-    "typecheck": "tsc --noEmit",
-    "build": "vite build",
+    "dev": "vite --config vite.admin.config.ts",
+    "dev:admin": "vite --config vite.admin.config.ts",
+    "dev:auth": "vite --config vite.auth.config.ts",
+    "preview:auth": "vite preview --config vite.auth.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:admin": "vite build --config vite.admin.config.ts",
+    "build:auth": "vite build --config vite.auth.config.ts && node scripts/verify-auth-dist.mjs",
+    "build": "pnpm run build:admin && pnpm run build:auth",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "e2e": "playwright test --project=flows",
+    "e2e:channels": "pnpm run build:auth && playwright test --project=channels",
+    "shots": "playwright test --project=shots"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@jx/ui-kit": "link:../../packages/ui-kit",
-    "lucide-react": "1.70.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "@deepseek-ai/cordis": "catalog:",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.3.5",
-    "@testing-library/dom": "10.4.2",
-    "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.10",
-    "@types/node": "24.19.1",
-    "@types/react": "18.3.31",
-    "@types/react-dom": "18.3.7",
-    "@vitejs/plugin-react": "6.3.0",
-    "jsdom": "31.0.0",
-    "tailwindcss": "4.3.5",
-    "typescript": "6.0.3",
-    "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

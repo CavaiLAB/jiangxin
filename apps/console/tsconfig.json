@@ -1,20 +1,20 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "strict": true,
-    "noImplicitAny": true,
-    "noUncheckedIndexedAccess": true,
     "noFallthroughCasesInSwitch": true,
-    "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "admin/src",
+    "admin/tests",
+    "auth/src",
+    "auth/tests",
+    "auth/e2e",
+    "scripts",
+    "vite.admin.config.ts",
+    "vite.auth.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
 }

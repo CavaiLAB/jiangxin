@@ -1,5 +1,5 @@
 # 由 distribution/scripts/vendor-packages.sh 从 @jx/brand-theme@0.1.0 的补丁生成，不要手改。
-# 要改就改 packages/brand-theme/cordis.patch.yml，再跑一次脚本。
+# 要改就改 plugins/brand-theme/cordis.patch.yml，再跑一次脚本。
 # 品牌包：名称、标志、主题色、界面文案。
 # 和包里原件的唯一区别：插件行的 name 从包名 '@jx/brand-theme' 改成了相对本文件的入口路径，
 # 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。

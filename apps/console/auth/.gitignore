@@ -1,5 +1,0 @@
-# 构建产物：交给身份服务托管，不入库
-/dist/
-# 端到端检查的输出
-/test-results/
-/playwright-report/
