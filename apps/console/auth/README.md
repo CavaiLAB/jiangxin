@@ -1,12 +1,12 @@
-# 认证页（apps/auth）
+# 认证页（apps/console/auth）
 
 首次安装从管理端入口打开认证页，会提示创建首位超级管理员。填写用户名、密码和确认密码后即可使用账号登录。在安装机直连回环地址时只需填写账号信息。远程安装还需部署者持有的安装密钥。已完成初始化的安装直接显示正常登录页。
 
 匠心的认证页支持注册、登录、选择工作空间、强制改密和企业单点登录。构建成静态页面，交给 Kun 的身份服务在它自己的域名下、`/login` 路径里同源托管。
 
 - 页面放匠心重新设计、认证与会话由 Kun 负责，已定。
-- 放在这个目录、交给身份服务托管，是提议，已照此实现，理由见[包与应用的去向](../../docs/15-packages.md)第 3 节。
-- 版式、配色、字号这些取值是设计规范的第一版，是提议，见[设计规范](../../docs/16-design.md)第 3、5 节。
+- 认证页归属管理端（已定），独立构建并由身份服务同源托管，见[包与应用的去向](../../../docs/15-packages.md)第 3 节。
+- 版式、配色、字号这些取值是设计规范的第一版，是提议，见[设计规范](../../../docs/16-design.md)第 3、5 节。
 - 密码登录、工作空间选择、改密和单点登录支持现有 Kun 身份服务。注册与验证码、微信入口根据身份服务返回的渠道配置启用。
 
 ## 有什么
@@ -49,23 +49,21 @@
 | `e2e/` | 浏览器流程与截图（Playwright），对着 Kun 的联调环境跑 |
 | `NOTICE.md` | 打进构建产物的第三方代码与各自的许可；logo 图片不在代码许可之内 |
 
-组件来自 [`@jx/ui-kit/standalone`](../../packages/ui-kit/README.md)（不依赖 DSH 的那一组），登录页沿用该组件包的输入框、按钮、页签和焦点样式。桌面品牌面板采用已确认的工业机械臂插画，WebP 约 120 KiB。logo 取 [`brand/source/`](../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
+组件来自 [`@jx/ui-kit/standalone`](../../../packages/ui-kit/README.md)（不依赖 DSH 的那一组），登录页沿用该组件包的输入框、按钮、页签和焦点样式。桌面品牌面板采用已确认的工业机械臂插画，WebP 约 120 KiB。logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
 
 ## 装、检查、构建
 
-这个应用单独装依赖，仓库根没有统一的工作区。组件经链接依赖从 `packages/ui-kit` 来，它的依赖装在它自己的目录里，所以先装它：
+认证页单独安装依赖，组件通过链接引用 `packages/ui-kit`。从仓库根目录运行以下命令。
 
 ```bash
-cd packages/ui-kit && pnpm install --frozen-lockfile
-```
-
-```bash
-cd apps/auth && pnpm install --frozen-lockfile && pnpm check
+pnpm --dir packages/ui-kit install --frozen-lockfile
+pnpm --dir apps/console/auth install --frozen-lockfile
+pnpm --dir apps/console/auth check
 ```
 
 `check` 是类型检查、单测、构建三步。构建产物在 `dist/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `scripts/verify-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/qian-*`），没有本机路径与回环地址。有一条不满足就失败。
 
-CI 的 `auth-pages` 工作流在 `apps/auth/`、`packages/ui-kit/` 或 README 有改动时跑同样的几步。
+CI 的 `auth-pages` 工作流在 `apps/console/`、`packages/ui-kit/` 或仓库根 README 有改动时跑同样的几步。以下命令在 `apps/console/auth/` 运行。
 
 浏览器渠道回归可单独运行。用例在真实浏览器中加载生产构建及其 CSP，通过测试响应验证注册、短信后选择工作空间、微信扫码和语义化交互。
 

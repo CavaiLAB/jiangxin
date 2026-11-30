@@ -45,8 +45,8 @@
 | [`services/workspace/`](services/workspace/README.md) | C# 工作区服务，接入 Kun 身份与模型服务 | 已有。按成员路由到预先配置的实例 |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：一个薄的 Electron 壳，里面跑发行目录里的 DSH | 已有：原型 |
 | [`apps/console/`](apps/console/README.md) | 管理端 | 已有。平台登录、模型上游与开放目录 |
-| [`apps/auth/`](apps/auth/README.md) | 匠心认证页，提供个人注册、账号密码、邮箱和手机验证码、微信扫码、企业单点登录与工作空间选择 | 由 Kun 身份服务同源托管，按部署配置启用登录方式 |
-| [`apps/wechat-signin/`](apps/wechat-signin/README.md) | 桌面微信扫码登录配套的小程序确认页 | 支持本地游客预览，真实授权使用部署方的小程序 |
+| [`apps/console/auth/`](apps/console/auth/README.md) | 匠心认证页，提供个人注册、账号密码、邮箱和手机验证码、微信扫码、企业单点登录与工作空间选择 | 由 Kun 身份服务同源托管，按部署配置启用登录方式 |
+| [`apps/console/wechat-signin/`](apps/console/wechat-signin/README.md) | 桌面微信扫码登录配套的小程序确认页 | 支持本地游客预览，真实授权使用部署方的小程序 |
 | [`packages/`](packages/README.md) | 品牌包 `@jx/brand-theme`；企业插件的样板 `@jx/enterprise-workbench`，数据是假的；界面组件包 `@jx/ui-kit`，里面另有不依赖 DSH 的一组，认证页在用 | 已有 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |

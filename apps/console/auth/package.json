@@ -21,7 +21,7 @@
     "shots": "playwright test --project=shots"
   },
   "dependencies": {
-    "@jx/ui-kit": "link:../../packages/ui-kit",
+    "@jx/ui-kit": "link:../../../packages/ui-kit",
     "lucide-react": "1.70.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"

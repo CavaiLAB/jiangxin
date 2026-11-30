@@ -7,7 +7,7 @@ import { enUS, zhCN } from '../src/i18n/messages.ts'
 describe('文案', () => {
   it('定位句和 README 开头那一句一字不差', () => {
     // jsdom 环境下 import.meta.url 不是 file: 地址，按测试文件自己的路径找仓库根上的 README。
-    const readme = readFileSync(resolve(dirname(expect.getState().testPath ?? ''), '../../../README.md'), 'utf8')
+    const readme = readFileSync(resolve(dirname(expect.getState().testPath ?? ''), '../../../../README.md'), 'utf8')
     const firstParagraph = readme.split(/\n\s*\n/).map(block => block.trim()).find(block => block !== '' && !block.startsWith('#'))
     expect(zhCN['product.taglineLead'] + zhCN['product.taglineRest']).toBe(firstParagraph)
   })
