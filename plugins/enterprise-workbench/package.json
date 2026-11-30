@@ -38,7 +38,7 @@
     "build": "jx-dsh-plugin-build",
     "watch": "jx-dsh-plugin-build --watch",
     "typecheck": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.ts\"",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build"
   },
   "dependencies": {
