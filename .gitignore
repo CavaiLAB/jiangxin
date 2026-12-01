@@ -7,6 +7,11 @@ node_modules/
 # 文档站的构建产物
 /website/doc_build/
 
+# 任务看板的生成物：由 tools/pm.py build 生成，不进 git。见 pm/README.md
+/pm/index.html
+/pm/tasks.json
+/pm/STATUS.md
+
 # 产品代码的构建产物
 /packages/*/lib/
 /plugins/*/lib/

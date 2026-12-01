@@ -6,13 +6,14 @@
   "type": "module",
   "packageManager": "pnpm@11.5.3",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.9.0"
   },
   "scripts": {
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "versions:check": "node tools/check-versions.mjs",
+    "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build",
     "dev:plugin": "bash tools/plugin-dev/workspace.sh start",
     "dev:plugin:stop": "bash tools/plugin-dev/workspace.sh stop",
     "new:plugin": "node tools/plugin-dev/new-plugin.mjs"

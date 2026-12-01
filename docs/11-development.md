@@ -146,7 +146,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 - 两个仓库各有一份入口说明，人和编码代理用同一份，先读：匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md)，Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md)。
 - 改动走分支和 PR，见[协作约定](14-governance.md)。
-- 匠心的 CI 构建文档站，并对认证页与组件包跑类型检查、单测与构建；其余代码的检查在本机跑。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
+- 匠心的 CI 有五个工作流：`docs-site` 在每个 PR 上构建文档站；`frontend` 对前端工作区（管理端与认证页、共享库、插件）跑类型检查、单测与构建，连同微信确认小程序的测试；`workspace` 在改到 Web 端、工作区服务或发行目录的 PR 上，校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts` 核对版本矩阵和从 Kun 的契约生成的类型；`pm` 校验任务文件。其余代码的检查在本机跑，命令见 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 的「产品的代码」。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
 - 名字与术语见[术语表](glossary.md)。
 
 ## 10 找组件、接口与示例的入口
@@ -164,10 +164,10 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 | 给人读的文档站 | 有。`website/` 用 Rspress 构建本仓库的文档，CI 在每个 PR 上构建 | 有站点项目；域名已定，公网入口、证书和站点内容验收以后才切链接（已定），见第 5 节 |
 | 给大模型的入口（`llms.txt`） | 没有。文档站的配置里没有开 | 站点构建时生成 `llms.txt` 与 `llms-full.txt`。网站给大模型的入口先不接进 DSH，等 Web 端的工作区服务（已定） |
 | 给编码代理的入口说明 | 有，[AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 有，[AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md) |
-| 命令行 | 只有开发用的脚本：启动器 `distribution/bin/jx-dsh`、启动前检查 `jx-preflight.mjs`、插件构建脚本 `jx-dsh-plugin-build`、本机试用的 `apps/web/dev.sh`。没有查组件、查接口的命令 | `qian` 命令行：安装、升级、移除、列出组件，打印配置树，见第 5 节 |
+| 命令行 | 只有开发用的脚本：启动器 `distribution/bin/jx-dsh`、启动前检查 `jx-preflight.mjs`、插件构建脚本 `jx-dsh-plugin-build`、本机试用的 `apps/web/dev.sh`、本机联调环境 `tools/dev-env/dev-env.sh`。没有查组件、查接口的命令 | `qian` 命令行：安装、升级、移除、列出组件，打印配置树，见第 5 节 |
 | MCP 服务 | 没有 | 没有给开发者查文档或接口的 MCP 服务。MCP 在 Kun 里是组件的一种表面，Agent 调平台能力的 MCP 路由是规划 |
 | 组件清单或目录 | 只有[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)里列的组件和用法，没有可查的清单文件，也没有组件目录的页面 | 声明式内容的 JSON Schema、冻结的契约已有；目录市场只有清单格式与校验，目录网站没有做 |
-| 可运行的示例 | 企业插件样板，数据是假的；`apps/web/dev.sh` 用假模型在本机起工作区；认证页 `apps/console/auth/`：匠心的页面接 Kun 的账号接口，对着 Kun 的本机联调环境照说明能起来，带浏览器流程的验收 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
+| 可运行的示例 | 企业插件样板，数据是假的；`apps/web/dev.sh` 用假模型在本机起工作区；认证页 `apps/console/auth/`：匠心的页面接 Kun 的账号接口，对着 Kun 的本机联调环境照说明能起来，带浏览器流程的验收；[本机联调环境](https://github.com/CavaiLAB/jiangxin/blob/main/tools/dev-env/README.md)在本机起真的 Kun（身份服务、网关、模型组件）和假模型，桌面端的 `npm run e2e:dev-env` 对着它把登录、模型目录和对话走一遍 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
 
 缺得最明显的是两样：匠心没有给大模型的入口；两边都没有给开发者和 Agent 用的 MCP 服务。从匠心的页面接到 Kun 接口、能在本机跑起来的示例，现在有了第一个，就是认证页。
 

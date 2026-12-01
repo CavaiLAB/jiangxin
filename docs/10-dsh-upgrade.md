@@ -65,15 +65,16 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 |---|---|---|
 | `distribution/package.json`、`distribution/package-lock.json` | DSH 的精确版本；刷新锁文件 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「升级 DSH」第 1 步 |
 | `pnpm-workspace.yaml`、`plugins/brand-theme/package.json`、`plugins/enterprise-workbench/package.json`、`packages/ui-kit/package.json`、`packages/platform/package.json` | 根 catalog 里的 DSH 依赖、`engines.dsh` 与对等依赖都写新的精确版本；在仓库根重跑 `pnpm install` 刷新 `pnpm-lock.yaml` | 同上；[packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md)、[plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md) |
+| `versions.json`、`docs/17-versions.md` | 版本矩阵里 DSH 那一项的值，和那一篇里的两张表。`pnpm run versions:check` 核对它们和上面两行的各处一致，漏改的会报出来 | [版本矩阵](17-versions.md)第 4 节 |
 | `packages/plugin-build/src/build-plugin.mjs` | 开头的共享模块表 `DSH_PLATFORM_MODULES`，和产物的外壳格式，对着新版本的源码核对 | [插件构建工具的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/plugin-build/README.md) |
 | `packages/platform/src/standalone/` | 独立宿主引入的 `@deepseek-ai/dsh-client-ui-theme/src/styles/*.css` 与 `dsh-primitives.ts` 重导出的 `./src/*` 子路径，对着新版本核对并跑 `pnpm --filter @jx/platform check` 与 `pnpm --filter @jx/console e2e:channels` | [平台 SDK 说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)；[接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md) |
-| `plugins/brand-theme/` 的源码 | 补丁里照抄的那句 `personaPrefix`；文案覆盖表的键；三处靠内部结构的样式和脚本；读语言设置用的两个名字。另有三处跟着版本走：`src/brand.ts` 里的 `pinnedVersion`，`NOTICE.md` 里的版本，单测里那份首页 HTML 的夹具（是这一版的原文） | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「升级 DSH 时」。跟着版本走的三处，说明里没有提 |
+| `plugins/brand-theme/` 的源码 | 补丁里照抄的那句 `personaPrefix`；文案覆盖表的键；三处靠内部结构的样式和脚本；读语言设置用的两个名字。另有三处跟着版本走：`src/brand.ts` 里的 `pinnedVersion`，`NOTICE.md` 里的版本，单测里那份首页 HTML 的夹具（是这一版的原文） | [品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「升级 DSH 时」，跟着版本走的三处也写在那里 |
 | `distribution/vendor/`，`distribution/patches/` 里 `70-`、`80-` 开头的两个补丁 | 不手改。插件包改完以后，跑打包脚本 `distribution/scripts/vendor-packages.sh` 重新生成 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 |
 | `distribution/patches/` 里其余的补丁 | 按合成配置的对比结果改：上游改了行的 id，改了默认值，或者给整行替换的那几行加了键 | 同上，「每个补丁」「升级 DSH」第 3 步 |
-| `tests/egress/build-images.sh`、`tests/egress/run.sh`、`apps/web/proxy-test/run.sh` | 外联检查用的镜像，标签里写着 DSH 的版本，三个脚本里都有；`tests/egress/docker/dsh.Dockerfile` 的注释里也写着版本。改完重建镜像。浏览器脚本里有一步点的是这一版插件页上的一个插件，换版本时可能要改 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。标签要跟着改这一点，说明里没有提 |
+| `tests/egress/build-images.sh`、`tests/egress/run.sh`、`apps/web/proxy-test/run.sh` | 外联检查用的镜像，标签里写着 DSH 的版本，三个脚本里都有；`tests/egress/docker/dsh.Dockerfile` 的注释里也写着版本。改完重建镜像。浏览器脚本里有一步点的是这一版插件页上的一个插件，换版本时可能要改 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)「怎么跑」，标签要跟着改也写在那里 |
 | `apps/desktop/tests/isolation.test.js` | 有一条单测写死了钉的版本号，要跟着改，不然单测不过 | 说明里没有提 |
 | `apps/desktop/tests/steps/` 下的界面操作脚本 | 按界面上的文字找元素的几行，上游改了文字要跟着改 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「接触面」 |
-| `distribution/tests/settings-lock.mjs` | 脚本里临时建的测试用组合包，声明的 DSH 版本范围到 `0.3.0` 之前为止。升到 `0.3` 这条线或者更新的线时要改 | 说明里没有提 |
+| `distribution/tests/settings-lock.mjs` | 脚本里临时建的测试用组合包，声明的 DSH 版本范围到 `0.3.0` 之前为止。升到 `0.3` 这条线或者更新的线时要改 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「升级 DSH」第 4 步 |
 | `patches/` 下的源码补丁 | 每个补丁先看撤销条件是不是已经满足，满足就删；再对着新版本的源码检查，打不上的重写。现在只有两个样例，没有用于任何构建 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md)「怎么检查」 |
 
 改完的东西一起提交：版本、各处的锁文件、tarball、生成的补丁、手改的补丁。
@@ -84,13 +85,13 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 
 改版本之前，先把升级前的合成配置导出一份留好，第 4 项要拿它来比。
 
-按下面的顺序过。这些检查现在都在本机跑，不在 CI 里；要接进 CI（已定），还没有做。
+按下面的顺序过。这些检查都能在本机跑；CI 里现在接上的只有几处：第 1 项，改到前端工作区的 PR 上 `frontend` 工作流会跑；第 3 项，改到 Web 端、工作区服务或发行目录的 PR 上，`workspace` 工作流在托管实例的镜像里冒烟，经启动器跑一次；第 11 项里构建文档站的那一半，`docs-site` 工作流在每个 PR 上跑。另外，DSH 的版本各处写得一致不一致，`contracts` 工作流的版本矩阵核对会查，见第 5 节。其余的要接进 CI（已定），还没有做。
 
 | 顺序 | 检查 | 查什么 | 说明在哪 | 现状 |
 |---|---|---|---|---|
 | 1 | 各插件包自己的检查 | 类型检查、单测、构建。DSH 改了接口，类型检查能抓到一部分 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md) | 已有 |
 | 2 | 重新打包插件包 | 打包脚本先把上面的检查再跑一遍，然后生成 tarball 和两个补丁 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 | 已有 |
-| 3 | 启动前检查 | 装的 DSH 正好是钉的版本；插件包装着，声明的版本认这个 DSH；合成配置时没有插件被停用；我们插入的行都在 | 同上，「启动前检查」 | 已有。启动器每次启动、桌面壳打包之前也自动跑 |
+| 3 | 启动前检查 | 装的 DSH 正好是钉的版本；插件包装着，声明的版本认这个 DSH；合成配置时没有插件被停用；我们插入的行都在 | 同上，「启动前检查」 | 已有。启动器每次启动、桌面壳打包之前也自动跑；CI 里托管实例镜像的冒烟经启动器跑到它 |
 | 4 | 合成配置的对比 | 升级前后各导出一次合成配置，对比补丁碰到的那些行：行还在不在，默认值变没变，整行替换的那几行上游有没有多出键 | 同上，「升级 DSH」第 3 步 | 已有，人工对比 |
 | 5 | 设置锁定验证 | 该锁住的设置，界面上仍然改不动，结果和升级前一样 | 同上，「配置补丁」 | 已有。脚本只打印一张表，不判对错，要人对照 |
 | 6 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 已有，要 Docker。要人对照说明里的「期望」 |
@@ -111,7 +112,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 带旧状态的升级演练 | 现有的检查没有一项是拿上一版用过的状态来启动新版本的。要拿一份用过的状态目录，里面有会话、改过设置，用新版本启动，看会话能不能开、设置在不在 |
 | 回退演练 | 新版本写过以后，用旧版本再打开，看哪些读不了。回退时能不能不恢复备份，靠它来确认 |
 | 合成配置的基线入库 | 升级时直接看差异，不用人工导出两份来比 |
-| 检查接进 CI | 现在全靠人记得跑。要接进 CI 已定，还没有做 |
+| 检查接进 CI | 除了本节开头说的几处，现在全靠人记得跑。要接进 CI 已定，还没有做 |
 | 工作区服务与实例的对接点、管理端的外壳 | 管理端已有独立的浏览器外壳。DSH 页签适配和工作区服务接入时应补充接触面检查 |
 
 ## 7 送到用的人手里

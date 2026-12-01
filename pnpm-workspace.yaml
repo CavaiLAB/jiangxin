@@ -1,9 +1,10 @@
-# 匠心前端统一工作区：收录 apps/console、packages/*、plugins/*，以及给开发人员的示例 examples/*。
+# 匠心前端统一工作区：收录 apps/console、packages/*、plugins/*，从 Kun 的契约生成类型的 contracts/，以及给开发人员的示例 examples/*。
 # website/ 自带 pnpm-workspace.yaml 保持独立；distribution/ 与 apps/desktop/ 使用 npm。
 packages:
   - 'apps/console'
   - 'packages/*'
   - 'plugins/*'
+  - 'contracts'
   - 'examples/*'
 
 catalog:
