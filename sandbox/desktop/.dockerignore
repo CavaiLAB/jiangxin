@@ -8,3 +8,7 @@
 !chromium
 !start-desktop.sh
 !backdrop.svg
+!samples/
+!samples/office/
+!samples/office/requirements.txt
+!samples/office/jx-office

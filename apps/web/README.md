@@ -97,7 +97,7 @@ nginx 的写法见 [`proxy-test/nginx.conf.template`](proxy-test/nginx.conf.temp
 apps/web/proxy-test/run.sh
 ```
 
-要 Docker，复用外联检查的镜像（先跑一次 `tests/egress/build-images.sh`）。在一个不通外网的 Docker 网络里起假 DNS、假模型、DSH（我们的发行配置，`--public-url https://jx.example.test/ui/ --trusted-host jx.example.test`）、nginx（HTTPS，自签证书）和无头浏览器，结果写在 `apps/web/proxy-test/.dev/<时间>/`。它检查：
+要 Docker，复用外联检查的镜像（先跑一次 `tests/egress/build-images.sh`）。`run.sh` 里写着那个镜像的标签，标签里带着钉的 DSH 版本，升级 DSH 时跟着改，见[外联检查的说明](../../tests/egress/README.md)「怎么跑」。在一个不通外网的 Docker 网络里起假 DNS、假模型、DSH（我们的发行配置，`--public-url https://jx.example.test/ui/ --trusted-host jx.example.test`）、nginx（HTTPS，自签证书）和无头浏览器，结果写在 `apps/web/proxy-test/.dev/<时间>/`。它检查：
 
 | 检查 | 期望 |
 |---|---|
