@@ -48,6 +48,14 @@ const ENV = Object.freeze({
   remoteDebugPort: 'JX_DESKTOP_REMOTE_DEBUG_PORT',
   /** 自带的假模型：1 起，0 不起；不给时看打包时写进包里的 mockModel。已设 JX_MODEL_BASE_URL 时一律不起。 */
   mockModel: 'JX_DESKTOP_MOCK_MODEL',
+  /** 平台的身份服务（OIDC 发行方）地址。覆盖打包时写进应用的那份，开发和联调时用。 */
+  platformIssuer: 'JX_DESKTOP_PLATFORM_ISSUER',
+  /** 平台网关的源地址（只写到主机和端口）。和上面那个要一起给。 */
+  platformGateway: 'JX_DESKTOP_PLATFORM_GATEWAY',
+  /** 桌面端在平台上登记的客户端编号，缺省是 jiangxin-desktop。 */
+  platformClientId: 'JX_DESKTOP_PLATFORM_CLIENT_ID',
+  /** 登录回调用的本机候选端口，逗号分隔，按顺序试；不给就由系统分配一个空闲端口。 */
+  platformLoopbackPorts: 'JX_DESKTOP_PLATFORM_LOOPBACK_PORTS',
 });
 
 module.exports = {
