@@ -142,6 +142,6 @@
 
 - 发布全是预发布版：2026-08-17 到 2026-11-18 共 41 个，平均一周三个。
 - 仓库里近 400 个包统一版本号，一起发。
-- 升级指南在 `docs/upgrade-guide/<版本>/<条目>/guide.md`，每条有「Change」和「Migration」两节。标签的源码里有 15 个版本的目录。
+- 升级指南在 `docs/upgrade-guide/v<版本>/<条目>/guide.md`，每条有「Change」和「Migration」两节，总表是 `docs/upgrade-guide/README.md`。目录名里的版本是升级前的那一版：`v<T>` 列的是从 T 升到它的下一版要改的（总表开头写明了）。标签的源码里有 15 个版本的目录，npm 包里带同样的一份（这一条对着钉的版本核过）。
 - 不收外部的合并请求。
 - 它内部带了一份改过的 Cordis（`vendor/`，对外叫 `@deepseek-ai/cordis`）。
