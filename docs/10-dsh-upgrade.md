@@ -61,7 +61,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 
 下表逐行对着仓库核对过。怎么改、跑什么命令，在右边一栏指的说明里。
 
-跟着版本走的地方有一份清单和一个核对脚本（已有，`distribution/scripts/check-dsh-version.mjs`）：加 `--list` 列出每一处在哪、为什么要跟着改；不带参数逐处核对，和 `distribution/package.json` 钉的版本对不上就失败。发行目录装了依赖时，它还拿装好的 DSH 核几样内容：品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表，以及 `@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 的版本。它还没有接进 CI。
+跟着版本走的地方有一份清单和一个核对脚本（已有，`distribution/scripts/check-dsh-version.mjs`）：加 `--list` 列出每一处在哪、为什么要跟着改；不带参数逐处核对，和 `distribution/package.json` 钉的版本对不上就失败。发行目录装了依赖时，它还拿装好的 DSH 核几样内容：品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表，以及 `@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 的版本。它还没有接进 CI。它和版本矩阵的核对（`pnpm run versions:check`，见[版本矩阵](17-versions.md)第 3 节）各管一处：版本矩阵只管 `versions.json` 里登记的来源和跟着写的几处，CI 里也跑；这个脚本管下表的全部地方和装好的 DSH 的内容，两边都登记的锁文件、catalog、`engines.dsh` 两边都查。
 
 | 改哪里 | 改什么 | 说明在哪 |
 |---|---|---|
@@ -96,7 +96,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 |---|---|---|---|---|
 | 1 | 各插件包自己的检查 | 类型检查、单测、构建。DSH 改了接口，类型检查能抓到一部分 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md) | 已有，约 40 秒 |
 | 2 | 重新打包插件包 | 打包脚本先把上面的检查再跑一遍，然后生成 tarball 和两个补丁 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 | 已有，约 20 秒。源码不变时重跑，tarball 和生成的补丁逐字节不变 |
-| 3 | 跟着版本走的地方 | 第 5 节那些地方写的版本都和钉的一致；装好的 DSH 和品牌包夹具、许可全文、照抄的 `personaPrefix`、共享模块表对得上 | 同上，「升级 DSH」第 4 步 | 已有，不到 1 秒 |
+| 3 | 跟着版本走的地方 | 第 5 节那些地方写的版本都和钉的一致；装好的 DSH 和品牌包夹具、许可全文、照抄的 `personaPrefix`、共享模块表对得上 | 同上，「升级 DSH」第 4 步 | 已有，不到 1 秒。版本矩阵登记的几处，`pnpm run versions:check` 也查，它是 `pnpm run check` 的第一步 |
 | 4 | 启动前检查 | 装的 DSH 正好是钉的版本；插件包装着，声明的版本认这个 DSH；合成配置时没有插件被停用；我们插入的行都在 | 同上，「启动前检查」 | 已有，不到 1 秒。启动器每次启动、桌面壳打包之前也自动跑；CI 里托管实例镜像的冒烟经启动器跑到它。它不查补丁落空 |
 | 5 | 合成配置的对比 | 补丁碰到的那些行：行还在不在，默认值变没变，整行替换的那几行上游有没有多出键 | 同上，「基线」「升级 DSH」第 6 步 | 已有，脚本对比入库的基线，不到 1 秒。补丁落空只有这一项查得出来 |
 | 6 | 设置锁定验证 | 该锁住的设置，界面上仍然改不动，结果和升级前一样 | 同上，「配置补丁」「基线」 | 已有，脚本对比基线，约 20 秒 |

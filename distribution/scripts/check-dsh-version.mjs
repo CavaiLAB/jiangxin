@@ -13,6 +13,9 @@
 // 装的版本和钉的不一样时算没通过（先重装再核）。
 // 说明里写的现行版本也在清单里：升完版本要一起改（docs/10-dsh-upgrade.md 第 10 节）。
 // 带日期的记录不在清单里（apps/desktop/docs/ 下的盘点、「在某版上实测」这类句子）。
+// 和版本矩阵的核对（tools/check-versions.mjs，docs/17-versions.md）分工：那边只管 versions.json 登记的
+// 来源和跟着写的几处，CI 里跑；这里管清单上的全部地方和装好的 DSH 的内容。锁文件、catalog、engines.dsh
+// 两边都查，是有意的；矩阵本身写的 DSH 版本也在这里的清单上。
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -129,6 +132,28 @@ const PLACES = [
       }
     }
     return out
+  } },
+
+  // 版本矩阵（docs/17-versions.md）：tools/check-versions.mjs 核对矩阵和它登记的来源、跟着写的几处一致，
+  // 这里只看矩阵自己写的 DSH 版本是不是钉的那个，两边重叠是有意的。
+  { group: '版本矩阵', file: 'versions.json', why: '版本矩阵里 id 为 dsh 的那一项的 value；pnpm run versions:check 也核它和来源、跟着写的几处一致', find: () => {
+    const item = (readJson('versions.json').items ?? []).find((x) => x.id === 'dsh')
+    return [{ where: 'items[id=dsh].value', found: item?.value, ok: item?.value === pinned }]
+  } },
+  { group: '版本矩阵', file: 'docs/17-versions.md', why: '版本矩阵那一篇的两张表：第 1 节当前这一行的 DSH 一格，第 2 节 DSH 那一行现在的值；pnpm run versions:check 也核这一篇写着现在的值', find: () => {
+    const text = read('docs/17-versions.md')
+    const now = new RegExp(`^\\| DSH \\| \`${V}\` \\|`, 'm').exec(text)
+    const label = readJson('versions.json').jiangxin
+    const lines = text.split('\n')
+    const header = lines.findIndex((line) => /^\|.*\| DSH \|/.test(line))
+    const col = header < 0 ? -1 : lines[header].split('|').map((cell) => cell.trim()).indexOf('DSH')
+    const row = header < 0 ? undefined : lines.slice(header + 2).find((line) => line.startsWith('|') && line.split('|')[1]?.trim() === label)
+    const cell = row === undefined || col < 0 ? undefined : row.split('|')[col]
+    const inMatrix = cell === undefined ? null : new RegExp(`\`${V}\``).exec(cell)
+    return [
+      { where: `第 1 节矩阵里「${String(label)}」那一行的 DSH 一格`, found: inMatrix?.[1], ok: inMatrix?.[1] === pinned },
+      { where: '第 2 节「DSH」那一行', found: now?.[1], ok: now?.[1] === pinned },
+    ]
   } },
 
   // 品牌包、插件构建工具、认证页里跟着版本走的

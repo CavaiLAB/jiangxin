@@ -48,7 +48,7 @@
 
 | 升级什么 | 要动哪里 |
 |---|---|
-| DSH | 照 [DSH 更新之后做什么](10-dsh-upgrade.md)第 5 节改各处，过第 6 节的检查。跟着写的那几处漏改了，核对会报出来 |
+| DSH | 照 [DSH 更新之后做什么](10-dsh-upgrade.md)第 5 节改各处，过第 6 节的检查。跟着写的那几处漏改了，核对会报出来；矩阵以外跟着 DSH 版本走的地方（源码、夹具、测试脚本、说明），由第 5 节说的核对脚本 `distribution/scripts/check-dsh-version.mjs` 逐处核对 |
 | Kun 的契约 | 在仓库根跑同步命令 `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>`：从本机的 Kun 检出按标签取契约原件，更新来源记录，重新生成类型。手写的类型对不上的地方，类型检查会报出来，处理办法见 [contracts 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md) |
 | 工作区服务用的 Kun | 改 `.github/workflows/workspace.yml` 里的 `ref`，连同 `services/workspace/README.md` 里写的提交。构建见[工作区服务的说明](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md) |
 | Node | 改对应的 `engines.node` 或镜像标签。发行目录的要求和 DSH 自己声明的比，升级 DSH 时它提高了要求，核对会报出来 |
