@@ -1,0 +1,97 @@
+name: contracts
+
+# 契约类型与版本矩阵的核对：
+#   - 版本矩阵（versions.json）和各处真正的来源一致，说明文档里的表跟着改了；
+#   - 收进来的 Kun 契约原件和来源记录一致，生成的类型和原件一致；
+#   - 手写的类型对得上生成的类型（全量类型检查，编译期断言在里面）。
+# 不联网取 Kun 的契约，只核对仓库里已有的。说明见 contracts/README.md 与 docs/17-versions.md。
+# 下面两组触发路径要包含版本矩阵读到的每个文件，tools/check-versions.mjs 会核对这一点。
+
+on:
+  pull_request:
+    paths:
+      - 'contracts/**'
+      - 'versions.json'
+      - 'tools/check-versions.mjs'
+      - 'docs/17-versions.md'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'plugins/brand-theme/package.json'
+      - 'plugins/enterprise-workbench/package.json'
+      - 'packages/ui-kit/package.json'
+      - 'apps/console/package.json'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/package-lock.json'
+      - 'apps/web/managed/Dockerfile'
+      - 'website/package.json'
+      - 'services/workspace/README.md'
+      - 'services/workspace/Workspace.csproj'
+      - '.github/workflows/workspace.yml'
+      - '.github/workflows/contracts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - 'versions.json'
+      - 'tools/check-versions.mjs'
+      - 'docs/17-versions.md'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'plugins/brand-theme/package.json'
+      - 'plugins/enterprise-workbench/package.json'
+      - 'packages/ui-kit/package.json'
+      - 'apps/console/package.json'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/package-lock.json'
+      - 'apps/web/managed/Dockerfile'
+      - 'website/package.json'
+      - 'services/workspace/README.md'
+      - 'services/workspace/Workspace.csproj'
+      - '.github/workflows/workspace.yml'
+      - '.github/workflows/contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 契约类型与版本矩阵核对
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - name: pnpm 缓存目录
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-contracts-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-contracts-${{ runner.os }}-
+
+      - name: 安装前端工作区依赖
+        run: pnpm install --frozen-lockfile
+      - name: 版本矩阵与来源一致
+        run: pnpm run versions:check
+      - name: 收进来的契约与生成的类型一致
+        run: pnpm --filter @jx/contracts test
+      - name: 手写的类型对得上契约
+        run: pnpm run typecheck

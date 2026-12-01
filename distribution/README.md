@@ -181,7 +181,7 @@ DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个�
 1. 改 `package.json` 里 `@deepseek-ai/dsh` 的精确版本，`npm install --ignore-scripts` 刷新锁文件。根 `pnpm-workspace.yaml` 的 catalog 与 `plugins/`、`packages/` 下各包的 `engines.dsh` 和 DSH 依赖一起改，重跑 `pnpm install && pnpm run check` 与 `scripts/vendor-packages.sh`。
 2. `node bin/jx-preflight.mjs`。
 3. 对比升级前后 `bin/jx-dsh --profile web --dump-config` 里补丁碰到的那些行。补丁按行 id 命中，上游改了行 id 或默认值不会报错，只能靠对比发现。整行替换的那几行（`session-telemetry-otel`、`ui-plugin-manager`、`system-prompt`、`workspace-controller`）要看上游有没有多出键来。
-4. `node tests/settings-lock.mjs`：锁定的结果和升级前一样。
+4. `node tests/settings-lock.mjs`：锁定的结果和升级前一样。脚本里临时建的测试用组合包写着 `engines.dsh: '>=0.2.2-rc.5 <0.3.0'`，升到 `0.3` 这条线或更新的线时，先把这个范围跟着改。
 5. `tests/egress/run.sh`：外联的结论和升级前一样（要 Docker）。
 6. 照 [docs/touchpoints.md](docs/touchpoints.md) 逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用。
 7. 桌面壳：`apps/desktop/` 下 `npm test`、`npm run smoke`，再重新打包。

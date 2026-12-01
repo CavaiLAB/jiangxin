@@ -12,9 +12,9 @@
 
 ## 怎么用
 
-- 代码里用到的各种尺寸都从 `icon-1024.png` 生成，不要另画：品牌包在 `packages/brand-theme/` 里跑 `pnpm run icons`（生成到 `assets/web/`，另有 `src/client/assets/` 下的两张标志图），桌面壳在 `apps/desktop/` 里跑 `npm run icons`（生成到 `assets/` 和 `build/`）。生成的图标入库。
+- 代码里用到的各种尺寸都从 `icon-1024.png` 生成，不要另画：品牌包在 `plugins/brand-theme/` 里跑 `pnpm run icons`（生成到 `assets/web/`，另有 `src/client/assets/` 下的两张标志图），桌面壳在 `apps/desktop/` 里跑 `npm run icons`（生成到 `assets/` 和 `build/`）。生成的图标入库。
 - 换 logo 就换这里的原图，再把上面两处重新生成一遍。
-- 主题色是从这张图取样的初稿，在 `packages/brand-theme/src/client/palette.ts`。
+- 配色在 `plugins/brand-theme/src/client/palette.ts`：缺省主色是蓝色；匠心红取自这张图里的龙虾，留作管理端可选的主题色。
 
 ## 许可
 

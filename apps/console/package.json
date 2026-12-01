@@ -6,7 +6,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.9.0"
   },
   "scripts": {
     "dev": "vite --config vite.admin.config.ts",
@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
+    "@jx/contracts": "workspace:*",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "catalog:",

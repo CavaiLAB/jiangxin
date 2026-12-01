@@ -1,0 +1,676 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "个人注册与登录渠道",
+    "version": "1.0.0",
+    "description": "桌面 POST 与身份服务同源并携带 Cookie。每次请求前从 GET /api/identity/csrf 读取 header 和 token 并按其值设置请求头。微信小程序的 confirm 独立使用微信授权材料。登录成功的会话凭据由 HttpOnly Cookie 承载。"
+  },
+  "paths": {
+    "/api/identity/login-methods": {
+      "get": {
+        "operationId": "identity.loginMethods",
+        "summary": "读取可用登录方式",
+        "description": "引导产品登录页按当前部署配置启用渠道。",
+        "responses": {
+          "200": {
+            "description": "渠道可用状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/codes": {
+      "post": {
+        "operationId": "identity.issueCode",
+        "summary": "发送验证码",
+        "description": "验证码绑定客户端、用途和规范化收件地址。个人注册只接受邮箱。响应只返回挑战标识和以秒计的有效期、重发间隔。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "验证码发送请求已处理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeChallenge"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/codes/login": {
+      "post": {
+        "operationId": "identity.signInWithCode",
+        "summary": "使用验证码登录",
+        "description": "验证码与发码请求中的客户端及已验证收件地址匹配时，进入统一登录流水线。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeLogin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "当前登录结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignIn"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/register/verify": {
+      "post": {
+        "operationId": "identity.register",
+        "summary": "验证邮箱并注册个人账号",
+        "description": "验证成功后写入用户名、密码和已验证邮箱。注册不授予企业成员资格或平台管理权限。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "账号已注册",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registered"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/wechat/start": {
+      "post": {
+        "operationId": "identity.startWechatScan",
+        "summary": "获取微信小程序码",
+        "description": "桌面浏览器发起登录并保留同源浏览器 Cookie。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartScan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "扫码挑战",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scan"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/wechat/status": {
+      "post": {
+        "operationId": "identity.pollWechatScan",
+        "summary": "读取桌面扫码结果",
+        "description": "仅由发起浏览器轮询。待用户确认时返回 pending，失效返回 expired，确认结果只能领取一次。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollScan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "扫码或登录状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/identity/wechat/confirm": {
+      "post": {
+        "operationId": "identity.confirmWechatScan",
+        "summary": "从微信小程序确认登录",
+        "description": "提交扫码 scene、wx.login 取得的登录凭证和手机号授权凭证。身份服务向微信核验，并匹配已验证手机号。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmScan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "移动端确认完成，登录结果由电脑浏览器领取"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LoginMethods": {
+        "type": "object",
+        "properties": {
+          "registration": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "sms": {
+            "type": "boolean"
+          },
+          "wechat": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "registration",
+          "email",
+          "sms",
+          "wechat"
+        ]
+      },
+      "CodeRequest": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "login",
+              "register"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "purpose",
+          "channel",
+          "identifier"
+        ],
+        "if": {
+          "properties": {
+            "purpose": {
+              "const": "register"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "channel": {
+              "const": "email"
+            }
+          }
+        }
+      },
+      "CodeChallenge": {
+        "type": "object",
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retry_after": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "challenge_id",
+          "expires_in",
+          "retry_after"
+        ]
+      },
+      "Captcha": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "answer"
+        ]
+      },
+      "CodeLogin": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          },
+          "captcha": {
+            "$ref": "#/components/schemas/Captcha"
+          }
+        },
+        "required": [
+          "client_id",
+          "channel",
+          "identifier",
+          "challenge_id",
+          "code"
+        ]
+      },
+      "Register": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "challenge_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "client_id",
+          "email",
+          "username",
+          "password",
+          "challenge_id",
+          "code"
+        ]
+      },
+      "Registered": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "registered"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "StartScan": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "client_id"
+        ]
+      },
+      "Scan": {
+        "type": "object",
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "qr_image": {
+            "type": "string",
+            "description": "PNG 或 JPEG 小程序码的 data URL。"
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "challenge_id",
+          "qr_image",
+          "expires_in"
+        ]
+      },
+      "PollScan": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "challenge_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "challenge_id"
+        ]
+      },
+      "ConfirmScan": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          },
+          "js_code": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "phone_code": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "scene",
+          "js_code",
+          "phone_code"
+        ]
+      },
+      "Workspace": {
+        "type": "object",
+        "properties": {
+          "membership_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenant_code": {
+            "type": "string"
+          },
+          "tenant_name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "boolean"
+          },
+          "tenant_admin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "display_name",
+          "platform",
+          "tenant_admin"
+        ]
+      },
+      "SignedIn": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "authenticated"
+            ]
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membership_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "platform"
+        ]
+      },
+      "SelectWorkspace": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "selection_required"
+            ]
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workspace"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "ticket",
+          "expires_at",
+          "choices"
+        ]
+      },
+      "ChangePassword": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "password_change_required"
+            ]
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "ticket",
+          "expires_at"
+        ]
+      },
+      "SignIn": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SignedIn"
+          },
+          {
+            "$ref": "#/components/schemas/SelectWorkspace"
+          },
+          {
+            "$ref": "#/components/schemas/ChangePassword"
+          }
+        ]
+      },
+      "ScanStatus": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "expired"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/SignIn"
+          }
+        ]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "结构化错误，按 code 处理。",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "https://qian.dev/contracts/v0/error-detail.schema.json"
+            }
+          }
+        }
+      },
+      "Limited": {
+        "description": "尝试或发送过于频繁。",
+        "headers": {
+          "Retry-After": {
+            "description": "再次尝试前应等待的秒数。",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "https://qian.dev/contracts/v0/error-detail.schema.json"
+            }
+          }
+        }
+      }
+    }
+  }
+}
