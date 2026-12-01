@@ -1,17 +1,20 @@
 name: pm
 
 # 校验任务文件（pm/tasks/*.md），并确认看板页能生成。看板页不发布，见 pm/README.md。
+# docs/ 也在触发路径里：任务的 refs 指到文档的小节，文档改名或删掉时在那个 PR 上就报出来。
 
 on:
   pull_request:
     paths:
       - 'pm/**'
+      - 'docs/**'
       - 'tools/pm.py'
       - '.github/workflows/pm.yml'
   push:
     branches: [main]
     paths:
       - 'pm/**'
+      - 'docs/**'
       - 'tools/pm.py'
       - '.github/workflows/pm.yml'
   workflow_dispatch:

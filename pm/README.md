@@ -23,7 +23,7 @@ pm/
 tools/
   pm.py            校验 / 生成 / 新建 / 改状态，只要 Python 3
 .github/workflows/
-  pm.yml           改到任务文件或 tools/pm.py 时校验任务文件，并确认看板能生成
+  pm.yml           改到任务文件、docs/ 或 tools/pm.py 时校验任务文件，并确认看板能生成
 ```
 
 命令放在 `tools/`：本仓库根上的工具都放这里，没有 Kun 那样的 `scripts/` 目录。`tools/pm.py` 和 `pm/_template.html` 是从 Kun 的同名文件移过来改的，文件头写着来源和原作的许可声明。
