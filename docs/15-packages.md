@@ -65,7 +65,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | [`tools/mock-model/`](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md) | 本机的假模型服务 | 有代码能跑 | `server.mjs`，只用 Node 自带模块 | 照旧 |
 | `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
 | [`tests/egress/`](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 有代码能跑，要 Docker | `run.sh`、`build-images.sh` 与三份镜像定义 | 照旧 |
-| [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`；`.github/workflows/docs-site.yml` 在每个 PR 上构建、合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
+| [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`。每个 PR 都构建。文档、站点项目或站点工作流的变更合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
 | `.github/workflows/` | CI | 文档站、前端工作区与工作区服务的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`。其中 `frontend.yml` 在仓库根跑全量 `pnpm run check` 与微信确认小程序测试 | 照旧。产品代码的检查接进 CI（已定） |
 | `deploy/` | 产品的部署清单 | 还没有 | 目录没有建 | 新建。放这里、只有一套、企业版与单机版共用（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
