@@ -26,14 +26,14 @@
 
 ## 安装
 
-先构建（产物在 `lib/`，不入库，每次都要构建）。这个包用 `../ui-kit` 里的构建脚本，先在 `packages/ui-kit` 里装好依赖（见 [packages/README.md](../README.md)）：
+先构建（产物在 `lib/`，不入库，每次都要构建）。构建脚本是 `jx-dsh-plugin-build`，由开发依赖 `@jx/plugin-build`（工作区里的 `packages/plugin-build/`，产物格式见[它的说明](../../packages/plugin-build/README.md)）提供。依赖在仓库根的 pnpm 工作区里装（见 [plugins 的说明](../README.md)），在仓库根：
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ```bash
-pnpm run build
+pnpm --filter @jx/brand-theme build
 ```
 
 ### 装进发行目录（正式的装法）
@@ -110,7 +110,7 @@ DSH 自带八种语言的词典，里面有带 DSH 字样的句子。我们只�
 pnpm run check
 ```
 
-等于类型检查、47 个单测、构建三步。单测不依赖运行中的 DSH。
+等于类型检查、56 个单测、构建三步。单测不依赖运行中的 DSH。
 
 要对着运行中的实例核对的两件事：
 
@@ -160,7 +160,7 @@ pnpm run check
 
 这个包有几处依赖 DSH 的内部细节，升级后逐条核对：
 
-1. **`package.json` 的 `engines.dsh` 要跟着改。** 不改的话 DSH 启动时会**跳过这个包，只在标准错误里打一行 `skipping profile bundle`（装在发行目录里时是 `disabling profile plugin row`），其余照常启动**，也就是产品带着 DSH 的品牌起来了（实测）。启动器的启动前检查和桌面壳都会拦这种情况。
+1. **`package.json` 的 `engines.dsh` 要跟着改。** 不改的话 DSH 启动时会**跳过这个包，只在标准错误里打一行 `skipping profile bundle`（装在发行目录里时是 `disabling profile plugin row`），其余照常启动**，也就是产品带着 DSH 的品牌起来了（实测）。启动器的启动前检查和桌面壳都会拦这种情况。另有三处也写着钉的版本，要一起改：`src/brand.ts` 里的 `pinnedVersion`（界面上取不到运行中实例的版本时显示它），`NOTICE.md` 开头写的 DSH 版本，单测 `tests/index-html.test.ts` 里的首页 HTML 夹具（是这一版发布的 `index.html` 原文，要换成新版的原文）。
 2. **文案的键名。** `copy-overrides.ts` 里的键是 DSH 内部的。升级后跑一遍文案审计：`productLeft` 不为 0 说明上游新增了带品牌的句子；覆盖表里有、词典里没有的键是上游删掉或改名的。
 3. **补丁里照抄的那句 `personaPrefix`。** 补丁对一行的配置是整行替换，所以关掉上游开场白时要把原有的 `personaPrefix` 一起写上。上游改了这句的话这里要跟着改：`dsh --dump-config` 看 `system-prompt` 那一行。
 4. **三处靠内部结构的样式和脚本。** 启动加载页的字样（`src/host/index-html.ts` 的 `BOOT_PAGE_STYLE`）、对话进行中的图形（`src/client/overrides.global.css`）、浏览器标题（`TITLE_GUARD_SCRIPT`）。上游改了结构它们会悄悄失效，DSH 的字样或鲸鱼重新露出来，不会报错。升级后看一眼启动加载页、对话进行中的样子、打开会话后的标签页标题。
