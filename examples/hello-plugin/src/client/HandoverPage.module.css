@@ -1,0 +1,83 @@
+/* 班次交接页面。版式照 DSH 的整页面板：整页滚动，内容居中成一列，放在一张卡片里。
+   颜色、圆角只用 DSH 的主题变量（--dsw-*），不写色值，深浅两种主题和匠心的配色都自动跟着走。
+   类名在构建时会加上哈希，不会和 DSH 或别的插件撞。 */
+
+.page {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  /* 匠心自己的页面：浅色是浅灰页面底加白卡片，深色回到 DSH 的页面底（见 docs/16-design.md 第 3.1 节）。 */
+  background: var(--dsw-static-neutral-bluish-55);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+:global(body[data-ds-dark-theme]) .page {
+  background: var(--dsw-alias-bg-base);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px clamp(20px, 4vw, 48px) 48px;
+}
+
+/* macOS 桌面端的标题栏是隐藏式的，顶部给红绿灯按钮留出位置（跟 DSH 自己的页面一致）。 */
+:global([data-platform='darwin']) .scroll {
+  padding-top: 48px;
+}
+
+.card {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 24px 24px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.heading h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 表单不用太宽，填起来顺手。 */
+.form {
+  max-width: 520px;
+  margin-bottom: 24px;
+}
+
+/* 单选的一项：圆点加文字。 */
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.notice {
+  margin-bottom: 16px;
+}

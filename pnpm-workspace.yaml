@@ -1,9 +1,10 @@
-# 匠心前端统一工作区：收录 apps/console、packages/*、plugins/*。
+# 匠心前端统一工作区：收录 apps/console、packages/*、plugins/*，以及给开发人员的示例 examples/*。
 # website/ 自带 pnpm-workspace.yaml 保持独立；distribution/ 与 apps/desktop/ 使用 npm。
 packages:
   - 'apps/console'
   - 'packages/*'
   - 'plugins/*'
+  - 'examples/*'
 
 catalog:
   '@deepseek-ai/cordis': '4.1.0'

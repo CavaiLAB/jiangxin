@@ -14,6 +14,7 @@
   "09-dsh-integration",
   "10-dsh-upgrade",
   { "type": "section-header", "label": "开发" },
+  "18-quickstart",
   "11-development",
   "15-packages",
   "16-design",
