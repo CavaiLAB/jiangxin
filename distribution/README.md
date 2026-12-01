@@ -11,9 +11,10 @@
 | `bin/jx-dsh` | 启动器 |
 | `bin/jx-preflight.mjs` | 启动前检查 |
 | `scripts/vendor-packages.sh` | 把 `plugins/` 下的 DSH 插件包构建、打包、装进来，再把它们的补丁抄进 `patches/` |
-| `scripts/check-dsh-version.mjs` | 换 DSH 版本时要跟着改的地方：列清单，逐处核对是不是和钉的版本一致 |
-| `tests/settings-lock.mjs` | 设置锁定验证：补丁放在 DSH 配置的哪一层，界面上才改不动 |
-| `tests/dump-config-baseline.mjs`、`tests/brand-audit.mjs` | 合成配置的基线、品牌回归 |
+| `scripts/check-vendor.mjs` | 核对 `vendor/` 下入库的 tarball、`package.json`、锁文件与生成的补丁和源码对得上；CI 的 `vendor` 工作流跑它 |
+| `scripts/check-dsh-version.mjs` | 换 DSH 版本时要跟着改的地方：列清单，逐处核对是不是和钉的版本一致；CI 的 `distribution` 工作流跑它 |
+| `tests/settings-lock.mjs` | 设置锁定验证：补丁放在 DSH 配置的哪一层，界面上才改不动；`--check` 和入库的基线比，CI 的 `distribution` 工作流跑它 |
+| `tests/dump-config-baseline.mjs`、`tests/brand-audit.mjs` | 合成配置的基线、品牌回归；前者 CI 的 `distribution` 工作流也跑 |
 | `baselines/` | 升级 DSH 前后拿来对比的基线，见「基线」 |
 | [`docs/dsh-facts.md`](docs/dsh-facts.md) | 核对过的 DSH 事实，带出处 |
 | [`docs/touchpoints.md`](docs/touchpoints.md) | 接触面：我们的代码碰到的 DSH 接口、配置行、环境变量和文件 |
@@ -144,7 +145,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 
 `vendor/` 下的 tarball 和锁文件一起提交，`npm ci` 直接可用。锁文件给每个 tarball 记了完整性校验值（sha512），`npm ci` 会逐个核对。要是改成构建时现生成，打出来的 tarball 只要和锁文件里记的差一个字节，`npm ci` 就报完整性校验失败；每次都得先刷新锁文件，`npm ci` 也就不再是「按锁文件原样装」了。外联检查的镜像构建和桌面壳的 `runtime/` 同步，也都直接用这两样。
 
-代价是 tarball 是 `plugins/` 源码的构建产物，两边可能对不上。所以改了 `plugins/` 下进发行目录的插件包（包括它的 README，README 也打进 tarball），或者改了 `packages/ui-kit`、`packages/plugin-build`，一定要重跑 `scripts/vendor-packages.sh`，把 tarball、`package.json`、锁文件和生成的补丁一起提交。源码不变时，不管在哪个目录重跑，打出来的 tarball 都逐字节相同（CSS 模块的类名哈希按包内的相对路径算，见 `packages/plugin-build/src/build-plugin.mjs`）；换了机器或工具版本是不是也相同，没有核对过。
+代价是 tarball 是 `plugins/` 源码的构建产物，两边可能对不上。所以改了 `plugins/` 下进发行目录的插件包（包括它的 README，README 也打进 tarball），或者改了 `packages/ui-kit`、`packages/plugin-build`，一定要重跑 `scripts/vendor-packages.sh`，把 tarball、`package.json`、锁文件和生成的补丁一起提交。源码不变时，包里的每个文件都是确定的：CSS 模块的类名哈希按包内的相对路径算（见 `packages/plugin-build/src/build-plugin.mjs`），打包时挂的 `scripts/pack-hooks.cjs` 把依赖表摆回源码的顺序。在 macOS（arm64）和 Linux（arm64、x64）上重打，解包后逐个文件相同；压缩出来的字节却随 Node 用的 zlib 变，官方构建的 Node 自带的 zlib 和系统的 zlib 压出来不一样，所以换台机器重打，tarball 不一定逐字节相同。`scripts/check-vendor.mjs` 先比字节，不同再解包逐个文件比，CI 的 `vendor` 工作流跑它。
 
 ## 启动前检查
 
@@ -181,7 +182,7 @@ DSH 界面里原来的版本行（「设置 → 通用」底部的「当前版�
 
 ## 基线
 
-升级 DSH 前后要对照的几样，入库成基线。每个脚本把结果重新生成一遍、和基线比，不一样就打印差异、以 1 退出；`--update` 用这次的结果覆盖基线。命令都在仓库根目录执行。
+升级 DSH 前后要对照的几样，入库成基线。每个脚本把结果重新生成一遍、和基线比，不一样就打印差异、以 1 退出；`--update` 用这次的结果覆盖基线。命令都在仓库根目录执行。合成配置与设置锁定两项 CI 的 `distribution` 工作流也跑，外联检查在 `egress` 工作流里跑（先跑 `run.sh`，再不带 `--run` 比）；品牌回归与反向代理验证还在本机跑。
 
 | 基线 | 内容 | 重新生成并比较 | 要什么、多久 |
 |---|---|---|---|
