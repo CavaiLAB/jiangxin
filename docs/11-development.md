@@ -63,23 +63,23 @@
 
 Kun 里名字带 `qian` 的地方，比如组件 id 的前缀 `qian.`、清单目录 `.qian-plugin/`、命令行 `qian`，是保留下来的运行期字面，不表示产品名。
 
-**谁的代码能进平台的进程。** 组件有信任等级。只有平台自己的和官方的组件，代码可以装进平台的共享进程；其余来源的代码只能隔离着跑，隔离运行的办法在规格里排在后面的阶段，是规划。没有代码的组件，各个等级都可以发布。规则见[组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md)的第 11 节。
+**谁的代码能进平台的进程。** 组件有信任等级。只有平台自己的和官方的组件，代码可以装进平台的共享进程；其余来源的代码只能隔离着跑，隔离运行的办法在规格里排在后面的阶段，是规划。没有代码的组件，各个等级都可以发布。规则见[组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model)的第 11 节。
 
-**从哪开始。** 都在 Kun 的仓库里。Kun 自己的网站，域名定为 `kun.zcclaw.cn`（已定）；等公网入口、证书和站点内容验收通过，再把下面的链接切到网站上，现在先链到 GitHub 上的文件。
+**从哪开始。** 使用指南、规格和接口参考见 [Kun 开发文档](https://kun.zcclaw.cn/)。示例源码、契约文件和代码约定在 Kun 的 GitHub 仓库。
 
 | 要看什么 | 在哪里 |
 |---|---|
-| 文件夹怎么摆，清单的每个字段，各类声明式内容的文件格式，信任等级 | [组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md) |
+| 文件夹怎么摆，清单的每个字段，各类声明式内容的文件格式，信任等级 | [组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model) |
 | 一个完整的参考组件：清单、权限点、角色、工具描述、命令、事件、审计 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
 | 用代码声明组件与能力，再派生清单里的字段 | [组件开发包](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Plugin.Sdk/README.md) |
 | 安装、升级、移除、列出组件 | [`qian` 命令行](https://github.com/CavaiLAB/kun/blob/main/packages/qian-cli/README.md) |
 | 各类声明式内容的 JSON Schema | [`schemas/v2`](https://github.com/CavaiLAB/kun/blob/main/schemas/v2/README.md) |
 | 冻结的契约：错误、服务间令牌、事件信封、能力条目 | [`contracts/v0`](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md) |
-| 接登录 | [身份客户端指南](https://github.com/CavaiLAB/kun/blob/main/docs/guides/identity-client.md) |
-| 框架怎么上手（英文） | [Getting Started](https://github.com/CavaiLAB/kun/blob/main/docs/getting-started.md) |
+| 接登录 | [身份客户端指南](https://kun.zcclaw.cn/sdk/kun/guides/identity-client) |
+| 框架怎么上手（英文） | [Getting Started](https://kun.zcclaw.cn/sdk/kun/getting-started) |
 | 构建、测试与代码约定 | Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md) |
 
-**现状。** 已有：组件的运行时，清单与声明式内容的校验，命令行的安装、升级、移除、列出；组件开发包，参考组件就是用它写的。规划：目录市场现在只有清单格式与校验，官方市场与目录网站没有做。成篇的上手文档还没有；Kun 要有自己的网站和使用文档（已定），网站的域名是 `kun.zcclaw.cn`（已定），这里的链接还没有切过去。
+**现状。** 已有：组件的运行时，清单与声明式内容的校验，命令行的安装、升级、移除、列出；组件开发包，参考组件就是用它写的。规划：目录市场现在只有清单格式与校验，官方市场与目录网站没有做。开发入门见 [Kun 上手指南](https://kun.zcclaw.cn/start/getting-started)。
 
 ## 6 能力与权限
 
@@ -114,8 +114,8 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 **从哪开始。** 现在能读的是设计，还没有可以照着做的步骤：
 
-- 格式放在哪：Kun 的[组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md)。组件文件夹里的 `forms/`、`lists/`、`flows/`、`pages/` 留给这几类内容，文件格式还没有定。
-- 设计：Kun 需求文档的[第 8 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/08-s2-lowcode.md)，以及[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.4 节。
+- 格式放在哪：Kun 的[组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model)。组件文件夹里的 `forms/`、`lists/`、`flows/`、`pages/` 留给这几类内容，文件格式还没有定。
+- 设计：Kun 需求文档的[第 8 章](https://kun.zcclaw.cn/design/prd/08-s2-lowcode)，以及[第 10 章](https://kun.zcclaw.cn/design/prd/10-s4-agent)的第 10.4 节。
 - 已有的契约：字段类型与过滤条件，见[数据契约 v1](https://github.com/CavaiLAB/kun/blob/main/contracts/data/v1/README.md)。
 
 **现状。** 规划。按数据描述读写业务记录的后端、表单与列表的渲染器、流程、发布的审批与记录，都没有实现。先后已定：先做确认卡的最小一圈，再做生成应用的最小一圈。分工已定：界面与渲染器归匠心，按数据描述读写业务记录的后端、流程、等人输入归 Kun。
@@ -140,7 +140,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 照这个提议，做应用的人只面向调用面；要接一种新的模型服务的人只写接入面的适配；两种形态的差别落在装哪个适配上。
 
-**现状。** Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与 OpenAI 兼容的对话转发，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；入口现在跑在平台进程里，调用面拆成独立的服务已定、还没有做，见[总体架构](04-architecture.md)第 2.2 节。接入面的适配接口还没有。设计的写法在 Kun 的 [ADR-024](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-024-model-entry-no-gateway.md) 与[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)，草案是提议；此前照 Higress 写的设计在 [ADR-015](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-015-model-gateway.md)（已标部分取代）与需求文档[第 7 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/07-s1-foundation.md)的第 7.16 节、[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
+**现状。** Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与 OpenAI 兼容的对话转发，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；入口现在跑在平台进程里，调用面拆成独立的服务已定、还没有做，见[总体架构](04-architecture.md)第 2.2 节。接入面的适配接口还没有。设计的写法在 Kun 的 [ADR-024](https://kun.zcclaw.cn/design/adr/adr-024-model-entry-no-gateway) 与[契约草案](https://kun.zcclaw.cn/design/prd/specs/model-service-interface)，草案是提议；此前照 Higress 写的设计在 [ADR-015](https://kun.zcclaw.cn/design/adr/adr-015-model-gateway)（已标部分取代）与需求文档[第 7 章](https://kun.zcclaw.cn/design/prd/07-s1-foundation)的第 7.16 节、[第 10 章](https://kun.zcclaw.cn/design/prd/10-s4-agent)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
 
 ## 9 动手之前
 

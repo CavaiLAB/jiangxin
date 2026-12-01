@@ -16,7 +16,7 @@
 等保二级和国密单独跟踪，不在这十个方面里（已定）：
 
 - 以等保二级为建设目标，并纳入国密要求。
-- 系统边界、哪些场景使用国密、怎么验收，列入安全设计。平台自带的密钥库，加密算法做成可选国密（SM4）（已定），见[总体架构](04-architecture.md)第 6 节；密评要用通过检测的密码模块，用哪一种，到密评时再定（延期）。Kun 一侧的安全设计在需求文档[第 13 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/13-security.md)，国内的合规要求在它的第 13.12 节。
+- 系统边界、哪些场景使用国密、怎么验收，列入安全设计。平台自带的密钥库，加密算法做成可选国密（SM4）（已定），见[总体架构](04-architecture.md)第 6 节；密评要用通过检测的密码模块，用哪一种，到密评时再定（延期）。Kun 一侧的安全设计在需求文档[第 13 章](https://kun.zcclaw.cn/design/prd/13-security)，国内的合规要求在它的第 13.12 节。
 - 对外的材料按实际的测评进度表述。
 
 范围是匠心与 Kun 两个仓库的代码和发布物。个人信息保护等别的国内合规要求，不在本文里。
@@ -42,7 +42,7 @@
 
 ### 3.1 软件质量
 
-- **已有。** 没有按这份标准做过分类。质量要求和门禁清单写在 Kun 需求文档的[第 14 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/14-quality.md)，那里按测试层次和门禁来组织，不按质量特性。
+- **已有。** 没有按这份标准做过分类。质量要求和门禁清单写在 Kun 需求文档的[第 14 章](https://kun.zcclaw.cn/design/prd/14-quality)，那里按测试层次和门禁来组织，不按质量特性。
 - **还缺。** 把质量要求按标准的质量特性对一遍，定下评审时用的清单。
 - **怎么验证。** 能自动查的进 CI，其余每半年由整理者对照一次，结果报给产品负责人（已定）。质量特性的清单定了以后，评审记录里逐项有结论（提议）。
 
@@ -68,7 +68,7 @@
   - profile 生效配置里的明文密钥扫描，在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 的「构建与门禁」作业里。
   - 镜像的门禁：物料清单、漏洞扫描、签名与验签、配置漂移、非 root 与只读根文件系统。现在在 CI 里对自检镜像跑通，产品镜像还没有接进来，见 [deploy/images](https://github.com/CavaiLAB/kun/blob/main/deploy/images/README.md)。
   - 发版要审批，用可信发布换短期凭据，见 [release.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/release.yml)。
-  - 权限、令牌、审计、密钥的设计，写在需求文档[第 13 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/13-security.md)。
+  - 权限、令牌、审计、密钥的设计，写在需求文档[第 13 章](https://kun.zcclaw.cn/design/prd/13-security)。
 - **已有，匠心。** 外联检查：在不通外网的容器网络里，看实例想连哪些地址，见 [tests/egress](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。发行目录的启动前检查与设置锁定验证，见[发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)。都在本机跑。
 - **还缺。** 全仓库的密钥扫描。静态安全扫描。依赖的自动更新。匠心的依赖没有漏洞审计。两个仓库都没有写明安全问题怎么报告。前两项先补（已定）。
 - **单独跟踪。** 等保二级与国密，见第 1 节。
@@ -83,7 +83,7 @@
 
 ### 3.6 AI
 
-- **已有。** 审计：Kun 的审计记录与业务写入在同一个事务里，串成哈希链，事后可以核验，见[审计的说明](https://github.com/CavaiLAB/kun/blob/main/docs/security/audit-log.md)。
+- **已有。** 审计：Kun 的审计记录与业务写入在同一个事务里，串成哈希链，事后可以核验，见[审计的说明](https://kun.zcclaw.cn/sdk/kun/security/audit-log)。
 - **已定，还没有实现。** Agent 发出去的内容要由人审核，起步出站、入站两道都必审。等人点头的事记在平台；标了要人确认的能力，由平台自己停下来等人点；审批时模型默认不参与。
 - **还缺。** 没有 AI 风险的清单。术语没有对着 ISO/IEC 22989 核过。
 - **怎么验证。** 能自动查的进 CI，其余每半年由整理者对照一次，结果报给产品负责人（已定）。
@@ -98,7 +98,7 @@
 
 ### 3.8 数据的写法
 
-- **已有，Kun 的契约。** 时间写成带时区的 RFC 3339 字符串，见[事件信封](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md)与[数据契约的规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/data-contracts.md)；RFC 3339 在摘要里写明它是 ISO 8601 的一个子集（profile）。语言用 BCP 47 的语言标签，见错误码目录的多语言文案。国家用 ISO 3166-1 的两字母代码，见 [SCIM 的用户资源](https://github.com/CavaiLAB/kun/blob/main/contracts/scim/v2/README.md)。
+- **已有，Kun 的契约。** 时间写成带时区的 RFC 3339 字符串，见[事件信封](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md)与[数据契约的规格](https://kun.zcclaw.cn/design/prd/specs/data-contracts)；RFC 3339 在摘要里写明它是 ISO 8601 的一个子集（profile）。语言用 BCP 47 的语言标签，见错误码目录的多语言文案。国家用 ISO 3166-1 的两字母代码，见 [SCIM 的用户资源](https://github.com/CavaiLAB/kun/blob/main/contracts/scim/v2/README.md)。
 - **还缺。** 货币怎么写，没有约定。这几条散在各份契约里，没有汇成两个仓库共用的一条规矩。
 - **怎么验证。** 契约是 JSON Schema 加正例、反例，测试里逐个核对。
 
@@ -133,7 +133,7 @@
 | 接口契约的快照 | 两边 | 匠心没有。Kun 有冻结契约的正例与反例，见第 3.3 节。进 CI（已定） |
 | 安全问题的报告入口 | 两边 | 没有 |
 
-Kun 的需求文档[第 14 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/14-quality.md)的第 14.4 节，把密钥形态扫描、许可证白名单、单测覆盖率阈值列在门禁清单里；这三项还没有落到 CI。
+Kun 的需求文档[第 14 章](https://kun.zcclaw.cn/design/prd/14-quality)的第 14.4 节，把密钥形态扫描、许可证白名单、单测覆盖率阈值列在门禁清单里；这三项还没有落到 CI。
 
 ## 5 标准的编号、名称与版本
 
