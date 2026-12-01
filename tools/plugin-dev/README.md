@@ -9,7 +9,7 @@
 | `bash tools/plugin-dev/workspace.sh status` | `workspace.sh status` | 看在不在跑，再打印一次访问地址 |
 | `pnpm run new:plugin -- <名字> [--title <显示名>]` | `new-plugin.mjs` | 把 `examples/hello-plugin` 复制成 `plugins/<名字>`，改好包名、插件 id、接口路径和显示名，再跑 `pnpm install` |
 
-前提：Node 24.9 以上；pnpm；装好了根工作区的依赖（`pnpm install`）和发行目录的依赖（`cd distribution && npm ci --ignore-scripts`）。不需要 Docker，不用真的模型密钥。起工作区不联网；`new:plugin` 最后的 `pnpm install` 要给新包解析依赖，得连得上 npm 源，连不上时 pnpm 重试一阵后失败，新目录留着，连上以后在仓库根目录再跑一次 `pnpm install` 就行。
+前提：macOS（Apple 芯片）或 Linux arm64，DSH 的原生模块只在这两种平台上核对过；Node 24.9 以上；pnpm；装好了根工作区的依赖（`pnpm install`）和发行目录的依赖（`cd distribution && npm ci --ignore-scripts`）。不需要 Docker，不用真的模型密钥。起工作区不联网；`new:plugin` 最后的 `pnpm install` 要给新包解析依赖，得连得上 npm 源，连不上时 pnpm 重试一阵后失败，新目录留着，连上以后在仓库根目录再跑一次 `pnpm install` 就行。
 
 ## `workspace.sh start` 怎么装插件
 

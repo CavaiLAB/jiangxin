@@ -76,6 +76,7 @@
 
 ### 文档与工程
 
+- 新增快速上手：示例插件 `examples/hello-plugin`（班次交接，不进发行目录），`pnpm run dev:plugin` 一条命令在本机起装好它的 Agent 工作区（假模型），`pnpm run new:plugin -- <名字>` 从示例复制出新插件；《快速上手》一篇从装依赖走到做出自己的插件。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
 - 新增本机联调环境 `tools/dev-env/`：一条命令在本机起真的 Kun（身份服务、网关、模型组件）和假模型，种好演示账号与开放的模型；桌面端新增 `npm run e2e:dev-env`，不开窗口对着它把登录、模型目录、对话和退出走一遍。（[#127](https://github.com/CavaiLAB/jiangxin/pull/127)）
 - 新增任务看板：要做的事登记在 `pm/tasks/`，一个任务一个文件，`tools/pm.py` 校验、生成看板页、认领与改状态；CI 新增 `pm` 工作流校验任务文件。（[#126](https://github.com/CavaiLAB/jiangxin/pull/126)）
 - 新增版本矩阵：仓库根的 `versions.json` 和《版本矩阵》一篇，记着这一版匠心配哪一版 Kun、DSH 与工具链；`pnpm run check` 第一步核对各处写的版本一致，CI 新增 `contracts` 工作流。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）

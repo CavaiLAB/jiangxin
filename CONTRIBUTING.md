@@ -5,10 +5,11 @@
 ## 先读什么
 
 1. [协作约定](docs/14-governance.md)：两个仓库怎么分工、分支与合并、方向怎么定、文档怎么写、质量门禁、公开的仓库里不放什么。
-2. [在平台上做开发](docs/11-development.md)：能在哪几层做东西，各从哪里开始。
-3. [AGENTS.md](AGENTS.md)：仓库给编码代理的规矩，人也照这一份办。产品代码的目录、DSH 钉版本不改源码、发行目录怎么更新、shell 脚本的写法、文档站的约束，都在里面。
-4. 要改的那个目录自己的 README。各目录的入口见[主页](README.md)的「现状」。
-5. [任务看板](pm/README.md)：要做的事在 `pm/tasks/`，一个任务一个文件；认领、改状态用 `tools/pm.py`。
+2. [快速上手](docs/18-quickstart.md)：在本机起装好示例插件的工作区，再从示例做出自己的插件。第一次上手先走一遍。
+3. [在平台上做开发](docs/11-development.md)：能在哪几层做东西，各从哪里开始。
+4. [AGENTS.md](AGENTS.md)：仓库给编码代理的规矩，人也照这一份办。产品代码的目录、DSH 钉版本不改源码、发行目录怎么更新、shell 脚本的写法、文档站的约束，都在里面。
+5. 要改的那个目录自己的 README。各目录的入口见[主页](README.md)的「现状」。
+6. [任务看板](pm/README.md)：要做的事在 `pm/tasks/`，一个任务一个文件；认领、改状态用 `tools/pm.py`。
 
 ## 分支与合并
 
@@ -33,6 +34,7 @@
 | 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：先核对版本矩阵，再跑前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
 | 桌面壳（`apps/desktop/`） | 在 `apps/desktop/` 下 `npm test`，不需要先装依赖。准备好随包的 `runtime/` 以后可以再跑不开窗口的冒烟 `npm run smoke`，见[桌面壳的说明](apps/desktop/README.md#验证) |
 | shell 脚本 | `node tools/check-shell-vars.mjs`；启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍 |
+| 示例插件（`examples/`）或插件开发脚本（`tools/plugin-dev/`） | 改了 `workspace.sh`：在 `LANG=zh_CN.UTF-8` 和 `LANG=C` 下各跑一次 `pnpm run dev:plugin` 与 `pnpm run dev:plugin:stop`。改了示例或 `new-plugin.mjs`：`pnpm run new:plugin -- <名字>` 生成一个，`pnpm --filter @jx/<名字> check` 能过，再删掉生成的目录、还原 `pnpm-lock.yaml`。见[插件开发脚本的说明](tools/plugin-dev/README.md) |
 | 进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`，包括它们的 README）、`packages/ui-kit/`、`packages/plugin-build/` | `distribution/scripts/vendor-packages.sh`（要联网），把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。见[发行目录的说明](distribution/README.md#插件包怎么装进来) |
 | 发行目录（`distribution/`） | 在 `distribution/` 下 `npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
 | 任何钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET），或收进来的 Kun 契约 | `pnpm run versions:check`；版本矩阵 `versions.json` 和[说明](docs/17-versions.md)一起改。换 Kun 的契约照 [contracts 的说明](contracts/README.md)同步，`pnpm --filter @jx/contracts test` 核对生成的类型。这两项都在 `pnpm run check` 里 |

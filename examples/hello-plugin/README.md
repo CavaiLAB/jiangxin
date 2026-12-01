@@ -12,7 +12,7 @@
 pnpm run dev:plugin -- examples/hello-plugin
 ```
 
-它构建这个包，装进 `.dev/plugin-dev/` 下一个本机 DSH 实例的配置档，用本机假模型起 Web 端，打印访问地址。停是 `pnpm run dev:plugin:stop`。脚本做了什么，见 [`tools/plugin-dev/README.md`](../../tools/plugin-dev/README.md)。
+它构建这个包，装进 `.dev/plugin-dev/` 下一个本机 DSH 实例的配置档，用本机假模型起 Web 端，打印访问地址。状态都在那个目录里，不碰这台机器上别的 DSH。停是 `pnpm run dev:plugin:stop`。脚本做了什么，见 [`tools/plugin-dev/README.md`](../../tools/plugin-dev/README.md)。照[快速上手](../../docs/18-quickstart.md)从头走一遍，命令的等待一共三分钟上下，第一次下载依赖另看网速。
 
 改了浏览器一半（`src/client/`），在这个目录里 `pnpm run build`：DSH 自己换上新的，正开着的页面会关掉，再点侧栏入口就是新的（刷新浏览器也行）。改了宿主一半或 `cordis.patch.yml`，要先停再起。
 
