@@ -33,3 +33,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：脚本与工作流已写好、未合入，等定放行哪些许可
 - 2026-12-02 claude：licenses 工作流：根 pnpm 工作区读装上的包，distribution/ 与 apps/desktop/ 读锁文件；进产品的包许可不在白名单里、也不在哪一族例外里就失败，开发用的只提示；白名单以外的许可按包名族列了五族例外，各写明理由；在 macOS 和 Linux 容器里结论一样；标准第 3.5、4 节跟着改。差：services/workspace/ 的 NuGet 依赖没查。还没在 GitHub 上跑过
+- 2026-12-02 claude：开 PR #131
