@@ -1,0 +1,13 @@
+{
+  "说明": "覆盖率阈值，tools/check-coverage.mjs 读它。每组单测一项：dir 是包目录，runner 是 vitest 或 node（node:test），tests 是 node:test 的测试文件（和包的 test 脚本对得上），include 是算覆盖率的源码，thresholds 是行、分支、函数三项的下限（百分比）。阈值取现状往下取整再减 2，防倒退；要降先在 PR 里写明原因。微信小程序的页面代码在测试里用 vm 跑，Node 自带的覆盖率量不到，没有列。",
+  "suites": [
+    { "id": "packages/ui-kit（Vitest）", "group": "frontend", "dir": "packages/ui-kit", "runner": "vitest", "include": ["src/**"], "thresholds": { "lines": 59, "branches": 36, "functions": 46 } },
+    { "id": "packages/ui-kit（node:test）", "group": "frontend", "dir": "packages/ui-kit", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 95, "branches": 96, "functions": 91 } },
+    { "id": "packages/platform", "group": "frontend", "dir": "packages/platform", "runner": "vitest", "include": ["src/**"], "thresholds": { "lines": 48, "branches": 27, "functions": 31 } },
+    { "id": "packages/plugin-build", "group": "frontend", "dir": "packages/plugin-build", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 76, "branches": 60, "functions": 68 } },
+    { "id": "plugins/brand-theme", "group": "frontend", "dir": "plugins/brand-theme", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 87, "branches": 94, "functions": 64 } },
+    { "id": "plugins/enterprise-workbench", "group": "frontend", "dir": "plugins/enterprise-workbench", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 90, "functions": 98 } },
+    { "id": "apps/console", "group": "frontend", "dir": "apps/console", "runner": "vitest", "include": ["admin/src/**", "auth/src/**"], "thresholds": { "lines": 85, "branches": 73, "functions": 76 } },
+    { "id": "apps/desktop", "group": "desktop", "dir": "apps/desktop", "runner": "node", "tests": ["tests/**/*.test.js"], "include": ["src/**"], "thresholds": { "lines": 89, "branches": 88, "functions": 84 } }
+  ]
+}

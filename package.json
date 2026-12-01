@@ -14,5 +14,8 @@
     "build": "pnpm -r --if-present run build",
     "versions:check": "node tools/check-versions.mjs",
     "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "catalog:"
   }
 }
