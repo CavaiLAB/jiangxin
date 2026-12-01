@@ -1,13 +1,13 @@
 ---
 id: JX-QA-005
 title: 外联检查改成自动判定并进 CI
-status: todo
+status: review
 stage: MX
 area: QA
 wave: 10
 priority: P1
 type: test
-owner: ""
+owner: "claude"
 estimate: 3d
 depends: []
 refs:
@@ -23,10 +23,11 @@ updated: 2026-12-02
 
 ## 验收
 
-- [ ] 检查自己对照期望给出通过或不通过，不再要人看输出
-- [ ] 改到 `distribution/`、`tests/egress/` 的 PR 上 CI 跑它
-- [ ] 外联检查的说明与协作约定第 6 节的现状跟着改
+- [x] 检查自己对照期望给出通过或不通过，不再要人看输出
+- [x] 改到 `distribution/`、`tests/egress/` 的 PR 上 CI 跑它
+- [x] 外联检查的说明与协作约定第 6 节的现状跟着改
 
 ## 进度日志
 
 - 2026-12-02 claude：创建任务
+- 2026-12-02 claude：egress 工作流：构建镜像、跑两遍，再用 tests/egress/baseline.mjs 和入库的基线比；改到发行目录里影响运行的部分（bin、patches、依赖、.npmrc、vendor）或 tests/egress/、假模型时跑，可以手动触发；说明跟着改。只在 Docker Desktop（arm64）上跑过，还没在 GitHub 的运行器上跑过

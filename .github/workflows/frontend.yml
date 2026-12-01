@@ -1,6 +1,8 @@
 name: frontend
 
 # 统一检查匠心前端工作区（apps/console、packages/*、plugins/*）与微信确认小程序。
+# 单测里含认证页的无障碍自动检查（apps/console/auth/tests/a11y.test.tsx，axe）；单测之后按
+# tools/coverage-thresholds.json 核覆盖率阈值。
 # 认证页对着真实 Kun 身份服务的浏览器联调见 apps/console/auth/README.md 的「验收」。
 
 on:
@@ -16,6 +18,8 @@ on:
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
+      - 'tools/check-coverage.mjs'
+      - 'tools/coverage-thresholds.json'
       - '.github/workflows/frontend.yml'
   push:
     branches: [main]
@@ -30,6 +34,8 @@ on:
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
+      - 'tools/check-coverage.mjs'
+      - 'tools/coverage-thresholds.json'
       - '.github/workflows/frontend.yml'
   workflow_dispatch:
 
@@ -74,5 +80,7 @@ jobs:
         run: pnpm run typecheck
       - name: 单元测试
         run: pnpm run test
+      - name: 覆盖率阈值
+        run: node tools/check-coverage.mjs --group frontend
       - name: 构建与产物核对
         run: pnpm run build

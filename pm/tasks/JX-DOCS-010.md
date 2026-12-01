@@ -1,7 +1,7 @@
 ---
 id: JX-DOCS-010
 title: 快速上手：示例插件、本机工作区与新插件脚本、教程
-status: review
+status: done
 stage: MX
 area: DOCS
 wave: 1
@@ -39,3 +39,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：合并主干后的树上照教程从头走过一遍（干净检出、临时的 HOME 与 TMPDIR），无头浏览器核对都过；等 PR
 - 2026-12-02 claude：主干又进了 #128，再合一次；在最终的树上又从头走过一遍，各步和无头浏览器的核对都过
 - 2026-12-02 claude：开 PR #129
+- 2026-12-02 claude：已合入 PR #129

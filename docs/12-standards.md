@@ -38,7 +38,7 @@
 
 ## 3 每一方面现在做到哪一步
 
-这一节只写仓库里核对过的事实。每一方面都还没有逐条对着标准的条文核过；「已有」写的是和它有关、现在在跑的检查与做法。Kun 的检查在 CI 里，PR 的必需检查是「CI 汇总」。匠心的 CI 构建文档站，对前端工作区（管理端与认证页、共享库、插件）跑类型检查、单测与构建，改到 Web 端、工作区服务或发行目录时构建工作区服务与托管实例的镜像并冒烟，改到收进来的 Kun 契约或版本矩阵记着的版本时核对契约的类型与版本矩阵；其余代码的检查在本机跑，命令列在匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 里。各工作流见[协作约定](14-governance.md)第 6 节。
+这一节只写仓库里核对过的事实。每一方面都还没有逐条对着标准的条文核过；「已有」写的是和它有关、现在在跑的检查与做法。Kun 的检查在 CI 里，PR 的必需检查是「CI 汇总」。匠心的 CI 构建文档站，对前端工作区（管理端与认证页、共享库、插件、示例）跑类型检查、单测、覆盖率阈值与构建，改到 Web 端、工作区服务或发行目录时构建工作区服务与托管实例的镜像并冒烟，改到收进来的 Kun 契约或版本矩阵记着的版本时核对契约的类型与版本矩阵；桌面壳的单测，发行目录跟着 DSH 版本走的地方、合成配置与设置锁定的基线，入库插件包产物与源码的核对，外联检查，shell 脚本的变量写法，全仓库的密钥扫描与静态安全扫描，也都在 CI 里。还在本机跑的几项，命令列在匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 里。各工作流见[协作约定](14-governance.md)第 6 节。
 
 ### 3.1 软件质量
 
@@ -49,16 +49,16 @@
 ### 3.2 代码质量的自动度量
 
 - **已有，Kun。** 警告即错误、代码分析的推荐规则、构建时强制代码风格，见 [Directory.Build.props](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.props)。公共 API 清单、包的档位声明、禁用符号、平台自己的分析器，见 [Directory.Build.targets](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.targets)。格式核对与依赖方向检查在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 里。界面包有代码规则、类型检查、单元测试、依赖边界、循环依赖几道门禁，见 [qian-ui.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/qian-ui.yml)。
-- **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。前端工作区的类型检查、单测与构建在 CI 里（`frontend` 工作流），契约类型与版本矩阵的核对也在 CI 里（`contracts` 工作流）；shell 变量写法的检查和桌面壳等其余的在本机跑。
-- **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心的检查只有前端工作区、文档站、工作区服务的构建，以及契约类型与版本矩阵的核对进了 CI，其余的要接进去（已定）。
-- **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心看 PR 上 `frontend`、`docs-site`、`workspace`、`contracts` 几个工作流的结果，其余在本机照 AGENTS.md 里的命令跑一遍。
+- **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。前端工作区的类型检查、单测与构建在 CI 里（`frontend` 工作流），契约类型与版本矩阵的核对也在 CI 里（`contracts` 工作流）；shell 变量写法的检查每个 PR 都跑（`checks` 工作流），桌面壳的单测在 `desktop` 工作流里。
+- **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心还在本机跑的检查（桌面壳的冒烟与自检、Web 端放在反向代理后面的验证、插件开发脚本在两种语言环境下的起停、认证页对着 Kun 的浏览器流程、补丁对上游源码的检查、品牌回归的基线对比）要接进 CI（已定）。
+- **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心看 PR 上 `frontend`、`docs-site`、`workspace`、`contracts`、`desktop`、`distribution`、`vendor`、`egress`、`checks`、`codeql` 这些工作流的结果，其余在本机照 AGENTS.md 里的命令跑一遍。
 
 ### 3.3 过程与测试
 
 - **已有，过程。** 两个仓库的改动都走分支和 PR，见[协作约定](14-governance.md)。两个仓库各有任务文件与看板，见 Kun 的 [pm/](https://github.com/CavaiLAB/kun/blob/main/pm/README.md) 与匠心的 [pm/](https://github.com/CavaiLAB/jiangxin/blob/main/pm/README.md)；匠心的任务文件在 PR 上由 `pm` 工作流校验。
 - **已有，Kun 的测试。** 单元测试；集成测试，用容器起真实的依赖；运行时语义的一致性测试，见 [tck/runtime](https://github.com/CavaiLAB/kun/blob/main/tck/runtime/README.md)；冻结契约的正例与反例，见 [contracts/v0](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md)；NativeAOT 的发布与冒烟。覆盖率每次收集并上传。
-- **已有，匠心的测试。** 各包的单测、桌面壳的单测、发行目录的启动前检查；认证页的单测，和它对着 Kun 本机联调环境跑的浏览器流程。前端工作区的单测在 CI 里；桌面壳的单测、浏览器流程等其余的在本机跑。
-- **还缺。** 覆盖率没有设阈值，先补（已定）。测试文档没有照 ISO/IEC/IEEE 29119-3 的结构整理过。匠心的测试只有前端工作区的单测进了 CI，其余的要接进去（已定）。
+- **已有，匠心的测试。** 各包的单测、桌面壳的单测、发行目录的启动前检查；认证页的单测，和它对着 Kun 本机联调环境跑的浏览器流程。前端工作区与桌面壳的单测、发行目录的启动前检查在 CI 里，各包单测都有覆盖率阈值；认证页的浏览器流程要 Kun 的本机联调环境，在本机跑。
+- **还缺。** Kun 的覆盖率没有设阈值，先补（已定）。测试文档没有照 ISO/IEC/IEEE 29119-3 的结构整理过。匠心还在本机跑的测试（桌面壳的冒烟与自检、认证页的浏览器流程）要接进 CI（已定）。
 - **怎么验证。** Kun 的测试结果、覆盖率与证据随每次 CI 运行上传。
 
 ### 3.4 安全开发
@@ -69,8 +69,8 @@
   - 镜像的门禁：物料清单、漏洞扫描、签名与验签、配置漂移、非 root 与只读根文件系统。现在在 CI 里对自检镜像跑通，产品镜像还没有接进来，见 [deploy/images](https://github.com/CavaiLAB/kun/blob/main/deploy/images/README.md)。
   - 发版要审批，用可信发布换短期凭据，见 [release.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/release.yml)。
   - 权限、令牌、审计、密钥的设计，写在需求文档第 13 章。
-- **已有，匠心。** 外联检查：在不通外网的容器网络里，看实例想连哪些地址，见 [tests/egress](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。发行目录的启动前检查与设置锁定验证，见[发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)。都在本机跑。
-- **还缺。** 全仓库的密钥扫描。静态安全扫描。依赖的自动更新。匠心的依赖没有漏洞审计。两个仓库都没有写明安全问题怎么报告。前两项先补（已定）。
+- **已有，匠心。** 外联检查：在不通外网的容器网络里，看实例想连哪些地址，见 [tests/egress](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。发行目录的启动前检查与设置锁定验证，见[发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)。这几项都进了 CI：外联检查在 `egress` 工作流里和入库的基线比，启动前检查与设置锁定验证在 `distribution` 工作流里。另有每个 PR 的全仓库密钥扫描（gitleaks，`checks` 工作流）与静态安全扫描（CodeQL，`codeql` 工作流）。
+- **还缺。** Kun 的全仓库密钥扫描与静态安全扫描，先补（已定）。依赖的自动更新。匠心的依赖没有漏洞审计。两个仓库都没有写明安全问题怎么报告。
 - **单独跟踪。** 等保二级与国密，见第 1 节。
 - **怎么验证。** 已有的几项看 CI 的结果和镜像自检上传的证据。提议：缺的检查补上以后，各自成为 PR 的必需检查。
 
@@ -104,9 +104,9 @@
 
 ### 3.9 界面
 
-- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。认证页的浏览器流程里用 axe 做无障碍扫描（深浅色、宽窄屏），并逐个核对键盘焦点框；认证页的单测和界面包的单测里有组件的渲染测试。浏览器流程要 Kun 的本机联调环境，在本机跑，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)。
+- **已有，匠心。** 界面包的说明里写了读屏用的名字、键盘与焦点的规矩，并在真的 DSH 里按键核对过，见[界面包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/README.md)。认证页的浏览器流程里用 axe 做无障碍扫描（深浅色、宽窄屏），并逐个核对键盘焦点框；认证页的单测和界面包的单测里有组件的渲染测试；认证页的六个页面另在单测里用 axe 扫一遍（jsdom，要求零 serious、零 critical），随 `frontend` 工作流进了 CI。浏览器流程要 Kun 的本机联调环境，在本机跑，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)。
 - **已有，Kun。** 现有界面包的浏览器测试里用 axe 做无障碍扫描。
-- **还缺。** 认证页以外的界面没有自动的无障碍检查；无障碍检查没有进 CI。插件里的界面只在网页端核对过。
+- **还缺。** 认证页以外的界面没有自动的无障碍检查。进了 CI 的那组在 jsdom 里跑，查不了颜色对比度、深浅色与宽窄屏，这些还靠认证页的浏览器流程在本机查。插件里的界面只在网页端核对过。
 - **怎么验证。** 做到 WCAG 2.2 的 AA 级：自动检查进 CI，每类页面人工抽查一遍键盘操作（已定）。其余每半年由整理者对照一次，结果报给产品负责人（已定）。
 
 ### 3.10 身份与访问
@@ -121,15 +121,15 @@
 
 | 缺什么 | 哪边 | 现在的情况 |
 |---|---|---|
-| 代码的检查进 CI | 匠心 | 前端工作区的检查已进 CI（`frontend` 工作流），工作区服务与托管实例的镜像在 PR 上构建并冒烟（`workspace` 工作流），契约类型与版本矩阵的核对已进 CI（`contracts` 工作流）；桌面壳的单测、设置锁定验证、外联检查等其余的在本机跑。要接进 CI（已定） |
-| 全仓库的密钥扫描 | 两边 | Kun 只扫 profile 生效配置里的明文密钥。先补（已定） |
-| 静态安全扫描 | 两边 | 没有。先补（已定） |
+| 代码的检查进 CI | 匠心 | 前端工作区的检查已进 CI（`frontend` 工作流），工作区服务与托管实例的镜像在 PR 上构建并冒烟（`workspace` 工作流），契约类型与版本矩阵的核对已进 CI（`contracts` 工作流）；桌面壳的单测（`desktop` 工作流），跟着 DSH 版本走的地方的核对、合成配置的基线与设置锁定验证（`distribution` 工作流），发行目录里的插件包产物与源码的核对（`vendor` 工作流），shell 脚本的变量写法（`checks` 工作流）也已进 CI；外联检查（`egress` 工作流）在改到发行目录的启动器、补丁、依赖或外联检查本身时跑，也可以手动触发。还在本机跑的：桌面壳的冒烟与自检（要装好 DSH 运行时）、Web 端放在反向代理后面的验证、插件开发脚本在两种语言环境下的起停、认证页对着 Kun 的浏览器流程（要 Kun 的本机联调环境）、补丁对上游源码的检查（要 DSH 的源码检出）、品牌回归的基线对比。要接进 CI（已定） |
+| 全仓库的密钥扫描 | 两边 | 匠心：每个 PR 用 gitleaks 扫当前提交可达的全部历史（`checks` 工作流），已知的误报在 [.gitleaks.toml](https://github.com/CavaiLAB/jiangxin/blob/main/.gitleaks.toml) 里逐条放行。Kun 只扫 profile 生效配置里的明文密钥。先补（已定） |
+| 静态安全扫描 | 两边 | 匠心：CodeQL 分析 JavaScript/TypeScript 与 C#（`codeql` 工作流），PR、主干上都跑，每周再扫一次主干，结果进仓库的代码扫描。Kun 没有。先补（已定） |
 | 依赖的漏洞审计 | 匠心 | 没有。Kun 有 |
 | 依赖的自动更新 | 两边 | 没有 |
 | 许可白名单 | 两边 | 没有。先补（已定） |
-| 覆盖率阈值 | Kun | 覆盖率有收集，没有阈值。先补（已定） |
+| 覆盖率阈值 | 两边 | 匠心：各包单测的行、分支、函数覆盖率有阈值，取现状略低处、防倒退（`frontend`、`desktop` 工作流），各包的数在 [tools/coverage-thresholds.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/coverage-thresholds.json)。Kun：覆盖率有收集，没有阈值。先补（已定） |
 | 产品镜像的物料清单、扫描与签名 | Kun | 门禁已有，只在自检镜像上跑通 |
-| 自动的无障碍检查 | 匠心 | 认证页的浏览器流程里有 axe，在本机跑，没有进 CI。进 CI（已定） |
+| 自动的无障碍检查 | 匠心 | 认证页的六个页面在单测里用 axe 扫一遍（jsdom，要求零 serious、零 critical），随 `frontend` 工作流进了 CI。颜色对比度这类要看真实画面的规则在 jsdom 里查不了，和键盘焦点框一起留在认证页的浏览器流程里，在本机跑。认证页以外的界面还没有自动检查。进 CI（已定） |
 | 接口契约的快照 | 两边 | 匠心收进了 Kun 登录渠道契约的一份副本，按 Kun 的标签钉住；CI 核对副本、从它生成的类型与手写的类型（`contracts` 工作流），只覆盖已进 Kun 公开契约的几个接口。Kun 有冻结契约的正例与反例，见第 3.3 节。进 CI（已定） |
 | 安全问题的报告入口 | 两边 | 没有 |
 

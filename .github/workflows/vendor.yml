@@ -1,0 +1,81 @@
+name: vendor
+
+# 发行目录里入库的插件包产物要和源码对得上：从源码重新构建、打包 distribution/vendor/ 下的插件包，
+# 解包后逐个文件和入库的比，再核 distribution/package.json、锁文件里的校验值和生成的补丁。
+# 对不上就是改了插件包或 @jx/ui-kit、@jx/plugin-build 而没有重跑 distribution/scripts/vendor-packages.sh。
+# 见 distribution/scripts/check-vendor.mjs。
+
+on:
+  pull_request:
+    paths:
+      - 'distribution/vendor/**'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'distribution/patches/**'
+      - 'distribution/scripts/**'
+      - 'plugins/brand-theme/**'
+      - 'plugins/enterprise-workbench/**'
+      - 'packages/ui-kit/**'
+      - 'packages/plugin-build/**'
+      - 'brand/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.base.json'
+      - '.github/workflows/vendor.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'distribution/vendor/**'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'distribution/patches/**'
+      - 'distribution/scripts/**'
+      - 'plugins/brand-theme/**'
+      - 'plugins/enterprise-workbench/**'
+      - 'packages/ui-kit/**'
+      - 'packages/plugin-build/**'
+      - 'brand/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.base.json'
+      - '.github/workflows/vendor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vendor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 插件包产物与源码对得上
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          package_json_file: package.json
+      - name: pnpm 缓存目录
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-vendor-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-vendor-${{ runner.os }}-
+
+      - name: 安装前端工作区依赖
+        run: pnpm install --frozen-lockfile
+      - name: 重新构建、打包并核对
+        run: node distribution/scripts/check-vendor.mjs

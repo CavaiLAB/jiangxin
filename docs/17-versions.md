@@ -35,7 +35,7 @@
 | .NET：工作区服务的目标框架 | `net10.0` | `services/workspace/Workspace.csproj` 的 `TargetFramework` | — |
 | .NET：CI 构建工作区服务用的 SDK | `10.0.x` | `.github/workflows/workspace.yml` 的 `dotnet-version` | — |
 
-不在矩阵里的：CI 装的 Node（`frontend`、`docs-site`、`contracts` 三个工作流都是大版本 24），各个镜像的摘要，外联检查与沙箱桌面用的镜像。它们写在各自的工作流和镜像定义里。
+不在矩阵里的：CI 装的 Node（装了 Node 的工作流都用大版本 24），CI 里 gitleaks 与 CodeQL 的版本，各个镜像的摘要，外联检查与沙箱桌面用的镜像。它们写在各自的工作流和镜像定义里。
 
 ## 3 怎么核对
 

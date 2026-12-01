@@ -17,5 +17,8 @@
     "dev:plugin": "bash tools/plugin-dev/workspace.sh start",
     "dev:plugin:stop": "bash tools/plugin-dev/workspace.sh stop",
     "new:plugin": "node tools/plugin-dev/new-plugin.mjs"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "catalog:"
   }
 }

@@ -76,7 +76,7 @@ pnpm --filter @jx/console build:auth
 
 `build:auth` 的产物输出在 `apps/console/dist/auth/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `apps/console/scripts/verify-auth-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/qian-*`），没有本机路径与回环地址，也没有管理端接口或插件代码（`/api/model-gateway/`、`/api/integrations/`）。有一条不满足就失败。
 
-CI 的 `frontend` 工作流在仓库根对 `packages/`、`plugins/` 与 `apps/console/` 跑全量类型检查、单测与构建。
+CI 的 `frontend` 工作流在仓库根对 `packages/`、`plugins/` 与 `apps/console/` 跑全量类型检查、单测与构建，单测之后查覆盖率阈值。单测里的 `tests/a11y.test.tsx` 在 jsdom 里用 axe 扫六个页面（登录页的中英文、登录入口无效、选择工作空间、确认登录、首次初始化），要求零 serious、零 critical；颜色对比度这类要真实画面的规则关掉，仍由下面的浏览器流程查。
 
 浏览器渠道回归可单独运行。用例在真实浏览器中加载生产构建 `dist/auth/` 及其 CSP，通过测试响应验证注册、短信后选择工作空间、深色微信扫码、确认登录（浅色与深色、375 宽，不点不提交，允许与拒绝各提交什么，请求读不到时的说明）、零 CSP 违规与 axe 无障碍扫描：
 

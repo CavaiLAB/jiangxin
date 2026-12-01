@@ -92,11 +92,12 @@ pnpm --filter @jx/console dev:auth
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
 | [`examples/`](examples/hello-plugin/README.md) | 照着学的示例，不进发行目录：最小的 DSH 插件 `@jx/hello-plugin`（班次交接，自己的后端接口加一个整页面板，数据在内存里） | 已有 |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
-| [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
+| [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有；CI 的 `egress` 工作流在改到发行目录的启动器、补丁、依赖或它本身时跑，和入库的基线比 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：真的 Kun 平台宿主与网关加假模型上游，桌面端、管理端、认证页在本机对着它跑 | 已有 |
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的两个脚本：一条命令起装好插件的本机工作区，从示例复制出新插件 | 已有 |
-| [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
+| [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有；CI 的 `checks` 工作流每个 PR 都跑 |
+| [`tools/check-coverage.mjs`](tools/check-coverage.mjs) 与 [`tools/coverage-thresholds.json`](tools/coverage-thresholds.json) | 各包单测的覆盖率阈值与它的核对脚本 | 已有；CI 的 `frontend`、`desktop` 工作流跑 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板由 [`tools/pm.py`](tools/pm.py) 生成 | 已有 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 占位：只有两个样例，没有用于任何构建 |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 已有：收了 Kun 登录渠道的契约，按 Kun 的标签钉住，认证页对着生成的类型在编译期核对；账号接口还没有进 Kun 的公开契约 |
@@ -104,12 +105,12 @@ pnpm --filter @jx/console dev:auth
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
 | [`website/`](website/README.md) | 文档站，只放本仓库的文档 | 已有 |
-| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm` 五个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
+| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`checks`、`codeql` 十一个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
 
 同一批目录也列在 [AGENTS.md](AGENTS.md) 的「产品的代码」和[包与应用的去向](docs/15-packages.md)第 2 节，三处各管一面：有哪些目录、各放什么，以这张表为准；怎么装依赖、跑哪些检查，以 AGENTS.md 为准；到了哪一步、以后往哪去，以包与应用的去向为准。
 
-仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
+仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；`.gitleaks.toml` 是密钥扫描的配置，已知的误报在里面逐条放行；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
 
 还没有的，都是规划，细节与先后见[路线](docs/13-roadmap.md)：
 
