@@ -6,7 +6,7 @@
 
 | 匠心 | Kun（契约） | Kun（工作区服务构建） | DSH | Node | pnpm | Electron | .NET |
 |---|---|---|---|---|---|---|---|
-| 未发布（主干） | `v2026.12.2` | 主干提交 `dceda2f` | `0.2.2-rc.5` | 发行目录 `>=24.9.0`；前端工作区与文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
+| 未发布（主干） | `v2026.12.2` | 主干提交 `dceda2f` | `0.2.2-rc.5` | 发行目录与前端工作区 `>=24.9.0`；文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
 
 匠心还没有发布过，表里只有主干这一行，写的是主干现在钉的版本。
 
@@ -26,7 +26,8 @@
 | Kun：工作区服务构建时用的提交 | `dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
 | DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
 | Node：发行目录（运行 DSH）要求的版本 | `>=24.9.0` | `distribution/package.json` 的 `engines.node` | 发行目录的锁文件里 DSH 自己声明的 `engines.node` |
-| Node：前端工作区与文档站要求的版本 | `>=22.18.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json`、`website/package.json` 的 `engines.node` |
+| Node：前端工作区要求的版本 | `>=24.9.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json` 的 `engines.node` |
+| Node：文档站要求的版本 | `>=22.18.0` | `website/package.json` 的 `engines.node` | — |
 | Node：托管实例镜像 | `24` | `apps/web/managed/Dockerfile` 的 `NODE_IMAGE`：镜像标签 `node:24-bookworm-slim`，没有钉摘要 | — |
 | pnpm：仓库根的前端工作区 | `11.5.3` | 仓库根 `package.json` 的 `packageManager` | — |
 | pnpm：文档站 | `12.9.1` | `website/package.json` 的 `packageManager` | — |

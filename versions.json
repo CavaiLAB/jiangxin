@@ -47,13 +47,18 @@
     },
     {
       "id": "node-workspace",
-      "name": "Node：前端工作区与文档站要求的版本",
-      "value": ">=22.18.0",
+      "name": "Node：前端工作区要求的版本",
+      "value": ">=24.9.0",
       "source": { "file": "package.json", "json": "/engines/node" },
       "also": [
-        { "file": "apps/console/package.json", "json": "/engines/node" },
-        { "file": "website/package.json", "json": "/engines/node" }
+        { "file": "apps/console/package.json", "json": "/engines/node" }
       ]
+    },
+    {
+      "id": "node-website",
+      "name": "Node：文档站要求的版本",
+      "value": ">=22.18.0",
+      "source": { "file": "website/package.json", "json": "/engines/node" }
     },
     {
       "id": "node-managed-image",
