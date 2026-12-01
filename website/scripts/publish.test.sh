@@ -66,12 +66,39 @@ rm dirty.txt
 [[ "$(remote rev-parse docs-site)" == "$before" ]] || fail "被拒绝的发布改了 docs-site"
 pass "工作区有没提交的改动时拒绝"
 
-# 当前提交不是主干的头提交：拒绝
+# 模拟 Actions 在构建开始时浅检出。构建期间只有产品代码合入，产物仍然可以发布。
+git clone -q --depth=1 --single-branch --branch main "file://$tmp/remote.git" "$tmp/build"
+source_sha="$(git -C "$tmp/build" rev-parse HEAD)"
 git clone -q "$tmp/remote.git" "$tmp/other"
-git -C "$tmp/other" commit -q --allow-empty -m third
+mkdir -p "$tmp/other/apps"
+echo change > "$tmp/other/apps/product.txt"
+git -C "$tmp/other" add apps
+git -C "$tmp/other" commit -q -m product
 git -C "$tmp/other" push -q origin main
-if bash "$publish" "$out" >/dev/null 2>&1; then fail "落后于主干也发布了"; fi
+
+mkdir -p "$tmp/build/website"
+cd "$tmp/build/website"
+bash "$publish" "$out" >/dev/null || fail "主干只更新产品代码时仍应发布"
+[[ "$(remote show docs-site:build-info.json)" == *"\"commit\":\"$source_sha\""* ]] || fail "构建记录应保留实际源提交"
+before="$(remote rev-parse docs-site)"
+pass "构建期间主干只更新产品代码时，从浅检出发布并记录实际的源提交"
+
+# 每一项站点输入都能单独拦住旧产物。在其他路径恢复后再测试下一项。
+for input in README.md docs/guide.md website/styles/site.css .github/workflows/docs-site.yml; do
+  mkdir -p "$(dirname "$tmp/other/$input")"
+  echo change >> "$tmp/other/$input"
+  git -C "$tmp/other" add "$input"
+  git -C "$tmp/other" commit -q -m "change $input"
+  git -C "$tmp/other" push -q origin main
+  if bash "$publish" "$out" >/dev/null 2>&1; then fail "主干的 $input 已更新却仍发布了旧产物"; fi
+  git -C "$tmp/other" revert --no-edit HEAD >/dev/null
+done
+git -C "$tmp/other" push -q origin main
+pass "主干的首页、文档、站点项目或发布工作流变化时分别拒绝旧产物"
+
+git commit -q --allow-empty -m divergent
+if bash "$publish" "$out" >/dev/null 2>&1; then fail "发布了主干历史以外的提交"; fi
 [[ "$(remote rev-parse docs-site)" == "$before" ]] || fail "被拒绝的发布改了 docs-site"
-pass "当前提交不是主干的头提交时拒绝"
+pass "站点输入相同时仍拒绝主干历史以外的提交"
 
 echo "publish.sh 自测通过"
