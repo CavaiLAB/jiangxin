@@ -126,7 +126,7 @@
 | 静态安全扫描 | 两边 | 匠心：CodeQL 分析 JavaScript/TypeScript 与 C#（`codeql` 工作流），PR、主干上都跑，每周再扫一次主干，结果进仓库的代码扫描。Kun 没有。先补（已定） |
 | 依赖的漏洞审计 | 匠心 | 没有。Kun 有 |
 | 依赖的自动更新 | 两边 | 没有 |
-| 许可白名单 | 两边 | 没有。先补（已定） |
+| 许可白名单 | 两边 | 匠心：查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里每个第三方包的许可（`licenses` 工作流），白名单在 [tools/license-allowlist.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/license-allowlist.json)，现在只收依赖里出现的宽松许可。依赖里还有 MPL-2.0 的包（axe-core、lightningcss，DSH 依赖的 LibreOffice 组件）和 LGPL-3.0-or-later 的包（DSH 依赖的图像库带的 libvips 二进制），放不放行待定，定之前这项检查不通过。Kun 没有。先补（已定） |
 | 覆盖率阈值 | 两边 | 匠心：各包单测的行、分支、函数覆盖率有阈值，取现状略低处、防倒退（`frontend`、`desktop` 工作流），各包的数在 [tools/coverage-thresholds.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/coverage-thresholds.json)。Kun：覆盖率有收集，没有阈值。先补（已定） |
 | 产品镜像的物料清单、扫描与签名 | Kun | 门禁已有，只在自检镜像上跑通 |
 | 自动的无障碍检查 | 匠心 | 认证页的六个页面在单测里用 axe 扫一遍（jsdom，要求零 serious、零 critical），随 `frontend` 工作流进了 CI。颜色对比度这类要看真实画面的规则在 jsdom 里查不了，和键盘焦点框一起留在认证页的浏览器流程里，在本机跑。认证页以外的界面还没有自动检查。进 CI（已定） |

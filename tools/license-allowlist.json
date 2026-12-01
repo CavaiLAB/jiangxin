@@ -1,0 +1,17 @@
+{
+  "说明": "许可白名单，tools/check-licenses.mjs 读它。allowed 里是放行的许可（SPDX 标识，大小写不敏感），现在只有依赖里出现过的宽松许可。exceptions 逐包放行，每项写 package、license（照依赖里写的原文）、可选的 version 和 reason。新的许可种类或逐包例外，要产品负责人定了再加。",
+  "allowed": [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "BlueOak-1.0.0",
+    "Unlicense",
+    "Python-2.0",
+    "CC0-1.0",
+    "WTFPL"
+  ],
+  "exceptions": []
+}
