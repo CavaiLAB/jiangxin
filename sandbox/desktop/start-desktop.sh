@@ -7,9 +7,11 @@ for n in "${SCREEN_WIDTH}" "${SCREEN_HEIGHT}" "${SCREEN_DEPTH}"; do
 done
 
 pids=()
+session_pid=
 cleanup() {
     trap - EXIT
     for pid in "${pids[@]}"; do kill "${pid}" 2>/dev/null || true; done
+    if [[ -n "${session_pid}" ]]; then kill "${session_pid}" 2>/dev/null || true; fi
     wait || true
 }
 trap cleanup EXIT
@@ -80,17 +82,24 @@ rm -f /run/dbus/pid /run/dbus/system_bus_socket
 dbus-daemon --system --nofork --nopidfile &
 pids+=("$!")
 xhost +SI:localuser:user >/dev/null
-sudo -H -u user env DISPLAY=:0 XDG_RUNTIME_DIR=/run/jx-session \
-    XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
-    dbus-run-session -- startxfce4 &
-pids+=("$!")
+cd /home/user/workspace
+start_session() {
+    sudo -H -u user env DISPLAY=:0 XDG_RUNTIME_DIR=/run/jx-session \
+        XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+        dbus-run-session -- startxfce4 &
+    session_pid=$!
+}
+start_session
 
 # noVNC 开放前，等到桌面的面板实际出现。
-for ((i=0; i<120; i++)); do
-    if xdotool search --onlyvisible --class xfce4-panel >/dev/null 2>&1; then break; fi
-    sleep 0.5
-done
-xdotool search --onlyvisible --class xfce4-panel >/dev/null || { echo "XFCE 面板未就绪" >&2; exit 1; }
+wait_for_panel() {
+    for ((i=0; i<120; i++)); do
+        if xdotool search --onlyvisible --class xfce4-panel >/dev/null 2>&1; then return 0; fi
+        sleep 0.5
+    done
+    return 1
+}
+wait_for_panel || { echo "XFCE 面板未就绪" >&2; exit 1; }
 x11vnc -display :0 -rfbport 5900 -listen 127.0.0.1 -noipv6 -rfbportv6 0 -forever -shared \
     -passwdfile /run/jx-vnc/passwords -noremote -noxdamage -o /var/log/x11vnc.log &
 pids+=("$!")
@@ -104,4 +113,15 @@ done
 vnc_is_local || { echo "x11vnc 未仅在回环地址就绪" >&2; exit 1; }
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 &
 pids+=("$!")
-wait -n
+# 注销仅结束用户会话；其余服务结束时由 EXIT 清理整个桌面。
+while :; do
+    for pid in "${pids[@]}"; do kill -0 "${pid}" 2>/dev/null || exit 1; done
+    if kill -0 "${session_pid}" 2>/dev/null; then
+        status=0
+        wait -n -p stopped_pid || status=$?
+        [[ "${stopped_pid:-}" == "${session_pid}" ]] || exit "${status}"
+    fi
+    session_pid=
+    sleep 1
+    start_session
+done

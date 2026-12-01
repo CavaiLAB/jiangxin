@@ -38,7 +38,14 @@ COPY backdrop.svg /usr/share/backgrounds/jx-desktop.svg
 COPY xfconf/ /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
 COPY chromium.desktop /usr/share/applications/jx-chromium.desktop
 COPY chromium /usr/local/bin/chromium
+# 仅从应用菜单隐藏这三项，保留 XFCE 的分类和其余启动器。
+RUN sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' \
+        /usr/share/applications/xfce4-session-logout.desktop \
+        /usr/share/applications/xfce4-mail-reader.desktop \
+        /usr/share/applications/x11vnc.desktop
 COPY start-desktop.sh /usr/local/bin/start-desktop.sh
+WORKDIR /home/user/workspace
+RUN chown user:user .
 EXPOSE 6080 49983
 # 基础镜像的入口负责启动 envd。
 CMD ["/usr/local/bin/start-desktop.sh"]

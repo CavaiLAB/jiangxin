@@ -2,7 +2,7 @@
 # Apache-2.0，Copyright (C) 2026 Tencent
 services:
   desktop:
-    image: jx-sandbox-desktop:dev
+    image: jx-sandbox-desktop:${JX_DESKTOP_TAG:-dev}
     pull_policy: never
     platform: linux/amd64
     shm_size: 1gb

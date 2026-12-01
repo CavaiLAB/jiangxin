@@ -11,7 +11,9 @@ docker build --platform linux/amd64 -t jx-sandbox-desktop:dev .
 LANG=zh_CN.UTF-8 ./run-local.sh
 ```
 
-启动脚本也会构建镜像，已有层会复用。打开它打印的回环地址。默认由 Docker 分配空闲端口，可用 `VERIFY_PORT` 指定端口。屏幕默认 1280×800、24 位色深，可在启动时设置 `SCREEN_WIDTH`、`SCREEN_HEIGHT`、`SCREEN_DEPTH`。先试虚拟 Xorg，不能提供指定显示模式时退到 Xvfb。
+启动脚本也会构建镜像，已有层会复用。镜像标签默认是 `dev`。多个检出同时验证时，可用 `JX_DESKTOP_TAG=review ./run-local.sh` 构建并启动独立标签。打开脚本打印的回环地址。默认由 Docker 分配空闲端口，可用 `VERIFY_PORT` 指定端口。屏幕默认 1280×800、24 位色深，可在启动时设置 `SCREEN_WIDTH`、`SCREEN_HEIGHT`、`SCREEN_DEPTH`。先试虚拟 Xorg，不能提供指定显示模式时退到 Xvfb。
+
+桌面会话从普通用户可写的 `/home/user/workspace` 启动。菜单里的终端、Thunar 和容器内默认启动的命令共用这个目录。注销后 XFCE 会重新启动，容器和画面连接继续运行。
 
 每次启动都会创建独立的 Compose 项目。脚本会打印桌面容器 ID 和本次专用的停止命令。记下容器 ID 作为下面命令里的 `DESKTOP_ID`。完成后按打印的命令运行 `docker compose -p <项目名> down -v`，移除两个容器、网络和口令卷。
 
@@ -46,11 +48,11 @@ const controller = await openDesktop('/api/takeover')
 Agent 的命令直接在容器里执行。先打开终端，再把鼠标坐标换成终端输入区内的位置。
 
 ```sh
-docker exec -e DISPLAY=:0 "$DESKTOP_ID" xdotool mousemove 200 180 click 1
-docker exec -e DISPLAY=:0 "$DESKTOP_ID" xdotool type 'echo jx-sandbox'
-docker exec -e DISPLAY=:0 "$DESKTOP_ID" xdotool key Return
-docker exec -e DISPLAY=:0 "$DESKTOP_ID" xdotool getmouselocation
-docker exec -e DISPLAY=:0 "$DESKTOP_ID" scrot /tmp/jx-desktop.png
+docker exec -u user -e DISPLAY=:0 "$DESKTOP_ID" xdotool mousemove 200 180 click 1
+docker exec -u user -e DISPLAY=:0 "$DESKTOP_ID" xdotool type 'echo jx-sandbox'
+docker exec -u user -e DISPLAY=:0 "$DESKTOP_ID" xdotool key Return
+docker exec -u user -e DISPLAY=:0 "$DESKTOP_ID" xdotool getmouselocation
+docker exec -u user -e DISPLAY=:0 "$DESKTOP_ID" scrot /tmp/jx-desktop.png
 docker cp "$DESKTOP_ID:/tmp/jx-desktop.png" "${TMPDIR:-/tmp}/jx-desktop.png"
 docker exec "$DESKTOP_ID" ss -ltn
 docker exec "$DESKTOP_ID" stat -c '%a %U:%G' /run/jx-vnc/passwords
@@ -74,6 +76,8 @@ docker run --rm --platform linux/amd64 --network none -v "$PWD/verify:/verify:ro
 
 **已知限制**。VNC 口令只认前 8 位，此处仅用来区分只看和控制。点「我完成了」会关闭这个页面的控制连接，但口令在本次桌面运行期间仍有效，已取得口令的人可以重新连接。外部门禁、每次接管轮换凭据，以及交接时暂停 Agent 输入，都在后续平台工作内。
 
+桌面复制的文字会同步给已连接的客户端，包括只看客户端。桌面用户没有免密 sudo 权限，人和 Agent 所需的软件在镜像构建时安装。
+
 Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览器创建沙箱所需的命名空间，实际启动报 `Operation not permitted`。所以本地模板使用 `--no-sandbox`，Chromium 的子进程沙箱随之关闭。
 
 ## 组件与许可
@@ -95,4 +99,4 @@ Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览
 
 ## 规划
 
-后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换及多用户协调，再到 CubeSandbox 上创建和验收模板。
+后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换、多用户协调及按角色隔离剪贴板，再到 CubeSandbox 上创建和验收模板。

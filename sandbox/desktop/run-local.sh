@@ -11,10 +11,11 @@ case "$endpoint" in
   *) echo '请选用本机 Docker 的 Unix 套接字。' >&2; exit 1 ;;
 esac
 
-docker build --builder "$context" --platform linux/amd64 -t jx-sandbox-desktop:dev .
 # 各次启动使用单独的网络、口令卷和宿主端口，可并行验收。
 project="jx-sandbox-$(date +%s)-$$"
 compose=(docker compose -f compose.yaml -p "$project")
+image=$("${compose[@]}" config --images desktop)
+docker build --builder "$context" --platform linux/amd64 -t "$image" .
 cleanup() { "${compose[@]}" down -v; }
 trap cleanup EXIT
 trap 'exit 130' INT
