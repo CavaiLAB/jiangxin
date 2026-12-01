@@ -528,7 +528,7 @@ on_up_exit() {
   local code="$1"
   [ "${code}" = 0 ] && return 0
   warn ""
-  warn "没有起完。已经起了的进程和容器还在，日志在 ${LOGS}/；收拾用 tools/dev-env/dev-env.sh down"
+  warn "没有起完。日志在 ${LOGS}/；已经起了的进程和容器不会自己停，收拾用 tools/dev-env/dev-env.sh down"
 }
 
 # ---------------------------------------------------------------------------------------------
