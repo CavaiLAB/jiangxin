@@ -1,0 +1,98 @@
+{
+  "$comment": "版本矩阵：这一版匠心配哪一版 Kun、DSH 与工具链。value 是现在的值；source 指它真正的来源，改版本改那里；also 是别处跟着写的同一个值。tools/check-versions.mjs 核对它们和 docs/17-versions.md 的表一致。",
+  "jiangxin": "未发布（主干）",
+  "items": [
+    {
+      "id": "kun-contracts",
+      "name": "Kun：契约取自的标签",
+      "value": "v2026.12.2",
+      "source": { "file": "contracts/kun/source.json", "json": "/tag" }
+    },
+    {
+      "id": "kun-contracts-commit",
+      "name": "Kun：契约标签对应的提交",
+      "value": "ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f",
+      "source": { "file": "contracts/kun/source.json", "json": "/commit" }
+    },
+    {
+      "id": "kun-workspace",
+      "name": "Kun：工作区服务构建时用的提交",
+      "value": "dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4",
+      "source": { "file": ".github/workflows/workspace.yml", "checkout": "CavaiLAB/kun" },
+      "also": [
+        { "file": "services/workspace/README.md", "contains": true }
+      ]
+    },
+    {
+      "id": "dsh",
+      "name": "DSH",
+      "value": "0.2.2-rc.5",
+      "source": { "file": "distribution/package.json", "json": "/dependencies/@deepseek-ai~1dsh" },
+      "also": [
+        { "file": "distribution/package-lock.json", "json": "/packages/node_modules~1@deepseek-ai~1dsh/version" },
+        { "file": "pnpm-workspace.yaml", "catalogPrefix": "@deepseek-ai/dsh-" },
+        { "file": "plugins/brand-theme/package.json", "json": "/engines/dsh" },
+        { "file": "plugins/enterprise-workbench/package.json", "json": "/engines/dsh" },
+        { "file": "packages/ui-kit/package.json", "json": "/peerDependencies/@deepseek-ai~1dsh-client-ui-primitives" }
+      ]
+    },
+    {
+      "id": "node-runtime",
+      "name": "Node：发行目录（运行 DSH）要求的版本",
+      "value": ">=24.9.0",
+      "source": { "file": "distribution/package.json", "json": "/engines/node" },
+      "also": [
+        { "file": "distribution/package-lock.json", "json": "/packages/node_modules~1@deepseek-ai~1dsh/engines/node" }
+      ]
+    },
+    {
+      "id": "node-workspace",
+      "name": "Node：前端工作区与文档站要求的版本",
+      "value": ">=22.18.0",
+      "source": { "file": "package.json", "json": "/engines/node" },
+      "also": [
+        { "file": "apps/console/package.json", "json": "/engines/node" },
+        { "file": "website/package.json", "json": "/engines/node" }
+      ]
+    },
+    {
+      "id": "node-managed-image",
+      "name": "Node：托管实例镜像的大版本（镜像标签，没有钉摘要）",
+      "value": "24",
+      "source": { "file": "apps/web/managed/Dockerfile", "pattern": "^ARG NODE_IMAGE=node:([0-9]+)-" }
+    },
+    {
+      "id": "pnpm",
+      "name": "pnpm：仓库根的前端工作区",
+      "value": "11.5.3",
+      "source": { "file": "package.json", "json": "/packageManager", "prefix": "pnpm@" }
+    },
+    {
+      "id": "pnpm-website",
+      "name": "pnpm：文档站",
+      "value": "12.9.1",
+      "source": { "file": "website/package.json", "json": "/packageManager", "prefix": "pnpm@" }
+    },
+    {
+      "id": "electron",
+      "name": "Electron：桌面端",
+      "value": "44.11.5",
+      "source": { "file": "apps/desktop/package.json", "json": "/devDependencies/electron" },
+      "also": [
+        { "file": "apps/desktop/package-lock.json", "json": "/packages/node_modules~1electron/version" }
+      ]
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET：工作区服务的目标框架",
+      "value": "net10.0",
+      "source": { "file": "services/workspace/Workspace.csproj", "element": "TargetFramework" }
+    },
+    {
+      "id": "dotnet-sdk",
+      "name": ".NET：CI 构建工作区服务用的 SDK",
+      "value": "10.0.x",
+      "source": { "file": ".github/workflows/workspace.yml", "with": "dotnet-version" }
+    }
+  ]
+}

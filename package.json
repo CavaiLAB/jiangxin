@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run build"
+    "versions:check": "node tools/check-versions.mjs",
+    "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build"
   }
 }
