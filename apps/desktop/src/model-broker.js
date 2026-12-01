@@ -47,7 +47,10 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 /** 票据的随机字节数。 */
 const TICKET_BYTES = 32;
 
-/** 答给 DSH 的提示。DSH 把 OpenAI 格式错误里的 message 显示在对话里。 */
+/**
+ * 答给 DSH 的提示（OpenAI 的错误格式）。DSH 在对话里显示其中的 message，401、403 例外：
+ * DSH 把这两种一律显示成它自己的「API 密钥无效」。没登录时用户实际看到什么，见 README「平台的模型」第 7 条。
+ */
 const TEXT = Object.freeze({
   notSignedIn: '请先登录匠心工业智能体平台（应用菜单「账号」→「登录…」），再使用平台开放的模型。',
   unavailable: '暂时连不上匠心工业智能体平台，请稍后再试。',
