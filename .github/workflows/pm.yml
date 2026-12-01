@@ -1,0 +1,45 @@
+name: pm
+
+# 校验任务文件（pm/tasks/*.md），并确认看板页能生成。看板页不发布，见 pm/README.md。
+# docs/ 也在触发路径里：任务的 refs 指到文档的小节，文档改名或删掉时在那个 PR 上就报出来。
+
+on:
+  pull_request:
+    paths:
+      - 'pm/**'
+      - 'docs/**'
+      - 'tools/pm.py'
+      - '.github/workflows/pm.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pm/**'
+      - 'docs/**'
+      - 'tools/pm.py'
+      - '.github/workflows/pm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pm-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: 校验任务文件
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 官方的 Action 按提交钉住，行尾注释是对应的标签
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: 校验任务文件
+        run: python3 tools/pm.py validate
+      - name: 生成看板（只确认能生成，不发布）
+        run: python3 tools/pm.py build --out "$RUNNER_TEMP/pm-board"

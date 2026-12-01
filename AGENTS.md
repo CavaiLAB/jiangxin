@@ -4,7 +4,7 @@
 
 结构只这样说：匠心是产品，代码在本仓库（已定），目录和约定见下面「产品的代码」；Kun 是企业级框架，代码在 `CavaiLAB/kun`；DSH 是上游的 Agent 运行时，版本钉死，不改它的源码。
 
-`docs/` 里是平台的文档：平台做什么与设计理念、工业智能制造、产品形态、总体架构、插件模型、应用互通、历史系统接入、Agent 协同、DSH 的对接与升级、在平台上做开发、包与应用的去向、设计规范（底稿）、遵循的标准、路线、协作约定。
+`docs/` 里是平台的文档：平台做什么与设计理念、工业智能制造、产品形态、总体架构、插件模型、应用互通、历史系统接入、Agent 协同、DSH 的对接与升级、在平台上做开发、包与应用的去向、设计规范（底稿）、遵循的标准、路线、协作约定、版本矩阵。
 
 ## 先读什么
 
@@ -12,6 +12,7 @@
 2. [docs/glossary.md](docs/glossary.md)：名字与术语各指什么。
 3. [docs/14-governance.md](docs/14-governance.md)：协作约定。方向怎么定、还有哪些事待定，都在里面。文档里标「已定」的才是已定。
 4. 要改产品的代码，再读下面「产品的代码」和那个目录里的 README。
+5. 要认领或登记任务，读 [pm/README.md](pm/README.md)：任务看板怎么用、编号怎么取、提交信息怎么带任务编号。
 
 ## 规则
 
@@ -27,6 +28,9 @@
 - 另外两个仓库不要去改：`CavaiLAB/qian` 已归档，只读；`CavaiLAB/sanyuan-agent` 保留，暂不维护。
 - 改了一处口径，把引用它的其他文档一起改掉：Kun 的 README 与文档引用这里的名称与分工。
 - 改动走分支和 PR，不直接推 `main`。建仓期间的初始文档除外，见[协作约定](docs/14-governance.md)第 2 节。
+- 分支名以自己的前缀开头。提交的作者用每次提交的环境变量给，rebase、amend 时也带上，不为此改全局的 git 配置；代理参与的提交，信息末尾加一行 `Co-Authored-By:` 写明是哪个代理。改了产品行为的 PR，在 [CHANGELOG.md](CHANGELOG.md) 的「未发布」下加一条。见[协作约定](docs/14-governance.md)第 2、9 节。
+- 几方合作做一件活时，照[协作约定](docs/14-governance.md)第 9 节现在的做法。做实施的：照任务单的范围做，不碰任务单里说不能碰的地方；从最新的 `main` 开分支，开 PR，不自己合并，等独立验收；退回的意见在原分支上追加提交来改，不改写已经推送的历史；合并以前把 `main` 合回分支、重跑检查。几路并行时，入口文件（`README.md`、`AGENTS.md`、`CONTRIBUTING.md`）只由一路改，别的路把要改的句子交给那一路。
+- 要做的事登记在[任务看板](pm/README.md)。动手前先认领：`python3 tools/pm.py set <编号> --status doing --owner <名字> --by <名字> --note "开始"`；开 PR 时置 `review`，合入以后置 `done`，把「验收」里做完的项打勾。日志署实际的人名或代理名。提交信息的标题末尾带任务编号，比如 `[JX-ADM-003]`。要人拍板的事不建成任务：写进对应文档的「待定」或协作约定第 10 节，等它的任务置 `blocked`。
 
 ## 产品的代码
 
@@ -35,32 +39,47 @@
 | 目录 | 是什么 | 包管理与检查 |
 |---|---|---|
 | [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
-| [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，反向代理的配置与验证 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端 |
-| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳 | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
+| [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端。`local/` 与反向代理的验证要 Docker |
+| [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例；过渡的实现 | .NET 10。构建时引用 Kun 的源码检出（`-p:KunRoot=`），命令见它的 README |
+| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 根 pnpm 工作区。`pnpm --filter @jx/console check`；认证页浏览器回归见 [`apps/console/auth/README.md`](apps/console/auth/README.md) |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本 `jx-dsh-plugin-build`） | 根 pnpm 工作区。`pnpm run check` 统一跑类型检查、单测与构建 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（`brand-theme`、`enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
-| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox 的 XFCE 桌面镜像与接管验证页 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
-| [`tests/egress/`](tests/egress/README.md) | 外联检查 | 要 Docker |
-| [`tools/mock-model/`](tools/mock-model/README.md) | 本机假模型 | 只用 Node 自带模块 |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
+| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
+| [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |
+| [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务 | 只用 Node 自带模块 |
+| [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
+| [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页由 [`tools/pm.py`](tools/pm.py) 生成，生成物不进 git | 只用 Python 3 标准库。改了任务文件或看板脚本，跑 `python3 tools/pm.py validate` |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
-| [`contracts/`](contracts/README.md) | 以后从后端契约生成的类型，占位 | — |
+| [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 根 pnpm 工作区。`pnpm --filter @jx/contracts test` 核对原件与生成物；换 Kun 的契约用 `sync:kun`，见它的 README |
+| [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本，说明见 [docs/17-versions.md](docs/17-versions.md) | 只用 Node 自带模块。`pnpm run versions:check`，也是 `pnpm run check` 的第一步 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
+
+这张表不列文档站、CI 和还没有建的部署清单：文档站 `website/` 见下面的「文档站」，CI 见「改代码时守这几条」里讲 CI 的那一条，部署清单放 `deploy/`，目录还没有建。同一批目录也列在 [README.md](README.md) 的「现状」和 [docs/15-packages.md](docs/15-packages.md) 第 2 节，三处各管一面：有哪些目录、各放什么，以 README 为准；怎么装依赖、跑哪些检查，以这张表为准；到了哪一步、以后往哪去，以 docs/15 为准。目录有增减或改了用途，三处一起改。
 
 登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；全部前端页面（管理端与认证页）均基于 Cordis 插件实现。界面照匠心自己的设计规范：以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。落到代码上就是 DSH 原语优先，缺失部分由 `@jx/ui-kit` 补齐，品牌配色由 `@jx/brand-theme` 提供。各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)；写界面先看 [docs/16-design.md](docs/16-design.md)。
 
 改代码时守这几条：
 
-- 仓库根是统一的 pnpm 工作区（`pnpm-workspace.yaml`、`package.json`、`pnpm-lock.yaml`），涵盖 `packages/*`、`plugins/*`、`apps/console`；统一在根上跑 `pnpm install` 与 `pnpm run check`。`website/` 是独立子工作区（自带 `website/pnpm-workspace.yaml` 与锁文件），在 `website/` 里照常 `pnpm install --frozen-lockfile`。`distribution/` 与 `apps/desktop/` 仍用 npm。
+- 仓库根是统一的 pnpm 工作区（`pnpm-workspace.yaml`、`package.json`、`pnpm-lock.yaml`），涵盖 `packages/*`、`plugins/*`、`apps/console` 与 `contracts`；统一在根上跑 `pnpm install` 与 `pnpm run check`，`check` 第一步是版本矩阵的核对。`website/` 是独立子工作区（自带 `website/pnpm-workspace.yaml` 与锁文件），在 `website/` 里照常 `pnpm install --frozen-lockfile`。`distribution/` 与 `apps/desktop/` 仍用 npm。
 - DSH 的版本钉死在 `distribution/package.json` 和根 `pnpm-workspace.yaml` 的 catalog 里（现在是 `0.2.2-rc.5`），不写范围。各包的 `engines.dsh` 和 DSH 依赖跟它保持一致。升级照 [distribution/README.md](distribution/README.md) 的「升级 DSH」做。
+- 钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET）汇总在版本矩阵里：仓库根的 `versions.json` 与 [docs/17-versions.md](docs/17-versions.md)。改了其中任何一项的来源，或者重新同步了 Kun 的契约，`versions.json` 和那一篇的两张表一起改，再跑 `pnpm run versions:check`。
 - 不改 DSH 的源码。我们的东西只有自己写的插件包和叠在 DSH 配置上的补丁；绕不过去的改动一处一个补丁放进 `patches/`，文件头写原因和撤销条件。
 - 改了 `plugins/` 下进发行目录的 DSH 插件包（`brand-theme`、`enterprise-workbench`）或 `@jx/ui-kit` / `@jx/plugin-build`，跑 `distribution/scripts/vendor-packages.sh`，把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。
 - 启动 DSH 一律经 `distribution/bin/jx-dsh` 或桌面壳。它们会显式设 `DSH_HOME`、`DSH_AGENTS_HOME`，并用补丁把默认工作区放进状态目录。直接跑 `dsh` 时这三样缺一不可，不然会读写这台机器上别人自己的 DSH 状态（`~/.dsh`、`~/.agents`、`~/Documents/deepseek-harness`）。
 - 本机试用走假模型（`tools/mock-model/`），不用真的模型密钥，不登录任何上游账号。
-- CI 有三个工作流，在 `.github/workflows/` 下：
+- 本机试用时，和这台机器上别的东西隔开：
+  - 状态目录显式指到新建的临时目录，试完删掉：DSH 的 `DSH_HOME`、`DSH_AGENTS_HOME`，桌面壳的 `JX_DESKTOP_STATE_DIR`。不靠默认位置。
+  - 不碰这台机器上用的人自己装的应用（装好的桌面端、DSH 等）和它们的状态目录。
+  - 容器、镜像标签、Compose 项目名用自己的前缀，只停、只删自己建的。
+  - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
+  - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
+- CI 有五个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/` 或根目录的 `README.md` 有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查、单测与构建。
   - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器起实例冒烟，顺带跑一次发行目录的启动前检查。
+  - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
+  - `pm`：改到 `pm/`、`docs/`、`tools/pm.py` 或这个工作流时，在 PR 上和推到 `main` 时跑：校验任务文件，再确认看板能生成，不发布。
 
   其余检查只在本机跑（上表最后一列）：桌面壳的单测与冒烟、设置锁定验证、外联检查、反向代理验证、插件包重新打包、shell 脚本的变量写法、源码补丁的检查、认证页的浏览器流程。
 - 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`，启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。

@@ -25,6 +25,7 @@
 
 - Node ≥ 24.9。仓库根的 `.node-version` 写的是 24，CI 也用 24。
 - pnpm 用根 `package.json` 里 `packageManager` 写的版本（现在是 11.5.3）。`website/` 是单独的 pnpm 工作区，用它自己 `package.json` 里写的版本。
+- 各处钉的版本汇总在[版本矩阵](docs/17-versions.md)里。
 - 发行目录和桌面壳用 npm，随 Node 带。
 - 外联检查、反向代理验证、`apps/web/local/` 和 `sandbox/` 要 Docker；桌面壳要 macOS、Apple 芯片。
 
@@ -37,7 +38,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-`check` 依次跑前端工作区（`apps/console`、`packages/*`、`plugins/*`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+`check` 先核对版本矩阵，再跑前端工作区（`apps/console`、`packages/*`、`plugins/*`、`contracts`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ### 起来看看
 
@@ -67,28 +68,32 @@ pnpm --filter @jx/console dev:auth
 
 ## 现状
 
-本仓库里现在有的东西都在仓库根下，都还没有发布过。各目录怎么用，看它自己的 README。
+本仓库里现在有的东西都在仓库根下，都还没有发布过；合入以后有什么变化，记在 [CHANGELOG.md](CHANGELOG.md)。各目录怎么用，看它自己的 README。
 
 | 目录 | 放什么 | 状态 |
 |---|---|---|
-| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的品牌包与插件包、按文件名叠加的配置补丁、启动器和启动前检查。Web 端和桌面端共用 | 已有 |
-| [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；[`local/`](apps/web/local/README.md) 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区的实例镜像 | 已有；`managed/` 是过渡的实现 |
-| [`services/workspace/`](services/workspace/README.md) | C# 工作区服务，接入 Kun 身份与模型服务 | 过渡：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，这一套还没有做 |
-| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：一个薄的 Electron 壳，里面跑发行目录里的 DSH | 原型 |
-| [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
-| [`packages/`](packages/README.md) | 共享库：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 品牌包 `@jx/brand-theme`、企业插件样板 `@jx/enterprise-workbench`（假数据）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
+| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的插件包（品牌包、企业插件样板）、按文件名叠加的配置补丁、启动器和启动前检查。Web 端和桌面端共用 | 已有 |
+| [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；[`local/`](apps/web/local/README.md) 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 已有；`managed/` 是过渡的实现 |
+| [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例 | 过渡：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，这一套还没有做 |
+| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | 原型 |
+| [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
+| [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
-| [`patches/`](patches/README.md) | 对 DSH 源码的改动，一处一个补丁文件 | 占位：只有两个样例，没有用于任何构建 |
-| [`contracts/`](contracts/README.md) | 以后从 Kun 的契约生成的类型 | 占位：目录里只有说明 |
+| [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板由 [`tools/pm.py`](tools/pm.py) 生成 | 已有 |
+| [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 占位：只有两个样例，没有用于任何构建 |
+| [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 已有：收了 Kun 登录渠道的契约，按 Kun 的标签钉住，认证页对着生成的类型在编译期核对；账号接口还没有进 Kun 的公开契约 |
+| [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本：这一版匠心配哪一版 Kun、DSH 与工具链，说明见[版本矩阵](docs/17-versions.md) | 已有。核对是 `pnpm run check` 的第一步，CI 的 `contracts` 工作流也跑 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
-| [`website/`](website/README.md) | 文档站 | 已有 |
-| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace` 三个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
+| [`website/`](website/README.md) | 文档站，只放本仓库的文档 | 已有 |
+| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm` 五个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
+
+同一批目录也列在 [AGENTS.md](AGENTS.md) 的「产品的代码」和[包与应用的去向](docs/15-packages.md)第 2 节，三处各管一面：有哪些目录、各放什么，以这张表为准；怎么装依赖、跑哪些检查，以 AGENTS.md 为准；到了哪一步、以后往哪去，以包与应用的去向为准。
 
 仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
 
@@ -139,12 +144,13 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 | [遵循的标准](docs/12-standards.md) | 代码对着哪些国际标准，各做到哪一步 |
 | [路线](docs/13-roadmap.md) | 里程碑与工作线，先做什么 |
 | [协作约定](docs/14-governance.md) | 多人和编码代理一起干活的规则；方向怎么定；还有哪些事待定 |
+| [版本矩阵](docs/17-versions.md) | 这一版匠心配哪一版 Kun、DSH 与工具链；每一项从哪来、怎么核对、升级时动哪里 |
 | [术语表](docs/glossary.md) | 名字与常用术语各指什么 |
 
 这些文档聚成了一个站点，在本机跑起来的办法见 [website/README.md](website/README.md)。
 
 ## 参与
 
-先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。
+先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。要做的事登记在[任务看板](pm/README.md)，认领、改状态都用同一套命令。
 
 产品的代码和平台的文档在本仓库，企业级框架的代码去 [Kun 的仓库](https://github.com/CavaiLAB/kun)提 PR。
