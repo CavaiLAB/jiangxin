@@ -55,7 +55,7 @@
 - 前后端都要有面向开发者和 Agent 的文档、MCP 和 CLI 入口，让人能找到匠心组件、Kun 接口和可运行的示例（已定）。现在有什么、缺什么，见[在平台上做开发](11-development.md)第 10 节。
 - 文档里要写清楚四件事（已定）：平台做什么与设计理念、重点是工业智能制造；DSH 更新之后做什么；别人怎么在平台上做开发；DSH 怎么与企业级平台交互。各在哪一篇，见[平台主页](https://github.com/CavaiLAB/jiangxin/blob/main/README.md)的「文档」。
 - 文档站用 Rspress，搭在 `jiangxin` 仓库的 `website/` 下（已定）。文档以 Markdown 放在仓库里，那是唯一的一份。站点放哪些内容、怎么构建，见 [website 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md)。
-- Kun 要有单独的网站，放使用文档和给大模型用的文档（已定）。网站的域名是 `kun.zcclaw.cn`（已定）。网站给大模型的入口先不接进 DSH，等 Web 端的工作区服务（已定）。等公网入口、证书和站点内容验收通过，再把本仓库导航与正文里指向 Kun 文档的链接切到网站上；在那以前照旧指向 Kun 的仓库。
+- [Kun 开发文档](https://kun.zcclaw.cn/)收录使用指南和供大模型读取的文档。给大模型的入口先不接进 DSH，等 Web 端的工作区服务（已定）。站点导航和正文中已收录的文档链接指向 Kun 文档站，源码、契约文件和发布记录见 Kun 的 GitHub 仓库。
 - 图用 Mermaid 语法写，在 GitHub 上直接能看；站点用 Pele 把它渲染成静态图（已定）。
 - 每个 PR 上 CI 都会构建站点，死链、失效的锚点和画不出来的图会让它失败。提交前也可以在 `website/` 下自己构建一次。
 - 站点部署在内网，合并到 `main` 后由 CI 发布（已定）；部署清单在部署仓库。现在不在 CavaiLAB 下另建部署仓库（已定）。
