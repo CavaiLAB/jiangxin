@@ -1,0 +1,167 @@
+#!/opt/jx-office/bin/python
+"""生成可编辑的办公样例，通过 LibreOffice 导出 PDF，并读回成品。"""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, BadZipFile
+
+from docx import Document
+from docx.oxml.ns import qn
+from docx.shared import Pt as WordPt
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from pptx import Presentation
+from pptx.oxml.xmlchemy import OxmlElement
+from pptx.util import Inches, Pt as SlidePt
+
+FONT = "Noto Sans CJK SC"
+
+
+def generate_ledger(path):
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "生产台账"
+    sheet.append(["生产台账"])
+    sheet.merge_cells("A1:B1")
+    sheet.append(["批次", "数量"])
+    sheet.append(["第一批", 12])
+    sheet.append(["第二批", 30])
+    sheet.append(["合计", "=SUM(B3:B4)"])
+
+    sheet.column_dimensions["A"].width = 26
+    sheet.column_dimensions["B"].width = 16
+    for row in sheet.iter_rows():
+        for cell in row:
+            cell.font = Font(name=FONT, size=16 if cell.row == 1 else 12, bold=cell.row in (1, 2, 5))
+            if cell.row == 2:
+                cell.fill = PatternFill("solid", fgColor="E2E8F0")
+    sheet["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    for index in range(1, 6):
+        sheet.row_dimensions[index].height = 34 if index == 1 else 26
+    sheet.print_area = "A1:B5"
+    sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+    book.save(path)
+
+
+def generate_document(path):
+    doc = Document()
+    doc.core_properties.title = "生产交接记录"
+    for text, size in [
+        ("生产交接记录", 24),
+        ("本班次完成两批生产。请核对生产台账中的批次数量，记录需要下一班跟进的事项。", 12),
+    ]:
+        run = doc.add_paragraph().add_run(text)
+        run.font.name = FONT
+        run.font.size = WordPt(size)
+        # python-docx 的 font.name 只设置西文字体，中文需单独指定。
+        run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), FONT)
+    doc.save(path)
+
+
+def generate_slides(path):
+    deck = Presentation()
+    deck.core_properties.title = "生产进度简报"
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    for text, top, size in [
+        ("生产进度简报", 1.4, 32),
+        ("本班次已登记两批产量。交接前请复核生产台账。", 2.6, 18),
+    ]:
+        box = slide.shapes.add_textbox(Inches(0.9), Inches(top), Inches(8.2), Inches(1.2))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = text
+        run.font.name = FONT
+        run.font.size = SlidePt(size)
+        # DrawingML 的东亚字形由独立于西文字体的 a:ea 指定。
+        east_asian = OxmlElement("a:ea")
+        east_asian.set("typeface", FONT)
+        run._r.get_or_add_rPr().append(east_asian)
+    deck.save(path)
+
+
+GENERATORS = {"xlsx": generate_ledger, "docx": generate_document, "pptx": generate_slides}
+
+
+def pdf_pages(path):
+    info = subprocess.run(
+        ["pdfinfo", "-enc", "UTF-8", str(path)], check=True, capture_output=True,
+        encoding="utf-8", env={**os.environ, "LC_ALL": "C"},
+    )
+    match = re.search(r"^Pages:\s+([1-9][0-9]*)\s*$", info.stdout, re.MULTILINE)
+    if not match:
+        raise ValueError("无法读取 PDF 页数")
+    return int(match.group(1))
+
+
+def export_pdf(source, out_dir):
+    # 排除被误命名为 Office 文件的普通文本。LibreOffice 可能把它当作另一种格式打开。
+    with ZipFile(source) as package:
+        if "[Content_Types].xml" not in package.namelist():
+            raise ValueError("源文件不是 Office Open XML 文档")
+
+    with TemporaryDirectory(prefix="jx-office-") as session:
+        profile = Path(session, "profile").as_uri()
+        subprocess.run([
+            "libreoffice", f"-env:UserInstallation={profile}", "--headless", "--convert-to", "pdf",
+            "--outdir", str(out_dir), str(source),
+        ], check=True, stdout=subprocess.DEVNULL,
+            env={**os.environ, "XDG_CACHE_HOME": str(Path(session, "cache"))})
+    pdf = out_dir / source.with_suffix(".pdf").name
+    # LibreOffice 的部分转换失败也返回 0，以本次实际生成的 PDF 为准。
+    pdf_pages(pdf)
+    return pdf
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="jx-office", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    generate = commands.add_parser("generate", help="生成可编辑的中文样例")
+    generate.add_argument("kind", choices=GENERATORS)
+    generate.add_argument("output", type=Path)
+    export = commands.add_parser("export", help="重算并导出 PDF")
+    export.add_argument("source", type=Path)
+    export.add_argument("output", type=Path)
+    inspect = commands.add_parser("inspect", help="读回 PDF 的页数与文字")
+    inspect.add_argument("pdf", type=Path)
+    args = parser.parse_args()
+
+    if args.command == "inspect":
+        if args.pdf.suffix.lower() != ".pdf":
+            parser.error("输入文件需要 .pdf 扩展名")
+        pdf = args.pdf.absolute()
+        print(f"pages: {pdf_pages(pdf)}", flush=True)
+        subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", "-nopgbrk", str(pdf), "-"], check=True)
+        return
+
+    extension = args.kind if args.command == "generate" else "pdf"
+    if args.output.suffix.lower() != f".{extension}":
+        parser.error(f"输出文件需要 .{extension} 扩展名")
+    if args.command == "export" and args.source.suffix.lower()[1:] not in GENERATORS:
+        parser.error("可导出的源文件格式为 .xlsx、.docx、.pptx")
+
+    output = args.output.absolute()
+    # 先在目标所在文件系统生成，校验或保存成功后才替换已有文件。
+    with TemporaryDirectory(prefix=".jx-office-", dir=output.parent) as temp:
+        if args.command == "generate":
+            result = Path(temp, output.name)
+            GENERATORS[args.kind](result)
+        else:
+            result = export_pdf(args.source.absolute(), Path(temp))
+        result.replace(output)
+    print(output)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or "").strip()
+        print(f"jx-office: {error.cmd[0]} 失败（退出码 {error.returncode}） {detail}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError, BadZipFile) as error:
+        print(f"jx-office: {error}", file=sys.stderr)
+        sys.exit(1)
