@@ -2,39 +2,68 @@
 
 企业级的 AI 原生平台。人用自然语言说清要什么，智能体把它落成可运行的系统；系统上线后在人的反馈里继续改进。
 
-平台面向组织，不面向个人消费者。它不只做通用办公，重点是工业智能制造：设备、工艺、质量、排产、仓储这些车间里的系统，也这样说出来、搭起来、改下去。
+平台面向组织，不面向个人消费者；不只做通用办公，重点是工业智能制造。平台做什么、设计理念是哪几条、为什么重点是工业，见[平台做什么与设计理念](docs/01-vision.md)与[工业智能制造](docs/02-industrial-forms.md)。
 
-平台面向办公和编程两个场景，前端可以不区分（已定）。办公主要靠插件，也就是连接器和技能，比如连上邮箱；编程场景里可以做界面基础组件（比如觉得下拉不好用，自己设计一个）、做插件，甚至做一整套应用。办公和编程是用法，工业智能制造是重点行业，两者并存（已定）。平台没有「业务应用」这个单独的概念：应用都是插件，由用的人用自然语言构建，或在编程场景里写出来，上架到应用市场、插件市场，或经别的方式接入（已定）。
-
-平台由两部分组成：
-
-- **匠心**（本仓库）：产品。Agent 工作区（Web 端与桌面端，基于 DSH 构建）、管理端、产品的插件，以及部署清单。登录、工作区和管理端等产品页面都放在这里重新设计。
-- **Kun**：企业级框架。登录、权限、多租户、数据、事件、审计、模型服务的接口，都以插件的形式装配。平台上做的每一个系统，权限都走它这一套。它保持现有基础框架和接口，继续负责认证、会话和权限。
-
-部署有两种形态：带模型推理的集群（推理服务用 GPUStack）；不带推理、通过 API 接第三方的模型服务。提供多租户和单租户两个版本。不管哪一种，统一由管理端管理。先交付两套：企业版，集群、多租户、带推理；单机版，一台服务器、单租户、不带推理。整个平台只有一个 Kun 模型服务，两套共用。集群版使用 K3s，单机版使用 Docker Compose。两套都通过 Web 管理端管理。单机版只有 Web 管理端加桌面工作区，不带托管的 Web 工作区；托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里。
-
-> **状态（2026-12-02）。** 上面几段照产品负责人 2026-11-26 定的方向写，2026-11-27 跟上了他对待定事项的两次答复和产品页面的新方向，2026-12-01、2026-12-02 又各跟上了他的一次答复；各篇里标着哪些已定。做到哪一步见下面的[现状](#现状)：管理端已接入登录、模型管理和集成中心；托管工作区有一版过渡的实现，按名单预先分配实例、能通过 Kun 调用管理员开放的模型，不是定案；桌面端仍是本地原型。文档里标「已定」的是已经裁定的事，标「提议」「待定」的还没有拍板，标「延期」的是定了先放着、写明了要先有什么的事，标「按提议推进」的是定了到时候照提议做的事，标「带条件」的是定了条件、要看条件满不满足的事；说现状时，「已有」指已经实现，「规划」指还没有实现。
-
-## 平台做什么
-
-过去企业搭业务系统的省力办法是低代码或无代码平台：把系统拆成表单、列表、流程这些可配置的元数据，由人在设计器里拖拽出来。匠心保留「系统由声明式元数据描述」这一点，把写元数据的人换成智能体。人负责提出要求、判断结果对不对，智能体负责理解、生成和执行。按设计，每一步都受权限、审计和人工审核约束。
-
-展开见[平台做什么与设计理念](docs/01-vision.md)；工业这一块见[工业智能制造](docs/02-industrial-forms.md)，第一个工业参考应用做生产日报的填报，再接到排产（已定）。
+文档里标「已定」的是已经裁定的事，标「提议」「待定」的还没有拍板；说现状时，「已有」指已经实现，「规划」指还没有实现。另外几种标法见[平台做什么与设计理念](docs/01-vision.md)开头。
 
 ## 各部分管什么
 
 | 部分 | 是什么 | 在哪里 |
 |---|---|---|
 | 匠心 | 产品：Agent 工作区的 Web 端与桌面端、管理端、产品的插件、部署清单 | 本仓库 |
-| Kun | 企业级框架，.NET 10：登录、权限、多租户、数据、事件、审计、模型服务的接口，以插件的形式装配 | [CavaiLAB/kun](https://github.com/CavaiLAB/kun) |
+| Kun | 企业级框架，.NET 10：登录、权限、多租户、数据、事件、审计、模型服务的接口，以插件的形式装配 | [CavaiLAB/kun](https://github.com/CavaiLAB/kun)；使用文档见 [Kun 开发文档](https://kun.zcclaw.cn/) |
 | DSH | 上游的 Agent 运行时，界面外壳也用它自己的客户端。我们钉死版本，不改它的源码 | 以 npm 包装进本仓库的发行目录 |
 
 - 人用平台，入口是 Agent 工作区；管理端是另一块，给很多人用，不需要 DSH 实例。见[产品形态](docs/03-product.md)。
-- 登录、工作区和管理端等产品页面统一放到匠心重新设计，旧布局和样式可以淘汰；页面由匠心出，认证、会话和权限的接口由 Kun 出（已定）。匠心根据工业填报、管理和 Agent 工作区的实际场景制定自己的设计规范，Ant Design 仅供参考（已定）；这份规范以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。设计稿和设计规范最后定稿（已定）；现在是底稿，登录页照现在的样子做，见[设计规范](docs/16-design.md)。次序是先列清各个包的去向，再修订文档，再用登录页跑通前后端流程（已定），见[包与应用的去向](docs/15-packages.md)与[路线](docs/13-roadmap.md)第 2.4 节。
-- 前后端都要有面向开发者和 Agent 的文档、MCP 和 CLI 入口，让人能找到匠心组件、Kun 接口和可运行的示例（已定）。现在加这些入口，是为了以后照平台的样式风格创建插件（已定）。现在有什么、缺什么，见[在平台上做开发](docs/11-development.md)第 10 节。
 - 平台上不论做什么系统，权限都走 Kun 这一套；模型服务由 Kun 提供，留一套标准的接口，整个平台只有这一个模型服务。见[总体架构](docs/04-architecture.md)。
-- [Kun 开发文档](https://kun.zcclaw.cn/)介绍如何安装框架、接入 ASP.NET Core 应用、编写模块和组件。
-- 现在只剩两个项目：匠心与 Kun（已定）。前端框架 [Qian](https://github.com/CavaiLAB/qian) 的仓库已归档，它发布的包要删掉，删以前先让 Kun 不再装它们；[SanYuanAgent](https://github.com/CavaiLAB/sanyuan-agent) 的仓库保留，暂不维护。
+- 部署先交付企业版与单机版两套，都由 Web 管理端管理；两套各是什么样，见[总体架构](docs/04-architecture.md)第 5 节。
+- 产品页面放在哪个目录、界面照什么规范，见[包与应用的去向](docs/15-packages.md)与[设计规范](docs/16-design.md)。
+
+## 快速开始
+
+### 环境
+
+- Node ≥ 24.9。仓库根的 `.node-version` 写的是 24，CI 也用 24。
+- pnpm 用根 `package.json` 里 `packageManager` 写的版本（现在是 11.5.3）。`website/` 是单独的 pnpm 工作区，用它自己 `package.json` 里写的版本。
+- 发行目录和桌面壳用 npm，随 Node 带。
+- 外联检查、反向代理验证、`apps/web/local/` 和 `sandbox/` 要 Docker；桌面壳要 macOS、Apple 芯片。
+
+### 装依赖、跑全量检查
+
+在仓库根：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run check
+```
+
+`check` 依次跑前端工作区（`apps/console`、`packages/*`、`plugins/*`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+### 起来看看
+
+**本机起 Web 端工作区。** 用假模型，不需要任何密钥；发行目录装完约 1.3 GB。在仓库根：
+
+```bash
+(cd distribution && npm ci --ignore-scripts)
+apps/web/dev.sh
+```
+
+打开终端里打印的带令牌的地址。见 [Web 端的说明](apps/web/README.md#1-在本机起来)。
+
+**桌面端开发启动。** 第一次先照[桌面壳的说明](apps/desktop/README.md#第一次准备)装好依赖和随包的发行目录，之后：
+
+```bash
+cd apps/desktop && npm run dev
+```
+
+**管理端与认证页的开发服务器。** 两个各占一个终端，在仓库根：
+
+```bash
+pnpm --filter @jx/console dev:admin
+pnpm --filter @jx/console dev:auth
+```
+
+认证页在 `http://127.0.0.1:5179/login/`，接口代理到本机的身份服务，见[认证页的说明](apps/console/auth/README.md#本机预览)。管理端的开发服务器没有配接口代理；要连真实的 Kun，构建以后用 Compose 预览，见[管理端的说明](apps/console/README.md#构建与托管)。
 
 ## 现状
 
@@ -43,32 +72,35 @@
 | 目录 | 放什么 | 状态 |
 |---|---|---|
 | [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的品牌包与插件包、按文件名叠加的配置补丁、启动器和启动前检查。Web 端和桌面端共用 | 已有 |
-| [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，放在反向代理后面的配置与验证 | 已有。本机起 Web 端的脚本与反向代理的验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 |
-| [`services/workspace/`](services/workspace/README.md) | C# 工作区服务，接入 Kun 身份与模型服务 | 已有，是过渡的实现：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，还没有做 |
-| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：一个薄的 Electron 壳，里面跑发行目录里的 DSH | 已有：原型 |
-| [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与认证页（`/login/`，由 Kun 身份服务同源托管） | 已有。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） |
+| [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；[`local/`](apps/web/local/README.md) 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区的实例镜像 | 已有；`managed/` 是过渡的实现 |
+| [`services/workspace/`](services/workspace/README.md) | C# 工作区服务，接入 Kun 身份与模型服务 | 过渡：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，这一套还没有做 |
+| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：一个薄的 Electron 壳，里面跑发行目录里的 DSH | 原型 |
+| [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
 | [`packages/`](packages/README.md) | 共享库：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 品牌包 `@jx/brand-theme`、企业插件样板 `@jx/enterprise-workbench`（假数据）、管理端功能插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有 |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 品牌包 `@jx/brand-theme`、企业插件样板 `@jx/enterprise-workbench`（假数据）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
+| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
-| [`patches/`](patches/README.md) | 对 DSH 源码的改动，一处一个补丁文件 | 只有两个样例，没有用于任何构建 |
-| [`contracts/`](contracts/README.md) | 以后从 Kun 的契约生成的类型 | 空的，占位 |
+| [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
+| [`patches/`](patches/README.md) | 对 DSH 源码的改动，一处一个补丁文件 | 占位：只有两个样例，没有用于任何构建 |
+| [`contracts/`](contracts/README.md) | 以后从 Kun 的契约生成的类型 | 占位：目录里只有说明 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
-| `deploy/` | 产品的部署清单 | 规划。目录还没有建 |
+| `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
 | [`website/`](website/README.md) | 文档站 | 已有 |
+| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace` 三个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
 
-还没有的，都是规划：
+仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
 
-- 找回密码，申请开通与查看进度两个注册页，管理端里的成员与角色管理；企业版的托管工作区：实例跑在 CubeSandbox 里、按需创建和空闲回收。
-- 模型入口作为单独的服务跑、记用量；平台自带的密钥库。
-- 设计规范的定稿；面向开发者和 Agent 的 MCP 与命令行入口。
-- 对话里的确认卡与「待确认」的页面。
+还没有的，都是规划，细节与先后见[路线](docs/13-roadmap.md)：
+
+- 认证页的找回密码与申请开通、查看进度两个注册页，管理端里的成员与角色管理；企业版的托管工作区在 CubeSandbox 里按需创建、空闲回收；模型入口作为单独的服务跑、记用量，平台自带的密钥库。
+- 设计规范的定稿；面向开发者和 Agent 的 MCP 与命令行入口；对话里的确认卡与「待确认」的页面。
 - 用自然语言生成应用。
 - 桌面端连部署好的平台验证（登录平台、用平台开放的模型这两步桌面壳里已有原型）、远程授权接口、智能体主体。
 - 企业版与单机版两套各自的装配，和产品的部署清单。
 
-先做什么、后做什么，见[路线](docs/13-roadmap.md)。Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/CavaiLAB/kun)。
+Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/CavaiLAB/kun)。
 
 ## 许可
 
@@ -78,7 +110,7 @@
 
 ## 文档
 
-产品负责人要求文档写清楚四件事（已定）。各写在哪一篇、题目叫什么，是整理时的安排：
+文档里要写清楚四件事（已定）。各写在哪一篇、题目叫什么，是整理时的安排：
 
 | 要写清楚的事 | 在哪一篇 |
 |---|---|
@@ -113,6 +145,6 @@
 
 ## 参与
 
-先读[协作约定](docs/14-governance.md)。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。
+先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。
 
 产品的代码和平台的文档在本仓库，企业级框架的代码去 [Kun 的仓库](https://github.com/CavaiLAB/kun)提 PR。
