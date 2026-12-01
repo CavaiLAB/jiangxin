@@ -60,20 +60,42 @@ const ComboboxClear = React.forwardRef(function ComboboxClear({ className, ...pr
   )
 })
 
+type InputKeyDown = NonNullable<ComboboxPrimitive.Input.Props["onKeyDown"]>
+
+function useComboboxDialogKeyDown(onKeyDown?: InputKeyDown): InputKeyDown {
+  const portalContainer = usePortalContainer()
+  return event => {
+    onKeyDown?.(event)
+    if (event.key !== "Escape" || event.baseUIHandlerPrevented || !portalContainer?.closest('[role="dialog"]')) return
+
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      // 让输入法取消组字，选择器和弹窗都不处理这次 Esc。
+      event.preventBaseUIHandler()
+      event.stopPropagation()
+    } else if (event.currentTarget.getAttribute("aria-expanded") === "false") {
+      // 列表已收起，保留当前选择，让 Esc 冒泡给 DSH 关闭外壳。
+      event.preventBaseUIHandler()
+    }
+  }
+}
+
 const ComboboxInput = React.forwardRef(function ComboboxInput({
   className,
   children,
   disabled = false,
   showTrigger = true,
   showClear = false,
+  onKeyDown,
   ...props
 }: ComboboxPrimitive.Input.Props & {
   showTrigger?: boolean
   showClear?: boolean
 }, ref: React.ForwardedRef<HTMLInputElement>) {
+  const handleKeyDown = useComboboxDialogKeyDown(onKeyDown)
   return (
     <InputGroup className={cn("jx:w-auto jx:has-data-popup-open:border-ring", className)}>
       <ComboboxPrimitive.Input ref={ref}
+        onKeyDown={handleKeyDown}
         render={<InputGroupInput disabled={disabled} />}
         {...props}
       />
@@ -292,22 +314,11 @@ const ComboboxChipsInput = React.forwardRef(function ComboboxChipsInput({
   onKeyDown,
   ...props
 }: ComboboxPrimitive.Input.Props, ref: React.ForwardedRef<HTMLInputElement>) {
-  const portalContainer = usePortalContainer()
+  const handleKeyDown = useComboboxDialogKeyDown(onKeyDown)
   return (
     <ComboboxPrimitive.Input ref={ref}
       data-slot="combobox-chip-input"
-      onKeyDown={event => {
-        onKeyDown?.(event)
-        if (event.key !== "Escape" || event.baseUIHandlerPrevented || !portalContainer?.closest('[role="dialog"]')) return
-        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
-          // 让输入法取消组字，页面上的选择器和弹窗都不处理这次 Esc。
-          event.preventBaseUIHandler()
-          event.stopPropagation()
-        } else if (event.currentTarget.getAttribute("aria-expanded") === "false") {
-          // 弹层已经收起，Esc 交给 DSH 关闭外壳，并保留已选项。
-          event.preventBaseUIHandler()
-        }
-      }}
+      onKeyDown={handleKeyDown}
       className={cn(fieldPlaceholder, "jx:min-w-[min(4rem,100%)] jx:flex-1 jx:text-sm jx:leading-[22px] jx:outline-none jx:disabled:cursor-not-allowed", className)}
       {...props}
     />
