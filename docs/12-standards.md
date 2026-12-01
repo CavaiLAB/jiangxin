@@ -78,7 +78,7 @@
 
 - **已有，Kun。** 镜像的物料清单用 SPDX 的 JSON 格式生成，签名时一起附上证明，现在只在自检镜像上，见 [scripts/images.py](https://github.com/CavaiLAB/kun/blob/main/scripts/images.py)。.NET 包、命令行与前端包的许可是 MIT，见[协作约定](14-governance.md)。
 - **已有，匠心。** 匠心自有的代码用 MIT 许可，全文在仓库根目录的 [LICENSE](https://github.com/CavaiLAB/jiangxin/blob/main/LICENSE)；第三方组件保留各自的许可和版权声明（已定），见[协作约定](14-governance.md)第 8 节。打进插件包的第三方代码与各自的许可，列在界面包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/NOTICE.md) 和品牌包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/NOTICE.md) 里。依赖的许可白名单：根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里进产品的第三方包，许可要在白名单里或在哪一族例外里，开发用的包只提示，见第 4 节和 [tools/license-allowlist.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/license-allowlist.json)，CI 的 `licenses` 工作流在依赖有变动时跑。
-- **还缺。** 工作区服务（`services/workspace/`）的 NuGet 依赖没有查许可。匠心的发布物没有物料清单。插件样板的构建产物里打进了界面包用到的第三方代码，样板却没有自己的 `NOTICE.md`。桌面端的安装包里带了 DSH、Electron、Chromium 的许可，没有带匠心自己的 `LICENSE`。生成的物料清单是 SPDX 的哪一版，没有核对；ISO/IEC 5962:2021 写的是 SPDX 2.2.1。
+- **还缺。** 工作区服务（`services/workspace/`）的 NuGet 依赖没有查许可。沙箱桌面镜像里随系统包管理器和 Python 装进去的软件、浏览器，也不在许可白名单的检查里。匠心的发布物没有物料清单。插件样板的构建产物里打进了界面包用到的第三方代码，样板却没有自己的 `NOTICE.md`。桌面端的安装包里带了 DSH、Electron、Chromium 的许可，没有带匠心自己的 `LICENSE`。生成的物料清单是 SPDX 的哪一版，没有核对；ISO/IEC 5962:2021 写的是 SPDX 2.2.1。
 - **怎么验证。** 镜像自检把物料清单、扫描报告、验签结果上传成证据。匠心依赖的许可看 `licenses` 工作流的结果。
 
 ### 3.6 AI
