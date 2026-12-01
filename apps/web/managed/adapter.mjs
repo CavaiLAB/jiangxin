@@ -20,7 +20,7 @@ export function apply(ctx) {
     const res = await fetch(new URL('catalog', base), {
       headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(8000),
     })
-    if (!res.ok) throw new Error('工作区暂时无法读取开放模型')
+    if (!res.ok) throw new Error('暂时无法读取平台开放的模型')
     const published = (await res.json()).filter(m => m.kind === 'chat')
     if (!published.every(m => typeof m.name === 'string' && typeof m.label === 'string' && Number.isSafeInteger(m.capacity) && m.capacity > 0))
       throw new Error('模型目录格式无效')
