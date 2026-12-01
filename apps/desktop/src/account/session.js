@@ -1,0 +1,460 @@
+'use strict';
+
+/**
+ * 登录状态机：没登录、正在登录、已登录，以及它们之间怎么走。不依赖 Electron。
+ *
+ * 令牌的规矩都在这里落实：
+ *   - 访问令牌、身份令牌里的声明只在这个对象里（主进程内存）；对外只给展示用的信息（view）。
+ *   - 刷新令牌交给 store 加密落盘；store 存不了时只留在内存，view.persisted 为 false。
+ *   - 刷新令牌是轮换的：同一时刻只发一个续期请求，新令牌一到手先写回再做别的。
+ *   - 平台明确拒绝（过期、被吊销、账号停用）就清掉本机的令牌、回到没登录；一时连不上不清，下次再试。
+ *   - 日志里只写结果和错误码，不写令牌、授权码和授权地址。
+ */
+
+const { EventEmitter } = require('node:events');
+
+const { AccountError, isRejection } = require('./errors');
+const { startLoopback } = require('./loopback');
+const { discover, buildAuthorizeUrl, readCallback, exchangeCode, refreshTokens, revokeToken, readIdToken } = require('./oidc');
+const { createPkce, randomToken } = require('./pkce');
+const { identityFromClaims, fetchWorkspace } = require('./profile');
+
+/** 等浏览器回调的最长时间。登录页上可能要输验证码、扫码，留得宽一些。 */
+const LOGIN_TIMEOUT_MS = 10 * 60_000;
+/** 访问令牌到期前多久续期。 */
+const RENEW_AHEAD_MS = 60_000;
+/** 两次续期之间最少隔多久（平台给的有效期再短也不至于连着打）。 */
+const MIN_RENEW_DELAY_MS = 30_000;
+/** 续期一时不成时重试的间隔：从 30 秒起每次翻倍，封顶 5 分钟。 */
+const RETRY_BASE_MS = 30_000;
+const RETRY_MAX_MS = 5 * 60_000;
+/** 启动时静默换令牌，每一步最多等这么久，不让连不上平台的启动拖太长。 */
+const RESTORE_STEP_TIMEOUT_MS = 8_000;
+
+/**
+ * @typedef {'unconfigured' | 'signedOut' | 'signingIn' | 'signedIn'} AccountStatus
+ *
+ * @typedef {object} AccountView 给界面的信息。里面没有令牌，也没有平台上的各种编号。
+ * @property {boolean} configured 有没有配置平台地址
+ * @property {AccountStatus} status
+ * @property {string | null} name 登录的人的显示名
+ * @property {string | null} workspace 工作空间（租户）的名字
+ * @property {boolean} persisted 登录状态有没有存到本机（false：只保留到退出应用）
+ * @property {null | 'offline' | 'expired'} reason 没登录的原因：连不上平台没法确认；上次的登录已失效
+ */
+
+class AccountSession extends EventEmitter {
+  /** @type {import('./platform-config').PlatformConfig | null} */
+  #config;
+  /** @type {import('./token-store').TokenStore} */
+  #store;
+  /** @type {typeof fetch} */
+  #fetch;
+  /** @type {(url: string) => Promise<void> | void} */
+  #openBrowser;
+  /** @type {(line: string) => void} */
+  #log;
+  /** @type {() => number} */
+  #now;
+  /** @type {import('./loopback').PageText} */
+  #pageText;
+  /** @type {number} */
+  #loginTimeoutMs;
+  /** @type {{ set: (fn: () => void, ms: number) => unknown, clear: (handle: unknown) => void }} */
+  #timers;
+
+  /** @type {AccountStatus} */
+  #status;
+  /** @type {null | 'offline' | 'expired'} */
+  #reason = null;
+  /** @type {import('./oidc').Metadata | undefined} */
+  #metadata;
+  /** 手里最新的刷新令牌。 */
+  /** @type {string | undefined} */
+  #refreshToken;
+  /** @type {{ token: string, expiresAt: number } | undefined} */
+  #access;
+  /** @type {{ subject: string, name: string | null, tenantId: string | null } | undefined} */
+  #identity;
+  /** @type {string | null} */
+  #workspace = null;
+  #persisted = false;
+
+  /** @type {{ promise: Promise<AccountView>, controller: AbortController } | undefined} */
+  #signIn;
+  /** @type {Promise<void> | undefined} */
+  #refreshing;
+  /** @type {unknown} */
+  #timer;
+  #retries = 0;
+  #lastView = '';
+
+  /**
+   * @param {object} input
+   * @param {import('./platform-config').PlatformConfig | null} input.config 没配置平台地址时是 null
+   * @param {import('./token-store').TokenStore} input.store
+   * @param {typeof fetch} input.fetch
+   * @param {(url: string) => Promise<void> | void} input.openBrowser 用系统浏览器打开授权地址
+   * @param {import('./loopback').PageText} input.pageText 浏览器回调页上的文字
+   * @param {(line: string) => void} [input.log]
+   * @param {() => number} [input.now]
+   * @param {number} [input.loginTimeoutMs]
+   * @param {{ set: (fn: () => void, ms: number) => unknown, clear: (handle: unknown) => void }} [input.timers]
+   */
+  constructor({ config, store, fetch: fetchImpl, openBrowser, pageText, log = () => {}, now = Date.now, loginTimeoutMs = LOGIN_TIMEOUT_MS, timers }) {
+    super();
+    this.#config = config;
+    this.#store = store;
+    this.#fetch = fetchImpl;
+    this.#openBrowser = openBrowser;
+    this.#pageText = pageText;
+    this.#log = log;
+    this.#now = now;
+    this.#loginTimeoutMs = loginTimeoutMs;
+    this.#timers = timers ?? {
+      set: (fn, ms) => {
+        const handle = setTimeout(fn, ms);
+        // 续期的定时器不该拦着进程退出。
+        handle.unref?.();
+        return handle;
+      },
+      clear: (handle) => clearTimeout(/** @type {NodeJS.Timeout} */ (handle)),
+    };
+    this.#status = config === null ? 'unconfigured' : 'signedOut';
+    this.#lastView = JSON.stringify(this.view);
+  }
+
+  /** @returns {AccountView} */
+  get view() {
+    const signedIn = this.#status === 'signedIn';
+    return {
+      configured: this.#config !== null,
+      status: this.#status,
+      name: signedIn ? this.#identity?.name ?? null : null,
+      workspace: signedIn ? this.#workspace : null,
+      persisted: signedIn ? this.#persisted : false,
+      reason: this.#status === 'signedOut' ? this.#reason : null,
+    };
+  }
+
+  /** 这份令牌属于哪个发行方、哪个客户端。 */
+  get #owner() {
+    const config = /** @type {import('./platform-config').PlatformConfig} */ (this.#config);
+    return { issuer: config.issuer, clientId: config.clientId };
+  }
+
+  /** 状态或展示信息变了就通知一次。 */
+  #notify() {
+    const view = this.view;
+    const serialized = JSON.stringify(view);
+    if (serialized === this.#lastView) return;
+    this.#lastView = serialized;
+    this.emit('change', view);
+  }
+
+  /**
+   * @param {AccountStatus} status
+   * @param {null | 'offline' | 'expired'} [reason]
+   */
+  #become(status, reason = null) {
+    this.#status = status;
+    this.#reason = reason;
+    this.#notify();
+  }
+
+  /** 清掉本机的全部登录状态：磁盘上的刷新令牌和内存里的令牌。 */
+  #forget() {
+    this.#timers.clear(this.#timer);
+    this.#timer = undefined;
+    this.#retries = 0;
+    this.#store.clear();
+    this.#refreshToken = undefined;
+    this.#access = undefined;
+    this.#identity = undefined;
+    this.#workspace = null;
+    this.#persisted = false;
+  }
+
+  /**
+   * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
+   * @returns {Promise<import('./oidc').Metadata>}
+   */
+  async #discover({ signal, timeoutMs } = {}) {
+    if (this.#metadata === undefined) {
+      this.#metadata = await discover({ issuer: /** @type {any} */ (this.#config).issuer, fetch: this.#fetch, signal, timeoutMs });
+    }
+    return this.#metadata;
+  }
+
+  /**
+   * 用手里的刷新令牌换一组新的。同一时刻只有一个请求在路上：平台的刷新令牌用过即作废，
+   * 两个请求带同一个令牌，后到的那个会被当成盗用，整条登录都会被吊销。
+   * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
+   * @returns {Promise<void>}
+   */
+  #refresh(options = {}) {
+    if (this.#refreshing !== undefined) return this.#refreshing;
+    const run = async () => {
+      const used = this.#refreshToken;
+      if (used === undefined) throw new AccountError('rejected', '没有可用的刷新令牌', { detail: 'invalid_grant' });
+      const metadata = await this.#discover(options);
+      const tokens = await refreshTokens({ metadata, clientId: this.#owner.clientId, refreshToken: used, fetch: this.#fetch, ...options });
+      // 轮换：新的刷新令牌一到手先记下并写回，再做别的。旧的已经作废，丢了新的就只能重新登录。
+      const next = tokens.refreshToken ?? used;
+      this.#refreshToken = next;
+      this.#persisted = this.#store.save(this.#owner, next);
+      this.#access = { token: tokens.accessToken, expiresAt: this.#now() + tokens.expiresIn * 1000 };
+      if (tokens.idToken !== undefined) {
+        const identity = identityFromClaims(readIdToken(tokens.idToken, { ...this.#owner, issuer: metadata.issuer, now: this.#now() }));
+        if (this.#identity !== undefined && identity.subject !== this.#identity.subject) {
+          throw new AccountError('bad_response', '续期后身份令牌里的主体变了');
+        }
+        this.#identity = identity;
+      } else if (this.#identity === undefined) {
+        throw new AccountError('bad_response', '续期的答复里没有身份令牌');
+      }
+    };
+    this.#refreshing = run().finally(() => {
+      this.#refreshing = undefined;
+    });
+    return this.#refreshing;
+  }
+
+  /** 问一次工作空间的名字。问不到只记一笔，不影响登录状态。 */
+  async #loadWorkspace() {
+    if (this.#identity === undefined || this.#access === undefined) return;
+    const { name, status } = await fetchWorkspace({
+      gateway: /** @type {any} */ (this.#config).gateway,
+      accessToken: this.#access.token,
+      subject: this.#identity.subject,
+      fetch: this.#fetch,
+    });
+    this.#workspace = name;
+    if (name === null) this.#log(`登录：没有取到工作空间的名字（${String(status)}）`);
+  }
+
+  /** 定下一次续期。 */
+  #schedule() {
+    this.#timers.clear(this.#timer);
+    if (this.#access === undefined) return;
+    const delay = Math.max(MIN_RENEW_DELAY_MS, this.#access.expiresAt - this.#now() - RENEW_AHEAD_MS);
+    this.#timer = this.#timers.set(() => { void this.#renew(); }, delay);
+  }
+
+  /** 运行中的续期：访问令牌快到期时换一组新的。 */
+  async #renew() {
+    if (this.#status !== 'signedIn') return;
+    try {
+      await this.#refresh();
+      if (this.#status !== 'signedIn') return;
+      this.#retries = 0;
+      if (this.#workspace === null) await this.#loadWorkspace();
+      this.#notify();
+      this.#schedule();
+    } catch (error) {
+      if (this.#status !== 'signedIn') return;
+      const code = error instanceof AccountError ? error.detail ?? error.code : 'unknown';
+      if (isRejection(error)) {
+        // 过期、被吊销、账号停用或被移出工作空间：清掉，回到没登录。
+        this.#log(`登录已失效（${code}），回到未登录`);
+        this.#forget();
+        this.#become('signedOut', 'expired');
+        return;
+      }
+      const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** this.#retries);
+      this.#retries += 1;
+      this.#log(`续期没有成功（${code}），${String(Math.round(delay / 1000))} 秒后再试`);
+      this.#timers.clear(this.#timer);
+      this.#timer = this.#timers.set(() => { void this.#renew(); }, delay);
+    }
+  }
+
+  /** 已经拿到有效的令牌之后的收尾：取工作空间、切到已登录、定续期。 */
+  async #finishSignedIn() {
+    await this.#loadWorkspace();
+    this.#become('signedIn');
+    this.#schedule();
+  }
+
+  /**
+   * 启动时调用一次：本机存着刷新令牌就静默换一次。
+   * 换成了是已登录；平台明确拒绝就清掉、回到没登录；一时连不上不清，状态是没登录（reason 为 offline）。
+   * @returns {Promise<AccountView>}
+   */
+  async restore() {
+    if (this.#config === null || this.#status !== 'signedOut' || this.#signIn !== undefined) return this.view;
+    const stored = this.#refreshToken ?? this.#store.load(this.#owner);
+    if (stored === null) return this.view;
+    this.#refreshToken = stored;
+    try {
+      await this.#refresh({ timeoutMs: RESTORE_STEP_TIMEOUT_MS });
+      await this.#finishSignedIn();
+      this.#log('登录：用本机存着的登录状态恢复了登录');
+    } catch (error) {
+      const code = error instanceof AccountError ? error.detail ?? error.code : 'unknown';
+      if (isRejection(error)) {
+        this.#log(`登录：本机存着的登录状态已失效（${code}），已清掉`);
+        this.#forget();
+        this.#become('signedOut', 'expired');
+      } else {
+        this.#log(`登录：没能确认登录状态（${code}），本机存着的先留着`);
+        this.#become('signedOut', 'offline');
+      }
+    }
+    return this.view;
+  }
+
+  /**
+   * 登录：用系统浏览器走授权码加 PKCE，回调落在临时开的本机端口上。
+   * 正在登录时再调用，拿到的是同一次登录的结果。
+   * @returns {Promise<AccountView>}
+   * @throws {AccountError}
+   */
+  signIn() {
+    if (this.#config === null) return Promise.reject(new AccountError('not_configured', '没有配置平台地址'));
+    if (this.#status === 'signedIn') return Promise.resolve(this.view);
+    if (this.#signIn !== undefined) return this.#signIn.promise;
+    const controller = new AbortController();
+    const promise = this.#runSignIn(controller.signal).finally(() => {
+      this.#signIn = undefined;
+    });
+    this.#signIn = { promise, controller };
+    return promise;
+  }
+
+  /**
+   * @param {AbortSignal} signal
+   * @returns {Promise<AccountView>}
+   */
+  async #runSignIn(signal) {
+    const config = /** @type {import('./platform-config').PlatformConfig} */ (this.#config);
+    this.#become('signingIn');
+    /** @type {Awaited<ReturnType<typeof startLoopback>> | undefined} */
+    let loopback;
+    try {
+      const metadata = await this.#discover({ signal });
+
+      // 手里还有没确认过的刷新令牌（上次启动时连不上平台）：先用它试，成了就不用开浏览器。
+      if (this.#refreshToken !== undefined) {
+        try {
+          await this.#refresh({ signal });
+          await this.#finishSignedIn();
+          return this.view;
+        } catch (error) {
+          if (!isRejection(error)) throw error;
+          this.#forget();
+        }
+      }
+
+      loopback = await startLoopback({ ports: config.loopbackPorts, path: config.redirectPath, pageText: this.#pageText });
+      const pkce = createPkce();
+      const state = randomToken();
+      const nonce = randomToken();
+      const authorizeUrl = buildAuthorizeUrl({
+        metadata,
+        clientId: config.clientId,
+        redirectUri: loopback.redirectUri,
+        scopes: config.scopes,
+        resource: config.gateway,
+        state,
+        nonce,
+        challenge: pkce.challenge,
+      });
+      // 先开始等，再开浏览器：回调来得再快也不会落空。
+      const pending = loopback.waitForCallback({ state, timeoutMs: this.#loginTimeoutMs, signal });
+      pending.catch(() => {});
+      this.#log(`登录：在本机 ${String(loopback.port)} 端口等回调，交给系统浏览器`);
+      await this.#openBrowser(authorizeUrl);
+
+      const callback = await pending;
+      try {
+        const code = readCallback(callback.params, metadata);
+        const tokens = await exchangeCode({
+          metadata, clientId: config.clientId, code, redirectUri: loopback.redirectUri, verifier: pkce.verifier, fetch: this.#fetch, signal,
+        });
+        this.#acceptLogin(tokens, metadata, nonce);
+      } catch (error) {
+        callback.respond('failed');
+        throw error;
+      }
+      // 先让浏览器那一页落定，再去问工作空间的名字。
+      callback.respond('done');
+      await this.#finishSignedIn();
+      this.#log(`登录：成功${this.#persisted ? '' : '（系统钥匙串不可用，登录状态只保留到退出应用）'}`);
+      return this.view;
+    } catch (error) {
+      const failure = error instanceof AccountError ? error : new AccountError('unavailable', '登录时出了意外的错误', { cause: error });
+      this.#log(`登录：没有成功（${failure.detail ?? failure.code}）`);
+      if (this.#status === 'signingIn') this.#become('signedOut', this.#refreshToken === undefined ? null : 'offline');
+      throw failure;
+    } finally {
+      // 不管成没成，本机的回调端口都关掉。
+      await loopback?.close();
+    }
+  }
+
+  /**
+   * 收下换码得到的令牌：先核身份令牌，核过了才记下、落盘。
+   * @param {import('./oidc').TokenSet} tokens
+   * @param {import('./oidc').Metadata} metadata
+   * @param {string} nonce
+   */
+  #acceptLogin(tokens, metadata, nonce) {
+    try {
+      if (tokens.idToken === undefined || tokens.refreshToken === undefined) {
+        throw new AccountError('bad_response', '换码的答复里缺少身份令牌或刷新令牌');
+      }
+      this.#identity = identityFromClaims(readIdToken(tokens.idToken, { ...this.#owner, issuer: metadata.issuer, nonce, now: this.#now() }));
+    } catch (error) {
+      // 这组令牌不用了；刷新令牌顺手让平台作废，成不成都不影响结果。
+      if (tokens.refreshToken !== undefined) {
+        void revokeToken({ metadata, clientId: this.#owner.clientId, token: tokens.refreshToken, fetch: this.#fetch }).catch(() => {});
+      }
+      throw error;
+    }
+    this.#refreshToken = tokens.refreshToken;
+    this.#access = { token: tokens.accessToken, expiresAt: this.#now() + tokens.expiresIn * 1000 };
+    this.#persisted = this.#store.save(this.#owner, tokens.refreshToken);
+  }
+
+  /** 取消正在进行的登录。没有在登录时什么都不做。 */
+  cancelSignIn() {
+    this.#signIn?.controller.abort();
+  }
+
+  /**
+   * 退出登录：先清本机（磁盘上的刷新令牌、内存里的令牌），再让平台吊销刷新令牌。
+   * 平台一侧没成（连不上、没有吊销端点）不影响本机已经退出。
+   * @returns {Promise<{ revoked: boolean }>} revoked：平台确认吊销了
+   */
+  async signOut() {
+    if (this.#config === null) return { revoked: false };
+    this.cancelSignIn();
+    await this.#signIn?.promise.catch(() => {});
+    // 等在路上的续期落定：它可能刚换回一个新的刷新令牌，要吊销的是最新的那个。
+    await this.#refreshing?.catch(() => {});
+    const token = this.#refreshToken ?? this.#store.load(this.#owner) ?? undefined;
+    this.#forget();
+    this.#become('signedOut');
+    if (token === undefined) return { revoked: false };
+    try {
+      const metadata = await this.#discover();
+      const revoked = await revokeToken({ metadata, clientId: this.#owner.clientId, token, fetch: this.#fetch });
+      this.#log(revoked ? '退出登录：本机已清，平台已吊销刷新令牌' : '退出登录：本机已清；平台没有吊销端点');
+      return { revoked };
+    } catch (error) {
+      const code = error instanceof AccountError ? error.detail ?? error.code : 'unknown';
+      this.#log(`退出登录：本机已清；平台一侧的吊销没有成功（${code}）`);
+      return { revoked: false };
+    }
+  }
+
+  /** 应用退出时调用：停掉续期的定时器，收掉正在进行的登录（连同本机的回调端口）。本机存着的登录状态不动。 */
+  dispose() {
+    this.#timers.clear(this.#timer);
+    this.#timer = undefined;
+    this.cancelSignIn();
+  }
+}
+
+module.exports = { AccountSession, LOGIN_TIMEOUT_MS, RENEW_AHEAD_MS, MIN_RENEW_DELAY_MS, RETRY_BASE_MS, RETRY_MAX_MS };
