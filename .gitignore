@@ -15,6 +15,7 @@ node_modules/
 # 产品代码的构建产物
 /packages/*/lib/
 /plugins/*/lib/
+/examples/*/lib/
 /apps/desktop/release/
 *.tsbuildinfo
 

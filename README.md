@@ -21,6 +21,8 @@
 
 ## 快速开始
 
+第一次上手、要在平台上写插件，照[快速上手](docs/18-quickstart.md)从头走一遍：装依赖，起装好示例插件的本机工作区，再从示例做出自己的插件。
+
 ### 环境
 
 - Node ≥ 24.9。仓库根的 `.node-version` 写的是 24，CI 也用 24。
@@ -38,7 +40,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-`check` 先核对版本矩阵，再跑前端工作区（`apps/console`、`packages/*`、`plugins/*`、`contracts`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+`check` 先核对版本矩阵，再跑前端工作区（`apps/console`、`packages/*`、`plugins/*`、`examples/*`、`contracts`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ### 起来看看
 
@@ -50,6 +52,15 @@ apps/web/dev.sh
 ```
 
 打开终端里打印的带令牌的地址。见 [Web 端的说明](apps/web/README.md#1-在本机起来)。
+
+**写插件。** 发行目录装好以后，起一个装好示例插件的本机工作区，再从示例复制出自己的插件。在仓库根：
+
+```bash
+pnpm run dev:plugin
+pnpm run new:plugin -- <名字>
+```
+
+步骤见[快速上手](docs/18-quickstart.md)，脚本见[插件开发脚本的说明](tools/plugin-dev/README.md)。
 
 **桌面端开发启动。** 第一次先照[桌面壳的说明](apps/desktop/README.md#第一次准备)装好依赖和随包的发行目录，之后：
 
@@ -79,10 +90,12 @@ pnpm --filter @jx/console dev:auth
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
+| [`examples/`](examples/hello-plugin/README.md) | 照着学的示例，不进发行目录：最小的 DSH 插件 `@jx/hello-plugin`（班次交接，自己的后端接口加一个整页面板，数据在内存里） | 已有 |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：真的 Kun 平台宿主与网关加假模型上游，桌面端、管理端、认证页在本机对着它跑 | 已有 |
+| [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的两个脚本：一条命令起装好插件的本机工作区，从示例复制出新插件 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板由 [`tools/pm.py`](tools/pm.py) 生成 | 已有 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 占位：只有两个样例，没有用于任何构建 |
@@ -139,6 +152,7 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 | [Agent 协同](docs/08-agent-collaboration.md) | 每人有一个或多个 Agent 时，Agent 之间怎么沟通，人在哪里审核 |
 | [DSH 与企业级平台的对接](docs/09-dsh-integration.md) | 登录、模型服务、权限、审计这些，谁提供、DSH 怎么用、现在到哪一步 |
 | [DSH 更新之后做什么](docs/10-dsh-upgrade.md) | 上游的 DSH 出了新版，什么时候升、改哪几处、过哪些检查 |
+| [快速上手](docs/18-quickstart.md) | 刚拿到仓库，怎么在本机起工作区、看到示例插件、做出自己的第一个插件 |
 | [在平台上做开发](docs/11-development.md) | 插件、页面、Kun 的组件、数据描述的应用各怎么做；开发者和 Agent 从哪里找组件、接口与示例 |
 | [包与应用的去向](docs/15-packages.md) | 仓库里每个应用、包、插件、目录现在到了哪一步、以后往哪去；认证页、管理端、工作区各放在哪 |
 | [设计规范](docs/16-design.md) | 匠心界面的设计规范，底稿：三类场景、基础层、组件、页面模板、可访问性、多语言 |

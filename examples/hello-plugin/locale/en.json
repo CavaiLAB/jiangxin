@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Shift handover (example)",
+    "description": "Quickstart example plugin: a sidebar entry and a shift handover page whose records come from the plugin’s own endpoint and live in memory."
+  }
+}
