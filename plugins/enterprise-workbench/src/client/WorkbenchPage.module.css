@@ -9,7 +9,8 @@
   min-height: 0;
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-base);
+  /* 匠心自己的插件页：浅色是浅灰底（neutral-bluish-55），内容放在白卡片里；深色就是 DSH 的页面底。 */
+  background: var(--dsw-static-neutral-bluish-55);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -19,6 +20,11 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+}
+
+/* 深色主题下页面底回到 DSH 的 bg-base，卡片是 bg-layer-1。 */
+:global(body[data-ds-dark-theme]) .page {
+  background: var(--dsw-alias-bg-base);
 }
 
 /* 表格比文字页需要更宽的一列。 */
@@ -34,6 +40,13 @@
   }
 }
 
+.card {
+  margin-top: 20px;
+  padding: 0 24px 24px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
 .heading {
   display: flex;
   flex-wrap: wrap;
@@ -45,8 +58,8 @@
 }
 
 /* macOS 桌面端的标题栏是隐藏式的，顶部要给红绿灯按钮留出位置（跟 DSH 自己的页面一致）。 */
-:global([data-platform='darwin']) .heading {
-  padding-top: 48px;
+:global([data-platform='darwin']) .content {
+  padding-top: 28px;
 }
 
 .headingText {
@@ -184,4 +197,18 @@
 .source {
   margin-left: auto;
   color: var(--dsw-alias-label-tertiary);
+}
+
+/* 状态标签的字：与主要文字色相混加深，底色仍是 DSH 标签自己的淡底（做法同 @jx/ui-kit 的 Notice）。
+   span.statusTag 比 DSH 的 .tag[data-tone] 多一级，压得住它。 */
+span.statusTag[data-tone='success'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
+}
+
+span.statusTag[data-tone='warning'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 55%, var(--dsw-alias-label-primary));
+}
+
+span.statusTag[data-tone='danger'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 80%, var(--dsw-alias-label-primary));
 }

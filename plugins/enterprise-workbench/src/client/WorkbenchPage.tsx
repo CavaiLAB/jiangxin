@@ -20,7 +20,7 @@ import {
   type Equipment, type EquipmentPage, type EquipmentQuery, type EquipmentStatus,
 } from '../shared/protocol.ts'
 import { activeFilterCount, toQuery, type Filters } from './filters.ts'
-import { ExportDialog, FilterDrawer, QuickFilters, type DateFormat, type FilterOptions } from './WorkbenchFilters.tsx'
+import { ExportDialog, FilterDrawer, QuickFilters, SURFACE, type DateFormat, type FilterOptions } from './WorkbenchFilters.tsx'
 import css from './WorkbenchPage.module.css'
 
 /** 查台账的结果：成功带数据，失败带一句能给用户看的说明。 */
@@ -120,7 +120,7 @@ export function WorkbenchPage({ t, listEquipment, exportUrl }: WorkbenchPageProp
     { id: 'workshop', title: t('column.workshop'), sortable: true },
     {
       id: 'status', title: t('column.status'), sortable: true,
-      render: row => <Tag tone={STATUS_TONE[row.status]}>{t(`status.${row.status}`)}</Tag>,
+      render: row => <Tag tone={STATUS_TONE[row.status]} className={css.statusTag}>{t(`status.${row.status}`)}</Tag>,
     },
     {
       id: 'lastMaintainedOn', title: t('column.lastMaintainedOn'), sortable: true,
@@ -151,9 +151,11 @@ export function WorkbenchPage({ t, listEquipment, exportUrl }: WorkbenchPageProp
   }, [rows, selected])
 
   return (
-    <div className={css.page} data-jx-workbench>
+    // jx-surface：匠心自己的页面范围，占位文字在这个范围里换成第三级文字色（见 @jx/brand-theme 的 overrides.global.css）。
+    <div className={`${css.page} ${SURFACE}`} data-jx-workbench>
       <div className={css.scroll}>
         <div className={css.content}>
+          <div className={css.card}>
           <header className={css.heading}>
             <div className={css.headingText}>
               <h1>{t('title')}</h1>
@@ -227,6 +229,7 @@ export function WorkbenchPage({ t, listEquipment, exportUrl }: WorkbenchPageProp
               </div>
             )}
           />
+          </div>
         </div>
       </div>
       <FilterDrawer
