@@ -6,7 +6,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.9.0"
   },
   "scripts": {
     "dev": "vite --config vite.admin.config.ts",

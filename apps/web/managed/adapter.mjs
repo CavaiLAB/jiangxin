@@ -6,6 +6,7 @@ import { resolveProfiles } from '@jx/pinned-profile'
 export const name = 'jx-workspace-models'
 export const inject = ['llm']
 const route = 'jiangxin'
+const noModels = '现在没有可用的模型：请先登录匠心工业智能体平台；已经登录的话，是平台还没有向你开放模型，请联系管理员。'
 
 export function apply(ctx) {
   const base = new URL(process.env.JX_MODEL_BROKER)
@@ -20,7 +21,7 @@ export function apply(ctx) {
     const res = await fetch(new URL('catalog', base), {
       headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(8000),
     })
-    if (!res.ok) throw new Error('工作区暂时无法读取开放模型')
+    if (!res.ok) throw new Error('暂时无法读取平台开放的模型')
     const published = (await res.json()).filter(m => m.kind === 'chat')
     if (!published.every(m => typeof m.name === 'string' && typeof m.label === 'string' && Number.isSafeInteger(m.capacity) && m.capacity > 0))
       throw new Error('模型目录格式无效')
@@ -52,6 +53,9 @@ export function apply(ctx) {
     }
     async prepareCall(provider, model, signal) {
       await refresh()
+      // 目录里没有可用的模型时，在发对话之前说清楚。DSH 照原文显示这里抛出的错误；
+      // 不抛的话会落到它自己的英文报错（NO_ADAPTER）。会话还没选过模型时 DSH 在这之前就停了，走不到这里。
+      if (!models.length) throw new Error(noModels)
       return super.prepareCall(provider, model, signal)
     }
   }

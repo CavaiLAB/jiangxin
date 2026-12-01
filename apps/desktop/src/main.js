@@ -7,6 +7,9 @@
  * 用它给的一次性令牌换一个认证 Cookie，然后开窗口装载它的 Web 界面。
  * 配了平台地址时，还管登录平台这一步：在系统浏览器里登录，令牌只留在主进程，
  * 不交给 DSH，也不进页面（见 src/account/）。
+ * 配了平台地址、又没指定别的模型地址时，DSH 用平台开放的模型（见 src/model-mode.js）：
+ * DSH 调模型走壳里的本机模型中转，由中转在主进程里加上访问令牌转给平台网关；DSH 拿到的
+ * 只是一张只在本机、只对这一次运行有效的票据（见 src/model-broker.js）。
  *
  * 有意不做的事：不注册 dsh:// 协议，不设开机启动，不做自动更新，
  * 不把命令行装到系统路径，不登录 DSH 上游的账号，不发产品分析。
@@ -30,6 +33,8 @@ const { DshHost, redact } = require('./host');
 const { planLaunch } = require('./launch');
 const { buildMenu } = require('./menu');
 const { decideMockModel, locateMockModel, startMockModel } = require('./mock-model');
+const { startModelBroker } = require('./model-broker');
+const { attachModelBroker, reloadAfterSignIn } = require('./model-mode');
 const { runSelftest } = require('./selftest');
 const { describeVersion, displayVersion } = require('./version');
 
@@ -83,6 +88,29 @@ function buildMetadata() {
 
 // ── 启动前：定目录、做隔离。这一段必须在 ready 之前、在任何会用到用户数据目录的调用之前跑完。──
 
+/**
+ * 平台地址的配置：登录和平台模式的模型共用这一份。没配置是 null；配了但不合法也当没配置，
+ * 原因记在 platformConfigError 里，等日志目录定下来再写（见 createAccount）。
+ * @type {import('./account/platform-config').PlatformConfig | null}
+ */
+let platformConfig = null;
+/** @type {unknown} */
+let platformConfigError;
+try {
+  platformConfig = resolvePlatformConfig({
+    env: shellEnv(),
+    envNames: {
+      issuer: ENV.platformIssuer,
+      gateway: ENV.platformGateway,
+      clientId: ENV.platformClientId,
+      loopbackPorts: ENV.platformLoopbackPorts,
+    },
+    baked: buildMetadata().platform,
+  });
+} catch (error) {
+  platformConfigError = error;
+}
+
 /** @type {ReturnType<typeof planLaunch>} */
 let plan;
 try {
@@ -95,6 +123,8 @@ try {
     // 用 Electron 自己的可执行文件以 Node 模式跑 DSH，应用不依赖系统里装没装 Node。
     electronBinary: process.execPath,
     productVersion: app.getVersion(),
+    // 没设 JX_MODEL_BASE_URL、配置了平台地址时，用平台开放的模型。
+    platformConfigured: platformConfig !== null,
   });
 } catch (error) {
   dialog.showErrorBox(`${PRODUCT_NAME} 无法启动`, error instanceof Error ? error.message : String(error));
@@ -143,13 +173,22 @@ let host;
 /** 自带的假模型（只有本机试用构建或打开开关时才有）。 */
 /** @type {Awaited<ReturnType<typeof startMockModel>> | undefined} */
 let mockModel;
+/** 本机模型中转（只有平台模式才有）。 */
+/** @type {import('./model-broker').ModelBroker | undefined} */
+let modelBroker;
 /** 认证 Cookie（`名字=值`）。只在主进程内存里，不进浏览器的 Cookie 存储，不写日志。 */
 /** @type {string | undefined} */
 let authCookie;
 let quitting = false;
-/** 登录平台的状态机。令牌只在它里面（主进程内存）和状态目录下加密的文件里。 */
-/** @type {AccountSession | undefined} */
+/**
+ * 登录平台的状态机。令牌只在它里面（主进程内存）和状态目录下加密的文件里；
+ * 平台模式下，本机模型中转每转一个请求向它要一次访问令牌，也在主进程里。
+ * @type {AccountSession | undefined}
+ */
 let account;
+/** 上一次通知时的登录状态（判断「刚登录上」用）。 */
+/** @type {string | undefined} */
+let lastAccountStatus;
 /** 登录这一块的界面语言：跟系统语言走。 */
 /** @type {import('./account/messages').Lang} */
 let lang = 'zh';
@@ -426,23 +465,13 @@ const SHELL_PAGE = path.join(__dirname, 'loading.html');
  * @returns {AccountSession}
  */
 function createAccount() {
-  let config = null;
-  try {
-    config = resolvePlatformConfig({
-      env: shellEnv(),
-      envNames: {
-        issuer: ENV.platformIssuer,
-        gateway: ENV.platformGateway,
-        clientId: ENV.platformClientId,
-        loopbackPorts: ENV.platformLoopbackPorts,
-      },
-      baked: buildMetadata().platform,
-    });
+  const config = platformConfig;
+  if (platformConfigError !== undefined) {
+    shellLog(`平台地址的配置不合法，登录不可用：${platformConfigError instanceof Error ? platformConfigError.message : String(platformConfigError)}`);
+  } else {
     shellLog(config === null
       ? '没有配置平台地址，不显示登录入口'
       : `平台地址（${config.source === 'env' ? '环境变量' : '安装包预置'}）：身份服务 ${config.issuer}，网关 ${config.gateway}，客户端 ${config.clientId}`);
-  } catch (error) {
-    shellLog(`平台地址的配置不合法，登录不可用：${error instanceof Error ? error.message : String(error)}`);
   }
   return new AccountSession({
     config,
@@ -536,14 +565,31 @@ function showingShellPage() {
   }
 }
 
+/** 窗口里现在是不是 DSH 的界面。 */
+function showingDshPage() {
+  if (mainWindow === undefined || mainWindow.isDestroyed() || host === undefined) return false;
+  try {
+    return new URL(mainWindow.webContents.getURL()).origin === host.origin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 登录状态变了：菜单跟着变；启动页开着就告诉它；登录成了就离开登录入口。
+ * 平台模式下 DSH 的界面开着时刚登录上，重新载入一次界面，模型选择里才列得出平台开放的模型（见 reloadAfterSignIn）。
  * @param {import('./account/session').AccountView} view
  */
 function onAccountChange(view) {
+  const previous = lastAccountStatus;
+  lastAccountStatus = view.status;
   refreshMenu();
   if (showingShellPage()) mainWindow?.webContents.send('jx-shell:account-changed', view);
   if (view.status === 'signedIn') leaveGate?.();
+  if (reloadAfterSignIn({ mode: plan.model.mode, previous, status: view.status, showingDsh: showingDshPage() })) {
+    shellLog('平台模式：刚登录上，重新载入 DSH 的界面，列出平台开放的模型');
+    mainWindow?.webContents.reload();
+  }
 }
 
 /** 登录入口上用到的文字。 */
@@ -616,8 +662,36 @@ async function startBundledMockModel() {
   }
 }
 
+/**
+ * 平台模式：DSH 启动前起本机模型中转，把它的地址和票据文件交给 DSH（见 src/model-mode.js）。
+ * 中转起不来，DSH 就没有模型可用，所以不往下启动，显示失败页。
+ */
+async function startPlatformModels() {
+  try {
+    const mock = decideMockModel({ option: option(ENV.mockModel), baked: buildMetadata().mockModel, modelBaseUrl: undefined });
+    if (mock.enabled) shellLog(`平台模式：不起自带的假模型（${mock.reason}）`);
+  } catch {
+    // 开关的值不合法：平台模式下反正不起。
+  }
+  modelBroker = await startModelBroker({
+    gateway: /** @type {import('./account/platform-config').PlatformConfig} */ (platformConfig).gateway,
+    // 令牌只在主进程里交给中转；没登录时是 null，中转据此答「没有模型」「请先登录」。
+    accessToken: (options) => (account === undefined ? Promise.resolve(null) : account.accessTokenForBroker(options)),
+    fetch: platformFetch,
+    ticketFile: plan.model.ticketFile,
+    log: shellLog,
+  });
+  attachModelBroker(plan.hostOptions.env, modelBroker);
+  shellLog(`模型：平台开放的模型，本机模型中转在 ${modelBroker.url}`);
+}
+
 async function startHost() {
-  await startBundledMockModel();
+  if (plan.model.mode === 'platform') {
+    await startPlatformModels();
+  } else {
+    if (plan.model.mode === 'base-url') shellLog('模型：直连 JX_MODEL_BASE_URL 给的地址');
+    await startBundledMockModel();
+  }
   host = new DshHost(plan.hostOptions);
   host.on('exit', (/** @type {{ code: number | null, signal: string | null, tail: string }} */ info) => {
     authCookie = undefined;
@@ -655,6 +729,7 @@ async function main() {
 
   lang = pickLang(app.getLocale());
   account = createAccount();
+  lastAccountStatus = account.view.status;
   account.on('change', onAccountChange);
   registerAccountIpc();
 
@@ -739,6 +814,8 @@ async function main() {
         hostPid: host?.pid,
         hostRunner: plan.hostOptions.electronAsNode ? 'electron-as-node' : 'external-node',
         patches: plan.hostOptions.patches,
+        // 模型用哪里的：base-url、platform、mock（src/model-mode.js）。
+        modelMode: plan.model.mode,
         // 登录状态（只有展示用的信息，没有令牌）。
         account: account.view,
       },
@@ -781,6 +858,12 @@ async function quitApp(code) {
     await mockModel?.stop();
   } catch (error) {
     shellLog(`停假模型时出错：${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    // DSH 停了以后再停中转：断开还在转的请求，删掉票据文件。
+    await modelBroker?.close();
+  } catch (error) {
+    shellLog(`停模型中转时出错：${error instanceof Error ? error.message : String(error)}`);
   }
   shellLog(`退出，code=${String(code)}`);
   app.exit(code);

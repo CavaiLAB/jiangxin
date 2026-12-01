@@ -10,6 +10,7 @@ const path = require('node:path');
 const { DEFAULT_HOST, DEFAULT_PORT, DSH_PROFILE, ENV } = require('./config');
 const { locateDistribution, readDistribution } = require('./distribution');
 const { buildHostEnv } = require('./host');
+const { BROKER_ENV, TICKET_FILE_NAME, decideModelMode, locateModelAdapter } = require('./model-mode');
 const { writeShellOverlay } = require('./overlay');
 const { resolveStateRoot, prepareStateDirs } = require('./state');
 const { describeVersion } = require('./version');
@@ -36,6 +37,7 @@ function parsePort(raw) {
  * @param {string | undefined} input.bakedStateRoot
  * @param {string} input.electronBinary Electron 可执行文件（用它自带的 Node 跑 DSH）
  * @param {string} [input.productVersion] app.getVersion() 的原值；不是合规的产品版本号时按「本地开发」处理
+ * @param {boolean} [input.platformConfigured] 配置了平台地址（解析得出平台）。决定没设 JX_MODEL_BASE_URL 时是不是平台模式
  * @returns {{
  *   dirs: ReturnType<typeof prepareStateDirs>,
  *   stateSource: 'env' | 'dev' | 'baked',
@@ -44,10 +46,11 @@ function parsePort(raw) {
  *   host: string,
  *   port: number,
  *   overlayFile: string,
+ *   model: { mode: import('./model-mode').ModelMode, adapter: string | undefined, ticketFile: string },
  *   hostOptions: import('./host').DshHostOptions,
  * }}
  */
-function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, electronBinary, productVersion }) {
+function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, electronBinary, productVersion, platformConfigured = false }) {
   const state = resolveStateRoot({ env, envName: ENV.stateDir, isPackaged, appDir, bakedStateRoot });
   const dirs = prepareStateDirs(state.root);
 
@@ -57,8 +60,12 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
   const host = DEFAULT_HOST;
   const port = parsePort(env[ENV.port]);
 
+  // 模型用哪里的（见 src/model-mode.js）。平台模式要发行目录里有构建好的适配器，没有就报错。
+  const modelMode = decideModelMode({ modelBaseUrl: env.JX_MODEL_BASE_URL, platformConfigured });
+  const modelAdapter = modelMode === 'platform' ? locateModelAdapter(distribution.dir) : undefined;
+
   // 壳的补丁排在发行目录的补丁之后。
-  const overlayFile = writeShellOverlay({ generatedDir: dirs.generated, documentsDir: dirs.documents });
+  const overlayFile = writeShellOverlay({ generatedDir: dirs.generated, documentsDir: dirs.documents, modelAdapter });
   const patches = [...distribution.patches, overlayFile];
 
   const externalNode = env[ENV.hostNode];
@@ -71,7 +78,10 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
   //   - 发行目录的补丁通过 JX_ 开头的环境变量取值（比如模型网关地址 JX_MODEL_BASE_URL），这些原样传；
   //     壳自己的开关（JX_DESKTOP_*、JX_DISTRIBUTION_DIR、JX_PACK_*）不传。
   //   - 另外用 JX_DESKTOP_PASS_ENV 点名的变量。
+  //   - 模型中转的地址和票据文件（JX_MODEL_BROKER、JX_MODEL_TICKET_FILE）只由壳在平台模式下给，
+  //     父环境里的同名变量一律不传，点名也不传。
   const shellOwn = new Set(Object.values(ENV));
+  const brokerOwn = new Set(Object.values(BROKER_ENV));
   const distributionNames = Object.keys(env).filter(
     (name) => name.startsWith('JX_') && !name.startsWith('JX_DESKTOP_') && !name.startsWith('JX_PACK_') && !shellOwn.has(name),
   );
@@ -79,7 +89,7 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
     .split(',')
     .map((name) => name.trim())
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
-  const passNames = [...new Set([...distributionNames, ...namedPass])];
+  const passNames = [...new Set([...distributionNames, ...namedPass])].filter((name) => !brokerOwn.has(name));
 
   // 产品版本号也交给 DSH 一份，品牌包可以显示同一个版本（一个版本号同时进壳和界面）。
   // 变量名与 Web 端的启动器（distribution/bin/jx-dsh）一致：带 v 的 JX_PRODUCT_VERSION，没注入时不设。
@@ -120,6 +130,8 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
     host,
     port,
     overlayFile,
+    // 平台模式下，中转的地址要等它监听好才知道，由 main.js 在拉起 DSH 之前用 attachModelBroker 补进环境变量。
+    model: { mode: modelMode, adapter: modelAdapter, ticketFile: path.join(dirs.run, TICKET_FILE_NAME) },
     hostOptions: {
       nodeBinary: useExternalNode ? /** @type {string} */ (externalNode) : electronBinary,
       electronAsNode: !useExternalNode,

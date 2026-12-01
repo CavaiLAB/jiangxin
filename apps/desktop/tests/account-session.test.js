@@ -47,8 +47,11 @@ async function setup(options = {}) {
   });
   assert.ok(config !== null);
 
-  /** 新开一个状态机（相当于应用重启）：共用同一个令牌文件和同一把钥匙。 */
-  const createSession = () => {
+  /**
+   * 新开一个状态机（相当于应用重启）：共用同一个令牌文件和同一把钥匙。
+   * @param {{ now?: () => number }} [sessionOptions] now：状态机看的钟，测到期前续期时用
+   */
+  const createSession = (sessionOptions = {}) => {
     /** @type {Array<{ fn: () => void, ms: number, cleared: boolean }>} */
     const timers = [];
     const session = new AccountSession({
@@ -61,6 +64,7 @@ async function setup(options = {}) {
       },
       pageText: callbackPageText('匠心工业智能体平台'),
       log: (line) => logs.push(line),
+      ...(sessionOptions.now === undefined ? {} : { now: sessionOptions.now }),
       loginTimeoutMs: options.loginTimeoutMs ?? 5_000,
       timers: {
         set: (fn, ms) => {
@@ -704,4 +708,111 @@ test('没有配置平台地址：没有登录这回事', async () => {
   await assert.rejects(session.signIn(), { code: 'not_configured' });
   assert.deepEqual(await session.signOut(), { revoked: false });
   session.dispose();
+});
+
+test('给模型中转的访问令牌：没登录、没配置平台地址都是 null，不联网', async () => {
+  const env = await setup();
+  try {
+    const { session } = env.createSession();
+    assert.equal(await session.accessTokenForBroker(), null);
+    assert.equal(await session.accessTokenForBroker({ rejected: 'at-whatever' }), null);
+    assert.equal(env.platform.record.tokenRequests.length, 0);
+  } finally {
+    await env.cleanup();
+  }
+
+  const { cipher } = fakeCipher();
+  const unconfigured = new AccountSession({
+    config: null,
+    store: createTokenStore({ file: path.join(os.tmpdir(), 'jx-account-unused', 'session.json'), cipher }),
+    fetch: () => { throw new Error('不该联网'); },
+    openBrowser: () => { throw new Error('不该开浏览器'); },
+    pageText: callbackPageText('匠心工业智能体平台'),
+  });
+  assert.equal(await unconfigured.accessTokenForBroker(), null);
+});
+
+test('给模型中转的访问令牌：还新鲜就直接给，不续期；被平台拒了就续期一次换新的', async () => {
+  const env = await setup();
+  try {
+    const { session, pendingTimer } = env.createSession();
+    await session.signIn();
+    const requests = env.platform.record.tokenRequests.length;
+
+    const first = await session.accessTokenForBroker();
+    assert.ok(typeof first === 'string' && first.startsWith('at-') && env.platform.record.secrets.has(first), '给的是平台发的访问令牌');
+    assert.equal(await session.accessTokenForBroker(), first);
+    assert.equal(env.platform.record.tokenRequests.length, requests, '还新鲜：不续期');
+
+    // 中转说这个被平台拒了：续期一次，给新的；刷新令牌照样轮换写回。
+    const stored = env.storedToken();
+    const second = await session.accessTokenForBroker({ rejected: first });
+    assert.ok(typeof second === 'string' && second !== first);
+    assert.equal(env.platform.record.tokenRequests.length, requests + 1);
+    assert.equal(env.platform.record.tokenRequests.at(-1)?.grant_type, 'refresh_token');
+    assert.notEqual(env.storedToken(), stored);
+    // 到点续期按新令牌的到期时间重新定。
+    assert.ok(Math.abs((pendingTimer()?.ms ?? 0) - (900_000 - RENEW_AHEAD_MS)) < 5_000);
+
+    // 别的请求也拿着旧的来说被拒：已经换过了，直接给现在的，不再续期。
+    assert.equal(await session.accessTokenForBroker({ rejected: first }), second);
+    assert.equal(env.platform.record.tokenRequests.length, requests + 1);
+    assert.equal(env.platform.record.familiesRevokedForReuse, 0);
+    assert.equal(session.view.status, 'signedIn');
+    env.assertNoSecretsInLogs();
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('给模型中转的访问令牌：快到期时先续期；同时来几个只续期一次', async () => {
+  // 平台发的访问令牌只有 45 秒，一拿到就在「到期前一分钟」之内。
+  const env = await setup({ platform: { accessTokenSeconds: 45 } });
+  try {
+    const { session } = env.createSession();
+    await session.signIn();
+    const before = env.platform.record.tokenRequests.length;
+    env.platform.behavior.tokenDelayMs = 60;
+    const tokens = await Promise.all([session.accessTokenForBroker(), session.accessTokenForBroker(), session.accessTokenForBroker()]);
+    assert.equal(env.platform.record.tokenRequests.length - before, 1, '三个调用合用一次续期');
+    assert.equal(env.platform.record.maxConcurrentTokenRequests, 1);
+    assert.equal(new Set(tokens).size, 1);
+    assert.ok(typeof tokens[0] === 'string' && tokens[0].startsWith('at-'));
+    assert.equal(env.platform.record.familiesRevokedForReuse, 0);
+    assert.equal(session.view.status, 'signedIn');
+    env.assertNoSecretsInLogs();
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('给模型中转的访问令牌：续期被平台拒绝就回到未登录；一时连不上时只给还没过期、没被拒的那个', async () => {
+  const env = await setup({ platform: { accessTokenSeconds: 45 } });
+  try {
+    const { session, changes } = env.createSession();
+    await session.signIn();
+    const current = await session.accessTokenForBroker(); // 快到期：续期一次，拿到新的
+    assert.ok(typeof current === 'string');
+
+    // 平台一时连不上：手里的还没过期、也不是被拒的那个，照给；被拒的那个不再给，抛错。
+    env.platform.behavior.tokenStatus = 503;
+    assert.equal(await session.accessTokenForBroker(), current);
+    await assert.rejects(session.accessTokenForBroker({ rejected: current }), { code: 'unavailable' });
+    assert.equal(session.view.status, 'signedIn', '连不上不算登录失效');
+    assert.ok(env.storedToken() !== null);
+
+    // 账号停用：续期被拒，清掉、回到未登录，给 null。
+    env.platform.behavior.tokenStatus = undefined;
+    env.platform.behavior.accountDisabled = true;
+    assert.equal(await session.accessTokenForBroker({ rejected: current }), null);
+    assert.deepEqual(session.view, { configured: true, status: 'signedOut', name: null, workspace: null, persisted: false, reason: 'expired' });
+    assert.equal(changes.at(-1)?.status, 'signedOut');
+    assert.equal(fs.existsSync(env.file), false);
+    assert.equal(await session.accessTokenForBroker(), null);
+    env.assertNoSecretsInLogs();
+  } finally {
+    await env.cleanup();
+  }
 });
