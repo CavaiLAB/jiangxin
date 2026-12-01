@@ -1,0 +1,53 @@
+name: codeql
+
+# 静态安全扫描：CodeQL 分析 JavaScript/TypeScript 与 C#，结果进仓库的代码扫描（Security → Code scanning），
+# PR 上新出现的告警由代码扫描的检查标出。两种语言都不用构建（build-mode: none）：工作区服务引用的 Kun 源码不在本仓库，
+# C# 按源码直接分析。每周一再扫一次主干，接上规则库的更新。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: 分析（${{ matrix.language }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # 上传分析结果
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, csharp]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # 不构建也要有工作区服务目标框架的 SDK，CodeQL 才认得框架里的类型。
+      - if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          category: /language:${{ matrix.language }}

@@ -1,0 +1,61 @@
+name: checks
+
+# 全仓库的两项检查，每个 PR 都跑：
+#   - shell 脚本的变量写法（tools/check-shell-vars.mjs），原因见 AGENTS.md；
+#   - 密钥扫描：gitleaks 按 .gitleaks.toml 扫当前提交可达的全部历史。命中的值在日志里隐去。
+#     本机复查：装同版本的 gitleaks，在仓库根执行下面「扫描」一步的命令。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-vars:
+    name: shell 脚本的变量写法
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 检查
+        run: node tools/check-shell-vars.mjs
+
+  secrets:
+    name: 密钥扫描
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # gitleaks_8.30.1_linux_x64.tar.gz 的 SHA-256，取自 gitleaks 发布页的 checksums.txt。升级时两处一起改。
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 扫全部历史，要完整检出
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 安装 gitleaks（官方发布包，核对校验值）
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+
+      - name: 扫描
+        run: '"$RUNNER_TEMP/gitleaks/gitleaks" git --redact --no-banner --config .gitleaks.toml --log-opts="--full-history HEAD" .'
