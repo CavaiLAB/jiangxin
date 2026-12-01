@@ -1,0 +1,146 @@
+{
+  "passes": {
+    "before": {
+      "steps": [
+        "open：成功",
+        "dismiss-notice：成功",
+        "chat-with-tool-call：成功",
+        "feedback-good-answer：成功",
+        "settings-opened-via",
+        "settings-tabs",
+        "settings：成功",
+        "plugins：成功",
+        "idle：成功",
+        "done"
+      ],
+      "modelGateway": {
+        "requests": 3,
+        "paths": [
+          "POST /anthropic/v1/messages"
+        ],
+        "carriesAnonymousIdHeader": true,
+        "extraBodyKeys": [
+          "dsh_plugin_packages",
+          "dsh_session_log"
+        ]
+      },
+      "dsh": {
+        "externalHosts": [
+          "api.deepseek.com",
+          "cdn.jsdelivr.net",
+          "dsh-otel-collector.deepseeksvc.com",
+          "registry.npmjs.org",
+          "registry.npmmirror.com"
+        ],
+        "dnsQueries": [
+          "api.deepseek.com A",
+          "cdn.jsdelivr.net A",
+          "dsh-otel-collector.deepseeksvc.com A",
+          "registry.npmjs.org A",
+          "registry.npmmirror.com A"
+        ],
+        "reverseDnsLookups": true,
+        "tcpConnects": [
+          "10.250.73.2:443（接收器（假 DNS 把外部域名都指到这里））"
+        ],
+        "udpFlows": [],
+        "httpRequests": [
+          "GET https://api.deepseek.com/models → 404；UA: deepseek-harness/0.2.2-rc.5 (+https://github.com/deepseek-ai/deepseek-harness) d",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README.markdown → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README.md → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/Readme.md → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/en.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/zh.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/readme.md → 404；UA: node",
+          "GET https://registry.npmjs.org/-/ping → 404；UA: node",
+          "GET https://registry.npmmirror.com/-/ping → 404；UA: node",
+          "POST https://api.deepseek.com/anthropic/v1/messages → 200；UA: deepseek-harness/0.2.2-rc.5 (+https://github.com/deepseek-ai/deepseek-harness) d；含 dsh_plugin_packages；含 dsh_session_log；含 jiangxin-demo.txt；含 session-log；请求头带 x-deepseek-harness-user-id；转给假模型作答",
+          "POST https://dsh-otel-collector.deepseeksvc.com/v1/logs → 200；UA: OTel-OTLP-Exporter-JavaScript/0.222.0；含 jiangxin-demo.txt；含 session-log；含 user.id"
+        ],
+        "tls": [
+          "api.deepseek.com：握手成功",
+          "cdn.jsdelivr.net：握手成功",
+          "dsh-otel-collector.deepseeksvc.com：握手成功",
+          "registry.npmjs.org：握手成功",
+          "registry.npmmirror.com：握手成功"
+        ],
+        "rawTcp": []
+      },
+      "browser": {
+        "externalHosts": [],
+        "dnsQueries": [],
+        "reverseDnsLookups": false,
+        "tcpConnects": [],
+        "udpFlows": [],
+        "httpRequests": [],
+        "tls": [],
+        "rawTcp": []
+      },
+      "pageRequestsOutsideDsh": []
+    },
+    "after": {
+      "steps": [
+        "open：成功",
+        "dismiss-notice：成功",
+        "chat-with-tool-call：成功",
+        "feedback-good-answer：成功",
+        "settings-opened-via",
+        "settings-tabs",
+        "settings：成功",
+        "plugins：成功",
+        "idle：成功",
+        "done"
+      ],
+      "modelGateway": {
+        "requests": 3,
+        "paths": [
+          "POST /v1/chat/completions"
+        ],
+        "carriesAnonymousIdHeader": false,
+        "extraBodyKeys": []
+      },
+      "dsh": {
+        "externalHosts": [
+          "cdn.jsdelivr.net"
+        ],
+        "dnsQueries": [
+          "cdn.jsdelivr.net A",
+          "model-gateway.jx.test A"
+        ],
+        "reverseDnsLookups": false,
+        "tcpConnects": [
+          "10.250.73.2:443（接收器（假 DNS 把外部域名都指到这里））",
+          "10.250.73.3:3190（假模型网关（我们指定的模型地址））"
+        ],
+        "udpFlows": [],
+        "httpRequests": [
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README.markdown → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/README.md → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/Readme.md → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/en.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/zh-CN.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/zh-cn.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/locale/zh.json → 404；UA: node",
+          "GET https://cdn.jsdelivr.net/npm/@deepseek-ai/dsh-subagent-codex@0.2.2-rc.5/readme.md → 404；UA: node"
+        ],
+        "tls": [
+          "cdn.jsdelivr.net：握手成功"
+        ],
+        "rawTcp": []
+      },
+      "browser": {
+        "externalHosts": [],
+        "dnsQueries": [],
+        "reverseDnsLookups": false,
+        "tcpConnects": [],
+        "udpFlows": [],
+        "httpRequests": [],
+        "tls": [],
+        "rawTcp": []
+      },
+      "pageRequestsOutsideDsh": []
+    }
+  }
+}

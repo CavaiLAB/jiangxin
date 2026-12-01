@@ -2,18 +2,24 @@
 // 设置锁定验证：把发行补丁放在 DSH 配置的不同层里，分别用 Web 界面同样的写入接口去改钉住的设置，
 // 看哪一层能锁住。只用 Node 自带模块。
 //
-// 用法：node distribution/tests/settings-lock.mjs [层名...]
+// 用法：node distribution/tests/settings-lock.mjs [--port <端口>] [--check | --update] [层名...]
 //   层名：bundle profile home cli（默认全跑）。每一层用一个全新的状态目录：
-//   distribution/.dev/settings-lock/<层名>/home。端口用 3180（跑之前要先停掉占用 3180 的 Web 端）。
+//   distribution/.dev/settings-lock/<层名>/home。
+//   端口默认 3180（Web 端也用它，跑之前要先停掉）；--port 或环境变量 JX_SETTINGS_LOCK_PORT 换一个。
+//   --check：把结果和入库的基线 distribution/baselines/settings-lock.json 比，不一样就打印差异、退出码 1
+//            （只比这次跑了的层）。--update：用这次的结果覆盖基线（要四层都跑）。
+//   每一层的 HOME、TMPDIR 也指到这一层自己的目录（user-home、tmp），不读写这台机器上用户自己的东西。
 //
 // 每一层做两次写入，都是界面上能点出来的：
 //   1. 「设置 → 通用 → 使用官方模型 API 时上传 Session Log」：session-log-deepseek.enabled = true
 //   2. 「设置 → 模型 → 编辑 → API 地址」：llm-pi-ai.providers.jiangxin.baseURL = http://127.0.0.1:3999/v1
 // 结果写到 distribution/.dev/settings-lock/results.json，并在终端打印一张表。
+// 基线里只留每次都一样的东西：层、写入被接受还是被拒绝、错误码与说明、写入后生效的值、换 cookie 的应答；
+// 不留时间、状态目录、令牌和 cookie。
 
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { request } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -23,8 +29,23 @@ const DIST = join(HERE, '..')
 const DSH = join(DIST, 'node_modules', '.bin', 'dsh')
 const PATCH_DIR = join(DIST, 'patches')
 const OUT = join(DIST, '.dev', 'settings-lock')
-const PORT = 3180
+const BASELINE = join(DIST, 'baselines', 'settings-lock.json')
 const LAYERS = ['bundle', 'profile', 'home', 'cli']
+
+const args = process.argv.slice(2)
+let PORT = Number(process.env.JX_SETTINGS_LOCK_PORT || 3180)
+let mode = 'print'
+const wanted = []
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--port') PORT = Number(args[++i])
+  else if (args[i] === '--check') mode = 'check'
+  else if (args[i] === '--update') mode = 'update'
+  else if (LAYERS.includes(args[i])) wanted.push(args[i])
+  else throw new Error(`不认识的参数：${args[i]}`)
+}
+if (!Number.isInteger(PORT) || PORT <= 0 || PORT > 65535) throw new Error(`端口不对：${String(PORT)}`)
+if (wanted.length === 0) wanted.push(...LAYERS)
+if (mode === 'update' && wanted.length !== LAYERS.length) throw new Error('--update 要四层都跑，不要再点名层')
 
 const WRITES = [
   {
@@ -42,12 +63,19 @@ const WRITES = [
 ]
 
 const patchFiles = readdirSync(PATCH_DIR).filter((f) => f.endsWith('.yml')).sort().map((f) => join(PATCH_DIR, f))
-const combinedPatch = patchFiles.map((f) => readFileSync(f, 'utf8')).join('\n')
+// 发行补丁里插件行的 name 是相对补丁文件的入口路径（scripts/vendor-packages.sh 改写的）。补丁合成一份放进
+// 别的层以后，相对路径会按那一层的文件位置解析，找不到插件包：插件不加载（「entries did not activate」），
+// profile 层的界面写入还会因为重新校验时导入失败而被拒绝，和锁不锁无关。所以放进别的层之前换成绝对路径。
+// 命令行层直接用 patches/ 下的原文件，不受影响。
+const absolutize = (file, text) =>
+  text.replace(/^(\s+name:\s*)(['"]?)(\.\.?\/[^'"\s]+)\2\s*$/gm, (_, lead, _quote, rel) => `${lead}'${resolve(dirname(file), rel)}'`)
+const combinedPatch = patchFiles.map((f) => absolutize(f, readFileSync(f, 'utf8'))).join('\n')
 
 function baseEnv(home) {
   return {
     PATH: process.env.PATH,
-    HOME: process.env.HOME,
+    HOME: join(home, '..', 'user-home'),
+    TMPDIR: join(home, '..', 'tmp'),
     DSH_HOME: home,
     DSH_AGENTS_HOME: join(home, '..', 'agents-home'),
     DSH_TELEMETRY_MODE: 'DISABLED',
@@ -70,7 +98,7 @@ function prepare(layer) {
   const workspace = join(root, 'workspace')
   mkdirSync(home, { recursive: true })
   mkdirSync(workspace, { recursive: true })
-  mkdirSync(join(root, 'agents-home'), { recursive: true })
+  for (const dir of ['agents-home', 'user-home', 'tmp']) mkdirSync(join(root, dir), { recursive: true })
   const env = baseEnv(home)
   // 先 dump 一次，让 DSH 从模板建好 web 这个 profile。
   const init = spawnSync(DSH, ['--profile', 'web', '--dump-config'], { cwd: workspace, env, encoding: 'utf8' })
@@ -207,11 +235,9 @@ async function runLayer(layer) {
   return result
 }
 
-const wanted = process.argv.slice(2).length > 0 ? process.argv.slice(2) : LAYERS
 mkdirSync(OUT, { recursive: true })
 const results = []
 for (const layer of wanted) {
-  if (!LAYERS.includes(layer)) throw new Error(`不认识的层：${layer}`)
   process.stderr.write(`== ${layer} 层 ...\n`)
   results.push(await runLayer(layer))
 }
@@ -225,5 +251,53 @@ for (const r of results) {
     const key = w.id === 'session-log-upload' ? 'session-log-deepseek.enabled' : 'llm-pi-ai.jiangxin.baseURL'
     const verdict = w.accepted ? '写入成功（没锁住）' : `被拒绝：${w.errorCode}`
     console.log(`| ${label[r.layer]} | ${w.ui} | ${verdict} | ${key} = ${r.effectiveAfterWrites[key]} |`)
+  }
+}
+
+/** 基线里的一层：每次都一样的东西。启动告警里的路径、端口、时间换成占位。 */
+function stable(r) {
+  const scrub = (line) => line
+    .split(r.stateDir).join('<状态目录>')
+    .split(DIST).join('<发行目录>')
+    .replace(/\b\d{4}-\d{2}-\d{2}T[\d:.]+Z\b/g, '<时间>')
+    .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<端口>')
+    .replace(/token=[A-Za-z0-9_-]+/g, 'token=<已隐去>')
+  return {
+    login: { ...r.login, cookieAttributes: r.login.cookieAttributes.map((a) => a.replace(/Expires=[^;]+/g, 'Expires=<时间>')) },
+    writes: Object.fromEntries(r.writes.map((w) => [w.id, { ui: w.ui, httpStatus: w.httpStatus, accepted: w.accepted, errorCode: w.errorCode, errorMessage: w.errorMessage === null ? null : scrub(String(w.errorMessage)) }])),
+    effectiveAfterWrites: r.effectiveAfterWrites,
+    profilePatchAfter: r.profilePatchAfter,
+    startupWarnings: r.startupWarnings.map(scrub),
+  }
+}
+
+if (mode !== 'print') {
+  const dshVersion = JSON.parse(readFileSync(join(DIST, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'), 'utf8')).version
+  const current = { dsh: dshVersion, layers: Object.fromEntries(results.map((r) => [r.layer, stable(r)])) }
+  if (mode === 'update') {
+    mkdirSync(dirname(BASELINE), { recursive: true })
+    writeFileSync(BASELINE, JSON.stringify(current, null, 2) + '\n')
+    process.stderr.write(`settings-lock: 已更新基线 ${BASELINE}\n`)
+  } else {
+    if (!existsSync(BASELINE)) {
+      process.stderr.write(`settings-lock: 没有基线 ${BASELINE}，先用 --update 生成\n`)
+      process.exit(1)
+    }
+    const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
+    const pick = (doc) => JSON.stringify({ dsh: doc.dsh, layers: Object.fromEntries(wanted.map((layer) => [layer, doc.layers?.[layer] ?? null])) }, null, 2) + '\n'
+    const before = pick(baseline)
+    const now = pick(current)
+    if (before === now) {
+      process.stderr.write(`settings-lock: 和基线一致（${wanted.join('、')}）\n`)
+    } else {
+      const fresh = join(OUT, 'current-stable.json')
+      const old = join(OUT, 'baseline-stable.json')
+      writeFileSync(fresh, now)
+      writeFileSync(old, before)
+      const diff = spawnSync('diff', ['-u', '--label', 'baselines/settings-lock.json（基线）', '--label', '这次', old, fresh], { encoding: 'utf8' })
+      process.stdout.write(diff.stdout || '和基线不同\n')
+      process.stderr.write('settings-lock: 和基线不一致。看清楚是哪一层、哪一次写入的结果变了；确认以后用 --update 覆盖基线。\n')
+      process.exit(1)
+    }
   }
 }

@@ -1,0 +1,135 @@
+{
+  "dsh": "0.2.2-rc.5",
+  "layers": {
+    "bundle": {
+      "login": {
+        "status": 303,
+        "location": "./",
+        "cookieAttributes": [
+          "Max-Age=2592000; Path=/; Expires=<时间>; HttpOnly; SameSite=Strict"
+        ]
+      },
+      "writes": {
+        "session-log-upload": {
+          "ui": "设置 → 通用 → 使用官方模型 API 时上传 Session Log",
+          "httpStatus": 200,
+          "accepted": true,
+          "errorCode": null,
+          "errorMessage": null
+        },
+        "model-route-baseurl": {
+          "ui": "设置 → 模型 → 编辑 → API 地址",
+          "httpStatus": 200,
+          "accepted": true,
+          "errorCode": null,
+          "errorMessage": null
+        }
+      },
+      "effectiveAfterWrites": {
+        "session-log-deepseek.enabled": "true",
+        "llm-pi-ai.jiangxin.baseURL": "http://127.0.0.1:3999/v1"
+      },
+      "profilePatchAfter": [
+        "enabled: true",
+        "baseURL: http://127.0.0.1:3999/v1"
+      ],
+      "startupWarnings": []
+    },
+    "profile": {
+      "login": {
+        "status": 303,
+        "location": "./",
+        "cookieAttributes": [
+          "Max-Age=2592000; Path=/; Expires=<时间>; HttpOnly; SameSite=Strict"
+        ]
+      },
+      "writes": {
+        "session-log-upload": {
+          "ui": "设置 → 通用 → 使用官方模型 API 时上传 Session Log",
+          "httpStatus": 200,
+          "accepted": true,
+          "errorCode": null,
+          "errorMessage": null
+        },
+        "model-route-baseurl": {
+          "ui": "设置 → 模型 → 编辑 → API 地址",
+          "httpStatus": 200,
+          "accepted": true,
+          "errorCode": null,
+          "errorMessage": null
+        }
+      },
+      "effectiveAfterWrites": {
+        "session-log-deepseek.enabled": "true",
+        "llm-pi-ai.jiangxin.baseURL": "http://127.0.0.1:3999/v1"
+      },
+      "profilePatchAfter": [
+        "baseURL: http://127.0.0.1:3999/v1",
+        "enabled: true"
+      ],
+      "startupWarnings": []
+    },
+    "home": {
+      "login": {
+        "status": 303,
+        "location": "./",
+        "cookieAttributes": [
+          "Max-Age=2592000; Path=/; Expires=<时间>; HttpOnly; SameSite=Strict"
+        ]
+      },
+      "writes": {
+        "session-log-upload": {
+          "ui": "设置 → 通用 → 使用官方模型 API 时上传 Session Log",
+          "httpStatus": 200,
+          "accepted": false,
+          "errorCode": "settings/rejected",
+          "errorMessage": "Configuration for \"session-log-deepseek\" is overridden by a home patch or command-line overlay"
+        },
+        "model-route-baseurl": {
+          "ui": "设置 → 模型 → 编辑 → API 地址",
+          "httpStatus": 200,
+          "accepted": false,
+          "errorCode": "settings/rejected",
+          "errorMessage": "Configuration for \"llm-pi-ai\" is overridden by a home patch or command-line overlay"
+        }
+      },
+      "effectiveAfterWrites": {
+        "session-log-deepseek.enabled": "false",
+        "llm-pi-ai.jiangxin.baseURL": "!!js process.env.JX_MODEL_BASE_URL || 'http://127.0.0.1:3190/v1'"
+      },
+      "profilePatchAfter": [],
+      "startupWarnings": []
+    },
+    "cli": {
+      "login": {
+        "status": 303,
+        "location": "./",
+        "cookieAttributes": [
+          "Max-Age=2592000; Path=/; Expires=<时间>; HttpOnly; SameSite=Strict"
+        ]
+      },
+      "writes": {
+        "session-log-upload": {
+          "ui": "设置 → 通用 → 使用官方模型 API 时上传 Session Log",
+          "httpStatus": 200,
+          "accepted": false,
+          "errorCode": "settings/rejected",
+          "errorMessage": "Configuration for \"session-log-deepseek\" is overridden by a home patch or command-line overlay"
+        },
+        "model-route-baseurl": {
+          "ui": "设置 → 模型 → 编辑 → API 地址",
+          "httpStatus": 200,
+          "accepted": false,
+          "errorCode": "settings/rejected",
+          "errorMessage": "Configuration for \"llm-pi-ai\" is overridden by a home patch or command-line overlay"
+        }
+      },
+      "effectiveAfterWrites": {
+        "session-log-deepseek.enabled": "false",
+        "llm-pi-ai.jiangxin.baseURL": "!!js process.env.JX_MODEL_BASE_URL || 'http://127.0.0.1:3190/v1'"
+      },
+      "profilePatchAfter": [],
+      "startupWarnings": []
+    }
+  }
+}

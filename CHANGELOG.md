@@ -65,6 +65,7 @@
 
 ### 发行目录
 
+- 升级 DSH 前后要对照的几样有了入库的基线：合成配置、设置锁定、外联检查、反向代理验证、品牌回归，各一条命令重新生成并比较，不一致就失败；换 DSH 版本时要跟着改的地方有了清单和核对脚本 `distribution/scripts/check-dsh-version.mjs`；设置锁定验证在现在的发行补丁下 profile 层结果不对的问题修好了。（[#128](https://github.com/CavaiLAB/jiangxin/pull/128)）
 - 在同一台机器上用同一份源码重跑 `scripts/vendor-packages.sh`，打出的 tarball 和锁文件里的校验值逐字节相同。（[#123](https://github.com/CavaiLAB/jiangxin/pull/123)）
 - 启动器在 macOS 的 UTF-8 语言环境下不再报变量未定义。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
 - 首次加入发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
@@ -76,6 +77,7 @@
 
 ### 文档与工程
 
+- 外联检查与反向代理验证可以用环境变量换掉镜像、容器和网络名的前缀，和同一台机器上的其他同类检查分开跑；《DSH 更新之后做什么》照实际走过一遍，改了走不通和漏掉的地方。（[#128](https://github.com/CavaiLAB/jiangxin/pull/128)）
 - 新增本机联调环境 `tools/dev-env/`：一条命令在本机起真的 Kun（身份服务、网关、模型组件）和假模型，种好演示账号与开放的模型；桌面端新增 `npm run e2e:dev-env`，不开窗口对着它把登录、模型目录、对话和退出走一遍。（[#127](https://github.com/CavaiLAB/jiangxin/pull/127)）
 - 新增任务看板：要做的事登记在 `pm/tasks/`，一个任务一个文件，`tools/pm.py` 校验、生成看板页、认领与改状态；CI 新增 `pm` 工作流校验任务文件。（[#126](https://github.com/CavaiLAB/jiangxin/pull/126)）
 - 新增版本矩阵：仓库根的 `versions.json` 和《版本矩阵》一篇，记着这一版匠心配哪一版 Kun、DSH 与工具链；`pnpm run check` 第一步核对各处写的版本一致，CI 新增 `contracts` 工作流。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）

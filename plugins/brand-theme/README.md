@@ -160,7 +160,7 @@ pnpm run check
 
 这个包有几处依赖 DSH 的内部细节，升级后逐条核对：
 
-1. **`package.json` 的 `engines.dsh` 要跟着改。** 不改的话 DSH 启动时会**跳过这个包，只在标准错误里打一行 `skipping profile bundle`（装在发行目录里时是 `disabling profile plugin row`），其余照常启动**，也就是产品带着 DSH 的品牌起来了（实测）。启动器的启动前检查和桌面壳都会拦这种情况。另有三处也写着钉的版本，要一起改：`src/brand.ts` 里的 `pinnedVersion`（界面上取不到运行中实例的版本时显示它），`NOTICE.md` 开头写的 DSH 版本，单测 `tests/index-html.test.ts` 里的首页 HTML 夹具（是这一版发布的 `index.html` 原文，要换成新版的原文）。
+1. **`package.json` 的 `engines.dsh` 要跟着改。** 不改的话 DSH 启动时会**跳过这个包，只在标准错误里打一行 `skipping profile bundle`（装在发行目录里时是 `disabling profile plugin row`），其余照常启动**，也就是产品带着 DSH 的品牌起来了（实测）。启动器的启动前检查和桌面壳都会拦这种情况。另有三处也写着钉的版本，要一起改：`src/brand.ts` 里的 `pinnedVersion`（界面上取不到运行中实例的版本时显示它），`NOTICE.md` 开头写的 DSH 版本，单测 `tests/index-html.test.ts` 里的首页 HTML 夹具（是这一版发布的 `index.html` 原文，要换成新版的原文）；漏改的由 `distribution/scripts/check-dsh-version.mjs` 查出来。
 2. **文案的键名。** `copy-overrides.ts` 里的键是 DSH 内部的。升级后跑一遍文案审计：`productLeft` 不为 0 说明上游新增了带品牌的句子；覆盖表里有、词典里没有的键是上游删掉或改名的。
 3. **补丁里照抄的那句 `personaPrefix`。** 补丁对一行的配置是整行替换，所以关掉上游开场白时要把原有的 `personaPrefix` 一起写上。上游改了这句的话这里要跟着改：`dsh --dump-config` 看 `system-prompt` 那一行。
 4. **三处靠内部结构的样式和脚本。** 启动加载页的字样（`src/host/index-html.ts` 的 `BOOT_PAGE_STYLE`）、对话进行中的图形（`src/client/overrides.global.css`）、浏览器标题（`TITLE_GUARD_SCRIPT`）。上游改了结构它们会悄悄失效，DSH 的字样或鲸鱼重新露出来，不会报错。升级后看一眼启动加载页、对话进行中的样子、打开会话后的标签页标题。

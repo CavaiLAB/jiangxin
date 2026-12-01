@@ -1,7 +1,7 @@
 ---
 id: JX-DOCS-009
 title: 本机联调环境：一条命令在本机起真的 Kun 加假模型，桌面端对着它做端到端验证
-status: review
+status: done
 stage: MX
 area: DOCS
 wave: 1
@@ -33,3 +33,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：脚本、说明与端到端验证在分支上，本机从空库起、停、再起都走过
 - 2026-12-02 claude：开 PR #127
+- 2026-12-02 claude：已合入 PR #127

@@ -1,0 +1,57 @@
+{
+  "curlChecks": [
+    "# 代理入口 /ui 应 301 到 /ui/",
+    "301 -> https://jx.example.test/ui/",
+    "# 经代理、Host 可信、没带 cookie 的 API 请求：应 401（通过了 Host 检查，但没认证）",
+    "401",
+    "# 经代理、但 Host 被改成不在 --trusted-host 里的名字：应 403（Host 检查不过）",
+    "403",
+    "# 不经代理、直接访问 DSH 的端口，没带 cookie：应 401",
+    "401",
+    "# 令牌只能在 /ui/ 换 cookie；拿令牌访问别的路径：不应发 cookie",
+    "HTTP/1.1 401 Unauthorized"
+  ],
+  "browser": {
+    "url": "https://jx.example.test/ui/?token=<已隐去>",
+    "steps": [
+      {
+        "name": "open-public-url",
+        "ok": true,
+        "detail": {
+          "landedOn": "https://jx.example.test/ui/"
+        }
+      },
+      {
+        "name": "cookie-attributes",
+        "ok": true,
+        "detail": [
+          {
+            "name": "<…>",
+            "path": "/ui/",
+            "secure": true,
+            "httpOnly": true,
+            "sameSite": "Strict",
+            "domain": "jx.example.test"
+          }
+        ]
+      },
+      {
+        "name": "dismiss-notice",
+        "ok": true
+      },
+      {
+        "name": "chat-with-tool-call",
+        "ok": true,
+        "detail": {
+          "replySnippet": "工具调用已完成，下面是根据工具结果给出的回复。读到的内容开头是：「file 经反向代理读到的演示文件。 (End of file - total 1 lines)」。以上来自"
+        }
+      }
+    ],
+    "websockets": [
+      "wss://jx.example.test/ui/api/remote.mux"
+    ],
+    "apiStatuses": [
+      "200"
+    ]
+  }
+}

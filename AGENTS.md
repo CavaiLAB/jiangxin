@@ -38,7 +38,7 @@
 
 | 目录 | 是什么 | 包管理与检查 |
 |---|---|---|
-| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
+| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs`；跟着 DSH 版本走的地方用 `node distribution/scripts/check-dsh-version.mjs` 核对，升级前后的基线见 [distribution/README.md](distribution/README.md) 的「基线」 |
 | [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端。`local/` 与反向代理的验证要 Docker |
 | [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例；过渡的实现 | .NET 10。构建时引用 Kun 的源码检出（`-p:KunRoot=`），命令见它的 README |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
@@ -83,7 +83,7 @@
   - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
   - `pm`：改到 `pm/`、`docs/`、`tools/pm.py` 或这个工作流时，在 PR 上和推到 `main` 时跑：校验任务文件，再确认看板能生成，不发布。
 
-  其余检查只在本机跑（上表最后一列）：桌面壳的单测与冒烟、设置锁定验证、外联检查、反向代理验证、插件包重新打包、shell 脚本的变量写法、源码补丁的检查、认证页的浏览器流程。
+  其余检查只在本机跑（上表最后一列）：桌面壳的单测与冒烟、设置锁定验证、外联检查、反向代理验证、插件包重新打包、shell 脚本的变量写法、源码补丁的检查、认证页的浏览器流程、跟着 DSH 版本走的地方的核对、合成配置与品牌回归的基线对比。
 - 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`，启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。
 - 代码里的标识符用英文，注释和说明用中文。
 
