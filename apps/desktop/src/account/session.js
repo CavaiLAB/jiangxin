@@ -355,7 +355,6 @@ class AccountSession extends EventEmitter {
         clientId: config.clientId,
         redirectUri: loopback.redirectUri,
         scopes: config.scopes,
-        resource: config.gateway,
         state,
         nonce,
         challenge: pkce.challenge,

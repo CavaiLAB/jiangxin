@@ -4,7 +4,7 @@
  * 测试用的假平台：一个本机 HTTP 服务，同时扮演身份服务（OIDC 发行方）和网关。
  * 只实现桌面壳登录用到的那几步，行为照平台的来：
  *   - 只认登记过的客户端与回调地址；回环端口可以「任意端口都认」，也可以「只认登记的几个」；
- *   - 授权码加 PKCE（只认 S256），带 openid 就必须带 nonce，resource 必须是登记的受众；
+ *   - 授权码加 PKCE（只认 S256），带 openid 就必须带 nonce，resource 不带就按登记的受众、带了就必须是登记的受众；
  *   - 刷新令牌轮换，旧的再用一次就把整条登录吊销；账号停用后换码和续期一律 invalid_grant；
  *   - 回调带 iss。
  * 另外留了几个开关，用来演出错的情形（发行方不符、state 不符、拒绝授权等）。
@@ -158,7 +158,7 @@ async function startFakePlatform(options = {}) {
       back.searchParams.set('state', behavior.callbackState ?? query.state ?? '');
       const invalid = query.response_type !== 'code' || query.code_challenge_method !== 'S256' || !query.code_challenge
         || (scopes.includes('openid') && !query.nonce) || scopes.some((scope) => !allowedScopes.includes(scope));
-      const error = behavior.authorizeError ?? (invalid ? 'invalid_request' : query.resource !== origin ? 'invalid_target' : undefined);
+      const error = behavior.authorizeError ?? (invalid ? 'invalid_request' : query.resource !== undefined && query.resource !== origin ? 'invalid_target' : undefined);
       if (error !== undefined) {
         back.searchParams.set('error', error);
         return finish();

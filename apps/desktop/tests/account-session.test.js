@@ -138,13 +138,13 @@ test('正常登录：浏览器回到本机回调，换到令牌，看得到是�
     assert.deepEqual(view, { configured: true, status: 'signedIn', name: '测试成员', workspace: '示例工作空间', persisted: true, reason: null });
     assert.deepEqual(changes.map((change) => change.status), ['signingIn', 'signedIn']);
 
-    // 授权请求：公开客户端、授权码加 PKCE、回调在回环地址上、受众是网关。
+    // 授权请求：公开客户端、授权码加 PKCE、回调在回环地址上；不带 resource，受众由平台按登记的给。
     assert.equal(env.platform.record.authorizeRequests.length, 1);
     const request = env.platform.record.authorizeRequests[0];
     assert.equal(request.response_type, 'code');
     assert.equal(request.client_id, 'jiangxin-desktop');
     assert.equal(request.scope, 'openid offline_access qian.api');
-    assert.equal(request.resource, env.platform.gateway);
+    assert.equal(request.resource, undefined);
     assert.equal(request.code_challenge_method, 'S256');
     assert.match(request.code_challenge, /^[A-Za-z0-9_-]{43}$/);
     assert.match(request.state, /^[A-Za-z0-9_-]{43}$/);

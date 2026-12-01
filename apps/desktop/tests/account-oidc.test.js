@@ -108,15 +108,15 @@ const metadata = {
   issParameterSupported: true,
 };
 
-test('授权地址：该带的参数都带，不带密钥', () => {
+test('授权地址：该带的参数都带，不带密钥，也不带 resource', () => {
   const url = new URL(buildAuthorizeUrl({
     metadata, clientId: 'jiangxin-desktop', redirectUri: 'http://127.0.0.1:51731/callback',
-    scopes: ['openid', 'offline_access', 'qian.api'], resource: 'https://platform.example.com', state: 'S', nonce: 'N', challenge: 'C',
+    scopes: ['openid', 'offline_access', 'qian.api'], state: 'S', nonce: 'N', challenge: 'C',
   }));
   assert.equal(url.origin + url.pathname, 'https://id.example.com/connect/authorize');
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     response_type: 'code', client_id: 'jiangxin-desktop', redirect_uri: 'http://127.0.0.1:51731/callback',
-    scope: 'openid offline_access qian.api', resource: 'https://platform.example.com', state: 'S', nonce: 'N',
+    scope: 'openid offline_access qian.api', state: 'S', nonce: 'N',
     code_challenge: 'C', code_challenge_method: 'S256',
   });
 });

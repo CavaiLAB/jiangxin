@@ -120,20 +120,20 @@ async function discover({ issuer, fetch: fetchImpl, signal, timeoutMs }) {
  * @param {string} input.clientId
  * @param {string} input.redirectUri
  * @param {string[]} input.scopes
- * @param {string} input.resource 访问令牌的受众（网关的源地址，RFC 8707）
  * @param {string} input.state
  * @param {string} input.nonce
  * @param {string} input.challenge
  * @returns {string}
  */
-function buildAuthorizeUrl({ metadata, clientId, redirectUri, scopes, resource, state, nonce, challenge }) {
+// 不带 resource：平台按客户端登记的那一个受众签发。带了而与登记值差一个字符（比如结尾的斜杠），身份服务停在自己的错误页上不回跳，
+// 壳只能干等到超时（2026-12-01 与真实平台联调实测）。
+function buildAuthorizeUrl({ metadata, clientId, redirectUri, scopes, state, nonce, challenge }) {
   const url = new URL(metadata.authorizationEndpoint);
   for (const [name, value] of [
     ['response_type', 'code'],
     ['client_id', clientId],
     ['redirect_uri', redirectUri],
     ['scope', scopes.join(' ')],
-    ['resource', resource],
     ['state', state],
     ['nonce', nonce],
     ['code_challenge', challenge],
