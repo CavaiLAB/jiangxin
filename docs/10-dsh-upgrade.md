@@ -103,7 +103,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 7 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)；发行目录的说明「基线」 | 已有，要 Docker。脚本对比基线，两遍约 2～3 分钟 |
 | 8 | 反向代理的验证 | 用令牌换 cookie、cookie 的属性、WebSocket，以及没带凭据、主机名不对时的应答 | [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)第 3 节；发行目录的说明「基线」 | 已有，要 Docker。脚本对比基线，约 10 秒 |
 | 9 | 接触面逐项核对，品牌回归 | 照接触面清单逐项看。品牌回归：文案审计里没盖掉的、带上游字样的句子应当是 0；启动加载页、对话进行中的样子、打开会话以后标签页上的标题；独立宿主跑 `pnpm --filter @jx/console e2e:channels` | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)第 4 节；[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「检查」「升级 DSH 时」；发行目录的说明「基线」 | 已有。品牌回归由脚本起实例、用无头浏览器走一遍并对比基线，约 30 秒；截图、深色和英文界面要人看。`e2e:channels` 约 10 秒 |
-| 10 | 托管工作区的过渡实现 | 镜像构建得出来；镜像里的冒烟：实例启动、建会话、开放模型变了能跟上、设置读写得了且重启后还在、只能使用平台开放的模型 | 同上，「升级 DSH」第 11 步 | 已有，要 Docker。有缓存时构建约 10 秒，冒烟约 3 秒 |
+| 10 | 托管工作区的过渡实现 | 镜像构建得出来；镜像里的冒烟：实例启动、建会话、开放模型变了能跟上、设置读写得了且重启后还在、只能使用平台开放的模型 | 同上，「升级 DSH」第 11 步 | 已有，要 Docker。有缓存时构建约 10 秒，冒烟约 10 秒（实例起三次） |
 | 11 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；平台模式的冒烟（`npm run smoke:platform`），查平台模型适配器加载得了、模型目录和对话走得通、只能使用平台开放的模型；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，要 macOS。单测约 2 秒，冒烟约 15 秒（默认占 3182 端口）；平台模式的冒烟要先装好 Electron；自检要起 Electron 的窗口进程，窗口不显示 |
 | 12 | 源码补丁 | 补丁还能不能干净地打到新版本的源码上 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 已有，现在只有样例。检出源码约 15 秒，检查不到 1 秒 |
 | 13 | shell 脚本与文档站 | 改了 shell 脚本，跑变量写法的检查；改了 `docs/` 或根目录的说明，构建一次文档站 | [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 已有 |
