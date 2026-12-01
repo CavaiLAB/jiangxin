@@ -417,6 +417,8 @@ node scripts/upstream-churn.mjs
 
 自检里按界面文案找元素的那几行（「继续」「发送消息」）在上游改文案时要跟着改，它们只在测试里。
 
+`tests/isolation.test.js` 里有一条单测写死了钉的版本号，换版本时跟着改，不然 `npm test` 不过，漏改的由 `distribution/scripts/check-dsh-version.mjs` 查出来。
+
 ## 清理
 
 ```bash

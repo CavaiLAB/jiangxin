@@ -149,7 +149,11 @@
 
 ## 4 升级时怎么核对
 
-1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。
-2. 配置行和键：对比升级前后的 `--dump-config`，见 [../README.md](../README.md) 的「升级 DSH」。
-3. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；插槽 id、文案键、内部选择器以及独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，升级时需跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels` 并起实例核对，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。
-4. 默认工作区的位置、两个状态目录变量有没有生效：现在是跑完以后看目录确认的，还没有自动检查。
+带基线的检查怎么跑、怎么比，见 [../README.md](../README.md) 的「基线」；升级的整个顺序见同一份说明的「升级 DSH」。
+
+1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。`--public-url`、`--trusted-host` 和 `/api/remote.mux` 的转发由反向代理验证查（`apps/web/proxy-test/`，对比基线）。
+2. 配置行和键：合成配置的基线（`distribution/baselines/dump-config.*.yml`）。补丁写了 `config` 的行是整行替换，上游这一行多出的键、改了的默认值看 `dump-config.upstream-rows.yml`；补丁里的行 id 上游没有了，那份文件里会写明。
+3. `POST /api/settings/mutate` 和四层叠加的锁定效果：设置锁定验证，对比基线。
+4. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；文案键、三处内部选择器、标签页标题、插件样板的后端路由与整页面板，由品牌回归（`distribution/tests/brand-audit.mjs`，对比基线）在实例上走一遍；插槽 id 与独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，还要跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`，并看品牌回归的截图，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。客户端模块格式里的共享模块表和品牌包照抄的 `personaPrefix`，由 `distribution/scripts/check-dsh-version.mjs` 对着装好的 DSH 核。
+5. 测试里按界面文字找元素的脚本：外联检查、反向代理验证的浏览器脚本在各自的检查里跑到；桌面壳自检脚本要找的几个元素，品牌回归先在浏览器里确认还在。
+6. 默认工作区的位置、两个状态目录变量有没有生效：现在是跑完以后看目录确认的，还没有自动检查。

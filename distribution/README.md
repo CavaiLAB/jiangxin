@@ -11,7 +11,10 @@
 | `bin/jx-dsh` | 启动器 |
 | `bin/jx-preflight.mjs` | 启动前检查 |
 | `scripts/vendor-packages.sh` | 把 `plugins/` 下的 DSH 插件包构建、打包、装进来，再把它们的补丁抄进 `patches/` |
+| `scripts/check-dsh-version.mjs` | 换 DSH 版本时要跟着改的地方：列清单，逐处核对是不是和钉的版本一致 |
 | `tests/settings-lock.mjs` | 设置锁定验证：补丁放在 DSH 配置的哪一层，界面上才改不动 |
+| `tests/dump-config-baseline.mjs`、`tests/brand-audit.mjs` | 合成配置的基线、品牌回归 |
+| `baselines/` | 升级 DSH 前后拿来对比的基线，见「基线」 |
 | [`docs/dsh-facts.md`](docs/dsh-facts.md) | 核对过的 DSH 事实，带出处 |
 | [`docs/touchpoints.md`](docs/touchpoints.md) | 接触面：我们的代码碰到的 DSH 接口、配置行、环境变量和文件 |
 
@@ -87,7 +90,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 - 可以写 `!!js`：`process.env.X`、`dshHomePath('…')` 都能用。变量没设时表达式的值是 `undefined`，所以要写上默认值。
 - 补丁里的相对路径按补丁文件所在的位置解析。
 
-**为什么放在 `--patch` 这一层。** 界面上改设置，写的是 profile 层。家目录层和命令行层排在它后面、优先级更高，和它们冲突的界面写入会被拒绝（`settings/rejected`），界面上弹「无法保存设置」；放在组合包层或 profile 层的设置，界面照样改得动。所以要锁住的设置一律放 `patches/`。家目录层也锁得住，但它在实例的状态目录里，随实例走，不适合放发行版的东西。`tests/settings-lock.mjs` 把同一组补丁分别放进四层，用界面同样的写入接口去改，打印一张表（要占用 3180 端口，先停掉 Web 端）。
+**为什么放在 `--patch` 这一层。** 界面上改设置，写的是 profile 层。家目录层和命令行层排在它后面、优先级更高，和它们冲突的界面写入会被拒绝（`settings/rejected`），界面上弹「无法保存设置」；放在组合包层或 profile 层的设置，界面照样改得动。所以要锁住的设置一律放 `patches/`。家目录层也锁得住，但它在实例的状态目录里，随实例走，不适合放发行版的东西。`tests/settings-lock.mjs` 把同一组补丁分别放进四层，用界面同样的写入接口去改，打印一张表；加 `--check` 和入库的基线比，见「基线」。默认占 3180 端口，Web 端在跑时用 `--port` 换一个。
 
 **我们自己插件的配置。** 字段要用 `.volatile()` 标过，设置界面才能改；挂在 `--patch` 层的行，整行都改不动，标了也没用。所以别在补丁里写用户该能改的默认值：品牌包曾经在补丁里设了默认语言，结果用户切换语言完全没反应。
 
@@ -162,6 +165,8 @@ node bin/jx-preflight.mjs [--dist <发行目录>] [--profile <名字>] [--quiet]
 
 退出码：0 通过，1 没通过，2 用法错误。启动器每次启动前自动跑，桌面壳打包前也跑；`JX_SKIP_PREFLIGHT=1` 跳过。
 
+它不查补丁落空：补丁里改的行 id 上游已经没有了，DSH 不报错，启动前检查也照样通过。这件事靠「基线」里合成配置的对比。
+
 ## 版本号
 
 产品版本号的规则见[协作约定](../docs/14-governance.md)第 7 节：`vYYYY.M.D`、`vYYYY.M.D-N`、`vYYYY.M.D-beta.N`，月和日不补零。在启动时注入：
@@ -174,18 +179,47 @@ JX_PRODUCT_VERSION=v2026.11.20 JX_PRODUCT_COMMIT=abc1234 apps/web/start.sh
 
 DSH 界面里原来的版本行（「设置 → 通用」底部的「当前版本：0.2.2-rc.5」）是构建时写死的字面量，配置改不了；品牌包按插槽 id（`settings.general.item` 里的 `current-version`）把这一行换成「匠心工业智能体平台 v…」和「基于 DSH 0.2.2-rc.5 构建」。
 
+## 基线
+
+升级 DSH 前后要对照的几样，入库成基线。每个脚本把结果重新生成一遍、和基线比，不一样就打印差异、以 1 退出；`--update` 用这次的结果覆盖基线。命令都在仓库根目录执行。
+
+| 基线 | 内容 | 重新生成并比较 | 要什么、多久 |
+|---|---|---|---|
+| `baselines/dump-config.patched.yml` | 经启动器叠上 `patches/*.yml` 以后的完整合成配置（profile `web`），每一行注明来自哪一层、被哪个补丁改过 | `node distribution/tests/dump-config-baseline.mjs` | 装好依赖；不到 1 秒 |
+| `baselines/dump-config.upstream-rows.yml` | 不叠我们的补丁时，DSH 默认配置里被补丁改到的那些行。补丁写了 `config` 就整行替换，上游多出的键、改了的默认值只在这一份里看得出来；行 id 对不上时写「上游的默认配置里没有这一行」 | 同上，一起生成 | 同上 |
+| `baselines/settings-lock.json` | 补丁放在四层里各自锁不锁得住：两次界面写入被接受还是被拒绝、错误码与说明、写入后生效的值、换 cookie 的应答 | `node distribution/tests/settings-lock.mjs --check` | 装好依赖；约 20 秒；默认占 3180，`--port` 换 |
+| `baselines/brand-audit.json` | 品牌回归：文案审计（没盖掉的产品名应当是 0 条；每条带上游字样的文案盖住没有、上游原文的摘要），启动加载页、对话进行中、标签页标题三处靠内部结构的替换，各界面可见文字里剩下的上游产品名，插件样板的台账接口，桌面壳自检脚本按无障碍标签找的几个元素 | `node distribution/tests/brand-audit.mjs --check` | 装好依赖，仓库根 `pnpm install`，Playwright 的 Chromium（`pnpm --filter @jx/console exec playwright install chromium --only-shell`）；约 30 秒 |
+| `tests/egress/baseline.json` | 外联检查两遍各自想连哪些地址、模型请求里多带了什么（只留集合，不留次数） | `node tests/egress/baseline.mjs --run` | Docker 和外联检查的镜像；约 2～3 分钟 |
+| `apps/web/proxy-test/baseline.json` | 反向代理验证：边界请求的应答码、cookie 的属性、WebSocket、经代理的一轮对话 | `node apps/web/proxy-test/baseline.mjs --run` | Docker，复用外联检查的镜像；约 10 秒 |
+
+基线里不放每次都变、或者不该公开的东西：本机路径换成 `<发行目录>`，时间、端口、令牌、cookie 的名字和值都不进去，请求的次数只留在每次运行自己的摘要里，文案只记上游原文的摘要（全文在 `.dev/brand-audit/copy-audit-full.json`）。这几个脚本起 DSH 时，`DSH_HOME`、`DSH_AGENTS_HOME`、`JX_DOCUMENTS_DIR`、`HOME`、`TMPDIR` 都指到临时目录或 `.dev/` 下它自己的目录。外联检查和反向代理验证要和这台机器上别人的同类检查分开时，用 `JX_EGRESS_IMAGE_REPO`、`JX_EGRESS_NAME_PREFIX`、`JX_WEBPROXY_NAME_PREFIX` 换掉镜像、容器和网络名的前缀（见各脚本开头）。
+
+有差异时逐条归类：上游改的（预期的，记进升级记录）、要我们跟着改的（改补丁、改品牌包，改完再比）、可疑的（先查清楚，不要为了过检查去改基线）。都有了着落再 `--update`，和升级的改动一起提交。
+
+脚本比不了、要人看的：`.dev/brand-audit/` 下的截图（启动加载页一闪而过，截图里没有；深色、英文界面要另外走一遍）；`upstream-rows` 里上游改了默认值的行，补丁要不要跟着改；外联检查「关之前」那一遍多出来的地址，是上游新加的外联。
+
 ## 升级 DSH
 
-DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个月发了 41 个版本），近 400 个包统一版本号一起发。一次只升到一条小版本线的最后一个 rc；升之前先读它的升级指南（DSH 源码的 `docs/upgrade-guide/<版本>/`）。
+DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个月发了 41 个版本），近 400 个包统一版本号一起发。只跟 rc，一次只升到一条小版本线的最后一个 rc（什么时候升，见 [DSH 更新之后做什么](../docs/10-dsh-upgrade.md)第 3 节）。看上游发到了哪一版：在这个目录里 `npm view @deepseek-ai/dsh dist-tags`，`latest`、`next` 是 rc 线，`alpha` 是下一条线的预览版。
 
-1. 改 `package.json` 里 `@deepseek-ai/dsh` 的精确版本，`npm install --ignore-scripts` 刷新锁文件。根 `pnpm-workspace.yaml` 的 catalog 与 `plugins/`、`packages/` 下各包的 `engines.dsh` 和 DSH 依赖一起改，重跑 `pnpm install && pnpm run check` 与 `scripts/vendor-packages.sh`。
-2. `node bin/jx-preflight.mjs`。
-3. 对比升级前后 `bin/jx-dsh --profile web --dump-config` 里补丁碰到的那些行。补丁按行 id 命中，上游改了行 id 或默认值不会报错，只能靠对比发现。整行替换的那几行（`session-telemetry-otel`、`ui-plugin-manager`、`system-prompt`、`workspace-controller`）要看上游有没有多出键来。
-4. `node tests/settings-lock.mjs`：锁定的结果和升级前一样。
-5. `tests/egress/run.sh`：外联的结论和升级前一样（要 Docker）。
-6. 照 [docs/touchpoints.md](docs/touchpoints.md) 逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用。
-7. 桌面壳：`apps/desktop/` 下 `npm test`、`npm run smoke`，再重新打包。
+下面的命令都在仓库根目录执行。
+
+1. **先在旧版本上对一遍基线**：「基线」一节的脚本都和基线一致，基线才是升级前的样子。不一致的先查清楚。
+2. **读升级指南。** 新版本的包里，`docs/upgrade-guide/README.md` 是总表，每个条目一份 `guide.md`（分「Change」「Migration」两节）和中文的 `guide.zh.md`。目录名 `v<T>` 里的 T 是**升级前**的版本：`v0.2.2-rc.4` 下面写的是从 rc.4 升到下一版要改的。所以要读的是 `v<现在钉的版本>` 起、到目标版本的前一版为止的各节；没有破坏性变更的版本没有这一节。现在钉的版本那一节只在更新的包里才有。拿每个条目对 [docs/touchpoints.md](docs/touchpoints.md)。
+   要对着源码看的（接触面清单里「摸出来的」「内部」那几项，源码补丁的检查），按标签浅克隆到仓库根下的 `upstream/dsh-ref`（不入库，约 250 MB）：`git clone --depth 1 --branch dsh-v<版本> <上游源码仓库> upstream/dsh-ref`，`<上游源码仓库>` 是 GitHub 上 `apps/desktop/scripts/upstream-churn.mjs` 里 `REPO` 写的那个仓库。
+3. **改版本。** 改 `distribution/package.json` 里 `@deepseek-ai/dsh` 的精确版本，在 `distribution/` 里 `npm install --ignore-scripts` 刷新锁文件。要跟着改的地方由 `node distribution/scripts/check-dsh-version.mjs --list` 列出：根 `pnpm-workspace.yaml` 的 catalog（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 跟着 DSH 声明的范围走），各插件包的 `engines.dsh` 与对等依赖，品牌包的钉住版本与首页夹具，桌面壳的单测，外联检查的镜像标签，设置锁定脚本的版本范围，几份说明里写的现行版本。改完在仓库根 `pnpm install && pnpm run check`，再跑 `distribution/scripts/vendor-packages.sh`。
+4. `node distribution/scripts/check-dsh-version.mjs`：清单上每一处都和钉的版本一致；装好的 DSH 和品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表也对得上。
+5. `node distribution/bin/jx-preflight.mjs`。
+6. `node distribution/tests/dump-config-baseline.mjs`，看合成配置的差异。补丁按行 id 命中，上游改了行 id 或默认值不报错，启动前检查也看不出来，只能靠这一步：`upstream-rows` 里出现「上游的默认配置里没有这一行」就是补丁落空；补丁写了 `config` 的行是整行替换，看上游有没有多出键、改了默认值。改了补丁就回到第 5 步。
+7. `node distribution/tests/settings-lock.mjs --check`：锁定的结果和升级前一样。
+8. 外联检查：镜像标签第 3 步已经改过，`tests/egress/build-images.sh` 重建镜像，再 `node tests/egress/baseline.mjs --run`。「关之后」那一遍要符合 [tests/egress/README.md](../tests/egress/README.md) 的「期望」。
+9. 反向代理：`node apps/web/proxy-test/baseline.mjs --run`。
+10. 品牌与接触面：`node distribution/tests/brand-audit.mjs --check`，看 `distribution/.dev/brand-audit/` 下的截图；再照 [docs/touchpoints.md](docs/touchpoints.md) 第 4 节逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用：`pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`。
+11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。
+12. 桌面壳：`apps/desktop/` 下 `npm run runtime:install`、`npm test`、`npm run smoke`（本机的桌面端占着 3182 时，用 `JX_DESKTOP_PORT` 换一个），再跑自检，重新打包。
+13. 源码补丁：`bash apps/desktop/scripts/check-patches.sh`，对着第 2 步检出的新源码。
+14. 差异都有了着落，各基线加 `--update` 覆盖，和版本、锁文件、tarball、生成的补丁一起提交。
 
 ## 本机状态
 
-都在 `.dev/` 下，不入库：`.dev/home`（`DSH_HOME`）、`.dev/agents-home`（`DSH_AGENTS_HOME`）、`.dev/workspace`（Web 端 DSH 进程的工作目录）、`.dev/settings-lock/`（设置锁定验证的状态与结果）。重来一遍：停掉服务，删掉 `.dev/home`。
+都在 `.dev/` 下，不入库：`.dev/home`（`DSH_HOME`）、`.dev/agents-home`（`DSH_AGENTS_HOME`）、`.dev/workspace`（Web 端 DSH 进程的工作目录）、`.dev/settings-lock/`（设置锁定验证的状态与结果）、`.dev/brand-audit/`（品牌回归的截图和文案全文）。重来一遍：停掉服务，删掉 `.dev/home`。

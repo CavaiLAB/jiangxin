@@ -167,6 +167,8 @@ pnpm run check
 5. **读语言设置的那个服务。** 默认语言和语言行的只读态用的是 `ctx.configForms.get('locale')`（`@deepseek-ai/dsh-client-ui-settings` 的 README 里写了的接口），命名空间 `locale` 和字段 `preference` 是 DSH 语言插件自己的。上游改了这两个名字，默认语言会不生效（日语浏览器落回 DSH 的日语词典），不会报错。
 6. **上面 A、B 两节的位置逐个再看一遍**，再按「检查」把界面走一遍。
 
+另有三处跟着版本走、要一起改：`src/brand.ts` 里的 `pinnedVersion`，`NOTICE.md` 里的版本，`tests/index-html.test.ts` 里首页 HTML 的夹具（换成新版发布的原文），漏改的由 `distribution/scripts/check-dsh-version.mjs` 查出来。
+
 ## 文件
 
 ```
