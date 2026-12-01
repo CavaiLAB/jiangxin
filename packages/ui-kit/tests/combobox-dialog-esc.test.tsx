@@ -75,3 +75,25 @@ it('组字中的 Esc 留给输入法；调用方接管按键时，仍由调用�
   expect(onChange).not.toHaveBeenCalled()
   expect(input.value).toBe('仪表')
 })
+
+it.each(['page', 'dialog'] as const)('键盘全选再删除只清空一次单选值（%s）', async location => {
+  const { user, input, onChange } = await renderSelection(location)
+  await user.keyboard('{Control>}a{/Control}{Backspace}')
+  expect(input.value).toBe('')
+  expect(onChange.mock.calls.map(([value, event]) => [value, event.reason])).toEqual([[null, 'input-clear']])
+  expect(document.activeElement).toBe(input)
+  expect(input.getAttribute('aria-expanded')).toBe('false')
+})
+
+it.each(['page', 'dialog'] as const)('逐字退格只在删完最后一个字时清空单选值（%s）', async location => {
+  const { user, input, onChange } = await renderSelection(location)
+  await user.keyboard('{End}{Backspace}')
+  expect(input.value).toBe('仪')
+  expect(onChange).not.toHaveBeenCalled()
+
+  await user.keyboard('{Backspace}')
+  expect(input.value).toBe('')
+  expect(onChange.mock.calls.map(([value, event]) => [value, event.reason])).toEqual([[null, 'input-clear']])
+  expect(document.activeElement).toBe(input)
+  expect(input.getAttribute('aria-expanded')).toBe('true')
+})
