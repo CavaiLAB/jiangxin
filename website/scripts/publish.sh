@@ -4,7 +4,7 @@
 # 用法（在仓库检出目录里运行，需要对 origin 有推送权限）：
 #   website/scripts/publish.sh <产物目录>
 #
-# 只发布主干：检出要是干净的，并且就是 origin/main 的头提交，不满足就拒绝。
+# 发布干净检出的主干提交。构建期间主干前进时，核对站点输入是否仍与当前主干一致。
 # 分支只有一个提交：每次把产物作为无父提交强推，构建产物不在仓库里累积历史，上一次有、这次没有的文件也不会留下。
 set -euo pipefail
 
@@ -28,13 +28,6 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "工作区有没提交的改动，构建产物对不上任何一个提交。提交或还原之后重新构建再发布" >&2
   exit 1
 fi
-git fetch --quiet "$REMOTE" main
-main_sha="$(git rev-parse FETCH_HEAD)"
-if [[ "$source_sha" != "$main_sha" ]]; then
-  echo "当前提交 ${source_sha:0:7} 不是 $REMOTE/main 的头提交 ${main_sha:0:7}。站点只发布主干：切到最新的 main，重新构建再发布" >&2
-  exit 1
-fi
-
 work="$(mktemp -d)"
 index="$(mktemp)"
 trap 'rm -rf "$work" "$index"' EXIT
@@ -53,6 +46,19 @@ if git fetch --quiet "$REMOTE" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH
   lease="$(git rev-parse "refs/remotes/$REMOTE/$BRANCH")"
 else
   lease=""
+fi
+
+# 先取得发布分支的租约，再核对主干。此后有别的运行完成发布时，推送会放弃。
+git fetch --quiet "$REMOTE" main
+main_sha="$(git rev-parse FETCH_HEAD)"
+if ! git merge-base --is-ancestor "$source_sha" "$main_sha"; then
+  echo "当前提交 ${source_sha:0:7} 不在 $REMOTE/main 的历史中，请从最新主干重新构建" >&2
+  exit 1
+fi
+# 路径对应 docs-site.yml 的 push.paths。脚本也可以从 website/ 下调用。
+if ! git diff --quiet "$source_sha" "$main_sha" -- ':(top)README.md' ':(top)docs' ':(top)website' ':(top).github/workflows/docs-site.yml'; then
+  echo "$REMOTE/main 的站点输入在构建后有更新，请从最新主干重新构建" >&2
+  exit 1
 fi
 
 # 用临时索引在临时目录上建树，不碰当前检出的索引与工作区

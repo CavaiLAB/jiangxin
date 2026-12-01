@@ -81,14 +81,14 @@ pnpm preview
 
 ## 部署
 
-站点部署在 K3s，计划使用 `https://jiangxin.zcclaw.cn/` 作为公网入口。合并到 `main` 后，CI 把构建产物发布到本仓库的 `docs-site` 分支，部署环境从这个分支取内容。从合并到站点更新大约两三分钟。
+站点部署在 K3s，公网入口是 [匠心开发文档](https://jiangxin.zcclaw.cn/)。根目录的 `README.md`、`docs/`、`website/` 或 `.github/workflows/docs-site.yml` 在 `main` 上有变更时，CI 把构建产物发布到本仓库的 `docs-site` 分支，部署环境从这个分支取内容。
 
 - 部署清单不在本仓库。
 - `docs-site` 分支是发布产物，只有一个提交，每次发布强推。分支的内容整个换成这次的构建产物，上一次有、这次没有的页面不会留下。不要在上面提交东西。
 - 站点上的 `/build-info.json` 记录它取自 `main` 的哪个提交、什么时候发布的。
 - 要部署在子路径下，构建时用 `DOCS_BASE` 指定，例如 `DOCS_BASE=/jiangxin/ pnpm build`。现在的部署用的是根路径。
 
-CI 不可用时可以手动发布。检出要是干净的，并且就是 `main` 的头提交：
+需要重新发布时，在 GitHub Actions 的 `docs-site` 工作流中选择 `Run workflow`，分支选 `main`。本地也可以在干净的主干检出中运行下面的命令。如果构建期间主干又有提交，发布脚本会核对上述四处输入是否仍与最新主干一致。
 
 ```bash
 pnpm site:publish
@@ -96,7 +96,7 @@ pnpm site:publish
 
 ## CI
 
-`.github/workflows/docs-site.yml`：每个 PR 上跑类型检查、脚本自测和构建，死链与失效的锚点会让它失败；`main` 上再加发布。构建只用本仓库的内容，不用另配密钥。
+每个 PR 都运行类型检查、脚本自测和站点构建。死链与失效的锚点会导致构建失败。合并后按「部署」一节中的路径触发自动发布。
 
 ## 还没做的
 

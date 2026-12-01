@@ -1,18 +1,24 @@
 name: docs-site
 
-# 文档站：PR 上构建并检查；合并到 main 后把构建产物发布到 docs-site 分支，部署环境从这个分支取站点内容。
+# 每个 PR 都构建并检查。main 上的站点输入变化后，把构建产物发布到 docs-site 分支。
 # 站点只收本仓库的文档，构建不读别的仓库。见 website/README.md。
 
 on:
   pull_request:
   push:
     branches: [main]
+    # 发布脚本也会核对这组路径，防止构建期间主干前进时推送过期产物。
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'website/**'
+      - '.github/workflows/docs-site.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# 同一个 PR 或同一个分支上，新的一次开始就取消旧的：发布出去的总是最新的主干
+# 同一个 PR 或分支上有新的站点构建时，取消旧的构建。
 concurrency:
   group: docs-site-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
