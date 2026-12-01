@@ -1,0 +1,33 @@
+# 改自 TencentCloud/CubeSandbox v0.8.0 的 examples/ubuntu-desktop，有改动。
+# Apache-2.0，Copyright (C) 2026 Tencent
+Section "ServerFlags"
+    Option "DontVTSwitch" "true"
+    Option "AllowMouseOpenFail" "true"
+    Option "PciForceNone" "true"
+    Option "AutoAddDevices" "false"
+    Option "AutoEnableDevices" "false"
+EndSection
+
+Section "Device"
+    Identifier "DummyDevice"
+    Driver "dummy"
+    VideoRam 256000
+EndSection
+
+Section "Monitor"
+    Identifier "DummyMonitor"
+    HorizSync 5.0-200.0
+    VertRefresh 5.0-120.0
+    @MODELINE@
+EndSection
+
+Section "Screen"
+    Identifier "DummyScreen"
+    Device "DummyDevice"
+    Monitor "DummyMonitor"
+    DefaultDepth @DEPTH@
+    SubSection "Display"
+        Depth @DEPTH@
+        Modes "@MODE@"
+    EndSubSection
+EndSection

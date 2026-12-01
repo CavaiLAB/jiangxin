@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jx-sandbox 桌面</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 8px; height: 100vh; height: 100dvh;
+      display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px;
+      background: #151515; color: #fafafa; font: 14px system-ui, sans-serif;
+    }
+    #desktop { overflow: hidden; min-width: 0; border-radius: 6px; }
+    footer { min-height: 38px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+    button { color: #191919; background: white; border: 0; border-radius: 99px; padding: 7px 16px; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #81c4ff; outline-offset: 2px; }
+    #control { display: inline-flex; align-items: center; gap: 12px; padding: 4px 4px 4px 15px; color: #191919; background: white; border-radius: 99px; }
+    #finish { background: #191919; color: white; padding: 5px 12px; }
+    [hidden] { display: none !important; }
+  </style>
+  <script type="module" src="/desktop.js"></script>
+</head>
+<body>
+  <main id="desktop" aria-label="远程桌面"></main>
+  <footer>
+    <span id="status" role="status">正在连接桌面…</span>
+    <button id="takeover" hidden>接管</button>
+    <div id="control" hidden><span>你正在控制</span><button id="finish">我完成了</button></div>
+    <button id="retry" hidden>重新连接</button>
+  </footer>
+</body>
+</html>
