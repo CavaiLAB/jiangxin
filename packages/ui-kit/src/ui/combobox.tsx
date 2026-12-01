@@ -2,7 +2,8 @@ import * as React from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { cn } from "cn"
 
-import { Button, IconCloseOutlineRegular, Tag } from "@deepseek-ai/dsh-client-ui-primitives"
+import { IconCloseOutlineRegular, Tag } from "@deepseek-ai/dsh-client-ui-primitives"
+import { Button } from "./button.tsx"
 import {
   InputGroup,
   InputGroupAddon,
@@ -11,7 +12,7 @@ import {
 } from "./input-group.tsx"
 import { ChevronDownIcon, XIcon, CheckIcon } from "lucide-react"
 import { usePortalContainer } from "../lib/portal-container.tsx"
-import { fieldFrame, fieldPadding, popupCard, popupItem } from "../lib/field.ts"
+import { fieldFrame, fieldPadding, fieldPlaceholder, popupCard, popupItem } from "../lib/field.ts"
 import "../styles/jx.tailwind.css"
 
 /*
@@ -21,7 +22,6 @@ import "../styles/jx.tailwind.css"
  * 多选也用这个外框，按行换行。Chip 的键盘操作和 ref 由 Base UI 接收，里面直接用 DSH 的中性 Tag：
  * 100% 缩放下高 19px、字号 11px、行高 17px、圆角 999px，底色 --dsw-alias-bg-module-platform。
  * 删除按钮覆盖标签末端，24×24px 的命中区域不参与行高计算。
- * 为满足两种主题的对比度，多选的普通边框使用 label-tertiary，占位和空提示使用 label-secondary。
  */
 
 const Combobox = ComboboxPrimitive.Root
@@ -205,7 +205,7 @@ const ComboboxEmpty = React.forwardRef(function ComboboxEmpty({ className, ...pr
       data-slot="combobox-empty"
       className={cn(
         "jx:hidden jx:w-full jx:justify-center jx:py-2 jx:text-center jx:text-[13px] jx:leading-5 jx:text-muted-foreground jx:group-data-empty/combobox-content:flex",
-        "jx:group-data-[chips=true]/combobox-content:flex jx:group-data-[chips=true]/combobox-content:empty:py-0 jx:group-data-[chips=true]/combobox-content:text-(color:--dsw-alias-label-secondary)",
+        "jx:group-data-[chips=true]/combobox-content:flex jx:group-data-[chips=true]/combobox-content:empty:py-0",
         className
       )}
       {...props}
@@ -236,10 +236,9 @@ const ComboboxChips = React.forwardRef(function ComboboxChips({
       className={cn(
         fieldFrame,
         fieldPadding,
-        "jx:flex jx:min-w-0 jx:border-(color:--dsw-alias-label-tertiary) jx:cursor-text jx:flex-wrap jx:items-center jx:gap-x-1 jx:gap-y-1.5",
-        "jx:focus-within:border-ring jx:has-data-popup-open:border-ring jx:has-[input:disabled]:cursor-not-allowed jx:has-[input:disabled]:opacity-50",
-        "jx:aria-invalid:border-destructive! jx:has-aria-invalid:border-destructive! jx:motion-reduce:transition-none",
-        "jx:outline-offset-2 jx:[&:is([aria-invalid=true],:has([aria-invalid=true])):has(:focus-visible)]:[outline:2px_solid_var(--dsw-alias-state-business-primary)]",
+        "jx:flex jx:min-w-0 jx:cursor-text jx:flex-wrap jx:items-center jx:gap-x-1 jx:gap-y-1.5",
+        "jx:has-[[data-slot=combobox-chip-input]:focus-visible]:border-ring jx:has-data-popup-open:border-ring jx:has-[[data-slot][aria-invalid=true]]:border-destructive",
+        "jx:has-[input:disabled]:cursor-not-allowed jx:has-[input:disabled]:opacity-50 jx:motion-reduce:transition-none",
         className
       )}
       {...props}
@@ -276,12 +275,12 @@ const ComboboxChip = React.forwardRef(function ComboboxChip({
       </Tag>
       {showRemove && (
         <ComboboxPrimitive.ChipRemove
-          render={<Button variant="ghost" />}
+          render={<Button variant="ghost" size="icon-xs" />}
           aria-label={removeLabel}
           data-slot="combobox-chip-remove"
-          className="jx:absolute jx:end-0 jx:top-1/2 jx:size-[24px]! jx:-translate-y-1/2 jx:rounded-full! jx:p-0! jx:aria-disabled:pointer-events-none"
+          className="jx:absolute jx:end-0 jx:top-1/2 jx:-translate-y-1/2 jx:rounded-full jx:aria-disabled:pointer-events-none"
         >
-          <IconCloseOutlineRegular size={12} />
+          <IconCloseOutlineRegular size={12} className="jx:size-3" />
         </ComboboxPrimitive.ChipRemove>
       )}
     </ComboboxPrimitive.Chip>
@@ -309,7 +308,7 @@ const ComboboxChipsInput = React.forwardRef(function ComboboxChipsInput({
           event.preventBaseUIHandler()
         }
       }}
-      className={cn("jx:placeholder:text-(color:--dsw-alias-label-secondary) jx:min-w-[min(4rem,100%)] jx:flex-1 jx:text-sm jx:leading-[22px] jx:outline-none jx:disabled:cursor-not-allowed", className)}
+      className={cn(fieldPlaceholder, "jx:min-w-[min(4rem,100%)] jx:flex-1 jx:text-sm jx:leading-[22px] jx:outline-none jx:disabled:cursor-not-allowed", className)}
       {...props}
     />
   )
