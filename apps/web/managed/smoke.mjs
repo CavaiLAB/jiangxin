@@ -1,11 +1,14 @@
 // 在构建好的托管镜像里运行，只使用测试目录服务。入口和会话预设与部署相同。
 // 实例前后起三次，状态目录（/state）一直留着，和实例以后被重新拉起时一样：
-//   1. 新实例：开放的模型、开放模型的变更、设置服务（读、写、写完读回来）、平台模型的一轮对话；
+//   1. 新实例：开放的模型、开放模型的变更、设置服务（读、写、写完读回来；没有 MCP 服务器的管理，权限的默认值改不了）、
+//      平台模型的一轮对话；
 //   2. 配置档自己那层补丁里加一条别的路由（背后是这里起的一个假上游）：选它的对话被挡下，
 //      假上游一次请求都没收到；平台的模型照常；刚才存的设置还在；
 //   3. 同一层里换成一条和平台同名的路由：实例照常起来，选哪条路由的对话都被挡下。
+// 起实例之前先核对 host.yml 里照抄的 permission 这一行和 DSH 自带的一样。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { randomBytes } from 'node:crypto'
 import { createServer, request } from 'node:http'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -60,6 +63,13 @@ function call(path, method = 'GET', body) {
     res => { const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => resolve({ headers: res.headers, status: res.statusCode, text: Buffer.concat(chunks).toString() })) })
     req.on('error', reject); req.end(body && JSON.stringify(body))
   })
+}
+// 应当被拒绝的调用：返回拒绝的原因。
+async function rejected(method, args) {
+  const r = await call('/api/' + method, 'POST', { type: 'client-request', rpcId: crypto.randomUUID(), method, payload: { args } })
+  assert.equal(r.status, 200); const result = JSON.parse(r.text).result
+  assert.equal(result.ok, false, `${method} ${JSON.stringify(args)} 应当被拒绝`)
+  return result.error
 }
 async function rpc(method, args) {
   const r = await call('/api/' + method, 'POST', { type: 'client-request', rpcId: crypto.randomUUID(), method, payload: { args } })
@@ -121,6 +131,22 @@ function ownRouteRow(providers) {
       '              - id: own-model', '                name: 另加的模型', '                contextWindow: 8192', '                maxTokens: 1024', '                reasoningEfforts: false']),
   ].join('\n') + '\n'
 }
+// 权限的默认值由平台固定：host.yml 里的 permission 照抄 @deepseek-ai/dsh-base 的 cordis.patch.yml。
+// 两边不一样（升级 DSH 时上游改了）就在这里失败，照着改 host.yml。
+const YAML = createRequire('/opt/jx/distribution/package.json')('yaml')
+function findRow(node, id) {
+  if (Array.isArray(node)) { for (const item of node) { const found = findRow(item, id); if (found) return found } }
+  else if (node && typeof node === 'object') {
+    if (node.id === id && node.config) return node
+    for (const value of Object.values(node)) { const found = findRow(value, id); if (found) return found }
+  }
+  return undefined
+}
+const upstreamPermission = findRow(YAML.parse(readFileSync('/opt/jx/distribution/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml', 'utf8'), { logLevel: 'error' }), 'permission')
+const pinnedPermission = YAML.parse(readFileSync('/opt/jx/distribution/managed/host.yml', 'utf8')).find(row => row.id === 'permission')
+assert.ok(upstreamPermission, 'DSH 自带的配置里找不到 permission 这一行')
+assert.deepEqual(pinnedPermission?.config, upstreamPermission.config, 'host.yml 里照抄的 permission 和 DSH 自带的不一样了')
+
 try {
   // 1. 新实例。
   await startInstance()
@@ -132,11 +158,15 @@ try {
   assert.ok(described.namespaces.some(n => n.ns === 'locale'), '设置里没有语言这一项')
   assert.equal((await rpc('settings/mutate', { ns: 'locale', ops: [{ op: 'set', path: ['preference'], value: 'en-US' }] })).value.preference, 'en-US')
   assert.equal(await localePreference(), 'en-US')
+  // 托管实例不提供 MCP 服务器的管理，权限的默认值由平台固定：设置里没有前者，两样都写不进；其余设置照常（上面的语言偏好）。
+  assert.ok(!described.namespaces.some(n => /mcp/i.test(n.ns)), '设置里不应当有 MCP 服务器的管理')
+  assert.equal((await rejected('settings/mutate', { ns: 'mcp-manager', ops: [{ op: 'set', path: ['servers'], value: {} }] })).code, 'settings/rejected')
+  assert.equal((await rejected('settings/mutate', { ns: 'permission', ops: [{ op: 'set', path: ['defaultPreset'], value: 'read-only' }] })).code, 'settings/rejected')
   assert.ok((await chat()).text.includes(platformReply), '平台的模型没有答话')
   catalog = []
   assert.deepEqual((await rpc('session/modelCatalog', {})).groups, [])
   catalog = sampleCatalog
-  console.log('已验证托管实例启动、创建会话、开放模型变更、设置读写和平台模型的对话')
+  console.log('已验证托管实例启动、创建会话、开放模型变更、设置读写（不提供 MCP 服务器的管理，权限的默认值固定）和平台模型的对话')
 
   // 2. 加一条别的路由，重启实例才生效。设置存在同一个文件里，加在后面。
   await stopInstance()

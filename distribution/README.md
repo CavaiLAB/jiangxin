@@ -216,7 +216,7 @@ DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个�
 8. 外联检查：镜像标签第 3 步已经改过，`tests/egress/build-images.sh` 重建镜像，再 `node tests/egress/baseline.mjs --run`。「关之后」那一遍要符合 [tests/egress/README.md](../tests/egress/README.md) 的「期望」。
 9. 反向代理：`node apps/web/proxy-test/baseline.mjs --run`。
 10. 品牌与接触面：`node distribution/tests/brand-audit.mjs --check`，看 `distribution/.dev/brand-audit/` 下的截图；再照 [docs/touchpoints.md](docs/touchpoints.md) 第 4 节逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用：`pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`。
-11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。
+11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。托管实例的 `host.yml` 照抄了 `@deepseek-ai/dsh-base` 的 `permission` 这一行，冒烟先核对两边一样，不一样就照上游改，见[接触面清单](docs/touchpoints.md)第 1 节。
 12. 桌面壳：`apps/desktop/` 下 `npm run runtime:install`、`npm test`、`npm run smoke`（本机的桌面端占着 3182 时，用 `JX_DESKTOP_PORT` 换一个）、平台模式的 `npm run smoke:platform`，再跑自检，重新打包。
 13. 源码补丁：`bash apps/desktop/scripts/check-patches.sh`，对着第 2 步检出的新源码。
 14. 差异都有了着落，各基线加 `--update` 覆盖，和版本、锁文件、tarball、生成的补丁一起提交。

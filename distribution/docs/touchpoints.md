@@ -28,6 +28,17 @@
 
 读过、没改的：`plugin-manager.detailNpmFileSources`（不能为空列表）；各预设行里嵌套的 `tool-web`（`web_search`、`web_fetch` 还在工具列表里的原因）；`locale.preference`（品牌包推断语言是否被锁住时用）。
 
+托管实例另有两份补丁，由 `apps/web/managed/start.mjs` 经启动器的 `JX_EXTRA_PATCHES` 叠在上面这些之后：
+
+| 行 | 怎么改 |
+|---|---|
+| 只关掉（`apps/web/managed/host.yml`） | `llm-pi-ai`、`agent-default-model`、`ui-settings-models`、`tool-plugin-manager`、`plugin-manager`、`ui-plugin-manager`、`mcp-manager` |
+| 插入（同上） | `jx-workspace-models`（平台模型适配器） |
+| `permission`（同上） | 整行照抄 `@deepseek-ai/dsh-base` 的 `cordis.patch.yml` 里的这一行（`presets` 下的三个预设）。写在这层补丁里，权限的默认值由平台固定，设置里改不了 |
+| `preset-standard`、`preset-ptc`、`preset-cordis`（`managed/presets.yml`） | 构建镜像时由 `apps/web/managed/presets.mjs` 从 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 生成，去掉插件管理和插件市场两个工具 |
+
+升级 DSH 时：托管镜像的冒烟（`apps/web/managed/smoke.mjs`）起实例之前，先核对 `host.yml` 里的 `permission` 和装好的 `@deepseek-ai/dsh-base` 里的一样，不一样就失败；这时照上游的新内容改 `host.yml` 的这一行，再看新出现的预设该不该给托管实例。`mcp-manager` 这一行上游要是改了名，补丁里停用它的那一行对不上任何行，只留一条警告、不起作用，冒烟里「设置里没有 MCP 服务器的管理」那条会失败；这时照新名字改 `host.yml`。
+
 ### 环境变量
 
 | 变量 | 谁设 | 作用 |
@@ -48,7 +59,7 @@
 | 接口 | 谁用 | 用途 |
 |---|---|---|
 | `GET /?token=…` | 设置锁定验证、桌面壳 | 用启动时打印的令牌换会话 cookie，回 `303` 到 `./` |
-| `POST /api/settings/mutate` | 设置锁定验证 | 设置写入。请求体 `{"type":"client-request","rpcId":"…","method":"settings/mutate","payload":{"args":{"ns":"<行 id>","ops":[{"op":"set","path":["…"],"value":…}]}}}`；被拒时 `result.ok=false`、`error.code=settings/rejected` |
+| `POST /api/settings/mutate` | 设置锁定验证、托管镜像的冒烟 | 设置写入。请求体 `{"type":"client-request","rpcId":"…","method":"settings/mutate","payload":{"args":{"ns":"<行 id>","ops":[{"op":"set","path":["…"],"value":…}]}}}`；被拒时 `result.ok=false`、`error.code=settings/rejected` |
 | `/api/remote.mux` | 反向代理配置 | 界面用的 WebSocket，代理要转发升级 |
 
 ### 文件

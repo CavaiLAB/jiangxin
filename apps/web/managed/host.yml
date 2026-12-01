@@ -16,3 +16,20 @@
 - insert:
     - id: jx-workspace-models
       name: './adapter.mjs'
+# 托管实例不提供 MCP 服务器的管理：MCP 服务器不由成员自己加。
+- id: mcp-manager
+  disabled: true
+# 权限的默认值由平台固定。这一行照抄 @deepseek-ai/dsh-base 的 cordis.patch.yml 里的 permission，三个预设和上游一样；
+# 写在这层补丁里，设置里就改不了默认的权限预设，其余设置照常。升级 DSH 时要重新对，见 distribution/docs/touchpoints.md。
+- id: permission
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never

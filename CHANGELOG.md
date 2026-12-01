@@ -23,7 +23,7 @@
 
 ### Web 端与工作区服务
 
-- 托管工作区的过渡实现里，实例只能使用平台开放的模型，别的路由的调用会被拒绝并提示；实例的设置恢复可以读写，语言等偏好重启以后还在。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
+- 托管工作区的过渡实现里，实例只能使用平台开放的模型，别的路由的调用会被拒绝并提示；实例的设置恢复可以读写，语言等偏好重启以后还在；托管实例不提供 MCP 服务器的管理，权限的默认值由平台固定。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
 - 本机预览可以连认证页一起换成本机构建的产物。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
 - 本机连单机版时默认打开 Web 管理端；联调托管工作区的过渡实现，要另外配它的主机名。（[#91](https://github.com/CavaiLAB/jiangxin/pull/91)）
 - 新增 `apps/web/local/`：在本机用 Docker Compose 连已部署的单机版，现场的地址、证书主机名与端口从 `.env` 读，另带只供开发用的数据库与缓存直连工具。（[#90](https://github.com/CavaiLAB/jiangxin/pull/90)）
