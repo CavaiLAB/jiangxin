@@ -1,0 +1,11 @@
+# 本机离线验收。桌面只加入内部网络，验证服务另接一个网络供回环端口访问。
+services:
+  verify:
+    networks:
+      - default
+      - preview
+
+networks:
+  default:
+    internal: true
+  preview: {}

@@ -64,6 +64,110 @@ docker exec "$DESKTOP_ID" stat -c '%a %U:%G' /run/jx-vnc/passwords
 docker run --rm --network none -v "$PWD/verify:/verify:ro" node:24.22.3-bookworm-slim node --test /verify/server.test.mjs
 ```
 
+## 办公与 PDF
+
+**已有**。可选的 `office` 构建目标在桌面上增加 LibreOffice Calc、Writer、Impress、Poppler 和生成 Office 文件的 Python 库。缺省构建目标仍是 `desktop`。版本、来源和许可见[办公目标新增软件](samples/office/software.md)。
+
+### 构建与启动
+
+在本目录运行。第一条只构建办公镜像，第二条构建并启动带验证页的办公桌面。
+
+```sh
+docker build --platform linux/amd64 --target office -t jx-sandbox-desktop:office-dev .
+JX_DESKTOP_TARGET=office LANG=zh_CN.UTF-8 ./run-local.sh
+```
+
+要在断网桌面上验证整个人机流程，先让办公镜像和验证页的 Node 镜像就绪，再使用离线 Compose 配置启动独立项目。桌面只加入 Docker 内部网络，验证页同时连接内部网络和本机回环端口。打开打印出的地址，把桌面容器 ID 留给下文的命令。
+
+```sh
+office_project="jx-office-$(date +%s)-$$"
+office_compose() {
+  JX_DESKTOP_TAG=office-dev docker compose -p "$office_project" \
+    -f compose.yaml -f compose.office-offline.yaml "$@"
+}
+office_compose up -d --wait
+DESKTOP_ID=$(office_compose ps -q desktop)
+office_compose port verify 6081
+```
+
+### 生成、导出与读回
+
+`jx-office` 在办公容器中运行。相对路径以当前目录为准，输出目录须已存在。
+
+| 命令 | 输入与结果 |
+|---|---|
+| `jx-office generate <xlsx\|docx\|pptx> <输出文件>` | 生成对应格式的可编辑中文样例，输出文件的扩展名须与格式一致 |
+| `jx-office export <源文件> <输出.pdf>` | 用 LibreOffice 无界面打开 XLSX、DOCX 或 PPTX，重算表格公式后导出 PDF。每次使用独立的临时配置和缓存目录 |
+| `jx-office inspect <文件.pdf>` | 用 Poppler 在标准输出打印 `pages: <页数>`，随后按页面布局打印 UTF-8 正文 |
+
+成功的退出码为 `0`。参数、格式选项或扩展名错误返回 `2`。读写、转换或 PDF 提取失败返回 `1`。生成和导出成功时打印产物路径，成功后才替换同名目标文件。
+
+本镜像的 LibreOffice 在导出时会向标准错误输出 `failed to launch javaldx`。三个样例都能在该提示出现后成功导出。调用方应检查 `jx-office export` 的退出码。
+
+下面的命令以普通桌面用户运行。Agent 的工作目录为 `/home/user/workspace`，从桌面菜单打开的 Thunar 和终端也从这里开始。打开同目录下的文件即可在桌面与命令行之间交接。
+
+```sh
+docker exec -i -u user "$DESKTOP_ID" sh -e <<'SH'
+jx-office generate xlsx ledger.xlsx
+jx-office export ledger.xlsx ledger.pdf
+jx-office inspect ledger.pdf
+jx-office generate docx handover.docx
+jx-office export handover.docx handover.pdf
+jx-office inspect handover.pdf
+jx-office generate pptx briefing.pptx
+jx-office export briefing.pptx briefing.pdf
+jx-office inspect briefing.pdf
+SH
+```
+
+只验上述命令时，也可以在本机启动一次性容器，完全关闭容器网络。三个样例都在这次调用中生成、导出并读回。
+
+```sh
+docker run --rm --pull=never --network none --platform linux/amd64 --user user \
+  --entrypoint sh jx-sandbox-desktop:office-dev -ec '
+    for kind in xlsx docx pptx; do
+      jx-office generate "$kind" "sample.$kind"
+      jx-office export "sample.$kind" "$kind.pdf"
+      jx-office inspect "$kind.pdf"
+    done'
+```
+
+要回归公式重算、可编辑文件和转换错误时的退出码，可在同一镜像中只读挂入测试文件运行。
+
+```sh
+docker run --rm --pull never --network none --platform linux/amd64 -u user \
+  -v "$PWD/samples/office/test_office.py:/tmp/test_office.py:ro" \
+  --entrypoint /opt/jx-office/bin/python jx-sandbox-desktop:office-dev /tmp/test_office.py -v
+```
+
+### 在同一张台账上接管与交还
+
+1. 初次读回的 `ledger.pdf` 为 1 页，数量是 12 和 30，合计为 **42**。XLSX 的 B5 保存公式 `=SUM(B3:B4)`，生成时公式结果缓存为空。导出时由 Calc 计算，无须先在桌面里打开它。
+2. 在验证页点「接管」，在 Thunar 中打开 `ledger.xlsx`。用 Calc 把 B4 从 30 改成 31，按 Ctrl+S，出现格式确认时继续使用 XLSX。点「我完成了」交还桌面。
+3. 重新执行下列命令。保存成功后，读回的 PDF 仍为 1 页，合计为 **43**。
+
+```sh
+docker exec -u user "$DESKTOP_ID" jx-office export ledger.xlsx ledger.pdf
+docker exec -u user "$DESKTOP_ID" jx-office inspect ledger.pdf
+```
+
+Calc 持有 `.~lock.ledger.xlsx#` 时也能导出。已在桌面上将 B4 改为 31 并按回车，此时尚未保存；独立导出的 PDF 读回第二批 **30**、合计 **42**。按 Ctrl+S、选择「Use Excel 2007-365 Format」后，保持 Calc 和文件打开并交还桌面。再次导出同一份 `ledger.xlsx`，PDF 读回第二批 **31**、合计 **43**，B5 仍为 `=SUM(B3:B4)`。因此，交还前须保存要交付的修改；导出读取磁盘上的版本。
+
+**已知限制**。本镜像未安装中文输入法。接管样例使用数字键改数，中文由源文件写入。导出只读取已保存的版本。
+
+文字、演示样例各导出 1 页，读回标题分别为「生产交接记录」和「生产进度简报」。可在桌面容器用下面的命令核对字体和首页图像。本次抽查两份 PDF 的 Noto CJK 字体均已嵌入，首页中文标题和正文可辨。
+
+```sh
+docker exec -i -u user "$DESKTOP_ID" sh -e <<'SH'
+for name in handover briefing; do
+  pdffonts "$name.pdf"
+  pdftoppm -f 1 -l 1 -singlefile -r 110 -png "$name.pdf" "$name"
+done
+SH
+```
+
+需要留存的文件可在停止容器前用 `docker cp "$DESKTOP_ID:/home/user/workspace/ledger.pdf" .` 复制出来。离线项目用 `office_compose down -v` 停止。通过启动脚本起的项目使用脚本打印的停止命令。
+
 ## 端口与口令
 
 | 位置 | 端口 | 用途 |
@@ -93,10 +197,13 @@ Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览
 | Noto CJK | 中文字体，SIL Open Font License 1.1 |
 | Chromium | 浏览器，BSD-3-Clause 及各第三方组件许可。见 `chrome://credits` |
 | Playwright 1.56.1 | Apache-2.0。构建阶段下载 Chromium 141.0.7390.37（revision 1194），最终桌面镜像仅复制浏览器 |
+| 办公目标（可选） | LibreOffice、Poppler 和生成文档的 Python 库，版本及许可见[办公目标新增软件](samples/office/software.md) |
 | Node.js | 验证页运行于独立的 Node 容器，仅使用内置模块。Node.js 采用 MIT 及其依赖各自的许可 |
 
 要查看 Ubuntu 包内每个文件适用的声明，在容器中读取 `/usr/share/doc/<包名>/copyright`。镜像使用系统包提供 noVNC，工作区没有为验证页新增 pnpm 依赖。
 
 ## 规划
+
+办公软件是否进入缺省桌面，待产品负责人根据镜像体积、启动时间和闲置内存确定。
 
 后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换、多用户协调及按角色隔离剪贴板，再到 CubeSandbox 上创建和验收模板。

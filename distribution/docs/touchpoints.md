@@ -132,11 +132,13 @@
 | `npm_config_registry` | 默认指向连不上的本机地址 | npm 的变量 |
 | `npm_config_update_notifier`、`NO_UPDATE_NOTIFIER`、`NO_COLOR` | 关提示、关颜色 | 通用变量 |
 
-另外从壳自己的环境里只传一份白名单：`HOME`、`USER`、`LOGNAME`、`SHELL`、`LANG`、`LC_ALL`、`LC_CTYPE`、`TMPDIR`、`TZ`、`__CF_USER_TEXT_ENCODING`、`PATH`（补上常见的系统路径），和发行目录约定的 `JX_` 变量。
+另外从壳自己的环境里只传一份白名单：`HOME`、`USER`、`LOGNAME`、`SHELL`、`LANG`、`LC_ALL`、`LC_CTYPE`、`TMPDIR`、`TZ`、`__CF_USER_TEXT_ENCODING`、`PATH`（补上常见的系统路径），和发行目录约定的 `JX_` 变量。平台模式下壳还给 `JX_MODEL_BROKER`、`JX_MODEL_TICKET_FILE`，是给平台模型适配器读的，DSH 自己不读。
 
 ### 配置键与文件
 
 - `workspace-controller` 这一行的 `config.documentsDirectory`：壳生成 `zz-desktop-shell.yml`，作为最后一个 `--patch` 传进去，指到状态目录下。
+- 平台模式下同一个文件里还有：只关掉 `llm-pi-ai`、`agent-default-model`、`ui-settings-models` 三行，插入 `jx-workspace-models`（平台模型适配器，和托管实例同一份）。插入行的 `name` 写绝对路径，靠的是 DSH 读补丁时把插入行里的绝对路径和 `./`、`../` 开头的路径换成 file URL（`@deepseek-ai/dsh-app-boot` 的 `anchorInsertedPluginNames`，摸出来的）。适配器用到的 DSH 接口和托管实例一样：`@deepseek-ai/dsh-llm-pi-ai` 的 `PiAiAdapter` 和 `src/config.ts` 的 `resolveProfiles`（打进产物）、`@deepseek-ai/cordis` 的 `Service`、`agentDefaultModel` 服务、`ctx.llm.registerAdapter`（内部）。
+- 平台模式下登录以后重新载入界面，是因为界面的模型目录只在连接重置和 `llm/adapters-updated`、`llm/models-updated`、`settings/document-updated`、`credentials/*-updated` 这几个事件之后重新取（`@deepseek-ai/dsh-client-ui-model-selection`，摸出来的）。
 - `$DSH_HOME`、`$DSH_AGENTS_HOME` 里的内容全由 DSH 自己管，壳只建目录，不读也不写里面的文件。
 
 ### 只在测试里依赖的
@@ -149,7 +151,7 @@
 
 ## 4 升级时怎么核对
 
-1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。
+1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。桌面端平台模式（三行还在、适配器加载得了、目录与对话走得通）：`npm run smoke:platform`。
 2. 配置行和键：对比升级前后的 `--dump-config`，见 [../README.md](../README.md) 的「升级 DSH」。
 3. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；插槽 id、文案键、内部选择器以及独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，升级时需跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels` 并起实例核对，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。
 4. 默认工作区的位置、两个状态目录变量有没有生效：现在是跑完以后看目录确认的，还没有自动检查。

@@ -13,7 +13,7 @@ RUN npm install --prefix /tmp/build --no-fund --no-audit playwright-core@1.56.1 
     && /tmp/build/node_modules/.bin/playwright-core install --no-shell chromium \
     && mv /tmp/browsers/chromium-1194/chrome-linux /opt/chromium
 
-FROM cube
+FROM cube AS desktop-base
 ARG APT_MIRROR=https://mirrors.tencent.com/ubuntu
 RUN if [ -n "${APT_MIRROR}" ]; then \
         sed -i -e "s|http://archive.ubuntu.com/ubuntu|${APT_MIRROR}|g" \
@@ -49,3 +49,18 @@ RUN chown user:user .
 EXPOSE 6080 49983
 # 基础镜像的入口负责启动 envd。
 CMD ["/usr/local/bin/start-desktop.sh"]
+
+FROM desktop-base AS office
+RUN apt-get -o Acquire::Retries=3 update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        libreoffice-calc libreoffice-writer libreoffice-impress poppler-utils python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+COPY samples/office/requirements.txt /usr/local/share/jx-office/requirements.txt
+RUN python3 -m venv /opt/jx-office \
+    && /opt/jx-office/bin/python -m pip install --disable-pip-version-check --no-cache-dir \
+        --index-url https://pypi.org/simple --only-binary=:all: --require-hashes \
+        -r /usr/local/share/jx-office/requirements.txt
+COPY samples/office/jx-office /usr/local/bin/jx-office
+
+# 默认构建沿用桌面底座。办公镜像须显式选择 --target office。
+FROM desktop-base AS desktop
