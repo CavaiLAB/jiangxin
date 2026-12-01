@@ -1,7 +1,7 @@
 ---
 id: JX-PM-001
 title: 建匠心的任务看板：任务文件、看板命令、看板页与任务文件的 CI 校验
-status: doing
+status: review
 stage: MX
 area: PM
 wave: 10
@@ -38,3 +38,4 @@ updated: 2026-12-02
 
 - 2026-12-02 claude：创建任务并认领
 - 2026-12-02 claude：看板命令、模板、说明、CI 校验与第一批任务在分支上，`validate` 通过、看板能生成；还没有开 PR
+- 2026-12-02 claude：开 PR #126
