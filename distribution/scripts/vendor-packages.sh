@@ -15,6 +15,10 @@
 # 补丁里的相对路径按补丁文件所在的位置解析（DSH 文档 docs/user/develop/basic/publish.md），
 # 不受状态目录影响。不能写成包目录：DSH 按 ES 模块导入，目录导入会报 ERR_UNSUPPORTED_DIR_IMPORT。
 #
+# 为什么打包时要挂 pack-hooks.cjs：同一份源码直接 `pnpm pack` 两次，tarball 偶尔不逐字节相同（实测
+# 约十分之一），锁文件里的校验值跟着变。只差包内 package.json 里 `workspace:` 依赖的先后：pnpm 并行
+# 改写依赖表、按谁先改写完插键，`workspace:` 项要读文件，先后看读取快慢。钩子在封包前把顺序摆回源码。
+#
 # 用法：distribution/scripts/vendor-packages.sh
 #   改了 packages/ 下的插件包以后跑一次。需要 pnpm（构建插件包）和 npm（发行目录用 npm 装）。
 #   会联网：npm 要按锁文件核对依赖。
@@ -40,13 +44,31 @@ for entry in "${packages[@]}"; do
   (cd "$root/$dir" && pnpm run --silent typecheck && pnpm run --silent test >/dev/null && pnpm run --silent build)
 done
 
-# 2. 打成 tarball。
+# 2. 打成 tarball。pack-hooks.cjs 把包内 package.json 的依赖表摆回源码顺序（原因见开头）；
+#    pnpm 11 的 pack 不收 --pnpmfile，只能经环境变量传。打完核对一遍，钩子没生效就停下。
 rm -rf "$vendor"
 mkdir -p "$vendor"
 for entry in "${packages[@]}"; do
   IFS='|' read -r name dir _ _ <<<"$entry"
-  (cd "$root/$dir" && pnpm pack --pack-destination "$vendor" >/dev/null)
+  (cd "$root/$dir" && pnpm_config_pnpmfile="$dist/scripts/pack-hooks.cjs" pnpm pack --pack-destination "$vendor" >/dev/null)
 done
+node - "$dist" "${packages[@]}" <<'NODE'
+const fs = require('node:fs')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const [dist, ...entries] = process.argv.slice(2)
+for (const entry of entries) {
+  const [name, dir] = entry.split('|')
+  const source = JSON.parse(fs.readFileSync(path.join(dist, '..', dir, 'package.json'), 'utf8'))
+  const file = path.join(dist, 'vendor', `${name.replace(/^@/, '').replace('/', '-')}-${source.version}.tgz`)
+  const packed = JSON.parse(execFileSync('tar', ['-xzOf', file, 'package/package.json'], { encoding: 'utf8' }))
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    const want = Object.keys(source[field] ?? {}).join(' ')
+    const got = Object.keys(packed[field] ?? {}).join(' ')
+    if (want !== got) throw new Error(`${name} 包内 ${field} 的顺序和源码不一致，pack-hooks.cjs 可能没有生效\n源码：${want}\n包内：${got}`)
+  }
+}
+NODE
 
 # 3. 改 package.json 的依赖，指向 vendor/ 里的 tarball。版本写在文件名里。
 node - "$dist" "${packages[@]}" <<'NODE'
