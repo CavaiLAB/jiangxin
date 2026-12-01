@@ -1,7 +1,7 @@
 ---
 id: JX-DOCS-010
 title: 快速上手：示例插件、本机工作区与新插件脚本、教程
-status: doing
+status: review
 stage: MX
 area: DOCS
 wave: 1
@@ -28,7 +28,7 @@ updated: 2026-12-02
 - [x] `pnpm run dev:plugin` 构建插件、用 `dsh plugin --profile web add` 装进本机实例、起假模型与 Web 端并打印地址，状态都在 `.dev/plugin-dev/`；`pnpm run dev:plugin:stop` 按记下的进程号停
 - [x] `pnpm run new:plugin -- <名字>` 复制出的插件能过 `check`，能用同一条命令起来
 - [x] 《快速上手》接进站点导航，1440×900 下两屏以内
-- [ ] 合并主干以后在干净的检出里照教程从头走一遍，连同新插件那一节和无头浏览器的核对
+- [x] 合并主干以后在干净的检出里照教程从头走一遍，连同新插件那一节和无头浏览器的核对
 - [x] 入口文件、开发文档、包的去向表与插件目录的说明指向它；`frontend` 工作流的触发路径包含 `examples/**`；版本矩阵核对示例的 `engines.dsh`
 - [ ] 在 Linux arm64 上走一遍
 
@@ -36,3 +36,4 @@ updated: 2026-12-02
 
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：开始：示例、两个脚本与教程已在分支上，合了主干，入口文件跟着改
+- 2026-12-02 claude：合并主干后的树上照教程从头走过一遍（干净检出、临时的 HOME 与 TMPDIR），无头浏览器核对都过；等 PR
