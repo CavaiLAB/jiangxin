@@ -10,8 +10,9 @@ export const schemes = [
   { value: 'dark', name: '深色', Icon: Moon },
 ] as const
 const variants = [{ value: 'floating', name: '悬浮' }, { value: 'inset', name: '内嵌' }, { value: 'standard', name: '标准' }] as const
+// 第一个是缺省（和 @jx/brand-theme 的 palette.ts 里的主色一致）；匠心红留作可选。
 const colors = [
-  ['匠心红', '#bd3f2b'], ['火山蓝', '#2364ff'], ['靛蓝', '#5856cf'], ['紫色', '#8254ce'],
+  ['科技蓝', '#1664ff'], ['匠心红', '#bd3f2b'], ['靛蓝', '#5856cf'], ['紫色', '#8254ce'],
   ['青色', '#0b8295'], ['绿色', '#178353'], ['金色', '#aa7106'], ['橙色', '#c35b0b'],
 ] as const
 export type Appearance = {
@@ -20,8 +21,11 @@ export type Appearance = {
   color: string
   collapsed: boolean
 }
-const defaults: Appearance = { scheme: 'system', variant: 'floating', color: '#bd3f2b', collapsed: false }
-const key = 'jx.console.appearance.v1'
+const defaults: Appearance = { scheme: 'system', variant: 'floating', color: colors[0][1], collapsed: false }
+// v2：缺省主题色从匠心红换成蓝色。以前打开过管理端的浏览器存的是整份设置（含当时缺省的红），
+// 换个键名让它们回到新缺省一次，不逐项迁移；旧键不再读。
+export const APPEARANCE_STORAGE_KEY = 'jx.console.appearance.v2'
+const key = APPEARANCE_STORAGE_KEY
 
 const ACCENT_TOKENS = [
   '--dsw-alias-brand-primary',
@@ -30,6 +34,8 @@ const ACCENT_TOKENS = [
   '--dsw-alias-state-business-primary',
   '--dsw-alias-link',
   '--dsw-alias-brand-primary-new-colorprimary-new-color',
+  '--dsw-alias-state-business-tertiary',
+  '--dsw-alias-border-selected',
 ] as const
 
 function readAppearance(): Appearance {
@@ -71,6 +77,11 @@ function syncAccent(color: string) {
   body.style.setProperty('--dsw-alias-state-business-primary', tone)
   body.style.setProperty('--dsw-alias-link', tone)
   body.style.setProperty('--dsw-alias-brand-primary-new-colorprimary-new-color', tone)
+  body.style.setProperty('--dsw-alias-border-selected', tone)
+  // 选中行、选中项的淡底跟着主题色走，配比同 palette.ts 的强调色淡底（浅色与白相混 5%，深色与浮层相混 16%）。
+  body.style.setProperty('--dsw-alias-state-business-tertiary', dark
+    ? `color-mix(in srgb, ${tone} 16%, var(--dsw-alias-bg-layer-1))`
+    : `color-mix(in srgb, ${tone} 5%, white)`)
 }
 
 export function useAppearance() {

@@ -8,28 +8,26 @@ body {
   margin: 0;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
-  --jx-hero-ink: #1f1c1b;
-  --jx-hero-copy: #4a413f;
+  /* 品牌栏：文字取 DSH 的文字色，底纹、卡片边框和图标都由主色与页面底相混得到，主色换了它跟着换，这里不写色值。 */
+  --jx-hero-ink: var(--dsw-alias-label-primary);
+  --jx-hero-copy: var(--dsw-alias-label-secondary);
   --jx-card: rgb(255 255 255 / 86%);
-  --jx-card-border: rgb(189 63 43 / 14%);
-  --jx-card-icon: #9e3120;
-  --jx-card-icon-bg: #fbeae5;
+  --jx-card-border: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  --jx-card-icon: var(--dsw-alias-link);
+  --jx-card-icon-bg: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, white);
   --jx-wash:
-    radial-gradient(ellipse at 96% 4%, #f8dcd4 0%, transparent 56%),
-    radial-gradient(ellipse at 0 8%, #f5e6d8 0%, transparent 62%),
-    linear-gradient(156deg, #fdf5f3, #f8ebe7 52%, #f5f4f6 90%);
+    radial-gradient(ellipse at 96% 4%, color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, white) 0%, transparent 56%),
+    radial-gradient(ellipse at 0 8%, color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, white) 0%, transparent 62%),
+    linear-gradient(156deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, white), color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-static-neutral-bluish-55)) 52%, var(--dsw-static-neutral-bluish-55) 90%);
 }
 
 body[data-ds-dark-theme] {
-  --jx-hero-ink: #f5efed;
-  --jx-hero-copy: #cfc5c2;
-  --jx-card: rgb(38 31 32 / 86%);
-  --jx-card-border: rgb(240 128 106 / 22%);
-  --jx-card-icon: #f29480;
-  --jx-card-icon-bg: #3a1f1a;
+  --jx-card: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 86%, transparent);
+  --jx-card-border: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  --jx-card-icon-bg: var(--dsw-alias-state-business-tertiary);
   --jx-wash:
-    radial-gradient(ellipse at 4% 6%, #3d211d, transparent 62%),
-    linear-gradient(150deg, #251b1a, #1d181a 68%, #161417);
+    radial-gradient(ellipse at 4% 6%, color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-base)), transparent 62%),
+    linear-gradient(150deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)), var(--dsw-alias-bg-base) 68%);
 }
 
 .jx-sr-only {

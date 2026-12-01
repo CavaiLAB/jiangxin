@@ -1,6 +1,6 @@
 # 匠心 Web 前端宿主（apps/console）
 
-单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主；界面照匠心的设计规范，以 DSH 的视觉变量和组件为底、加匠心红：
+单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主；界面照匠心的设计规范，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色）：
 
 - **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `plugins/model-services`（`@jx/model-services`）和 `plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
 - **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`plugins/auth-wechat/miniprogram/`](../../plugins/auth-wechat/miniprogram/README.md)。
@@ -16,7 +16,7 @@
 3. 供应商模型表格显示各模型的能力、Credit 倍率、TPM 和配置状态。点模型行的「配置」打开抽屉，可采用参考能力配置，填写输入输出模态、Token 限制、统一或峰谷 Credit 倍率、TPM 和租户范围；批量配置只覆盖勾选的模块。供应商专属模型也可以手动输入 ID。保存后模型处于未开放状态。
 4. 在行操作中选择「测试调用」发送一次简短的对话或嵌入请求。选择「开放模型」后，对应租户才能在工作区使用。移除模型前先下线。
 
-读写使用 Kun 的同源管理会话和防伪头。供应商图标来自 Lobe Icons，授权文件随静态资源分发。界面控件统一使用 `@deepseek-ai/dsh-client-ui-primitives` 与 `@jx/ui-kit`，主题样式取 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 匠心红配色）。接口与出口配置见 [Kun 模型服务管理面](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。
+读写使用 Kun 的同源管理会话和防伪头。供应商图标来自 Lobe Icons，授权文件随静态资源分发。界面控件统一使用 `@deepseek-ai/dsh-client-ui-primitives` 与 `@jx/ui-kit`，主题样式取 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 的品牌配色）。接口与出口配置见 [Kun 模型服务管理面](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。
 
 ## 集成中心（`@jx/integrations`）
 
