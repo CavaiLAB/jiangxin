@@ -1,11 +1,12 @@
 import { matchRoute } from './lib/entry.ts'
 import { ConnectorPage } from './pages/connector-page.tsx'
+import { ConsentPage } from './pages/consent-page.tsx'
 import { InvalidEntry } from './pages/invalid-entry.tsx'
 import { FirstRunPage } from './pages/first-run-page.tsx'
 import { LoginPage } from './pages/login-page.tsx'
 import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 
-/** 认证页族含首次安装、账号登录、租户选择和外部身份回调。 */
+/** 认证页族含首次安装、账号登录、租户选择、确认登录和外部身份回调。 */
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   const route = matchRoute(pathname)
   switch (route.page) {
@@ -15,6 +16,8 @@ export function App({ pathname = window.location.pathname }: { pathname?: string
       return <LoginPage />
     case 'select-tenant':
       return <SelectTenantPage />
+    case 'consent':
+      return <ConsentPage />
     case 'connector':
       return <ConnectorPage connectorId={route.connectorId} />
     default:

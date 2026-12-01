@@ -1,5 +1,5 @@
 import { vi, type Mock } from 'vitest'
-import type { ConnectorFlow, IdentityApi, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
+import type { ConnectorFlow, ConsentRequest, IdentityApi, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
 import { IdentityApiError, LoginTicket as Ticket } from '../src/lib/api.ts'
 import type { UpstreamUrl } from '../src/lib/entry.ts'
 
@@ -25,6 +25,8 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
     readFlow: async () => null,
     flowSignIn: async () => { throw new Error('未设置') },
     flowBind: async () => 'authenticated' as const,
+    readConsent: async () => consent(),
+    decideConsent: async () => {},
     signupAvailable: async () => false,
   }
   const merged = { ...defaults, ...overrides }
@@ -46,6 +48,18 @@ export function selection(choices: readonly WorkspaceChoice[] = CHOICES): SignIn
 
 export function apiError(status: number, code: string | null, extra: ConstructorParameters<typeof IdentityApiError>[2] = {}): IdentityApiError {
   return new IdentityApiError(status, code, extra)
+}
+
+/** 一次等人确认的登录请求：应用的名字是身份服务登记的那个，和授权请求里的 client_id（jx-shell）对得上。 */
+export function consent(overrides: Partial<ConsentRequest> = {}): ConsentRequest {
+  return {
+    client: { id: 'jx-shell', name: '匠心桌面端' },
+    accountName: '演示用户',
+    platform: false,
+    workspaceName: '甲方科技',
+    redirect: { host: '127.0.0.1:53124', loopback: true },
+    ...overrides,
+  }
 }
 
 export function flow(overrides: Partial<ConnectorFlow> = {}): ConnectorFlow {

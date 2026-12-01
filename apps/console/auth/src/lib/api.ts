@@ -1,8 +1,8 @@
 import { validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
 /**
- * Kun 身份服务的账号接口（同源的 /api/identity/*），只封装认证页用得到的几个。接口的说明在 Kun 身份服务的 README；
- * 这些接口还没有进 Kun 的公开契约，进了以后类型改从契约生成。
+ * Kun 身份服务的账号接口（同源的 /api/identity/*）与确认登录的两个接口（同源的 /connect/consent），只封装认证页用得到的几个。
+ * 接口的说明在 Kun 身份服务的 README；这些接口还没有进 Kun 的公开契约，进了以后类型改从契约生成。
  *
  * 约束（都照身份服务的要求）：
  *   - 每个 POST 前都先 GET /csrf 取防伪令牌，请求头的名字取响应里给的，不写死；
@@ -14,6 +14,7 @@ import { validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
 export const API_BASE = '/api/identity'
 export const SIGNUP_SESSION_PATH = '/api/signup/session'
+export const CONSENT_API_PATH = '/connect/consent'
 
 /** 一次性登录票据。页面只在内存里留着它，提交选择或新密码时交回去。 */
 export class LoginTicket {
@@ -116,6 +117,24 @@ export interface ConnectorFlow {
   returnUrl: string | null
 }
 
+/**
+ * 一次等人确认的登录请求：应用（桌面端这类装在电脑上的程序）发起登录，身份服务要人在浏览器里点一次「允许」才签发。
+ * 里面的每一项都是身份服务给的：应用的名字取自它在身份服务上的登记，账号与工作空间是当前登录的会话。
+ */
+export interface ConsentRequest {
+  client: { id: string; name: string }
+  /** 当前登录的人的显示名；身份服务没给就是 null。 */
+  accountName: string | null
+  /** 平台身份（不属于任何企业）。 */
+  platform: boolean
+  /** 当前所进的工作空间的名字；平台身份或者身份服务没给就是 null。 */
+  workspaceName: string | null
+  /** 登录结果交给谁：回调地址的主机与端口，loopback 表示是这台电脑上的本机程序。 */
+  redirect: { host: string; loopback: boolean } | null
+}
+
+export type ConsentDecision = 'allow' | 'deny'
+
 /** 违反了密码策略的哪一条；取不到就是 null。 */
 export type PasswordRule =
   | { kind: 'min-length'; value: number }
@@ -170,6 +189,10 @@ export interface IdentityApi {
   readFlow(flow: string, signal?: AbortSignal): Promise<ConnectorFlow | null>
   flowSignIn(input: { flow: string; identifier: string; password: string }, signal?: AbortSignal): Promise<ConnectorFlow>
   flowBind(input: { flow: string; mode: 'link' | 'create' | 'cancel' }, signal?: AbortSignal): Promise<'authenticated' | 'cancelled'>
+  /** 读一次等人确认的登录请求；过期、已经处理过、不是这个浏览器的会话发起的，都是 null。 */
+  readConsent(flow: string, signal?: AbortSignal): Promise<ConsentRequest | null>
+  /** 提交决定。记录读不到（过期、已经处理过）时身份服务回 404，这里照样抛出，由页面按「请求已失效」处理。 */
+  decideConsent(input: { flow: string; decision: ConsentDecision }, signal?: AbortSignal): Promise<void>
   /** 开通申请组件装了没有：申请人会话接口答 200 或 401 才算装了。 */
   signupAvailable(signal?: AbortSignal): Promise<boolean>
 }
@@ -293,6 +316,29 @@ export function parseFlow(raw: unknown): ConnectorFlow {
       : null,
     errorCode: error ? optionalString(error.code) : null,
     returnUrl: optionalString(raw.return_url),
+  }
+}
+
+/** 显示用的短文字：只收不太长、不含控制字符的字符串。 */
+function displayText(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.length > 0 && value.length <= max && !/[\u0000-\u001f\u007f-\u009f]/.test(value) ? value : null
+}
+
+export function parseConsent(raw: unknown): ConsentRequest {
+  if (!isRecord(raw) || !isRecord(raw.client)) throw new IdentityNetworkError('登录请求的格式不对')
+  const id = displayText(raw.client.id, 200)
+  const name = displayText(raw.client.name, 200)
+  if (id === null || name === null) throw new IdentityNetworkError('登录请求里没有应用的名字')
+  const account = isRecord(raw.account) ? raw.account : {}
+  const tenant = isRecord(raw.tenant) ? raw.tenant : null
+  const redirect = isRecord(raw.redirect) ? raw.redirect : null
+  const host = redirect ? displayText(redirect.host, 255) : null
+  return {
+    client: { id, name },
+    accountName: displayText(account.display_name, 200),
+    platform: raw.platform === true,
+    workspaceName: tenant ? displayText(tenant.name, 200) : null,
+    redirect: host !== null && /^[A-Za-z0-9.:[\]-]+$/.test(host) ? { host, loopback: redirect?.loopback === true } : null,
   }
 }
 
@@ -463,6 +509,22 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
       const data = await readBody(response)
       if (isRecord(data) && data.status === 'authenticated') return 'authenticated'
       throw new IdentityNetworkError('确认绑定的结果不对')
+    },
+
+    async readConsent(flow, signal) {
+      const response = await get(`${CONSENT_API_PATH}?flow=${encodeURIComponent(flow)}`, signal)
+      if (response.status === 404) {
+        await response.body?.cancel()
+        return null
+      }
+      if (!response.ok) return fail(response)
+      return parseConsent(await readBody(response))
+    },
+
+    async decideConsent({ flow, decision }, signal) {
+      const response = await post(CONSENT_API_PATH, { flow, decision }, signal)
+      const data = await readBody(response)
+      if (!isRecord(data) || data.status !== (decision === 'allow' ? 'allowed' : 'denied')) throw new IdentityNetworkError('提交决定的结果不对')
     },
 
     async signupAvailable(signal) {
