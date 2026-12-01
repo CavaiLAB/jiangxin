@@ -43,3 +43,13 @@
     animation: none;
   }
 }
+
+/*
+ * 匠心自己的页面范围（插件页和它的抽屉、弹窗带上 jx-surface 类名）：占位文字换成第三级文字色。
+ * DSH 的输入框占位用 --dsw-alias-label-dimmed，浅色只有 1.26 的对比度；但这个变量在 DSH 自带界面里大半用在禁用态的
+ * 文字上，所以不整体覆盖，只在这个范围里把它指到 --dsw-alias-label-tertiary（品牌包已把它调到 neutral-bluish-700 / 400）。
+ * 这里不写色值，取值的出处是 palette.ts 的 SCOPED_TOKENS。
+ */
+.jx-surface {
+  --dsw-alias-label-dimmed: var(--dsw-alias-label-tertiary);
+}

@@ -23,7 +23,8 @@ body { margin: 0; }
 .supplier-rail h2 span { border-radius: 5px; padding: 0 6px; background: var(--dsw-alias-interactive-bg-hover); font-variant-numeric: tabular-nums; }
 .supplier-item { display: flex; justify-content: flex-start; width: 100%; gap: 10px; margin-bottom: 4px; height: 44px; text-align: left; }
 .supplier-item > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.supplier-item[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-link); }
+/* 选中项压在主色淡底上：字用深一档的强调色（主按钮悬停色，调色板或主题设置算出来的），链接色在淡底上不够 4.5。 */
+.supplier-item[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-button-primary-hover); }
 .provider-brand { display: inline-grid; flex: none; place-items: center; }
 .provider-brand img, .provider-brand svg { max-width: 100%; max-height: 100%; object-fit: contain; }
 .provider-brand img { box-sizing: border-box; padding: 2px; border-radius: 4px; background: #fff; }
@@ -99,9 +100,9 @@ body { margin: 0; }
 .flag-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .flag-field > div { display: flex; overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; }
 .flag-field button { flex: 1; height: 30px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; cursor: pointer; }
-.flag-field button[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-link); font-weight: 650; }
+.flag-field button[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-button-primary-hover); font-weight: 650; }
 .mode-switch, .factor-line, .batch-modules, .window-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.mode-switch button[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-link); }
+.mode-switch button[aria-pressed=true] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-button-primary-hover); }
 .factor-line input { width: 96px; }
 .window-list { display: grid; gap: 8px; }
 .window-line label { display: flex; gap: 3px; align-items: center; font-size: 12px; }

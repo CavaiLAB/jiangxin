@@ -1,9 +1,11 @@
 .console-shell, .console-gate {
   --console-tint: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
-  --console-canvas: var(--dsw-alias-bg-base);
+  /* 页面底：浅色是浅灰（neutral-bluish-55），侧栏和内容卡片是白的；深色回到 DSH 的 bg-base。 */
+  --console-canvas: var(--dsw-static-neutral-bluish-55);
   color: var(--dsw-alias-label-primary);
   background: var(--console-canvas);
 }
+body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate { --console-canvas: var(--dsw-alias-bg-base); }
 .console-shell {
   --sidebar-width: 236px;
   display: grid;
@@ -41,7 +43,8 @@
 .console-workspace:hover { border-color: var(--dsw-alias-border-l3); }
 .workspace-mark, .console-avatar {
   display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px;
-  background: var(--console-tint); color: var(--dsw-alias-link);
+  /* 压在主色淡底上的字和图标用深一档的强调色（主按钮悬停色：调色板或主题设置算出来的），链接色在淡底上不够 4.5。 */
+  background: var(--console-tint); color: var(--dsw-alias-button-primary-hover);
 }
 .workspace-mark svg { width: 17px; }
 .console-sidebar .sidebar-trailing { width: 14px; height: 14px; flex: none; margin-inline-start: auto; color: var(--dsw-alias-label-secondary); }
@@ -55,7 +58,7 @@
 .console-navigation li + li { margin-top: 3px; }
 .console-navigation a { position: relative; min-height: 38px; padding: 0 10px; border-radius: 6px; color: var(--dsw-alias-label-secondary); text-decoration: none; }
 .console-navigation a:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.console-navigation a[aria-current=page] { background: var(--console-tint); color: var(--dsw-alias-link); font-weight: 600; }
+.console-navigation a[aria-current=page] { background: var(--console-tint); color: var(--dsw-alias-button-primary-hover); font-weight: 600; }
 .console-navigation a[aria-current=page]::before { content: ''; position: absolute; inset-inline-start: 0; width: 3px; height: 17px; border-radius: 2px; background: var(--dsw-alias-link); }
 .sidebar-footer { margin-top: auto; padding-top: 9px; border-top: 1px solid var(--dsw-alias-border-l2); }
 .console-shell .console-account { width: 100%; height: 48px; padding: 4px; }
@@ -107,7 +110,7 @@
 .appearance-options legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .appearance-choices, .color-options, .custom-color { display: flex; align-items: center; gap: 8px; }
 .appearance-choices label { position: relative; flex: 1; display: grid; justify-items: center; gap: 7px; padding: 10px 4px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; cursor: pointer; font-size: 12px; }
-.appearance-choices label:has(:checked) { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-link); background: var(--console-tint); }
+.appearance-choices label:has(:checked) { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-button-primary-hover); background: var(--console-tint); }
 .appearance-choices input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .color-options { gap: 7px; flex-wrap: wrap; }
 .color-options button { width: 25px; height: 25px; display: grid; place-items: center; color: white; border: 0; border-radius: 5px; cursor: pointer; }
