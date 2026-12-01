@@ -1,12 +1,12 @@
 /**
  * 台账面板的筛选条件：界面上的状态 → 发给宿主的查询条件。纯函数，不依赖 DOM 和 DSH，单测在 tests/filters.test.ts。
  */
-import { QUERY_LIMIT, type EquipmentQuery, type EquipmentStatus, type SortableColumn } from '../shared/protocol.ts'
+import { EXPORT_PARAM, QUERY_LIMIT, type EquipmentQuery, type EquipmentStatus, type SortableColumn } from '../shared/protocol.ts'
 
 /** 状态药丸以外的筛选条件：页面上的快捷筛选和抽屉里的「更多筛选」改的都是它。 */
 export interface Filters {
   workshop?: string
-  category?: string
+  categories?: string[]
   /** 上次保养不晚于这一天，YYYY-MM-DD。 */
   maintainedBefore?: string
   minRuntimeHours?: number
@@ -33,18 +33,32 @@ export function toQuery(sort: TableSort | null, status: EquipmentStatus | undefi
     ...(sort === null ? {} : { sort: { columnId: sort.columnId as SortableColumn, direction: sort.direction } }),
     ...(status === undefined ? {} : { status }),
     ...(filters.workshop === undefined ? {} : { workshop: filters.workshop }),
-    ...(filters.category === undefined ? {} : { category: filters.category }),
+    ...(filters.categories?.length ? { categories: filters.categories } : {}),
     ...(filters.maintainedBefore === undefined ? {} : { maintainedBefore: filters.maintainedBefore }),
     ...(filters.minRuntimeHours === undefined || filters.minRuntimeHours === 0 ? {} : { minRuntimeHours: filters.minRuntimeHours }),
     ...(filters.ids === undefined || filters.ids.length === 0 ? {} : { ids: filters.ids }),
   }
 }
 
+/** 生成 CSV 的查询参数，每个选中的类别占一个同名参数。 */
+export function toExportParams(query: EquipmentQuery, bom: boolean): URLSearchParams {
+  const params = new URLSearchParams()
+  if (query.sort !== undefined) params.set(EXPORT_PARAM.sort, `${query.sort.columnId}:${query.sort.direction}`)
+  if (query.status !== undefined) params.set(EXPORT_PARAM.status, query.status)
+  if (query.workshop !== undefined) params.set(EXPORT_PARAM.workshop, query.workshop)
+  for (const category of query.categories ?? []) params.append(EXPORT_PARAM.category, category)
+  if (query.maintainedBefore !== undefined) params.set(EXPORT_PARAM.maintainedBefore, query.maintainedBefore)
+  if (query.minRuntimeHours !== undefined) params.set(EXPORT_PARAM.minRuntimeHours, String(query.minRuntimeHours))
+  if (query.ids !== undefined) params.set(EXPORT_PARAM.ids, query.ids.join(','))
+  if (!bom) params.set(EXPORT_PARAM.bom, '0')
+  return params
+}
+
 /** 设了几个筛选条件。 */
 export function activeFilterCount(filters: Filters): number {
   return [
     filters.workshop !== undefined,
-    filters.category !== undefined,
+    (filters.categories?.length ?? 0) > 0,
     filters.maintainedBefore !== undefined,
     filters.minRuntimeHours !== undefined && filters.minRuntimeHours > 0,
     filters.ids !== undefined && filters.ids.length > 0,

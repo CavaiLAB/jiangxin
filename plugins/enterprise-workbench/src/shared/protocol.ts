@@ -53,8 +53,8 @@ export interface EquipmentQuery {
   status?: EquipmentStatus
   /** 只看某个车间。 */
   workshop?: string
-  /** 只看某个类别。 */
-  category?: string
+  /** 匹配任一选中的类别，空数组表示不限。 */
+  categories?: string[]
   /** 只看上次保养在这一天或更早的，YYYY-MM-DD；从没保养过的也算在内。 */
   maintainedBefore?: string
   /** 只看累计运行不少于这么多小时的。 */
@@ -63,11 +63,11 @@ export interface EquipmentQuery {
   ids?: string[]
 }
 
-/** 查询条件的上限：文字条件的长度、一次最多查多少个编号。 */
-export const QUERY_LIMIT = { textLength: 64, ids: 200 } as const
+/** 文字条件的长度、一次查询的类别与编号个数上限。 */
+export const QUERY_LIMIT = { textLength: 64, categories: 200, ids: 200 } as const
 
 /**
- * 导出 CSV 的查询参数名。条件和 EquipmentQuery 一一对应：sort 写成「列:方向」，ids 用逗号隔开；
+ * 导出 CSV 的查询参数名。条件和 EquipmentQuery 一一对应：sort 写成「列:方向」，每个类别单独传一个 category，ids 用逗号隔开；
  * 另外 bom=0 表示不带 BOM（缺省带，Excel 才认得出是 UTF-8）。
  */
 export const EXPORT_PARAM = {

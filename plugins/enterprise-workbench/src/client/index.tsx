@@ -11,7 +11,8 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import { API, EXPORT_PARAM, type ApiError, type EquipmentPage, type EquipmentQuery } from '../shared/protocol.ts'
+import { API, type ApiError, type EquipmentPage, type EquipmentQuery } from '../shared/protocol.ts'
+import { toExportParams } from './filters.ts'
 import { NS, en, zh } from './locales.ts'
 import { WorkbenchIcon } from './WorkbenchIcon.tsx'
 import { WorkbenchPage, type LoadResult, type WorkbenchInjected } from './WorkbenchPage.tsx'
@@ -42,16 +43,7 @@ function apiUrl(path: string): string {
  * @param options.bom 要不要 BOM。
  */
 function exportUrl(query: EquipmentQuery, options: { bom: boolean }): string {
-  const params = new URLSearchParams()
-  if (query.sort !== undefined) params.set(EXPORT_PARAM.sort, `${query.sort.columnId}:${query.sort.direction}`)
-  if (query.status !== undefined) params.set(EXPORT_PARAM.status, query.status)
-  if (query.workshop !== undefined) params.set(EXPORT_PARAM.workshop, query.workshop)
-  if (query.category !== undefined) params.set(EXPORT_PARAM.category, query.category)
-  if (query.maintainedBefore !== undefined) params.set(EXPORT_PARAM.maintainedBefore, query.maintainedBefore)
-  if (query.minRuntimeHours !== undefined) params.set(EXPORT_PARAM.minRuntimeHours, String(query.minRuntimeHours))
-  if (query.ids !== undefined) params.set(EXPORT_PARAM.ids, query.ids.join(','))
-  if (!options.bom) params.set(EXPORT_PARAM.bom, '0')
-  const search = params.toString()
+  const search = toExportParams(query, options.bom).toString()
   return search === '' ? apiUrl(API.exportCsv) : `${apiUrl(API.exportCsv)}?${search}`
 }
 
