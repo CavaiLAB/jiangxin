@@ -5,16 +5,25 @@
  *
  * 做的事：从发行目录启动已发布的 DSH（Web 模式、只听本机），等它就绪，
  * 用它给的一次性令牌换一个认证 Cookie，然后开窗口装载它的 Web 界面。
+ * 配了平台地址时，还管登录平台这一步：在系统浏览器里登录，令牌只留在主进程，
+ * 不交给 DSH，也不进页面（见 src/account/）。
  *
  * 有意不做的事：不注册 dsh:// 协议，不设开机启动，不做自动更新，
- * 不把命令行装到系统路径，不登录任何账号，不发产品分析。
+ * 不把命令行装到系统路径，不登录 DSH 上游的账号，不发产品分析。
  */
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, nativeTheme, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileURLToPath } = require('node:url');
 
 const { PRODUCT_NAME, ENV } = require('./config');
+const { keychainCipher, openInBrowser, platformFetch } = require('./account/electron');
+const { accountMenuTemplate } = require('./account/menu');
+const { MESSAGES, accountLine, callbackPageText, errorText, pickLang, t } = require('./account/messages');
+const { resolvePlatformConfig } = require('./account/platform-config');
+const { AccountSession } = require('./account/session');
+const { createTokenStore } = require('./account/token-store');
 const { exchangeLaunchUrl, mergeCookie } = require('./auth');
 const { contextMenuTemplate } = require('./context-menu');
 const { DshHost, redact } = require('./host');
@@ -138,6 +147,15 @@ let mockModel;
 /** @type {string | undefined} */
 let authCookie;
 let quitting = false;
+/** 登录平台的状态机。令牌只在它里面（主进程内存）和状态目录下加密的文件里。 */
+/** @type {AccountSession | undefined} */
+let account;
+/** 登录这一块的界面语言：跟系统语言走。 */
+/** @type {import('./account/messages').Lang} */
+let lang = 'zh';
+/** 启动页停在登录入口时，调它就往下走（登录成了，或者选了先不登录）。 */
+/** @type {(() => void) | undefined} */
+let leaveGate;
 /** 最近一次右键菜单的内容。只给自检看：自检时菜单不真的弹出来（弹出的原生菜单会卡住没人操作的窗口）。 */
 /** @type {{ isEditable: boolean, hasSelection: boolean, labels: string[] } | undefined} */
 let lastContextMenu;
@@ -398,11 +416,162 @@ function showAbout() {
   return window;
 }
 
+// ── 登录平台 ──
+
+/** 启动页的文件路径。登录入口的调用只认从这一页发来的。 */
+const SHELL_PAGE = path.join(__dirname, 'loading.html');
+
+/**
+ * 按配置建登录状态机。没配平台地址，或者配得不合法，登录就不可用，其余照常。
+ * @returns {AccountSession}
+ */
+function createAccount() {
+  let config = null;
+  try {
+    config = resolvePlatformConfig({
+      env: shellEnv(),
+      envNames: {
+        issuer: ENV.platformIssuer,
+        gateway: ENV.platformGateway,
+        clientId: ENV.platformClientId,
+        loopbackPorts: ENV.platformLoopbackPorts,
+      },
+      baked: buildMetadata().platform,
+    });
+    shellLog(config === null
+      ? '没有配置平台地址，不显示登录入口'
+      : `平台地址（${config.source === 'env' ? '环境变量' : '安装包预置'}）：身份服务 ${config.issuer}，网关 ${config.gateway}，客户端 ${config.clientId}`);
+  } catch (error) {
+    shellLog(`平台地址的配置不合法，登录不可用：${error instanceof Error ? error.message : String(error)}`);
+  }
+  return new AccountSession({
+    config,
+    store: createTokenStore({ file: path.join(plan.dirs.account, 'session.json'), cipher: keychainCipher(), log: shellLog }),
+    fetch: platformFetch,
+    openBrowser: openInBrowser,
+    pageText: callbackPageText(PRODUCT_NAME),
+    log: shellLog,
+  });
+}
+
+/**
+ * 一次调用是不是主窗口里壳自己的启动页发来的。DSH 的界面（里面的内容可能受模型左右）发来的不认。
+ * @param {Electron.IpcMainInvokeEvent} event
+ * @returns {boolean}
+ */
+function fromShellPage(event) {
+  if (mainWindow === undefined || event.sender !== mainWindow.webContents || event.senderFrame === null) return false;
+  if (event.senderFrame !== mainWindow.webContents.mainFrame) return false;
+  try {
+    const url = new URL(event.senderFrame.url);
+    return url.protocol === 'file:' && fileURLToPath(url) === SHELL_PAGE;
+  } catch {
+    return false;
+  }
+}
+
+/** 登录回来以后把应用拉回前台。能做到多少取决于系统：macOS 上可以直接抢回来。 */
+function focusApp() {
+  if (!showWindows) return;
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  showMainWindow();
+}
+
+/**
+ * 登录（启动页的按钮和菜单共用）。结果只带展示用的内容。
+ * @param {'gate' | 'menu'} from
+ * @returns {Promise<{ ok: boolean, cancelled?: boolean, message?: string }>}
+ */
+async function signIn(from) {
+  if (account === undefined) return { ok: false };
+  try {
+    const view = await account.signIn();
+    focusApp();
+    if (!view.persisted && selftestDir === undefined) {
+      // 系统钥匙串用不了：这次登录只在本次运行里记着，要说一声。
+      void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+    }
+    return { ok: true };
+  } catch (error) {
+    const cancelled = /** @type {{ code?: unknown }} */ (error)?.code === 'cancelled';
+    const message = errorText(lang, error);
+    if (!cancelled) focusApp();
+    // 启动页自己会把原因显示出来；从菜单点的没有地方显示，弹一个框。
+    if (from === 'menu' && !cancelled && selftestDir === undefined) {
+      void dialog.showMessageBox({ type: 'warning', message: t(lang, 'signInFailedTitle'), detail: message });
+    }
+    return { ok: false, cancelled, message };
+  }
+}
+
+/** 应用菜单。登录状态变了就整个重建（菜单项的文字不能原地改）。 */
+function refreshMenu() {
+  if (account === undefined) return;
+  Menu.setApplicationMenu(buildMenu({
+    productName: PRODUCT_NAME,
+    showAbout: () => { showAbout(); },
+    openLogs: () => { void shell.openPath(plan.dirs.logs); },
+    quit: () => { void quitApp(0); },
+    account: {
+      label: t(lang, 'menuAccount'),
+      items: /** @type {Electron.MenuItemConstructorOptions[]} */ (accountMenuTemplate({
+        view: account.view,
+        lang,
+        signIn: () => { void signIn('menu'); },
+        cancelSignIn: () => { account?.cancelSignIn(); },
+        signOut: () => { void account?.signOut(); },
+      })),
+    },
+  }));
+}
+
+/** 窗口现在显示的是不是壳自己的启动页。 */
+function showingShellPage() {
+  if (mainWindow === undefined || mainWindow.isDestroyed()) return false;
+  try {
+    const url = new URL(mainWindow.webContents.getURL());
+    return url.protocol === 'file:' && fileURLToPath(url) === SHELL_PAGE;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 登录状态变了：菜单跟着变；启动页开着就告诉它；登录成了就离开登录入口。
+ * @param {import('./account/session').AccountView} view
+ */
+function onAccountChange(view) {
+  refreshMenu();
+  if (showingShellPage()) mainWindow?.webContents.send('jx-shell:account-changed', view);
+  if (view.status === 'signedIn') leaveGate?.();
+}
+
+/** 登录入口上用到的文字。 */
+function gateText() {
+  /** @type {Record<string, string>} */
+  const text = {};
+  for (const key of /** @type {Array<keyof typeof MESSAGES.zh>} */ (Object.keys(MESSAGES.zh))) {
+    if (key.startsWith('gate')) text[key] = t(lang, key);
+  }
+  return text;
+}
+
+function registerAccountIpc() {
+  ipcMain.handle('jx-shell:gate', (event) => (fromShellPage(event) && account !== undefined ? { lang, text: gateText(), view: account.view } : null));
+  ipcMain.handle('jx-shell:sign-in', (event) => (fromShellPage(event) ? signIn('gate') : { ok: false }));
+  ipcMain.handle('jx-shell:cancel-sign-in', (event) => {
+    if (fromShellPage(event)) account?.cancelSignIn();
+  });
+  ipcMain.handle('jx-shell:enter', (event) => {
+    if (fromShellPage(event)) leaveGate?.();
+  });
+}
+
 // ── 启动与退出 ──
 
 /**
- * 启动页：DSH 还没起来时窗口里显示这个。
- * @param {'starting' | 'failed'} state
+ * 启动页：DSH 还没起来时窗口里显示这个；没登录时也在这一页上给登录入口。
+ * @param {'starting' | 'failed' | 'login'} state
  * @param {string} [message]
  */
 async function loadShellPage(state, message) {
@@ -484,31 +653,50 @@ async function main() {
     app.dock?.setIcon(nativeImage.createFromPath(path.join(APP_DIR, 'assets', 'icon-512.png')));
   }
 
+  lang = pickLang(app.getLocale());
+  account = createAccount();
+  account.on('change', onAccountChange);
+  registerAccountIpc();
+
   ipcMain.handle('jx-about:info', () => ({
     ...appFacts(),
     dshLicense: dshLicenseText(),
     hasLicensesDir: licensesDir() !== undefined,
+    // 一行字：登录的是谁、在哪个工作空间。
+    account: account === undefined ? '' : accountLine(lang, account.view),
   }));
   ipcMain.handle('jx-about:open-licenses', () => {
     const dir = licensesDir();
     if (dir !== undefined && selftestDir === undefined) void shell.openPath(dir);
   });
 
-  Menu.setApplicationMenu(buildMenu({
-    productName: PRODUCT_NAME,
-    showAbout: () => { showAbout(); },
-    openLogs: () => { void shell.openPath(plan.dirs.logs); },
-    quit: () => { void quitApp(0); },
-  }));
+  refreshMenu();
 
   installRequestHooks();
   mainWindow = createMainWindow();
   mainWindow.once('ready-to-show', () => showMainWindow());
   await loadShellPage('starting');
 
+  // DSH 这时候就开始起，和登录这一步并行：等人点「登录」的工夫它也在启动。
+  const hostStarting = startHost();
+  hostStarting.catch(() => {});
+
+  // 本机存着登录状态就静默换一次令牌：成了是已登录，不在启动页停留。
+  await account.restore();
+  // 没登录就停在启动页上问一次：登录，还是先不登录直接进入。每次启动都问，不记「先不登录」这个选择。
+  // 窗口不显示的运行（自检、验证）没有人点，不问。
+  if (account.view.status === 'signedOut' && showWindows && selftestDir === undefined) {
+    const gate = new Promise((resolve) => { leaveGate = () => resolve(undefined); });
+    await loadShellPage('login');
+    // DSH 要是这时候启动失败了，也不用再等人选，直接往下走去显示失败页。
+    await Promise.race([gate, hostStarting.then(() => gate, () => undefined)]);
+    leaveGate = undefined;
+    if (showingShellPage()) await loadShellPage('starting');
+  }
+
   let origin;
   try {
-    origin = await startHost();
+    origin = await hostStarting;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     shellLog(`DSH 启动失败：${message}`);
@@ -551,6 +739,8 @@ async function main() {
         hostPid: host?.pid,
         hostRunner: plan.hostOptions.electronAsNode ? 'electron-as-node' : 'external-node',
         patches: plan.hostOptions.patches,
+        // 登录状态（只有展示用的信息，没有令牌）。
+        account: account.view,
       },
       log: shellLog,
     }).catch((error) => {
@@ -580,6 +770,8 @@ async function quitApp(code) {
   if (quitting) return;
   quitting = true;
   authCookie = undefined;
+  // 停掉续期，收掉正在进行的登录（连同本机的回调端口）。本机存着的登录状态不动。
+  account?.dispose();
   try {
     await host?.stop();
   } catch (error) {

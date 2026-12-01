@@ -14,9 +14,10 @@ const { Menu } = require('electron');
  * @param {() => void} input.showAbout
  * @param {() => void} input.openLogs
  * @param {() => void} input.quit
+ * @param {{ label: string, items: Electron.MenuItemConstructorOptions[] }} input.account 「账号」一栏：标题和里面的项（见 account/menu.js）
  * @returns {Electron.Menu}
  */
-function buildMenu({ productName, showAbout, openLogs, quit }) {
+function buildMenu({ productName, showAbout, openLogs, quit, account }) {
   const darwin = process.platform === 'darwin';
 
   /** @type {Electron.MenuItemConstructorOptions[]} */
@@ -67,6 +68,8 @@ function buildMenu({ productName, showAbout, openLogs, quit }) {
         { role: 'toggleDevTools', label: '开发者工具' },
       ],
     },
+    // 登录平台的入口与状态。登录状态一变，主进程会重建整个菜单。
+    { label: account.label, submenu: account.items },
     {
       label: '窗口',
       role: 'window',

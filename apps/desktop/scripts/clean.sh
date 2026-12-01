@@ -48,7 +48,7 @@ done
 
 if [ "$#" -eq 0 ]; then
   echo "可以清理的东西（加参数才会真的清，见脚本开头的说明）："
-  echo "  --state   $DEV_DIR 下的 dsh-home agents-home electron-user-data documents host-cwd generated run logs screenshots"
+  echo "  --state   $DEV_DIR 下的 dsh-home agents-home electron-user-data documents host-cwd account generated run logs screenshots"
   echo "  --build   $DESKTOP_DIR/release  $DEV_DIR/dev-app"
   echo "  --cache   $DEV_DIR/cache"
   echo "  --system  系统自动建的条目，现在存在的有："
@@ -66,7 +66,7 @@ if running; then
 fi
 
 if [ "$DO_STATE" -eq 1 ]; then
-  for name in dsh-home agents-home electron-user-data documents host-cwd generated run logs screenshots; do
+  for name in dsh-home agents-home electron-user-data documents host-cwd account generated run logs screenshots; do
     rm -rf "${DEV_DIR:?}/$name"
   done
   echo "clean: 已清本机状态"
