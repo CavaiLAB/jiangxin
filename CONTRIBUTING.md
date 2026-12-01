@@ -16,9 +16,12 @@
 - `main` 是主干，受保护，不直接推送。
 - 改动走分支和 PR，CI 通过、至少一人复核以后合入。谁复核、谁发话合并，见协作约定第 2 节。
 - 提交信息写清改了什么、为什么；有任务编号的带上编号。
-- 用编码代理干活时，代理写的日志和提交要写明是哪个代理，见协作约定第 9 节。
+- 分支名以自己的前缀开头，后面写做什么，例如 `<前缀>/<做什么>`。
+- 提交的作者写清是谁做的。作者用每次提交的环境变量或仓库级的配置给，不为此改全局的 git 配置。
+- 用编码代理干活时，代理写的日志和提交要写明是哪个代理：提交信息末尾加一行 `Co-Authored-By:`，见协作约定第 9 节。
+- 改了产品行为的 PR，在 [CHANGELOG.md](CHANGELOG.md) 的「未发布」下对应的分组里加一条，写法见那个文件的开头。
 
-分支怎么命名，协作约定里没有规定。
+几方合作做一件活时（任务单、实施、独立验收、退回与尾巴、几路并行），现在的做法见[协作约定](docs/14-governance.md)第 9 节。
 
 ## 提 PR 前自查
 
@@ -26,14 +29,16 @@
 
 | 改了什么 | 跑什么 |
 |---|---|
-| 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
+| 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：先核对版本矩阵，再跑前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
 | 桌面壳（`apps/desktop/`） | 在 `apps/desktop/` 下 `npm test`，不需要先装依赖。准备好随包的 `runtime/` 以后可以再跑不开窗口的冒烟 `npm run smoke`，见[桌面壳的说明](apps/desktop/README.md#验证) |
 | shell 脚本 | `node tools/check-shell-vars.mjs`；启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍 |
 | 进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`，包括它们的 README）、`packages/ui-kit/`、`packages/plugin-build/` | `distribution/scripts/vendor-packages.sh`（要联网），把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。见[发行目录的说明](distribution/README.md#插件包怎么装进来) |
 | 发行目录（`distribution/`） | 在 `distribution/` 下 `npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
+| 任何钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET），或收进来的 Kun 契约 | `pnpm run versions:check`；版本矩阵 `versions.json` 和[说明](docs/17-versions.md)一起改。换 Kun 的契约照 [contracts 的说明](contracts/README.md)同步，`pnpm --filter @jx/contracts test` 核对生成的类型。这两项都在 `pnpm run check` 里 |
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |
 | 微信确认小程序（`plugins/auth-wechat/miniprogram/`） | 在那个目录下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview` |
+| 改了产品行为 | 在 `CHANGELOG.md` 的「未发布」下对应的分组里加一条 |
 | 所有 PR | 没有密钥、内部地址、本机路径和用户名，见[协作约定](docs/14-governance.md)第 11 节 |
 
 CI 跑哪几项、哪些只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」。PR 的描述照 [PR 模板](.github/pull_request_template.md)写：做了什么，怎么验证的（贴命令和结果），没验证的。

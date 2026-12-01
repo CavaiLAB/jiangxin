@@ -31,4 +31,4 @@ pnpm --filter @jx/plugin-build test
 
 - **不是插件**：`packages/*` 不注册 Cordis 插件行，也不单独装进 `distribution/`；用它们的插件或应用在构建时打入实际用到的代码。
 - **统一 DSH 规范**：全部组件只使用 DSH 语义变量 `--dsw-*` 与 React 18（`forwardRef`），不再维护独立于 DSH 的第二套组件或 `--jx-*` 变量表。
-- **变更打包**：改了 `@jx/ui-kit` 或 `@jx/plugin-build` 后，若影响 DSH 发行目录里的插件包构建产物，需在仓库根重跑 `distribution/scripts/vendor-packages.sh` 并一并提交（见 [distribution/README.md](../distribution/README.md)）。
+- **变更打包**：改了 `@jx/ui-kit` 或 `@jx/plugin-build`，在仓库根跑 `distribution/scripts/vendor-packages.sh`（要联网），把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交；生成的补丁不要手改。见 [distribution/README.md](../distribution/README.md#插件包怎么装进来)。

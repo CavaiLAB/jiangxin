@@ -19,6 +19,8 @@
 - [ ] 改了 shell 脚本：`node tools/check-shell-vars.mjs`；启动用的脚本在 `LANG=zh_CN.UTF-8` 下跑过
 - [ ] 改了进发行目录的插件包（包括它们的 README）、`@jx/ui-kit` 或 `@jx/plugin-build`：跑了 `distribution/scripts/vendor-packages.sh`，tarball、`distribution/package.json`、`distribution/package-lock.json` 和生成的补丁一起提交
 - [ ] 改了 `distribution/`：在 `distribution/` 下 `npm ci --ignore-scripts && node bin/jx-preflight.mjs`
+- [ ] 改了任何钉住的版本或 Kun 的契约：跑了 `pnpm run versions:check`，`versions.json` 和 `docs/17-versions.md` 一起改了
 - [ ] 改了根目录的 `README.md` 或 `docs/`：在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`
 - [ ] 改了微信确认小程序：在 `plugins/auth-wechat/miniprogram/` 下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview`
+- [ ] 改了产品行为：在 `CHANGELOG.md` 的「未发布」下加了一条
 - [ ] 没有密钥、内部地址、本机路径和用户名

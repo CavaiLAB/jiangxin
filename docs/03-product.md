@@ -55,7 +55,7 @@
 | 端 | 是什么 | Agent 在哪里跑 | 现状 |
 |---|---|---|---|
 | Web 端的 Agent 工作区 | 浏览器里用 DSH 客户端对话、操作文件。只在企业版（已定） | 服务器上每个正在用的人一个托管实例，跑在 CubeSandbox 里（已定） | 有一版过渡的实现，不是定案：[工作区服务](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md)把已登录的成员送到按名单预先分配的实例，实例是普通容器。跑在 CubeSandbox 里、按需创建和空闲回收还没有做 |
-| Web 端的管理端 | 管理员共用的网页应用 | 管理页面由网关提供，各请求经 Kun 判权 | 已有。[管理端](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)基于 Cordis 宿主挂载 [`plugins/model-services`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md) 与 `plugins/integrations`，支持登录、模型上游与目录管理、短信/邮件集成中心 |
+| Web 端的管理端 | 管理员共用的网页应用 | 管理页面由网关提供，各请求经 Kun 判权 | 已有。[管理端](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/README.md)基于 Cordis 宿主挂载 [`plugins/model-services`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/model-services/README.md) 与 [`plugins/integrations`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/integrations/README.md)，支持登录、模型上游与目录管理、短信/邮件集成中心 |
 | 桌面端 | 装在电脑上的应用，外壳也是 DSH 的客户端 | 本人电脑上的 DSH 实例 | 已有：[`apps/desktop/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) 是一个薄的 Electron 壳的原型，没有发布过。走薄壳（已定） |
 | 移动端 | 延期 | — | 延期，到里程碑 M7 做移动端审批时再定。已定的只说了 Web 端和桌面端两个端 |
 
