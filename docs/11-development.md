@@ -146,7 +146,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 - 两个仓库各有一份入口说明，人和编码代理用同一份，先读：匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md)，Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md)。
 - 改动走分支和 PR，见[协作约定](14-governance.md)。
-- 匠心的 CI 有十一个工作流：`docs-site` 在每个 PR 上构建文档站；`frontend` 对前端工作区（管理端与认证页、共享库、插件、示例）跑类型检查、单测、覆盖率阈值与构建，连同微信确认小程序的测试；`workspace` 在改到 Web 端、工作区服务或发行目录的 PR 上，校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts` 核对版本矩阵和从 Kun 的契约生成的类型；`pm` 校验任务文件；`desktop` 跑桌面壳的单测；`distribution` 核对跟着 DSH 版本走的地方、合成配置与设置锁定的基线；`vendor` 核对发行目录里入库的插件包产物；`egress` 跑外联检查；`checks` 在每个 PR 上查 shell 脚本的变量写法、扫全仓库的密钥；`codeql` 做静态安全扫描。还在本机跑的几项，命令见 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 的「产品的代码」。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
+- 匠心的 CI 有十二个工作流：`docs-site` 在每个 PR 上构建文档站；`frontend` 对前端工作区（管理端与认证页、共享库、插件、示例）跑类型检查、单测、覆盖率阈值与构建，连同微信确认小程序的测试；`workspace` 在改到 Web 端、工作区服务或发行目录的 PR 上，校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts` 核对版本矩阵和从 Kun 的契约生成的类型；`pm` 校验任务文件；`desktop` 跑桌面壳的单测；`distribution` 核对跟着 DSH 版本走的地方、合成配置与设置锁定的基线；`vendor` 核对发行目录里入库的插件包产物；`egress` 跑外联检查；`licenses` 在依赖有变动时查许可白名单；`checks` 在每个 PR 上查 shell 脚本的变量写法、扫全仓库的密钥；`codeql` 做静态安全扫描。还在本机跑的几项，命令见 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 的「产品的代码」。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
 - 名字与术语见[术语表](glossary.md)。
 
 ## 10 找组件、接口与示例的入口

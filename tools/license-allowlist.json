@@ -1,5 +1,5 @@
 {
-  "说明": "许可白名单，tools/check-licenses.mjs 读它。allowed 里是放行的许可（SPDX 标识，大小写不敏感），现在只有依赖里出现过的宽松许可。exceptions 逐包放行，每项写 package、license（照依赖里写的原文）、可选的 version 和 reason。新的许可种类或逐包例外，要产品负责人定了再加。",
+  "说明": "许可白名单，tools/check-licenses.mjs 读它。allowed 是放行的许可（SPDX 标识，大小写不敏感），只收宽松许可。exceptions 按包名族放行白名单以外的许可：family 是这一族的名字，tree 是哪棵依赖树（根 pnpm 工作区、distribution/、apps/desktop/ 之一），packages 逐个列出包名，licenses 是这一族额外放行的许可，reason 依次写明是不是原样用上游发布的包、是什么、用在哪、进不进产品。只放行列着的包，同样的许可出现在别的包上照样不通过。",
   "allowed": [
     "MIT",
     "Apache-2.0",
@@ -10,8 +10,74 @@
     "BlueOak-1.0.0",
     "Unlicense",
     "Python-2.0",
-    "CC0-1.0",
-    "WTFPL"
+    "CC0-1.0"
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "family": "axe-core",
+      "tree": "根 pnpm 工作区",
+      "licenses": ["MPL-2.0"],
+      "packages": ["axe-core", "@axe-core/playwright"],
+      "reason": "原样用上游发布的包，没改源码；无障碍检查引擎和它接 Playwright 的那一层；认证页的单测在 jsdom 里用它扫页面，认证页的浏览器流程用它扫真实画面，是管理端的开发依赖；不进构建产物，不进产品。"
+    },
+    {
+      "family": "lightningcss",
+      "tree": "根 pnpm 工作区",
+      "licenses": ["MPL-2.0"],
+      "packages": [
+        "lightningcss",
+        "lightningcss-android-arm64",
+        "lightningcss-darwin-arm64",
+        "lightningcss-darwin-x64",
+        "lightningcss-freebsd-x64",
+        "lightningcss-linux-arm-gnueabihf",
+        "lightningcss-linux-arm64-gnu",
+        "lightningcss-linux-arm64-musl",
+        "lightningcss-linux-x64-gnu",
+        "lightningcss-linux-x64-musl",
+        "lightningcss-win32-arm64-msvc",
+        "lightningcss-win32-x64-msvc"
+      ],
+      "reason": "原样用上游发布的包，没改源码；CSS 的解析、转换与压缩工具和它各平台的预编译二进制；插件构建脚本 @jx/plugin-build 与 Tailwind CSS 命令行在构建插件包时调用它处理样式，它写在 @jx/plugin-build 自己的 dependencies 里，所以 pnpm 算它是生产依赖；构建出来的只有 CSS，它本身不进构建产物、distribution/ 与安装包，不进产品。"
+    },
+    {
+      "family": "@deepseek-ai/libreoffice-kit",
+      "tree": "distribution/",
+      "licenses": ["MPL-2.0"],
+      "packages": [
+        "@deepseek-ai/libreoffice-kit",
+        "@deepseek-ai/libreoffice-kit-darwin-arm64",
+        "@deepseek-ai/libreoffice-kit-darwin-x64",
+        "@deepseek-ai/libreoffice-kit-wasm",
+        "@deepseek-ai/libreoffice-kit-win32-arm64",
+        "@deepseek-ai/libreoffice-kit-win32-x64"
+      ],
+      "reason": "原样用上游发布的包，没改源码；带预编译 LibreOffice 的 Office 文档转换、重算与渲染库，和它各平台的预编译包与 WebAssembly 版；DSH 的办公文档组件 @deepseek-ai/dsh-office-kit 用它处理 Office 文档；随 DSH 装进 distribution/，进产品：托管实例的镜像和桌面安装包里都有，各带安装平台的那一份，WebAssembly 版各平台都装。"
+    },
+    {
+      "family": "sharp 的 libvips 预编译库",
+      "tree": "distribution/",
+      "licenses": ["LGPL-3.0-or-later"],
+      "packages": [
+        "@img/sharp-libvips-darwin-arm64",
+        "@img/sharp-libvips-darwin-x64",
+        "@img/sharp-libvips-linux-arm",
+        "@img/sharp-libvips-linux-arm64",
+        "@img/sharp-libvips-linux-ppc64",
+        "@img/sharp-libvips-linux-riscv64",
+        "@img/sharp-libvips-linux-s390x",
+        "@img/sharp-libvips-linux-x64",
+        "@img/sharp-libvips-linuxmusl-arm64",
+        "@img/sharp-libvips-linuxmusl-x64"
+      ],
+      "reason": "原样用上游发布的包，没改源码；图片处理库 sharp 按平台装的 libvips 预编译动态库；DSH 的本地附件存储 @deepseek-ai/dsh-attachment-local 经 sharp 处理图片时加载它；随 DSH 装进 distribution/，进产品：托管实例的镜像和桌面安装包里各带安装平台的那一个。"
+    },
+    {
+      "family": "sharp 的 WebAssembly 与 Windows 预编译包",
+      "tree": "distribution/",
+      "licenses": ["LGPL-3.0-or-later"],
+      "packages": ["@img/sharp-wasm32", "@img/sharp-win32-arm64", "@img/sharp-win32-ia32", "@img/sharp-win32-x64"],
+      "reason": "原样用上游发布的包，没改源码；sharp 连同 libvips 一起打成的 WebAssembly 版和 Windows 各架构的预编译包，许可写的是 Apache-2.0 与 LGPL-3.0-or-later 同时适用（WebAssembly 版另有 MIT）；DSH 的本地附件存储经 sharp 处理图片，在 Windows 上或要用 WebAssembly 版的环境里才装上；记在 distribution/ 的锁文件里，现在的托管实例镜像（Linux）和桌面安装包（macOS）里都没有，出 Windows 版就会进产品。"
+    }
+  ]
 }

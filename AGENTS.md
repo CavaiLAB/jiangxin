@@ -53,6 +53,7 @@
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的脚本：起装好插件的本机工作区、从示例复制新插件 | `pnpm run dev:plugin [-- <插件目录>]`、`pnpm run dev:plugin:stop`、`pnpm run new:plugin -- <名字>`。改了 `workspace.sh` 跑 `node tools/check-shell-vars.mjs`，再在 `LANG=zh_CN.UTF-8` 和 `LANG=C` 下各起停一次 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
 | [`tools/check-coverage.mjs`](tools/check-coverage.mjs) 与 [`tools/coverage-thresholds.json`](tools/coverage-thresholds.json) | 各包单测的覆盖率阈值：逐包带覆盖率跑单测，行、分支、函数任何一项低于阈值就失败 | 只用 Node 自带模块。先在仓库根 `pnpm install`，再 `node tools/check-coverage.mjs --group frontend`；桌面壳是 `--group desktop`，不用装依赖。确实要降阈值的，改阈值文件并在 PR 里写明原因 |
+| [`tools/check-licenses.mjs`](tools/check-licenses.mjs) 与 [`tools/license-allowlist.json`](tools/license-allowlist.json) | 许可白名单：查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里第三方包的许可，进产品的包许可不在白名单里、也不在哪一族例外里就失败，开发用的只提示 | 只用 Node 自带模块。先在仓库根 `pnpm install`，再 `node tools/check-licenses.mjs`；另两棵树读锁文件，不用装。白名单以外的许可要放行，在 `exceptions` 里按包名族加一条、写明理由 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页由 [`tools/pm.py`](tools/pm.py) 生成，生成物不进 git | 只用 Python 3 标准库。改了任务文件或看板脚本，跑 `python3 tools/pm.py validate` |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 根 pnpm 工作区。`pnpm --filter @jx/contracts test` 核对原件与生成物；换 Kun 的契约用 `sync:kun`，见它的 README |
@@ -79,7 +80,7 @@
   - 容器、镜像标签、Compose 项目名用自己的前缀，只停、只删自己建的。
   - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
   - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
-- CI 有十一个工作流，在 `.github/workflows/` 下：
+- CI 有十二个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`、`examples/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/`、根目录的 `README.md`，或覆盖率的脚本与阈值有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查与单测（单测里含认证页的无障碍自动检查），查各包单测的覆盖率阈值，最后构建。
   - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器起实例冒烟，顺带跑一次发行目录的启动前检查。
@@ -89,6 +90,7 @@
   - `distribution`：改到 `distribution/`，或者别处写着 DSH 版本、要跟着改的文件（`node distribution/scripts/check-dsh-version.mjs --list` 列着）时，在 PR 上和推到 `main` 时跑：按锁文件装发行目录、过启动前检查，再核对跟着 DSH 版本走的地方、合成配置的基线，最后做设置锁定验证（`node distribution/tests/settings-lock.mjs --check`，和入库的基线比）。
   - `vendor`：改到进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`）、`packages/ui-kit/`、`packages/plugin-build/`、`brand/`，发行目录的依赖、补丁与脚本，或根上的工作区配置时，在 PR 上和推到 `main` 时跑：`node distribution/scripts/check-vendor.mjs` 从源码重新构建、打包，核对 `distribution/vendor/` 下入库的 tarball、`distribution/package.json`、`distribution/package-lock.json` 与生成的补丁。
   - `egress`：改到发行目录的启动器、补丁、依赖、`.npmrc` 或 `vendor/`，或者 `tests/egress/`、假模型时，在 PR 上和推到 `main` 时跑，也可以手动触发：构建三个镜像，跑两遍外联检查，再用 `tests/egress/baseline.mjs` 和入库的基线比。
+  - `licenses`：改到三棵依赖树的清单或锁文件（根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 与各工作区包的 `package.json`，`distribution/` 与 `apps/desktop/` 的 `package.json`、`package-lock.json`），或许可脚本与白名单时，在 PR 上和推到 `main` 时跑：按锁文件装好根工作区，再 `node tools/check-licenses.mjs`。进产品的包许可不在白名单里、也不在哪一族例外里就失败；开发用的包只提示。
   - `checks`：每个 PR 和推到 `main` 时都跑：shell 脚本的变量写法（`node tools/check-shell-vars.mjs`）；gitleaks 按 `.gitleaks.toml` 扫当前提交可达的全部历史，已知的误报在那个文件里逐条放行。
   - `codeql`：每个 PR、推到 `main` 时和每周一次：CodeQL 分析 JavaScript/TypeScript 与 C#，结果进仓库的代码扫描。有告警不会让这个工作流失败，PR 上新出现的告警由代码扫描的检查标出。
 

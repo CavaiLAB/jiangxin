@@ -1,7 +1,8 @@
 name: licenses
 
-# 许可白名单：根 pnpm 工作区、distribution/、apps/desktop/ 的依赖树里，每个第三方包的许可都要在
-# tools/license-allowlist.json 里（tools/check-licenses.mjs）。白名单只收宽松许可；别的许可要人定了再加。
+# 许可白名单：查根 pnpm 工作区、distribution/、apps/desktop/ 三棵依赖树里每个第三方包的许可（tools/check-licenses.mjs）。
+# 进产品的包，许可不在 tools/license-allowlist.json 的白名单里、也不在哪一族例外里，就不通过；开发用的包只提示。
+# 根工作区读装上的包，另两棵读锁文件；各棵树怎么算进产品写在脚本开头。
 
 on:
   pull_request:
@@ -13,6 +14,7 @@ on:
       - 'packages/*/package.json'
       - 'plugins/*/package.json'
       - 'contracts/package.json'
+      - 'examples/*/package.json'
       - 'distribution/package.json'
       - 'distribution/package-lock.json'
       - 'apps/desktop/package.json'
@@ -30,6 +32,7 @@ on:
       - 'packages/*/package.json'
       - 'plugins/*/package.json'
       - 'contracts/package.json'
+      - 'examples/*/package.json'
       - 'distribution/package.json'
       - 'distribution/package-lock.json'
       - 'apps/desktop/package.json'
@@ -52,11 +55,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -65,7 +68,7 @@ jobs:
       - name: pnpm 缓存目录
         id: pnpm-store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-licenses-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
