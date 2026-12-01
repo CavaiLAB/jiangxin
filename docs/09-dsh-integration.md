@@ -175,14 +175,14 @@ flowchart LR
 - **模型服务留一套标准接口**（已定）。已定的内容里和模型有关的是：部署有两种形态，一种是带模型推理服务的集群，一种不带模型推理、通过 API 直接接第三方的模型服务；不管哪一种，统一由管理端管理；这些尽量用插件的形式实现；对接模型推理服务的标准接口只提供一套。后面接自己的推理服务，还是接第三方的 API，都接在这一套接口上，上面的产品不用跟着改（已定）。
 - **模型由平台统一配**（已定）。上游的地址、密钥、模型映射和路由由平台管理；平台管理员决定向哪些用户开放，按租户、按角色两级，不做按人，要给某个人单开时把他放进一个角色（已定）。两级命中任意一条就可用，即这个人所在的租户在开放范围里，或者他的某个角色在开放范围里（已定）；现在只做了租户一级，角色一级要补上（已定）。用的人看到可用模型的列表，按需选择；Web 端、桌面端和 API 都由服务端校验这个选择。用的人、租户管理员和应用都不能自带上游的密钥、自填地址或改路由；托管的工作区里不开放个人自带的模型密钥。
 - **调用方能用什么**（已定）：第一版提供 OpenAI 兼容的对话、嵌入与模型列表；下一项优先加重排。
-- **Kun 里的决定**（[ADR-024](https://kun.zcclaw.cn/design/adr/adr-024-model-entry-no-gateway) 与 [ADR-015](https://kun.zcclaw.cn/design/adr/adr-015-model-gateway)；与本节已定的内容有出入时，以本节为准）：
+- **Kun 里的决定**（ADR-024 与 ADR-015；与本节已定的内容有出入时，以本节为准）：
   - 已定：平台不装 Higress。模型请求由平台自己的模型入口转发，两种形态走同一条路。模型入口是 Kun 的模型组件里的一个独立的服务，认调用方的凭据、查权限与额度、选上游、转发、记用量；现场已有的模型网关登记成它的一个上游。
   - 已定：模型服务的调用面拆成独立的服务，管理面留在平台。模型入口单独一个宿主进程，只开调用面；上游凭据、出网、记用量、每分钟的限额、出故障时切到备用模型都在它那里，平台进程不再访问模型供应商。企业版里它是单独的一组副本，单机版里是 Docker Compose 里多一个容器，不并进平台进程。细则见[总体架构](04-architecture.md)第 2.2 节。现在入口跑在平台进程里，是待改的现状。
   - ADR-015 原来写的：Kun 不自己写模型代理，模型请求的转发由模型网关 Higress 承担；租户、配额、计量在平台一侧。其中写着 Higress 的部分不再成立，「不自己写模型代理」这一条放开（已定）；租户、配额、计量在平台一侧不变。
   - 已定：额度的单位用积分，积分按租户开关，关着时用量照记，积分也照算、不拦，打开时数字是连续的；周期可选日、周、月，缺省每周一重置；按模型组计额度，用完就拒绝，不自动换模型，用的人可以主动换一个已获授权、还有额度的模型。系数可以分峰谷，缓存命中单独计价；备用模型只在上游出故障时切，额度用完不切，切了要让用的人看得到。记用量是模型服务接着要做的一件，做完以前不扩大使用范围。细则见[总体架构](04-architecture.md)第 2.2 节。
   - 调用方只要两样东西：平台的地址和平台发给它的凭据；只用平台配的模型名，不知道后面是哪个上游。
 - **现状**：Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与对话转发，见[组件清单的说明](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)与[管理面的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。倍率、每分钟上限、备用模型只存不执行；用量还没有记；入口现在跑在平台进程里。
-- **提议的**：接口怎么分，见下；端点与字段的写法以 Kun 的[契约草案](https://kun.zcclaw.cn/design/prd/specs/model-service-interface)为准，也是提议。
+- **提议的**：接口怎么分，见下；端点与字段的写法以 Kun 的[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)为准，也是提议。
 
 这套接口怎么分，下面是提议，没有裁定：
 
@@ -192,7 +192,7 @@ flowchart LR
 | 接入面 | 模型后端的适配，做成插件 | 一个适配要答：有哪些模型，各自能做什么，是否健康，怎么调。两种形态的差别落在装哪个适配上 |
 | 管理面 | 管理端 | 模型目录、凭据、额度与限流、计量 |
 
-Kun 的需求文档已经给适配留了名字（扩展点 `qian.model-gateway.provider/v1`，接口 `IModelCatalog`、`IModelProviderAdapter`），见[需求文档第 7 章](https://kun.zcclaw.cn/design/prd/07-s1-foundation)的 7.16 节。其中 `IModelCatalog` 已经有了，扩展点与 `IModelProviderAdapter` 还没有代码。
+Kun 的需求文档已经给适配留了名字（扩展点 `qian.model-gateway.provider/v1`，接口 `IModelCatalog`、`IModelProviderAdapter`），见需求文档第 7 章的 7.16 节。其中 `IModelCatalog` 已经有了，扩展点与 `IModelProviderAdapter` 还没有代码。
 
 ### 5.2 DSH 一侧怎么用
 
@@ -244,7 +244,7 @@ Kun 的需求文档已经给适配留了名字（扩展点 `qian.model-gateway.p
 ### 6.1 企业级平台提供什么
 
 - **规矩**（已定）：这个企业级平台以后不论做什么系统，权限都走这一套；这一部分在 Kun 上做好。平台上做的任何系统，判权限只问 Kun，不各做一套；管理端、应用、插件、Agent、DSH 一侧的服务都算，工作区服务属于最后一类（已定）。
-- **Kun 现在有的**（已有，在 Kun 的 .NET 进程里可以用）：判定的端口，能查一条、批量查、列出允许的动作、解释一次判定；租户里的角色与授权；权限点由组件的清单声明并登记；入口上的强制执行点，缺省拒绝；每次判定进审计；权限不放进令牌。见 Kun 的 [ADR-006](https://kun.zcclaw.cn/design/adr/adr-006-authorization-model)。
+- **Kun 现在有的**（已有，在 Kun 的 .NET 进程里可以用）：判定的端口，能查一条、批量查、列出允许的动作、解释一次判定；租户里的角色与授权；权限点由组件的清单声明并登记；入口上的强制执行点，缺省拒绝；每次判定进审计；权限不放进令牌。见 Kun 的 [ADR-006](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-006-authorization-model.md)。
 - **Kun 现在没有的**（规划）：
   - 给 .NET 以外的系统用的远程授权接口和客户端包。HTTP 上现在只有两个只读的端点，读的是登录的人自己持有的权限，和数据权限的元数据。先做哪几种问法等几条已定，见[总体架构](04-architecture.md)第 2.1 节；客户端包一做出来就公开，发到 nuget.org 与 npmjs（已定）。
   - 智能体主体与委托。契约里已经有，没有启用；带委托的请求现在一律拒绝。启用以后，Agent 的有效权限是委托人的权限与授给这个 Agent 的范围的交集。
@@ -299,7 +299,7 @@ Kun 的审计（已有）：每次权限判定、每次能力调用都留记录�
 - 标了要人确认的能力，调用方不是人本人时，平台自己不执行，先生成一条等人输入的任务；人点了，平台才执行（已定）。人自己在界面上直接调同一个能力，不拦。怎样算人本人另有三条已定，见[总体架构](04-architecture.md)第 3 节：别的系统替人来问，登记成只转达人在界面上的操作的才算，工作区服务不算；拿着本人令牌直接连平台的程序先不算；别的系统里这类操作只能经平台执行。
 - 任务上的动作，比如同意、拒绝，缺省只能人做。Agent 代办以后要用再单独放开，怎么放开，延期，等以后要用时先有提议。
 
-现状：能力条目上「要人确认」的标记在 Kun 冻结的契约里已经有，现在只是登记，平台还不按它拦。任务的模型是 Kun 的需求文档里流程的待办与 Agent 的中断共用的那一种，没有实现。Kun 一侧的回写在 [ADR-016](https://kun.zcclaw.cn/design/adr/adr-016-agent-boundary) 第 9、10、11 节。
+现状：能力条目上「要人确认」的标记在 Kun 冻结的契约里已经有，现在只是登记，平台还不按它拦。任务的模型是 Kun 的需求文档里流程的待办与 Agent 的中断共用的那一种，没有实现。Kun 一侧的回写在 [ADR-016](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-016-agent-boundary.md) 第 9、10、11 节。
 
 ### 8.2 DSH 一侧怎么用
 
@@ -361,4 +361,4 @@ DSH 的版本钉死在发行目录里。上面每一项对接都贴着 DSH 的�
 | 核对过的 DSH 事实；接触面清单 | [dsh-facts](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/dsh-facts.md)；[touchpoints](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md) |
 | Web 端的启动、反向代理、门户的提议 | [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md) |
 | 桌面壳、凭据交接、两条路线 | [apps/desktop 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md) |
-| Kun 一侧：模型服务、与 Agent 运行时的边界、鉴权 | [ADR-024](https://kun.zcclaw.cn/design/adr/adr-024-model-entry-no-gateway)；[ADR-015](https://kun.zcclaw.cn/design/adr/adr-015-model-gateway)（已标部分取代）；[ADR-016](https://kun.zcclaw.cn/design/adr/adr-016-agent-boundary)；[ADR-006](https://kun.zcclaw.cn/design/adr/adr-006-authorization-model)；[对智能体的支撑](https://github.com/CavaiLAB/kun/blob/main/docs/agent-support.md) |
+| Kun 一侧：模型服务、与 Agent 运行时的边界、鉴权 | ADR-024；ADR-015（已标部分取代）；[ADR-016](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-016-agent-boundary.md)；[ADR-006](https://github.com/CavaiLAB/kun/blob/main/docs/adr/ADR-006-authorization-model.md)；[对智能体的支撑](https://github.com/CavaiLAB/kun/blob/main/docs/agent-support.md) |
