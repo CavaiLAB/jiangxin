@@ -86,12 +86,18 @@ test('导出的 CSV：带 BOM、表头、每台设备一行，特殊字符加引
 test('按车间、类别、运行小时、编号筛选，条件之间是「并且」', () => {
   const welding = queryLedger({ workshop: '焊装车间' }).rows
   assert.deepEqual(welding.map(row => row.id), ['EQ-0006', 'EQ-0007', 'EQ-0008'])
-  assert.ok(queryLedger({ category: '动力设备' }).rows.every(row => row.category === '动力设备'))
+  assert.deepEqual(queryLedger({ categories: ['动力设备'] }).rows.map(row => row.id), ['EQ-0010', 'EQ-0011', 'EQ-0012'])
   assert.ok(queryLedger({ minRuntimeHours: 20000 }).rows.every(row => row.runtimeHours >= 20000))
   assert.deepEqual(queryLedger({ ids: ['eq-0001', 'EQ-0013', 'EQ-9999'] }).rows.map(row => row.id), ['EQ-0001', 'EQ-0013'])
   assert.deepEqual(queryLedger({ workshop: '焊装车间', minRuntimeHours: 19000 }).rows.map(row => row.id), ['EQ-0006', 'EQ-0007'])
   // 筛选不影响总数和各状态的台数
   assert.equal(queryLedger({ workshop: '焊装车间' }).total, LEDGER.length)
+})
+
+test('多选类别匹配其中任一项，仍须满足其他条件；清空类别可查看全部', () => {
+  const categories = ['动力设备', '检测设备']
+  assert.deepEqual(queryLedger({ categories, status: 'running' }).rows.map(row => row.id), ['EQ-0010', 'EQ-0012', 'EQ-0013'])
+  assert.equal(queryLedger({ categories: [] }).rows.length, LEDGER.length)
 })
 
 test('上次保养不晚于某天：含当天，从没保养过的也算', () => {
@@ -111,11 +117,15 @@ test('结果里带着车间和类别的全集（不受筛选影响），给筛�
 
 test('新加的条件也逐项校验', () => {
   assert.deepEqual(
-    parseQuery({ workshop: ' 焊装车间 ', category: '动力设备', maintainedBefore: '2026-02-28', minRuntimeHours: 0, ids: ['EQ-0001'] }),
-    { workshop: '焊装车间', category: '动力设备', maintainedBefore: '2026-02-28', minRuntimeHours: 0, ids: ['EQ-0001'] },
+    parseQuery({ workshop: ' 焊装车间 ', categories: ['动力设备', ' 检测设备 '], maintainedBefore: '2026-02-28', minRuntimeHours: 0, ids: ['EQ-0001'] }),
+    { workshop: '焊装车间', categories: ['动力设备', '检测设备'], maintainedBefore: '2026-02-28', minRuntimeHours: 0, ids: ['EQ-0001'] },
   )
+  const maxCategories = Array.from({ length: QUERY_LIMIT.categories }, (_, i) => `类别${i}`)
+  assert.deepEqual(parseQuery({ categories: maxCategories }).categories, maxCategories)
   for (const bad of [
-    { workshop: '' }, { workshop: 3 }, { category: 'x'.repeat(QUERY_LIMIT.textLength + 1) },
+    { category: '动力设备' }, { category: '动力设备', categories: ['检测设备'] },
+    { workshop: '' }, { workshop: 3 }, { categories: '动力设备' }, { categories: [null] }, { categories: [' '] },
+    { categories: ['x'.repeat(QUERY_LIMIT.textLength + 1)] }, { categories: [...maxCategories, '超出的类别'] },
     { maintainedBefore: '2026-02-30' }, { maintainedBefore: '2026/11/01' }, { minRuntimeHours: -1 }, { minRuntimeHours: '100' },
     { ids: 'EQ-0001' }, { ids: [''] }, { ids: Array.from({ length: QUERY_LIMIT.ids + 1 }, (_, i) => `EQ-${i}`) },
   ]) {
@@ -127,15 +137,21 @@ test('导出的查询参数：和查台账同一套条件，缺省带 BOM', () =
   const params = new URLSearchParams({
     sort: 'runtimeHours:desc', status: 'running', workshop: '焊装车间', maintainedBefore: '2026-11-30', minRuntimeHours: '1000', ids: 'EQ-0006,EQ-0008',
   })
+  params.append('category', '工业机器人')
+  params.append('category', '测量,检测')
   assert.deepEqual(parseExportParams(params), {
     query: {
-      sort: { columnId: 'runtimeHours', direction: 'desc' }, status: 'running', workshop: '焊装车间',
+      sort: { columnId: 'runtimeHours', direction: 'desc' }, status: 'running', workshop: '焊装车间', categories: ['工业机器人', '测量,检测'],
       maintainedBefore: '2026-11-30', minRuntimeHours: 1000, ids: ['EQ-0006', 'EQ-0008'],
     },
     bom: true,
   })
+  assert.deepEqual(parseExportParams(new URLSearchParams('category=动力设备')).query, { categories: ['动力设备'] })
   assert.deepEqual(parseExportParams(new URLSearchParams('bom=0')), { query: {}, bom: false })
-  for (const bad of ['bom=2', 'sort=name', 'minRuntimeHours=abc', 'minRuntimeHours=', 'status=broken']) {
+  const tooMany = new URLSearchParams()
+  for (let i = 0; i <= QUERY_LIMIT.categories; i++) tooMany.append('category', '动力设备')
+  assert.throws(() => parseExportParams(tooMany), InvalidQueryError)
+  for (const bad of ['category=', 'bom=2', 'sort=name', 'minRuntimeHours=abc', 'minRuntimeHours=', 'status=broken']) {
     assert.throws(() => parseExportParams(new URLSearchParams(bad)), InvalidQueryError, bad)
   }
 })

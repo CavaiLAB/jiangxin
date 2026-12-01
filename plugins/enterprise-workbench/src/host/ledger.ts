@@ -44,7 +44,8 @@ export class InvalidQueryError extends Error {
 export function parseQuery(payload: unknown): EquipmentQuery {
   if (payload === undefined || payload === null) return {}
   if (typeof payload !== 'object' || Array.isArray(payload)) throw new InvalidQueryError('查询条件必须是一个对象')
-  const { sort, status, workshop, category, maintainedBefore, minRuntimeHours, ids } = payload as Record<string, unknown>
+  if ('category' in payload) throw new InvalidQueryError('类别筛选请使用 categories 数组')
+  const { sort, status, workshop, categories, maintainedBefore, minRuntimeHours, ids } = payload as Record<string, unknown>
   const query: EquipmentQuery = {}
   if (status !== undefined) {
     if (!EQUIPMENT_STATUSES.includes(status as EquipmentStatus)) {
@@ -64,7 +65,11 @@ export function parseQuery(payload: unknown): EquipmentQuery {
     query.sort = { columnId: columnId as SortableColumn, direction }
   }
   if (workshop !== undefined) query.workshop = parseText(workshop, '车间')
-  if (category !== undefined) query.category = parseText(category, '类别')
+  if (categories !== undefined) {
+    if (!Array.isArray(categories)) throw new InvalidQueryError('类别要是一个数组')
+    if (categories.length > QUERY_LIMIT.categories) throw new InvalidQueryError(`一次最多查 ${QUERY_LIMIT.categories} 个类别`)
+    query.categories = categories.map(category => parseText(category, '类别'))
+  }
   if (maintainedBefore !== undefined) {
     if (typeof maintainedBefore !== 'string' || !isCalendarDate(maintainedBefore)) {
       throw new InvalidQueryError(`保养日期要写成 YYYY-MM-DD：${JSON.stringify(maintainedBefore)}`)
@@ -112,10 +117,12 @@ export function parseExportParams(params: URLSearchParams): { query: EquipmentQu
     const [columnId, direction] = sort.split(':')
     payload.sort = { columnId, direction }
   }
-  for (const key of [EXPORT_PARAM.status, EXPORT_PARAM.workshop, EXPORT_PARAM.category, EXPORT_PARAM.maintainedBefore] as const) {
+  for (const key of [EXPORT_PARAM.status, EXPORT_PARAM.workshop, EXPORT_PARAM.maintainedBefore] as const) {
     const value = params.get(key)
     if (value !== null) payload[key] = value
   }
+  const categories = params.getAll(EXPORT_PARAM.category)
+  if (categories.length > 0) payload.categories = categories
   const minRuntimeHours = params.get(EXPORT_PARAM.minRuntimeHours)
   if (minRuntimeHours !== null) payload.minRuntimeHours = minRuntimeHours.trim() === '' ? Number.NaN : Number(minRuntimeHours)
   const ids = params.get(EXPORT_PARAM.ids)
@@ -144,10 +151,11 @@ export function queryLedger(
   const countByStatus = Object.fromEntries(EQUIPMENT_STATUSES.map(status => [status, 0])) as Record<EquipmentStatus, number>
   for (const item of ledger) countByStatus[item.status]++
   const ids = query.ids === undefined ? undefined : new Set(query.ids.map(id => id.toUpperCase()))
+  const categories = new Set(query.categories)
   const { maintainedBefore, minRuntimeHours } = query
   const rows = ledger.filter(item => (query.status === undefined || item.status === query.status)
     && (query.workshop === undefined || item.workshop === query.workshop)
-    && (query.category === undefined || item.category === query.category)
+    && (categories.size === 0 || categories.has(item.category))
     // 从没保养过的也算「早于」：它最该保养。日期都是 YYYY-MM-DD，按字面比就是按日期比。
     && (maintainedBefore === undefined || item.lastMaintainedOn === null || item.lastMaintainedOn <= maintainedBefore)
     && (minRuntimeHours === undefined || item.runtimeHours >= minRuntimeHours)

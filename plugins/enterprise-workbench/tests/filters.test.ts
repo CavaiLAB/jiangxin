@@ -1,23 +1,31 @@
 /** 台账面板筛选条件的纯函数（浏览器一半）。 */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activeFilterCount, fromDateString, parseIds, toDateString, toQuery } from '../src/client/filters.ts'
+import { activeFilterCount, fromDateString, parseIds, toDateString, toExportParams, toQuery } from '../src/client/filters.ts'
 import { QUERY_LIMIT } from '../src/shared/protocol.ts'
 
 test('拼查询条件：没设的不出现，运行小时 0 当作不限', () => {
   assert.deepEqual(toQuery(null, undefined, {}), {})
+  assert.deepEqual(toQuery(null, undefined, { categories: [] }), {})
   assert.deepEqual(toQuery({ columnId: 'name', direction: 'desc' }, 'fault', {
-    workshop: '焊装车间', category: '工业机器人', maintainedBefore: '2026-11-01', minRuntimeHours: 0, ids: [],
+    workshop: '焊装车间', categories: ['工业机器人', '动力设备'], maintainedBefore: '2026-11-01', minRuntimeHours: 0, ids: [],
   }), {
-    sort: { columnId: 'name', direction: 'desc' }, status: 'fault', workshop: '焊装车间', category: '工业机器人', maintainedBefore: '2026-11-01',
+    sort: { columnId: 'name', direction: 'desc' }, status: 'fault', workshop: '焊装车间', categories: ['工业机器人', '动力设备'], maintainedBefore: '2026-11-01',
   })
   assert.deepEqual(toQuery(null, undefined, { minRuntimeHours: 1000, ids: ['EQ-0001'] }), { minRuntimeHours: 1000, ids: ['EQ-0001'] })
 })
 
 test('数一数设了几个条件', () => {
   assert.equal(activeFilterCount({}), 0)
-  assert.equal(activeFilterCount({ minRuntimeHours: 0, ids: [] }), 0)
-  assert.equal(activeFilterCount({ workshop: 'a', category: 'b', maintainedBefore: '2026-01-01', minRuntimeHours: 1000, ids: ['x'] }), 5)
+  assert.equal(activeFilterCount({ categories: [], minRuntimeHours: 0, ids: [] }), 0)
+  assert.equal(activeFilterCount({ workshop: 'a', categories: ['b', 'c'], maintainedBefore: '2026-01-01', minRuntimeHours: 1000, ids: ['x'] }), 5)
+})
+
+test('导出时每个类别都是一个同名参数，保留类别名中的标点', () => {
+  const categories = ['测量,检测', '动力&输送']
+  const params = new URLSearchParams(toExportParams({ categories }, true).toString())
+  assert.deepEqual([...params], categories.map(value => ['category', value]))
+  assert.equal(toExportParams({ categories: [] }, true).has('category'), false)
 })
 
 test('多行输入里的编号：换行、逗号、空白都能隔开，去重不分大小写', () => {

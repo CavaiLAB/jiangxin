@@ -6,7 +6,7 @@
 
 | 插件目录 | 包名 | 类型 | 注册的能力 / 作用 |
 |---|---|---|---|
-| [`brand-theme/`](brand-theme/README.md) | `@jx/brand-theme` | DSH 宿主 + 浏览器插件 | 把 DSH 界面里的名称、logo、主题色（匠心红）与文案替换为匠心；导出 `./palette` 供独立宿主构建静态品牌 CSS。装在 `distribution/`（`70-jx-brand-theme.yml`） |
+| [`brand-theme/`](brand-theme/README.md) | `@jx/brand-theme` | DSH 宿主 + 浏览器插件 | 把 DSH 界面里的名称、logo、主题色（缺省蓝色）与文案替换为匠心；导出 `./palette` 供独立宿主构建静态品牌 CSS。装在 `distribution/`（`70-jx-brand-theme.yml`） |
 | [`enterprise-workbench/`](enterprise-workbench/README.md) | `@jx/enterprise-workbench` | DSH 宿主 + 浏览器插件（样板） | 带后端路由与整页面板的设备台账样板（假数据），同时作为独立宿主兼容性验收的样板。作为样板装在 `distribution/`（`80-sample-jx-enterprise-workbench.yml`） |
 | `model-services/` | `@jx/model-services` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「模型服务」页面：供应商接入、目录同步、模型能力与积分倍率配置、测试调用、开放与下线 |
 | `integrations/` | `@jx/integrations` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「集成中心」页面：云供应商账号、短信与邮件模板、投递场景绑定 |

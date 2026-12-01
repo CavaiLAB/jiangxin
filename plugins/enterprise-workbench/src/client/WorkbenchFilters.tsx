@@ -10,7 +10,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList,
+  Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList,
+  ComboboxValue, useComboboxAnchor,
   DatePicker, Drawer, PortalContainerProvider, RadioGroup, RadioGroupItem,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, type DateLocale,
 } from '@jx/ui-kit'
@@ -18,6 +19,9 @@ import { QUERY_LIMIT } from '../shared/protocol.ts'
 import { fromDateString, parseIds, RUNTIME_STEPS, toDateString, type Filters } from './filters.ts'
 import type { WorkbenchPageProps } from './WorkbenchPage.tsx'
 import css from './WorkbenchPage.module.css'
+
+/** 匠心页面范围的类名（见 @jx/brand-theme 的 overrides.global.css）。抽屉和弹窗挂在页面外面，所以它们自己也要带上。 */
+export const SURFACE = 'jx-surface'
 
 type Translate = WorkbenchPageProps['t']
 
@@ -57,21 +61,37 @@ function WorkshopSelect({ t, workshops, value, onChange, className, id }: {
   )
 }
 
-function CategoryCombobox({ t, categories, value, onChange, className, id }: {
-  t: Translate; categories: string[]; value: string | undefined; onChange: (value: string | undefined) => void
+function CategoryCombobox({ t, categories, value = [], onChange, className, id }: {
+  t: Translate; categories: string[]; value: string[] | undefined; onChange: (value: string[]) => void
   className?: string; id?: string
 }): ReactNode {
+  const anchor = useComboboxAnchor()
+  const hasSelection = value.length > 0
   return (
-    <Combobox items={categories} value={value ?? null} onValueChange={(next) => { onChange(next ?? undefined) }}>
-      <ComboboxInput
-        {...(id === undefined ? { 'aria-label': t('filter.category') } : { id })}
-        placeholder={t('filter.category.placeholder')}
-        showClear={value !== undefined}
-        className={className}
-      />
-      <ComboboxContent>
+    <Combobox multiple items={categories} value={value} onValueChange={onChange}>
+      <ComboboxChips ref={anchor} className={className} aria-label={hasSelection ? t('filter.category.selected') : undefined}>
+        <ComboboxValue>
+          {(selected: string[]) => selected.map(category => (
+            <ComboboxChip
+              key={category}
+              aria-label={category}
+              aria-description={t('filter.category.removeHint')}
+              removeLabel={t('filter.category.remove', { category })}
+            >
+              {category}
+            </ComboboxChip>
+          ))}
+        </ComboboxValue>
+        <ComboboxChipsInput
+          id={id}
+          aria-label={t('filter.category')}
+          aria-description={hasSelection ? t('filter.category.navigate', { count: value.length }) : undefined}
+          placeholder={hasSelection ? undefined : t('filter.category.placeholder')}
+        />
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
         <ComboboxEmpty>{t('filter.category.empty')}</ComboboxEmpty>
-        <ComboboxList>
+        <ComboboxList aria-label={t('filter.category')}>
           {(item: string) => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
         </ComboboxList>
       </ComboboxContent>
@@ -110,7 +130,7 @@ export function QuickFilters({ t, options, filters, onChange, date }: {
   return (
     <>
       <WorkshopSelect t={t} workshops={options.workshops} value={filters.workshop} onChange={(workshop) => { set({ workshop }) }} className="jx:w-36" />
-      <CategoryCombobox t={t} categories={options.categories} value={filters.category} onChange={(category) => { set({ category }) }} className="jx:w-52" />
+      <CategoryCombobox t={t} categories={options.categories} value={filters.categories} onChange={(categories) => { set({ categories }) }} className="jx:w-52" />
       <MaintenanceDate t={t} date={date} value={filters.maintainedBefore} onChange={(maintainedBefore) => { set({ maintainedBefore }) }} className="jx:w-56" />
     </>
   )
@@ -159,6 +179,7 @@ export function FilterDrawer({ t, open, onClose, options, filters, onApply, date
       onClose={onClose}
       title={t('drawer.title')}
       closeLabel={t('drawer.close')}
+      className={SURFACE}
       footer={(
         <>
           <Button variant="ghost" onClick={() => { setDraft({}); setIdsText('') }}>{t('drawer.reset')}</Button>
@@ -172,7 +193,7 @@ export function FilterDrawer({ t, open, onClose, options, filters, onApply, date
         <WorkshopSelect t={t} workshops={options.workshops} value={draft.workshop} onChange={(workshop) => { set({ workshop }) }} className="jx:w-full" id={`${ids}-workshop`} />
       </Field>
       <Field label={t('filter.category')} htmlFor={`${ids}-category`}>
-        <CategoryCombobox t={t} categories={options.categories} value={draft.category} onChange={(category) => { set({ category }) }} className="jx:w-full" id={`${ids}-category`} />
+        <CategoryCombobox t={t} categories={options.categories} value={draft.categories} onChange={(categories) => { set({ categories }) }} className="jx:w-full" id={`${ids}-category`} />
       </Field>
       <Field label={t('filter.maintainedBefore')} htmlFor={`${ids}-date`}>
         <MaintenanceDate t={t} date={date} value={draft.maintainedBefore} onChange={(maintainedBefore) => { set({ maintainedBefore }) }} className="jx:w-full" id={`${ids}-date`} />
@@ -227,6 +248,7 @@ export function ExportDialog({ t, open, onClose, filteredCount, total, onExport 
       onClose={onClose}
       title={t('export.title')}
       closeLabel={t('export.close')}
+      className={SURFACE}
       description={t('export.description')}
       footer={(
         <>

@@ -40,6 +40,9 @@ export { Spinner, type SpinnerProps } from './spinner/Spinner.tsx'
 
 export {
   Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxCollection,
   ComboboxContent,
   ComboboxEmpty,
@@ -49,6 +52,8 @@ export {
   ComboboxLabel,
   ComboboxList,
   ComboboxSeparator,
+  ComboboxValue,
+  useComboboxAnchor,
 } from './ui/combobox.tsx'
 export {
   Select,

@@ -1,6 +1,6 @@
 # 在平台上做开发
 
-> 状态：2026-11-26，2026-11-27 跟上产品负责人对待定事项的答复和产品页面的新方向，2026-12-01 又跟上他的一次答复。本文是一张地图：能在哪几层做东西、各从哪开始、现在哪些能用。步骤写在代码旁边的说明和 Kun 的文档里，这里只指路，不抄。「已有」指现在就能照着做；「规划」指还没有实现；产品负责人没有裁定的做法标「提议」，定了先放着的标「延期」。
+> 状态：2026-11-26，2026-11-27 跟上产品负责人对待定事项的答复和产品页面的新方向，2026-12-01、2026-12-02 又各跟上他的一次答复。本文是一张地图：能在哪几层做东西、各从哪开始、现在哪些能用。步骤写在代码旁边的说明和 Kun 的文档里，这里只指路，不抄。「已有」指现在就能照着做；「规划」指还没有实现；产品负责人没有裁定的做法标「提议」，定了先放着的标「延期」。
 
 ## 1 先认三样东西
 
@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | DSH 的插件 | Agent 工作区里的入口和页面，可以带自己的后端接口 | 各人的 DSH 实例 | 已有 | 第 3 节 |
 | 页面插件 | 只有浏览器一半的 Cordis 插件，使用 `@jx/platform/contracts` 契约与 DSH 规范组件。管理端页面（`model-services`、`integrations`）与认证渠道（`auth-*`）均按此方式编写；后续通过 `@jx/platform/dsh` 原生挂进工作区 | 浏览器（管理端宿主 / 认证宿主 / 规划中的 DSH 桥） | 已有（管理端与认证页）；DSH 桥规划中 | 第 4 节 |
-| Kun 的组件 | 平台上的一项能力，或一个业务应用的后端：数据、命令、事件、权限点 | Kun 的宿主，.NET | 运行时、开发包、命令行已有 | 第 5 节 |
+| Kun 的组件 | 平台上的一项能力，或一个插件的后端：数据、命令、事件、权限点 | Kun 的宿主，.NET；用的人写的后端代码上架后以独立容器运行（已定，还没有实现） | 运行时、开发包、命令行已有 | 第 5 节 |
 | 用数据描述的应用 | 数据模型、表单、列表、流程、菜单、角色，没有界面代码 | Kun 存储与校验，平台的渲染器画界面 | 做法已定，没有实现 | 第 7 节 |
 | 模型服务的适配 | 把一种模型服务接到平台的标准接口上 | Kun 的组件 | 规划 | 第 8 节 |
 
@@ -63,23 +63,23 @@
 
 Kun 里名字带 `qian` 的地方，比如组件 id 的前缀 `qian.`、清单目录 `.qian-plugin/`、命令行 `qian`，是保留下来的运行期字面，不表示产品名。
 
-**谁的代码能进平台的进程。** 组件有信任等级。只有平台自己的和官方的组件，代码可以装进平台的共享进程；其余来源的代码只能隔离着跑，隔离运行的办法在规格里排在后面的阶段，是规划。没有代码的组件，各个等级都可以发布。规则见[组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model)的第 11 节。
+**谁的代码能进平台的进程。** 组件有信任等级。只有平台自己的和官方的组件，代码可以装进平台的共享进程；其余来源的代码只能隔离着跑，隔离运行的办法在规格里排在后面的阶段，是规划。没有代码的组件，各个等级都可以发布。规则见[组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md)的第 11 节。
 
-**从哪开始。** 使用指南、规格和接口参考见 [Kun 开发文档](https://kun.zcclaw.cn/)。示例源码、契约文件和代码约定在 Kun 的 GitHub 仓库。
+**从哪开始。** [Kun 开发文档](https://kun.zcclaw.cn/)介绍框架的安装和用法。已有 Web 项目可以从[接入 ASP.NET Core](https://kun.zcclaw.cn/aspnet-core)开始，示例源码与契约文件见下表。
 
 | 要看什么 | 在哪里 |
 |---|---|
-| 文件夹怎么摆，清单的每个字段，各类声明式内容的文件格式，信任等级 | [组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model) |
+| 文件夹怎么摆，清单的每个字段，各类声明式内容的文件格式，信任等级 | [组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md) |
 | 一个完整的参考组件：清单、权限点、角色、工具描述、命令、事件、审计 | [客户参考应用](https://github.com/CavaiLAB/kun/blob/main/samples/Kun.Sample.Crm/README.md) |
 | 用代码声明组件与能力，再派生清单里的字段 | [组件开发包](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Plugin.Sdk/README.md) |
 | 安装、升级、移除、列出组件 | [`qian` 命令行](https://github.com/CavaiLAB/kun/blob/main/packages/qian-cli/README.md) |
 | 各类声明式内容的 JSON Schema | [`schemas/v2`](https://github.com/CavaiLAB/kun/blob/main/schemas/v2/README.md) |
 | 冻结的契约：错误、服务间令牌、事件信封、能力条目 | [`contracts/v0`](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md) |
-| 接登录 | [身份客户端指南](https://kun.zcclaw.cn/sdk/kun/guides/identity-client) |
-| 框架怎么上手（英文） | [Getting Started](https://kun.zcclaw.cn/sdk/kun/getting-started) |
+| 接登录 | [身份客户端指南](https://github.com/CavaiLAB/kun/blob/v2026.11.24/docs/guides/identity-client.md) |
+| 安装框架并运行第一个示例 | [Kun 快速开始](https://kun.zcclaw.cn/getting-started) |
 | 构建、测试与代码约定 | Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md) |
 
-**现状。** 已有：组件的运行时，清单与声明式内容的校验，命令行的安装、升级、移除、列出；组件开发包，参考组件就是用它写的。规划：目录市场现在只有清单格式与校验，官方市场与目录网站没有做。开发入门见 [Kun 上手指南](https://kun.zcclaw.cn/start/getting-started)。
+**现状。** 已有：组件的运行时，清单与声明式内容的校验，命令行的安装、升级、移除、列出；组件开发包，参考组件就是用它写的。规划：目录市场现在只有清单格式与校验，官方市场与目录网站没有做。组件开发入门见 [Kun 组件开发指南](https://kun.zcclaw.cn/components)。
 
 ## 6 能力与权限
 
@@ -108,14 +108,14 @@ Kun 里名字带 `qian` 的地方，比如组件 id 的前缀 `qian.`、清单�
 
 **是什么。** 一个应用整个用数据描述出来：数据模型、表单、列表、流程、菜单、角色。没有界面代码，界面由平台的渲染器用平台的组件画出来。它也是一个 Kun 的组件，里面全是声明式的内容。
 
-**已定的。** Agent 生成的应用，界面只能是数据描述；生成的代码不当页面插件装。
+**已定的。** Agent 生成的应用，界面只能是数据描述；生成的代码不当页面插件装。编程场景里人主导写的代码插件另走一路，过审核、签名、定好信任等级以后可以上架，可以带界面代码，见[一切皆插件](05-plugin-model.md)第 7.2 节；编程场景里 Agent 替人写的代码插件算哪一路，没有定。
 
-Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件过同一个校验器；需要自己的逻辑时，只能写成沙箱里的函数。校验器已有，函数的沙箱还没有做。
+Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件过同一个校验器；Agent 生成的组件需要自己的逻辑时，只能写成沙箱里的函数。校验器已有，函数的沙箱还没有做。
 
 **从哪开始。** 现在能读的是设计，还没有可以照着做的步骤：
 
-- 格式放在哪：Kun 的[组件模型规格](https://kun.zcclaw.cn/design/prd/specs/component-model)。组件文件夹里的 `forms/`、`lists/`、`flows/`、`pages/` 留给这几类内容，文件格式还没有定。
-- 设计：Kun 需求文档的[第 8 章](https://kun.zcclaw.cn/design/prd/08-s2-lowcode)，以及[第 10 章](https://kun.zcclaw.cn/design/prd/10-s4-agent)的第 10.4 节。
+- 格式放在哪：Kun 的[组件模型规格](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/component-model.md)。组件文件夹里的 `forms/`、`lists/`、`flows/`、`pages/` 留给这几类内容，文件格式还没有定。
+- 设计：Kun 需求文档的[第 8 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/08-s2-lowcode.md)，以及[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.4 节。
 - 已有的契约：字段类型与过滤条件，见[数据契约 v1](https://github.com/CavaiLAB/kun/blob/main/contracts/data/v1/README.md)。
 
 **现状。** 规划。按数据描述读写业务记录的后端、表单与列表的渲染器、流程、发布的审批与记录，都没有实现。先后已定：先做确认卡的最小一圈，再做生成应用的最小一圈。分工已定：界面与渲染器归匠心，按数据描述读写业务记录的后端、流程、等人输入归 Kun。
@@ -140,7 +140,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 照这个提议，做应用的人只面向调用面；要接一种新的模型服务的人只写接入面的适配；两种形态的差别落在装哪个适配上。
 
-**现状。** Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与 OpenAI 兼容的对话转发，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；入口现在跑在平台进程里，调用面拆成独立的服务已定、还没有做，见[总体架构](04-architecture.md)第 2.2 节。接入面的适配接口还没有。设计的写法在 Kun 的 [ADR-024](https://kun.zcclaw.cn/design/adr/adr-024-model-entry-no-gateway) 与[契约草案](https://kun.zcclaw.cn/design/prd/specs/model-service-interface)，草案是提议；此前照 Higress 写的设计在 [ADR-015](https://kun.zcclaw.cn/design/adr/adr-015-model-gateway)（已标部分取代）与需求文档[第 7 章](https://kun.zcclaw.cn/design/prd/07-s1-foundation)的第 7.16 节、[第 10 章](https://kun.zcclaw.cn/design/prd/10-s4-agent)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
+**现状。** Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与 OpenAI 兼容的对话转发，见 [`plugins/qian.model-gateway`](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)；入口现在跑在平台进程里，调用面拆成独立的服务已定、还没有做，见[总体架构](04-architecture.md)第 2.2 节。接入面的适配接口还没有。设计的写法在 Kun 的 ADR-024 与[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)，草案是提议；此前照 Higress 写的设计在 ADR-015（已标部分取代）与需求文档第 7 章的第 7.16 节、[第 10 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/10-s4-agent.md)的第 10.5 节；和本节已定的内容有出入时，以本节为准。匠心这边，DSH 的实例现在用一个环境变量指向一个 OpenAI 兼容的地址，本机默认指[假模型](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md)。以后怎么指到平台，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
 
 ## 9 动手之前
 
@@ -152,6 +152,8 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 ## 10 找组件、接口与示例的入口
 
 已定（2026-11-27）：前后端都要有面向开发者和 Agent 的文档、MCP 和 CLI 入口，让人能找到匠心组件、Kun 接口和可运行的示例。
+
+已定（2026-12-02）：现在加这些入口，是为了以后照平台的样式风格创建插件。平台面向办公和编程两个场景，见[一切皆插件](05-plugin-model.md)第 7.2 节。下面一句是整理时的读法：这些入口两个场景的插件都要照顾到，既有界面基础组件、页面和带后端的插件，也有连接器和技能。
 
 ### 10.1 现在有什么
 
@@ -178,14 +180,20 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 | 匠心的给大模型的入口 | 文档站开 Rspress 自带的给大模型的输出，生成 `llms.txt` 与 `llms-full.txt`，开头写明从哪里读起，并指向 Kun 的那一份 | `website/` |
 | 匠心的组件目录 | 从 `@jx/ui-kit` 生成一份组件清单：名字、用途、属性、例子、对应设计规范的哪一节。人看站点上的页面，Agent 和编码代理读同一份数据。生成应用的第二条线里要的「给 Agent 看的组件目录」用同一份，不另做 | `packages/ui-kit/` 产出，文档站展示 |
 | 设计规范 | 已有底稿，见[设计规范](16-design.md)；定稿以后组件目录的每一项挂到规范的对应一节 | `docs/` |
-| MCP 服务 | 一个只读的 MCP 服务，给编码代理和 Agent 查匠心的组件、设计规范和示例；Kun 的接口与示例由 Kun 的那一半出，两边互相指向 | 匠心这一半放 `tools/` 下单独一个目录 |
-| 命令行 | 一个 `jx` 命令：在本机起工作区与假模型、照样板新建插件、查组件。Kun 一侧照旧用 `qian` | `tools/` 下单独一个目录 |
+| 给 AI 设计工具读的视觉规范 | 照 design.md 的通行格式，从 DSH 的视觉变量与设计规范生成一份 `design.md`，放在文档站根目录；规范定稿以前标草稿 | `docs/` 出，文档站发布 |
+| 给 Agent 的入口页 | 文档站加一页「给 Agent」：一段可以复制给编码代理的提示词，指向 `llms.txt`、`design.md`、技能文件和 MCP 服务；每页可以复制成 Markdown | `website/` |
+| 插件样板 | 每类插件一份样板：基础组件、页面插件、DSH 的插件、带后端的插件、连接器、技能；配一条自动检查，查清单、查只用平台的视觉变量 | 随各自的说明放 |
+| MCP 服务 | 一个只读的 MCP 服务，给编码代理和 Agent 查匠心的组件、设计规范、插件样板和示例；Kun 的接口与示例由 Kun 的那一半出，两边互相指向。和命令行做成同一个包，用 `jx mcp` 启动 | 匠心这一半放 `tools/` 下单独一个目录 |
+| 命令行 | 一个 `jx` 命令：在本机起工作区与假模型、照样板新建各类插件、查组件、取 `design.md`、查 DSH 版本与补丁是否对得上。Kun 一侧照旧用 `qian` | `tools/` 下单独一个目录，与 MCP 服务同一个包 |
 | 可运行的示例 | 登录页跑通前后端以后，把它整理成第一个从匠心页面到 Kun 接口的示例，本机照说明能起来。提议，已照此实现：认证页的说明里写了本机怎么接 Kun 的联调环境、怎么跑验收 | 随认证页放，见[认证页的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/console/auth/README.md)与[包与应用的去向](15-packages.md)第 4 节 |
 
 先做哪几样（已定）：先给匠心的文档站开给大模型的入口；把登录页写成第一个从匠心页面到 Kun 接口的可运行示例；再做组件目录；然后做只读的 MCP 服务与 `jx` 命令行。现在第一样还没有做；第二样有了一部分，认证页的说明里写了本机怎么接 Kun 的联调环境、怎么跑验收；后两样还没有。组件目录和生成应用要的组件目录合成一份，是提议。
+
+表里「给 AI 设计工具读的视觉规范」「给 Agent 的入口页」「插件样板」三行，以及 MCP 服务和命令行做成同一个包，是 2026-12-02 加的提议，参照 Ant Design 给 Agent 的那一组做法（入口页、`design.md`、`llms.txt`、MCP 服务、命令行）；排在上面先后里的哪一步，没有定。
 
 ## 11 待定
 
 | 事项 | 现在的情况 |
 |---|---|
 | 「待确认」以外的页面是不是也两边装同一份，两边的适配怎么写，页面的数据走哪条路 | 延期，要先有设计，先做出适配的样板。提议见第 4 节 |
+| 编程场景里 Agent 替人写的代码插件算哪一路；单机版里代码插件在哪开发调试；托管实例不能自己装插件和在那里开发调试怎么并存；用的人做的插件给哪一级信任等级 | 没有定，见[一切皆插件](05-plugin-model.md)第 7.2 节与第 9 节 |

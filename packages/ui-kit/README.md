@@ -10,7 +10,7 @@
 
 | 路径 | 内容 |
 |---|---|
-| `src/ui/` | shadcn 生成、适配过的基础组件。对外导出带搜索的选择器（`Combobox` 一组）、下拉选择（`Select` 一组）、日期选择（`DatePicker`，外壳是手写的，里面是生成的浮层和日历）、单选组（`RadioGroup`、`RadioGroupItem`）、多行输入（`Textarea`）。按钮、输入框、输入组、浮层、日历只给这几个组件内部用，不导出 |
+| `src/ui/` | shadcn 生成、适配过的基础组件。对外导出带搜索的单选和多选选择器（`Combobox` 一组，多选用 `ComboboxChips`、`ComboboxChip`、`ComboboxChipsInput`、`ComboboxValue` 和 `useComboboxAnchor`）、下拉选择（`Select` 一组）、日期选择（`DatePicker`，外壳是手写的，里面是生成的浮层和日历）、单选组（`RadioGroup`、`RadioGroupItem`）、多行输入（`Textarea`）。按钮、输入框、输入组、浮层、日历只给这几个组件内部用，不导出 |
 | `src/drawer/` | 抽屉 `Drawer`：DSH 的 `Modal`（`headless`）加定位的样式 |
 | `src/data-table/` | 数据表格 `DataTable`（手写，CSS Modules，支持排序、选择、按行禁用勾选 `isRowSelectable`、受控分页 `DataTablePagination`） |
 | `src/field/` | 表单字段排版件（`FieldGroup`、`Field`、`FieldLabel`、`FieldDescription`、`FieldError`、`FieldSeparator`），CSS Modules + `--dsw-*` 变量 |
@@ -67,6 +67,65 @@ const items = [{ value: 'all', label: '全部车间' }, { value: 'weld', label: 
 - 文字都由调用方给：占位文字、读屏用的名字、空列表的提示。
 
 完整用法见 `plugins/enterprise-workbench/src/client/WorkbenchFilters.tsx`：页面上的快捷筛选、抽屉里的「更多筛选」、DSH 弹窗里的导出选项。
+
+### 带搜索的多选选择器
+
+下面是受控的类别筛选。把同一个 `ref` 给外框和弹层，列表就按整个外框对齐，换行后也会跟着移动。可删除的标签必须传 `removeLabel`，其中包含对应的类别名。输入框和标签上的键盘提示也由调用方翻译。在 DSH 弹窗里，输入框即使通过 `id` 关联了可见标签，也要传同文案的 `aria-label`，这样展开列表后读屏仍能读出字段名。
+
+```tsx
+import { useState } from 'react'
+import {
+  Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent,
+  ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor,
+} from '@jx/ui-kit'
+
+function CategoryFilter({ categories }: { categories: string[] }) {
+  const [selected, setSelected] = useState<string[]>([])
+  const anchor = useComboboxAnchor()
+
+  return (
+    <Combobox multiple items={categories} value={selected} onValueChange={setSelected}>
+      <ComboboxChips ref={anchor} aria-label={selected.length ? '已选类别' : undefined}>
+        <ComboboxValue>
+          {(values: string[]) => values.map(value => (
+            <ComboboxChip key={value} aria-label={value} removeLabel={`移除${value}`}
+              aria-description="按退格键或 Delete 键移除">
+              {value}
+            </ComboboxChip>
+          ))}
+        </ComboboxValue>
+        <ComboboxChipsInput aria-label="类别" placeholder={selected.length ? '' : '搜索类别'}
+          aria-description={selected.length ? '光标在开头时，按左方向键进入已选类别' : undefined} />
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>没有匹配的类别</ComboboxEmpty>
+        <ComboboxList aria-label="类别">
+          {(category: string) => <ComboboxItem key={category} value={category}>{category}</ComboboxItem>}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}
+```
+
+在 `Combobox` 上设 `disabled` 可以停用整个字段。校验失败时，把 `aria-invalid` 和关联错误提示的 `aria-describedby` 传给 `ComboboxChipsInput`。
+
+设备台账的网页宿主在 100% 缩放、1 倍像素密度下，空框和只有一枚标签时均高 34px。宽 208px 的快捷筛选放入两枚类别标签后，输入区换到第二行，外框高 59px。标签直接使用 DSH 的中性 `Tag`，删除按钮的点击区域为 24×24px。
+
+**网页宿主中的键盘操作**
+
+| 操作 | 按键 | 焦点和结果 |
+|---|---|---|
+| 进入并打开 | 从车间按 Tab，再按 ↓ | Tab 到类别输入框。↓ 展开列表并高亮第一项，DOM 焦点留在输入框 |
+| 搜索 | 输入文字，用 ↑ / ↓ 定位结果 | 空格会作为搜索文字输入。搜索「数控」只剩一项时，按 ↓、Enter 选中，搜索词清空，列表收起，焦点仍在输入框 |
+| 选中或取消 | 搜索词为空时，在高亮项上按 Enter，再按一次 Enter | 第一次出现标签和勾，第二次移除。列表保持打开，可以继续选 |
+| 关闭列表 | Esc | 列表收起，焦点仍在输入框 |
+| 到某个标签 | 空输入框按 ← 到最后一枚标签，再用 ← / → 移动 | 焦点移到相应标签，从最后一枚按 → 返回输入框 |
+| 移除指定标签 | 聚焦标签后按 Delete | 两枚标签中删除第一枚，焦点落到余下那枚 |
+| 移除最后一枚 | 空输入框按 Backspace | 一次按键即移除末尾标签，焦点仍在输入框 |
+| 离开或返回 | Tab / Shift+Tab | 列表收起。快捷筛选中 Tab 到上次保养，Shift+Tab 从该字段回到类别输入框 |
+
+**与 Base UI 默认行为的区别。** 在页面上，已有选项且焦点在输入框时，列表完全收起后再按 Esc 会清空选择。在 DSH 的 Drawer 和包了 `PortalContainerProvider` 的 Modal 里，同样的第二次 Esc 交给外层关闭抽屉或弹窗，选中项不会被此次按键清空。标签上的方向键和移除键遵循 Base UI 的多选用法。[Base UI 多选示例](https://base-ui.com/react/components/combobox#multiple-select)
 
 ### 抽屉
 
@@ -225,15 +284,14 @@ pnpm --filter @jx/ui-kit test
 `pnpm run test` 包含两组检查：
 
 - Node 单测（`node --test "tests/*.test.ts"`）：数据表格排序与选择逻辑，以及 `src/` 下全部组件在 React 18 上都能收到 `ref`（`tools/react18-refs.mjs`）。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
-- Vitest 渲染测试（`tests/components.test.tsx`）：覆盖 `Field` 一组、`PasswordInput`（显示密码切换与大写锁定提示）、`Notice`、`Spinner` 与 `DataTable`（受控分页与按行禁用勾选）。
+- Vitest 渲染测试（`tests/components.test.tsx`）：覆盖 `Field` 一组、`PasswordInput`（显示密码切换与大写锁定提示）、`Notice`、`Spinner` 与 `DataTable`（受控分页与按行禁用勾选）。`tests/combobox-multi.test.tsx` 还验证多选的数组回调、按名移除指定标签、禁用态，以及有选中项时在弹窗中分两次按 Esc。
 
 DSH 插件构建脚本与 Tailwind 样式编译测试已独立迁至 [`packages/plugin-build`](../plugin-build/README.md)；品牌对比度检查在 [`plugins/brand-theme`](../../plugins/brand-theme/README.md)。
 
 ## 还没做的
 
-- **每个插件各打一份组件库。** 样板插件用了这几个组件，浏览器一半从 24 KB 涨到 769 KB（gzip 后从 7 KB 到 174 KB），其中 Base UI 约占六成，日期一组（react-day-picker、date-fns）近两成。组件库做成一个插件、各插件共用一份，在 DSH 里试过，可行：提供方 366 KB，两个使用方各 6.5 KB，模块在页面里只执行一次。还没做。
+- **每个插件各打一份组件库。** 样板插件用了这几个组件，浏览器一半从 24 KB 涨到 769 KB（gzip 后从 7 KB 到 174 KB），其中 Base UI 约占六成，日期一组（react-day-picker、date-fns）近两成。组件库做成一个插件、各插件共用一份，在 DSH 里试过，可行：提供方 366 KB，两个使用方各 6.5 KB，模块在页面里只执行一次。还没做。 设备台账样板的 `lib/client.js` 启用多选前为 789,024 字节，启用后为 792,262 字节。以 `gzip -n -c` 压缩，分别为 178,684 和 179,657 字节。
 - 每个用组件的插件注入自己的一份 Tailwind 样式，规则相同，重复但不冲突。编出来的样式包含本包所有组件的类名，和插件用了几个组件无关。
-- 多选的选择器（`ComboboxChips` 一组）生成了，没有导出，也没有在 DSH 里核对。
 - 弹层的卡片用不透明的底色。DSH 自己的菜单是半透明加模糊，DSH 在 macOS 的桌面上还要多垫一层，没有照搬。
-- 只在网页端核对过。桌面壳里、用输入法打中文时的带搜索的选择器，都没试。
+- 只在网页端核对过。桌面壳里、用输入法打中文时的带搜索的选择器，都没试。 多选在网页端用浏览器模拟中文组字并提交「数控」，已核对搜索结果和键盘选择。桌面壳、系统中文输入法候选窗和系统读屏的实际朗读尚未核对。
 - 时间选择、日期范围、树与树选择还没有。

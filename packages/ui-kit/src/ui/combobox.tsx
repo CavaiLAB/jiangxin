@@ -2,6 +2,7 @@ import * as React from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { cn } from "cn"
 
+import { IconCloseOutlineRegular, Tag } from "@deepseek-ai/dsh-client-ui-primitives"
 import { Button } from "./button.tsx"
 import {
   InputGroup,
@@ -11,14 +12,16 @@ import {
 } from "./input-group.tsx"
 import { ChevronDownIcon, XIcon, CheckIcon } from "lucide-react"
 import { usePortalContainer } from "../lib/portal-container.tsx"
-import { fieldFrame, popupCard, popupItem } from "../lib/field.ts"
+import { fieldFrame, fieldPadding, fieldPlaceholder, popupCard, popupItem } from "../lib/field.ts"
 import "../styles/jx.tailwind.css"
 
 /*
  * 带搜索的选择器。shadcn 4.23.0（base-nova）生成，适配脚本处理过（forwardRef、弹层层级 1100、弹层落在 DSH 弹窗里）。
  * 手调：输入框的外框照 DSH 的输入框（lib/field.ts），打开时边框也换色；弹层和行照 DSH 的菜单卡片，离输入框 4px；
  * 列表露出滚动条（shadcn 用 no-scrollbar 藏起来，DSH 的列表都露着，样式归 DSH 的主题管）。
- * 多选（Chips 那几个）跟着生成出来了，没有在 DSH 里试过，包里没有导出。
+ * 多选也用这个外框，按行换行。Chip 的键盘操作和 ref 由 Base UI 接收，里面直接用 DSH 的中性 Tag：
+ * 100% 缩放下高 19px、字号 11px、行高 17px、圆角 999px，底色 --dsw-alias-bg-module-platform。
+ * 删除按钮覆盖标签末端，24×24px 的命中区域不参与行高计算。
  */
 
 const Combobox = ComboboxPrimitive.Root
@@ -119,7 +122,7 @@ const ComboboxContent = React.forwardRef(function ComboboxContent({
         <ComboboxPrimitive.Popup ref={ref}
           data-slot="combobox-content"
           data-chips={!!anchor}
-          className={cn(popupCard, "jx:group/combobox-content jx:relative jx:max-h-(--available-height) jx:w-(--anchor-width) jx:max-w-(--available-width) jx:min-w-[calc(var(--anchor-width)+--spacing(7))] jx:origin-(--transform-origin) jx:overflow-hidden jx:duration-100 jx:data-[chips=true]:min-w-(--anchor-width) jx:data-[side=bottom]:slide-in-from-top-2 jx:data-[side=inline-end]:slide-in-from-left-2 jx:data-[side=inline-start]:slide-in-from-right-2 jx:data-[side=left]:slide-in-from-right-2 jx:data-[side=right]:slide-in-from-left-2 jx:data-[side=top]:slide-in-from-bottom-2 jx:*:data-[slot=input-group]:m-1 jx:*:data-[slot=input-group]:mb-0 jx:*:data-[slot=input-group]:h-8 jx:*:data-[slot=input-group]:border-input/30 jx:*:data-[slot=input-group]:bg-input/30 jx:*:data-[slot=input-group]:shadow-none jx:data-open:animate-in jx:data-open:fade-in-0 jx:data-open:zoom-in-95 jx:data-closed:animate-out jx:data-closed:fade-out-0 jx:data-closed:zoom-out-95", className)}
+          className={cn(popupCard, "jx:group/combobox-content jx:relative jx:max-h-(--available-height) jx:w-(--anchor-width) jx:max-w-(--available-width) jx:min-w-[calc(var(--anchor-width)+--spacing(7))] jx:origin-(--transform-origin) jx:overflow-hidden jx:duration-100 jx:data-[chips=true]:min-w-(--anchor-width) jx:data-[chips=true]:motion-reduce:animate-none jx:data-[side=bottom]:slide-in-from-top-2 jx:data-[side=inline-end]:slide-in-from-left-2 jx:data-[side=inline-start]:slide-in-from-right-2 jx:data-[side=left]:slide-in-from-right-2 jx:data-[side=right]:slide-in-from-left-2 jx:data-[side=top]:slide-in-from-bottom-2 jx:*:data-[slot=input-group]:m-1 jx:*:data-[slot=input-group]:mb-0 jx:*:data-[slot=input-group]:h-8 jx:*:data-[slot=input-group]:border-input/30 jx:*:data-[slot=input-group]:bg-input/30 jx:*:data-[slot=input-group]:shadow-none jx:data-open:animate-in jx:data-open:fade-in-0 jx:data-open:zoom-in-95 jx:data-closed:animate-out jx:data-closed:fade-out-0 jx:data-closed:zoom-out-95", className)}
           {...props}
         />
       </ComboboxPrimitive.Positioner>
@@ -161,7 +164,7 @@ const ComboboxItem = React.forwardRef(function ComboboxItem({
           <span className="jx:pointer-events-none jx:absolute jx:right-2 jx:flex jx:size-4 jx:items-center jx:justify-center" />
         }
       >
-        <CheckIcon className="jx:pointer-events-none" />
+        <CheckIcon aria-hidden="true" className="jx:pointer-events-none" />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
   )
@@ -202,6 +205,7 @@ const ComboboxEmpty = React.forwardRef(function ComboboxEmpty({ className, ...pr
       data-slot="combobox-empty"
       className={cn(
         "jx:hidden jx:w-full jx:justify-center jx:py-2 jx:text-center jx:text-[13px] jx:leading-5 jx:text-muted-foreground jx:group-data-empty/combobox-content:flex",
+        "jx:group-data-[chips=true]/combobox-content:flex jx:group-data-[chips=true]/combobox-content:empty:py-0",
         className
       )}
       {...props}
@@ -225,14 +229,16 @@ const ComboboxSeparator = React.forwardRef(function ComboboxSeparator({
 const ComboboxChips = React.forwardRef(function ComboboxChips({
   className,
   ...props
-}: React.ComponentPropsWithRef<typeof ComboboxPrimitive.Chips> &
-  ComboboxPrimitive.Chips.Props, ref: React.ForwardedRef<HTMLDivElement>) {
+}: ComboboxPrimitive.Chips.Props, ref: React.ForwardedRef<HTMLDivElement>) {
   return (
     <ComboboxPrimitive.Chips ref={ref}
       data-slot="combobox-chips"
       className={cn(
         fieldFrame,
-        "jx:flex jx:min-h-8 jx:flex-wrap jx:items-center jx:gap-1 jx:bg-clip-padding jx:px-2 jx:py-[3px] jx:focus-within:border-ring jx:has-aria-invalid:border-destructive jx:has-data-[slot=combobox-chip]:px-1",
+        fieldPadding,
+        "jx:flex jx:min-w-0 jx:cursor-text jx:flex-wrap jx:items-center jx:gap-x-1 jx:gap-y-1.5",
+        "jx:has-[[data-slot=combobox-chip-input]:focus-visible]:border-ring jx:has-data-popup-open:border-ring jx:has-[[data-slot][aria-invalid=true]]:border-destructive",
+        "jx:has-[input:disabled]:cursor-not-allowed jx:has-[input:disabled]:opacity-50 jx:motion-reduce:transition-none",
         className
       )}
       {...props}
@@ -240,31 +246,41 @@ const ComboboxChips = React.forwardRef(function ComboboxChips({
   )
 })
 
+type ComboboxChipProps = ComboboxPrimitive.Chip.Props & (
+  | { showRemove?: boolean; removeLabel: string }
+  | { showRemove: false; removeLabel?: never }
+)
+
 const ComboboxChip = React.forwardRef(function ComboboxChip({
   className,
   children,
   showRemove = true,
+  removeLabel,
   ...props
-}: ComboboxPrimitive.Chip.Props & {
-  showRemove?: boolean
-}, ref: React.ForwardedRef<HTMLDivElement>) {
+}: ComboboxChipProps, ref: React.ForwardedRef<HTMLDivElement>) {
+  const labelId = React.useId()
   return (
     <ComboboxPrimitive.Chip ref={ref}
+      role="group"
       data-slot="combobox-chip"
       className={cn(
-        "jx:flex jx:h-[calc(--spacing(5.25))] jx:w-fit jx:items-center jx:justify-center jx:gap-1 jx:rounded-sm jx:bg-muted jx:px-1.5 jx:text-xs jx:font-medium jx:whitespace-nowrap jx:text-foreground jx:has-disabled:pointer-events-none jx:has-disabled:cursor-not-allowed jx:has-disabled:opacity-50 jx:has-data-[slot=combobox-chip-remove]:pr-0",
+        "jx:relative jx:inline-flex jx:max-w-full jx:items-center jx:rounded-full jx:focus-visible:outline-2 jx:focus-visible:outline-ring",
         className
       )}
       {...props}
+      aria-labelledby={props["aria-labelledby"] ?? (props["aria-label"] ? undefined : labelId)}
     >
-      {children}
+      <Tag tone="neutral" className="jx:min-w-0">
+        <span id={labelId} className={cn("jx:truncate", showRemove && "jx:pe-4")}>{children}</span>
+      </Tag>
       {showRemove && (
         <ComboboxPrimitive.ChipRemove
           render={<Button variant="ghost" size="icon-xs" />}
-          className="jx:-ml-1 jx:opacity-50 jx:hover:opacity-100"
+          aria-label={removeLabel}
           data-slot="combobox-chip-remove"
+          className="jx:absolute jx:end-0 jx:top-1/2 jx:-translate-y-1/2 jx:rounded-full jx:aria-disabled:pointer-events-none"
         >
-          <XIcon className="jx:pointer-events-none" />
+          <IconCloseOutlineRegular size={12} className="jx:size-3" />
         </ComboboxPrimitive.ChipRemove>
       )}
     </ComboboxPrimitive.Chip>
@@ -273,12 +289,26 @@ const ComboboxChip = React.forwardRef(function ComboboxChip({
 
 const ComboboxChipsInput = React.forwardRef(function ComboboxChipsInput({
   className,
+  onKeyDown,
   ...props
 }: ComboboxPrimitive.Input.Props, ref: React.ForwardedRef<HTMLInputElement>) {
+  const portalContainer = usePortalContainer()
   return (
     <ComboboxPrimitive.Input ref={ref}
       data-slot="combobox-chip-input"
-      className={cn("jx:min-w-16 jx:flex-1 jx:outline-none", className)}
+      onKeyDown={event => {
+        onKeyDown?.(event)
+        if (event.key !== "Escape" || event.baseUIHandlerPrevented || !portalContainer?.closest('[role="dialog"]')) return
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+          // 让输入法取消组字，页面上的选择器和弹窗都不处理这次 Esc。
+          event.preventBaseUIHandler()
+          event.stopPropagation()
+        } else if (event.currentTarget.getAttribute("aria-expanded") === "false") {
+          // 弹层已经收起，Esc 交给 DSH 关闭外壳，并保留已选项。
+          event.preventBaseUIHandler()
+        }
+      }}
+      className={cn(fieldPlaceholder, "jx:min-w-[min(4rem,100%)] jx:flex-1 jx:text-sm jx:leading-[22px] jx:outline-none jx:disabled:cursor-not-allowed", className)}
       {...props}
     />
   )
