@@ -1,0 +1,10 @@
+# 镜像上下文只带桌面本身。
+*
+!Dockerfile
+!xorg.conf.in
+!xfconf/
+!xfconf/*
+!chromium.desktop
+!chromium
+!start-desktop.sh
+!backdrop.svg
