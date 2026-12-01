@@ -37,17 +37,21 @@
 | 目录 | 是什么 | 包管理与检查 |
 |---|---|---|
 | [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
-| [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，反向代理的配置与验证 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端 |
-| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳 | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
+| [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端。`local/` 与反向代理的验证要 Docker |
+| [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例；过渡的实现 | .NET 10。构建时引用 Kun 的源码检出（`-p:KunRoot=`），命令见它的 README |
+| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 根 pnpm 工作区。`pnpm --filter @jx/console check`；认证页浏览器回归见 [`apps/console/auth/README.md`](apps/console/auth/README.md) |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本 `jx-dsh-plugin-build`） | 根 pnpm 工作区。`pnpm run check` 统一跑类型检查、单测与构建 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（`brand-theme`、`enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
-| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox 的 XFCE 桌面镜像与接管验证页 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
-| [`tests/egress/`](tests/egress/README.md) | 外联检查 | 要 Docker |
-| [`tools/mock-model/`](tools/mock-model/README.md) | 本机假模型 | 只用 Node 自带模块 |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
+| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，加一个接管验证页；另有可选的办公镜像 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
+| [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |
+| [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务 | 只用 Node 自带模块 |
+| [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
 | [`contracts/`](contracts/README.md) | 以后从后端契约生成的类型，占位 | — |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
+
+这张表不列文档站、CI 和还没有建的部署清单：文档站 `website/` 见下面的「文档站」，CI 见「改代码时守这几条」里讲 CI 的那一条，部署清单放 `deploy/`，目录还没有建。同一批目录也列在 [README.md](README.md) 的「现状」和 [docs/15-packages.md](docs/15-packages.md) 第 2 节，三处各管一面：有哪些目录、各放什么，以 README 为准；怎么装依赖、跑哪些检查，以这张表为准；到了哪一步、以后往哪去，以 docs/15 为准。目录有增减或改了用途，三处一起改。
 
 登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；全部前端页面（管理端与认证页）均基于 Cordis 插件实现。界面照匠心自己的设计规范：以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。落到代码上就是 DSH 原语优先，缺失部分由 `@jx/ui-kit` 补齐，品牌配色由 `@jx/brand-theme` 提供。各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)；写界面先看 [docs/16-design.md](docs/16-design.md)。
 
