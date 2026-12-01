@@ -1,0 +1,85 @@
+# 更新日志
+
+匠心工业智能体平台的变更记录。每条一句话，写用的人或做开发的人能感知到的变化，末尾带 PR 链接。
+
+## 怎么记
+
+- 改了产品行为的 PR，在下面「未发布」一节对应的分组里加一条，和改动放在同一个 PR 里。只改文档措辞、不改行为的重构、测试与 CI 的小调整这类纯内部的整理，不加；同一件事分几个 PR 做的，并成一条，链接都带上。
+- 一条一句话：用的人或做开发的人能看到什么不同，不写怎么改的。末尾带 PR 链接；没有经过 PR 的改动，链到提交。
+- 分组固定为七个：桌面端；Web 端与工作区服务；管理端与认证页；插件与共享库；发行目录；沙箱；文档与工程。一个 PR 动了几块，在每块各写一句。组里新的写在上面。
+- 用词照[协作约定](docs/14-governance.md)第 5、11 节：不写内部编号，不写某天定了什么、谁定的。
+- 匠心还没有发布过，所以只有「未发布」一节。第一次发布时，这一节的条目移到以版本号命名的一节，版本号的写法见协作约定第 7 节；再留一节空的「未发布」。
+
+## 未发布
+
+### 桌面端
+
+- 登录以后，桌面端里的 DSH 改用平台开放给这个人的模型，经壳在本机起的模型中转调用，访问令牌不出壳的主进程；没配平台地址时照旧用本机的假模型。这是原型，还没有连部署好的平台验过。（[#120](https://github.com/CavaiLAB/jiangxin/pull/120)）
+- 在浏览器的确认登录页上点了「拒绝」，桌面壳照实提示这次登录被拒绝；等待时提示在浏览器里登录并点「允许」。（[#107](https://github.com/CavaiLAB/jiangxin/pull/107)）
+- 桌面壳可以登录平台：在系统浏览器里登录，看得到登录的是谁、在哪个工作空间，能退出；没配平台地址时和原来一样。（[#106](https://github.com/CavaiLAB/jiangxin/pull/106)）
+- 本机试用的构建可以自带假模型，打开就能对话。（[#63](https://github.com/CavaiLAB/jiangxin/pull/63)）
+- 首次加入桌面壳的原型：薄的 Electron 壳，里面跑发行目录里的 DSH。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
+
+### Web 端与工作区服务
+
+- 本机预览可以连认证页一起换成本机构建的产物。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
+- 本机连单机版时默认打开 Web 管理端；联调托管工作区的过渡实现，要另外配它的主机名。（[#91](https://github.com/CavaiLAB/jiangxin/pull/91)）
+- 新增 `apps/web/local/`：在本机用 Docker Compose 连已部署的单机版，现场的地址、证书主机名与端口从 `.env` 读，另带只供开发用的数据库与缓存直连工具。（[#90](https://github.com/CavaiLAB/jiangxin/pull/90)）
+- 新增工作区服务 `services/workspace/`，是过渡的实现：成员登录后进到预先分配给自己的 DSH 实例，模型选择器只列开放给所在租户的模型，对话经 Kun 调用。（[#89](https://github.com/CavaiLAB/jiangxin/pull/89)）
+- `apps/web/dev.sh` 在 macOS 的终端里起不来的问题修好了；中途出错退出时，起过的假模型一并停掉。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
+- 首次加入 Web 端的启动脚本，以及放在反向代理后面的配置与验证。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
+
+### 管理端与认证页
+
+- 缺省主色换成蓝色，匠心红留作管理端可选的主题色；管理端和认证页用浅灰底加白卡片，以前存过主题设置的浏览器回到新的缺省一次。（[#116](https://github.com/CavaiLAB/jiangxin/pull/116)）
+- 管理端点「退出登录」时，连身份服务里的那次登录一起结束；身份服务连不上时提示退出没完成，不显示成已退出。（[#111](https://github.com/CavaiLAB/jiangxin/pull/111)）
+- 认证页新增确认登录页：桌面端这类客户端登录时，在浏览器里看清是哪个应用、登录的是谁、进哪个工作空间，再选「允许」或「拒绝」。（[#107](https://github.com/CavaiLAB/jiangxin/pull/107)）
+- 认证页的几处修正：单点登录的落点出错后照服务端的流程状态显示，口令不再写进页面元素的属性，切换工作空间时票据过期的提示改清楚。（[#104](https://github.com/CavaiLAB/jiangxin/pull/104)）
+- 品牌图标统一换成透明底；认证页的英文界面不再退回衬线字体。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
+- 管理端与认证页改成 Cordis 插件装配：模型服务、集成中心是页面插件，四种登录方式是认证渠道插件，界面统一用 DSH 的视觉变量与组件。（[#102](https://github.com/CavaiLAB/jiangxin/pull/102)）
+- 认证页和微信扫码确认小程序并进管理端的工程 `apps/console/`，访问路径不变。（[#101](https://github.com/CavaiLAB/jiangxin/pull/101)）
+- 供应商预设的名称改正为「Jiangxin-匠心模型服务」。（[#105](https://github.com/CavaiLAB/jiangxin/pull/105)）
+- 每个模型可以配置能力、积分倍率（统一或分峰谷）和 TPM，供应商的模型表里直接显示倍率和限额。（[0fc4448](https://github.com/CavaiLAB/jiangxin/commit/0fc4448745f2c203ac38e91c5a4d484f02d21eba)、[3a0f76d](https://github.com/CavaiLAB/jiangxin/commit/3a0f76d6e2e6cd09f33959a8fb1a2ddef1b6dca9)）
+- 供应商的连接地址不再被异步取回的目录地址盖掉，可以恢复成默认地址；部分供应商的默认地址照官方文档更新。（[#100](https://github.com/CavaiLAB/jiangxin/pull/100)）
+- 添加云供应商时带出兼容的 Base URL 和参考模型目录，目录可以搜索、分页、勾选，也能手填模型 ID。（[#99](https://github.com/CavaiLAB/jiangxin/pull/99)）
+- 模型服务与集成中心共用一个侧栏，集成中心的页签可以收藏、刷新、前进后退。（[#98](https://github.com/CavaiLAB/jiangxin/pull/98)）
+- 首次安装时，认证页引导部署的人创建超级管理员。（[#97](https://github.com/CavaiLAB/jiangxin/pull/97)）
+- 管理端新增集成中心：配置阿里云、腾讯云的短信模板和 SMTP 邮箱，编辑、预览认证邮件，给三个发码场景选模板。（[#96](https://github.com/CavaiLAB/jiangxin/pull/96)）
+- 认证页支持个人邮箱注册、邮箱与手机验证码登录、微信扫码登录，扫码另有配套的微信小程序确认页。（[#94](https://github.com/CavaiLAB/jiangxin/pull/94)）
+- 已保存的供应商和单个模型的配置改从右侧抽屉打开，模型按 ID 显示发布厂商的图标。（[#93](https://github.com/CavaiLAB/jiangxin/pull/93)）
+- 模型服务页换用统一的组件与布局，目录旁显示所选模型或上游的详情，窄屏合并次要列。（[#92](https://github.com/CavaiLAB/jiangxin/pull/92)）
+- 管理端第一版：在 `/admin/` 登录，登记 OpenAI 兼容与 GPUStack 的上游，登记逻辑模型，设置开放给哪些租户、上线下线。（[#88](https://github.com/CavaiLAB/jiangxin/pull/88)）
+- 首次加入匠心的认证页：登录、选择工作空间、强制改密、单点登录的落点，由 Kun 的身份服务在 `/login/` 下同源托管。（[#87](https://github.com/CavaiLAB/jiangxin/pull/87)）
+
+### 插件与共享库
+
+- 单选选择器的列表默认按整个外框定位、与外框同宽；传了 `anchor` 的以传入的为准。（[#121](https://github.com/CavaiLAB/jiangxin/pull/121)）
+- 单选选择器的展开、清除按钮有了读屏名称；显示这两个按钮时必须传 `triggerLabel`、`clearLabel`，漏传是类型错误。（[#118](https://github.com/CavaiLAB/jiangxin/pull/118)）
+- 单选选择器在弹窗和抽屉里，列表收起时按一次 Esc 直接关掉弹窗，不再先清空已选的值。（[#115](https://github.com/CavaiLAB/jiangxin/pull/115)）
+- 品牌包的缺省主色换成蓝色，几级文字加深；设备台账样板用浅灰底加白卡片。（[#116](https://github.com/CavaiLAB/jiangxin/pull/116)）
+- `@jx/ui-kit` 新增带搜索的多选（`ComboboxChips` 一组）；设备台账样板的类别筛选改成多选。（[#108](https://github.com/CavaiLAB/jiangxin/pull/108)）
+- 仓库根建成统一的 pnpm 工作区：`packages/` 只放共享库，新增 `@jx/platform`，插件构建脚本拆成 `@jx/plugin-build`；全部 Cordis 插件放 `plugins/`；`@jx/ui-kit/standalone` 移除。（[#102](https://github.com/CavaiLAB/jiangxin/pull/102)）
+- `@jx/ui-kit` 的基础组件改由 shadcn 生成、样式用 Tailwind；设备台账样板加快捷筛选、「更多筛选」抽屉和导出弹窗。（[#79](https://github.com/CavaiLAB/jiangxin/pull/79)）
+- 首次加入品牌包、企业插件样板与界面组件包。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
+
+### 发行目录
+
+- 启动器在 macOS 的 UTF-8 语言环境下不再报变量未定义。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
+- 首次加入发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
+
+### 沙箱
+
+- 可选的 `office` 构建目标：桌面上加 LibreOffice 和 PDF 工具，能编辑 XLSX、DOCX、PPTX 并离线导出 PDF；缺省构建不变。（[#117](https://github.com/CavaiLAB/jiangxin/pull/117)）
+- 新增 jx-sandbox 的桌面镜像 `sandbox/desktop/`：以 CubeSandbox 的基础镜像为底的 XFCE 桌面，人和 Agent 操作同一个桌面；浏览器里的验证页默认只看，点「接管」才能操作。只在本机用 Docker 验证过。（[#113](https://github.com/CavaiLAB/jiangxin/pull/113)）
+
+### 文档与工程
+
+- 根 README 改成入口，补上快速开始与各目录的说明；新增 `CONTRIBUTING.md`、PR 模板和 `.node-version`，仓库根要求 Node 24.9 以上。（[#122](https://github.com/CavaiLAB/jiangxin/pull/122)）
+- 主干上只有根 README、`docs/`、`website/` 或站点工作流变了，才重新发布文档站；每个 PR 仍完整构建检查。（[#119](https://github.com/CavaiLAB/jiangxin/pull/119)）
+- 文档写明文档站的公网入口，指向 Kun 文档的链接改到 Kun 的公开使用指南。（[#109](https://github.com/CavaiLAB/jiangxin/pull/109)、[#110](https://github.com/CavaiLAB/jiangxin/pull/110)、[#112](https://github.com/CavaiLAB/jiangxin/pull/112)）
+- CI 新增 `frontend` 工作流，对前端工作区跑类型检查、单测与构建，连同微信确认小程序的测试。（[#102](https://github.com/CavaiLAB/jiangxin/pull/102)）
+- CI 新增 `workspace` 工作流：改到 Web 端、工作区服务或发行目录的 PR 上，校验本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟。（[#89](https://github.com/CavaiLAB/jiangxin/pull/89)、[#90](https://github.com/CavaiLAB/jiangxin/pull/90)）
+- 匠心自有的代码改用 MIT 许可，仓库根加 `LICENSE`；logo 和从它生成的图标不在其内。（[#85](https://github.com/CavaiLAB/jiangxin/pull/85)）
+- 文档站只放本仓库的文档；平台文档按阅读顺序重新编号，新增《DSH 与企业级平台的对接》《DSH 更新之后做什么》《在平台上做开发》《遵循的标准》《包与应用的去向》和《设计规范》（底稿）。（[#81](https://github.com/CavaiLAB/jiangxin/pull/81)、[#82](https://github.com/CavaiLAB/jiangxin/pull/82)、[#86](https://github.com/CavaiLAB/jiangxin/pull/86)）
+- 新增 `tools/check-shell-vars.mjs`，查 shell 脚本里变量后面紧跟中文或全角标点的写法。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
+- 首次加入外联检查 `tests/egress/`、本机的假模型 `tools/mock-model/`、放 DSH 源码补丁的 `patches/` 与 logo 原图 `brand/`。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）

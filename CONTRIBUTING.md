@@ -16,9 +16,12 @@
 - `main` 是主干，受保护，不直接推送。
 - 改动走分支和 PR，CI 通过、至少一人复核以后合入。谁复核、谁发话合并，见协作约定第 2 节。
 - 提交信息写清改了什么、为什么；有任务编号的带上编号。
-- 用编码代理干活时，代理写的日志和提交要写明是哪个代理，见协作约定第 9 节。
+- 分支名以自己的前缀开头，后面写做什么，例如 `<前缀>/<做什么>`。
+- 提交的作者写清是谁做的。作者用每次提交的环境变量或仓库级的配置给，不为此改全局的 git 配置。
+- 用编码代理干活时，代理写的日志和提交要写明是哪个代理：提交信息末尾加一行 `Co-Authored-By:`，见协作约定第 9 节。
+- 改了产品行为的 PR，在 [CHANGELOG.md](CHANGELOG.md) 的「未发布」下对应的分组里加一条，写法见那个文件的开头。
 
-分支怎么命名，协作约定里没有规定。
+几方合作做一件活时（任务单、实施、独立验收、退回与尾巴、几路并行），现在的做法见[协作约定](docs/14-governance.md)第 9 节。
 
 ## 提 PR 前自查
 
@@ -34,6 +37,7 @@
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |
 | 微信确认小程序（`plugins/auth-wechat/miniprogram/`） | 在那个目录下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview` |
+| 改了产品行为 | 在 `CHANGELOG.md` 的「未发布」下对应的分组里加一条 |
 | 所有 PR | 没有密钥、内部地址、本机路径和用户名，见[协作约定](docs/14-governance.md)第 11 节 |
 
 CI 跑哪几项、哪些只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」。PR 的描述照 [PR 模板](.github/pull_request_template.md)写：做了什么，怎么验证的（贴命令和结果），没验证的。

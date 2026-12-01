@@ -27,6 +27,8 @@
 - 另外两个仓库不要去改：`CavaiLAB/qian` 已归档，只读；`CavaiLAB/sanyuan-agent` 保留，暂不维护。
 - 改了一处口径，把引用它的其他文档一起改掉：Kun 的 README 与文档引用这里的名称与分工。
 - 改动走分支和 PR，不直接推 `main`。建仓期间的初始文档除外，见[协作约定](docs/14-governance.md)第 2 节。
+- 分支名以自己的前缀开头。提交的作者用每次提交的环境变量给，rebase、amend 时也带上，不为此改全局的 git 配置；代理参与的提交，信息末尾加一行 `Co-Authored-By:` 写明是哪个代理。改了产品行为的 PR，在 [CHANGELOG.md](CHANGELOG.md) 的「未发布」下加一条。见[协作约定](docs/14-governance.md)第 2、9 节。
+- 几方合作做一件活时，照[协作约定](docs/14-governance.md)第 9 节现在的做法。做实施的：照任务单的范围做，不碰任务单里说不能碰的地方；从最新的 `main` 开分支，开 PR，不自己合并，等独立验收；退回的意见在原分支上追加提交来改，不改写已经推送的历史；合并以前把 `main` 合回分支、重跑检查。几路并行时，入口文件（`README.md`、`AGENTS.md`、`CONTRIBUTING.md`）只由一路改，别的路把要改的句子交给那一路。
 
 ## 产品的代码
 
@@ -57,6 +59,12 @@
 - 改了 `plugins/` 下进发行目录的 DSH 插件包（`brand-theme`、`enterprise-workbench`）或 `@jx/ui-kit` / `@jx/plugin-build`，跑 `distribution/scripts/vendor-packages.sh`，把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。
 - 启动 DSH 一律经 `distribution/bin/jx-dsh` 或桌面壳。它们会显式设 `DSH_HOME`、`DSH_AGENTS_HOME`，并用补丁把默认工作区放进状态目录。直接跑 `dsh` 时这三样缺一不可，不然会读写这台机器上别人自己的 DSH 状态（`~/.dsh`、`~/.agents`、`~/Documents/deepseek-harness`）。
 - 本机试用走假模型（`tools/mock-model/`），不用真的模型密钥，不登录任何上游账号。
+- 本机试用时，和这台机器上别的东西隔开：
+  - 状态目录显式指到新建的临时目录，试完删掉：DSH 的 `DSH_HOME`、`DSH_AGENTS_HOME`，桌面壳的 `JX_DESKTOP_STATE_DIR`。不靠默认位置。
+  - 不碰这台机器上用的人自己装的应用（装好的桌面端、DSH 等）和它们的状态目录。
+  - 容器、镜像标签、Compose 项目名用自己的前缀，只停、只删自己建的。
+  - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
+  - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
 - CI 有三个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/` 或根目录的 `README.md` 有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查、单测与构建。
