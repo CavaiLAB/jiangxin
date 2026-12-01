@@ -5,6 +5,9 @@
  *
  * 令牌的规矩都在这里落实：
  *   - 访问令牌、身份令牌里的声明只在这个对象里（主进程内存）；对外只给展示用的信息（view）。
+ *   - 唯一的例外是 accessTokenForBroker：只给同在主进程里的本机模型中转（src/model-broker.js），
+ *     由中转加在发往平台网关的请求上。令牌不进任何进程间通信，不交给 DSH，不写日志；
+ *     DSH 拿到的只是一张只在本机、只对这一次运行有效的票据。
  *   - 刷新令牌交给 store 加密落盘；store 存不了时只留在内存，view.persisted 为 false。
  *   - 刷新令牌是轮换的：同一时刻只发一个续期请求，新令牌一到手先写回再做别的。
  *   - 平台明确拒绝（过期、被吊销、账号停用）就清掉本机的令牌、回到没登录；一时连不上不清，下次再试。
@@ -267,6 +270,49 @@ class AccountSession extends EventEmitter {
       this.#timers.clear(this.#timer);
       this.#timer = this.#timers.set(() => { void this.#renew(); }, delay);
     }
+  }
+
+  /**
+   * 当前可用的访问令牌。只给本机模型中转（src/model-broker.js）用，别处不要调：
+   * 令牌不出主进程，不进任何进程间通信，不交给 DSH，不写日志。
+   *
+   *   - 没登录（包括没配置平台地址、正在登录）给 null。
+   *   - 离到期不到一分钟（RENEW_AHEAD_MS）时先续期，给新的。
+   *   - rejected：刚被平台拒掉（401）的那一个。手里的还是它就续期一次，给新的；已经换过了就直接给现在的。
+   *   - 同时来的几次调用合用一次续期（刷新令牌是轮换的，同一时刻只能有一个续期请求在路上）。
+   *   - 续期被平台明确拒绝：和到点续期一样清掉、回到没登录，给 null。
+   *     一时连不上：手里的令牌还没过期、也不是被拒的那个就照给，不然抛错（中转据此答「暂时连不上平台」）。
+   * @param {{ rejected?: string }} [options]
+   * @returns {Promise<string | null>}
+   * @throws {AccountError} 一时拿不到可用的令牌
+   */
+  async accessTokenForBroker({ rejected } = {}) {
+    if (this.#config === null || this.#status !== 'signedIn' || this.#access === undefined) return null;
+    const access = this.#access;
+    const stale = access.expiresAt - this.#now() <= RENEW_AHEAD_MS || (rejected !== undefined && rejected === access.token);
+    if (!stale) return access.token;
+    try {
+      await this.#refresh();
+    } catch (error) {
+      if (this.#status !== 'signedIn') return null;
+      const code = error instanceof AccountError ? error.detail ?? error.code : 'unknown';
+      if (isRejection(error)) {
+        this.#log(`登录已失效（${code}），回到未登录`);
+        this.#forget();
+        this.#become('signedOut', 'expired');
+        return null;
+      }
+      this.#log(`为模型请求续期没有成功（${code}）`);
+      // 只照给续期之前手里的那一个（续期半路换了令牌又出错的，不给）。
+      if (this.#access === access && access.token !== rejected && access.expiresAt > this.#now()) return access.token;
+      throw new AccountError('unavailable', '续期没有成功，暂时没有可用的访问令牌', { cause: error });
+    }
+    if (this.#status !== 'signedIn' || this.#access === undefined) return null;
+    // 换了新令牌：到点续期按新的到期时间重新定。
+    this.#retries = 0;
+    this.#notify();
+    this.#schedule();
+    return this.#access.token;
   }
 
   /** 已经拿到有效的令牌之后的收尾：取工作空间、切到已登录、定续期。 */

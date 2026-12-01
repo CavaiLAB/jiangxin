@@ -4,7 +4,9 @@
 # runtime/ 不单独维护：每次从 Web 端也在用的发行目录 distribution/ 同步
 # 清单、锁文件、npm 配置、补丁（patches/）、插件包 tarball（vendor/）和启动前检查（bin/），
 # 再严格按锁文件装依赖。这样两端跑的是同一份 DSH、同一组补丁、同一个品牌包。
-# runtime/ 下除 node_modules 以外都是同步来的，不要手改；要改就改 distribution/。
+# 最后构建平台模式用的模型适配器（platform-models/，源码是 apps/web/managed/adapter.mjs，
+# 见 scripts/build-model-adapter.js）。
+# runtime/ 下除 node_modules 和 platform-models/ 以外都是同步来的，不要手改；要改就改 distribution/。
 #
 # 用法：bash scripts/install-runtime.sh [目标目录]     默认 apps/desktop/runtime
 #   JX_RUNTIME_SOURCE=<发行目录>                       同步的来源，默认 <仓库>/distribution
@@ -46,4 +48,7 @@ if [ "$EXPECTED" != "$ACTUAL" ]; then
   echo "install-runtime: 装出来的 DSH 是 ${ACTUAL}，清单里钉的是 $EXPECTED" >&2
   exit 1
 fi
-echo "install-runtime: 已从 $SOURCE_DIR 同步，DSH $ACTUAL 和插件包装到了 $RUNTIME_DIR"
+
+# 平台模式用的模型适配器：照托管镜像的打法构建进 platform-models/，从那里解析得到上面装的依赖。
+node "$JX_DESKTOP_DIR/scripts/build-model-adapter.js" "$RUNTIME_DIR"
+echo "install-runtime: 已从 ${SOURCE_DIR} 同步，DSH ${ACTUAL}、插件包和平台模型适配器装到了 ${RUNTIME_DIR}"

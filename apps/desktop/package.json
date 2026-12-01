@@ -13,6 +13,7 @@
     "dev": "bash scripts/dev.sh",
     "test": "node --test tests/",
     "smoke": "node scripts/smoke-host.js",
+    "smoke:platform": "node scripts/smoke-platform-models.js",
     "pack:mac": "bash scripts/pack-mac.sh",
     "start:built": "bash scripts/run-built.sh",
     "clean": "bash scripts/clean.sh"
