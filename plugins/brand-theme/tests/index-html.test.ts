@@ -20,6 +20,8 @@ const UPSTREAM_INDEX = `<!doctype html>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" media="(prefers-color-scheme: light)" />
     <title>DeepSeek Harness</title>
     <script type="module" crossorigin src="./assets/index-Ciz7DZxv.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-BUMdD3V7.js">
+    <link rel="stylesheet" crossorigin href="./assets/vendor-DV2921Zo.css">
     <link rel="stylesheet" crossorigin href="./assets/index-CSAdOBx6.css">
   </head>
   <body>

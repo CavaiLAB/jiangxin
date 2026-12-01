@@ -14,6 +14,7 @@
     "test": "node --test tests/",
     "smoke": "node scripts/smoke-host.js",
     "smoke:platform": "node scripts/smoke-platform-models.js",
+    "e2e:dev-env": "node scripts/e2e-dev-env.js",
     "pack:mac": "bash scripts/pack-mac.sh",
     "start:built": "bash scripts/run-built.sh",
     "clean": "bash scripts/clean.sh"

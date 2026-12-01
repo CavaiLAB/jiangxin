@@ -24,7 +24,7 @@
 | Kun：契约取自的标签 | `v2026.12.2` | `contracts/kun/source.json` 的 `tag`，由同步命令写入 | 生成的类型的文件头 |
 | Kun：契约标签对应的提交 | `ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f` | `contracts/kun/source.json` 的 `commit` | 生成的类型的文件头 |
 | Kun：工作区服务构建时用的提交 | `dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
-| DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
+| DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench`、`examples/hello-plugin` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
 | Node：发行目录（运行 DSH）要求的版本 | `>=24.9.0` | `distribution/package.json` 的 `engines.node` | 发行目录的锁文件里 DSH 自己声明的 `engines.node` |
 | Node：前端工作区要求的版本 | `>=24.9.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json` 的 `engines.node` |
 | Node：文档站要求的版本 | `>=22.18.0` | `website/package.json` 的 `engines.node` | — |
@@ -48,7 +48,7 @@
 
 | 升级什么 | 要动哪里 |
 |---|---|
-| DSH | 照 [DSH 更新之后做什么](10-dsh-upgrade.md)第 5 节改各处，过第 6 节的检查。跟着写的那几处漏改了，核对会报出来 |
+| DSH | 照 [DSH 更新之后做什么](10-dsh-upgrade.md)第 5 节改各处，过第 6 节的检查。跟着写的那几处漏改了，核对会报出来；矩阵以外跟着 DSH 版本走的地方（源码、夹具、测试脚本、说明），由第 5 节说的核对脚本 `distribution/scripts/check-dsh-version.mjs` 逐处核对 |
 | Kun 的契约 | 在仓库根跑同步命令 `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>`：从本机的 Kun 检出按标签取契约原件，更新来源记录，重新生成类型。手写的类型对不上的地方，类型检查会报出来，处理办法见 [contracts 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md) |
 | 工作区服务用的 Kun | 改 `.github/workflows/workspace.yml` 里的 `ref`，连同 `services/workspace/README.md` 里写的提交。构建见[工作区服务的说明](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md) |
 | Node | 改对应的 `engines.node` 或镜像标签。发行目录的要求和 DSH 自己声明的比，升级 DSH 时它提高了要求，核对会报出来 |

@@ -1,0 +1,9 @@
+# @jx/hello-plugin 的补丁：往 DSH 的插件组合里加一行，把这个插件挂上。
+# 用 dsh plugin --profile <名字> add <这个目录> 装进配置档时，DSH 自动套用这个文件。
+# name 写包名：DSH 按 package.json 的 main 取宿主一半，按 exports["./client"] 取浏览器一半。
+- insert:
+    - id: jx-hello-plugin
+      name: '@jx/hello-plugin'
+      config:
+        # 内存里最多留多少条交接记录，多了丢掉最早的。
+        maxItems: 50
