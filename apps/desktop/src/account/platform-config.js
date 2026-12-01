@@ -82,6 +82,19 @@ function parseScopes(raw) {
 }
 
 /**
+ * 安装包里有没有预置平台地址：打包时写进 package.json 的 jiangxin.platform 里给了身份服务或网关的地址。
+ * 只看给没给，不校验；写错了由 resolvePlatformConfig 报出来。
+ * @param {unknown} baked 打包时写进应用的那份
+ * @returns {boolean}
+ */
+function hasPlatformPreset(baked) {
+  if (typeof baked !== 'object' || baked === null) return false;
+  const preset = /** @type {Record<string, unknown>} */ (baked);
+  const given = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim() !== '' : value !== undefined && value !== null);
+  return given(preset.issuer) || given(preset.gateway);
+}
+
+/**
  * @typedef {object} PlatformConfig
  * @property {string} issuer 身份服务（OIDC 发行方）的地址
  * @property {string} gateway 网关的源地址，不带结尾斜杠；也是访问令牌的受众
@@ -137,4 +150,4 @@ function resolvePlatformConfig({ env, envNames, baked }) {
   };
 }
 
-module.exports = { DEFAULT_CLIENT_ID, DEFAULT_SCOPES, DEFAULT_REDIRECT_PATH, parsePorts, resolvePlatformConfig };
+module.exports = { DEFAULT_CLIENT_ID, DEFAULT_SCOPES, DEFAULT_REDIRECT_PATH, hasPlatformPreset, parsePorts, resolvePlatformConfig };

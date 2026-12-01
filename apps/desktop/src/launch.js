@@ -7,10 +7,11 @@
 
 const path = require('node:path');
 
+const { hasPlatformPreset } = require('./account/platform-config');
 const { DEFAULT_HOST, DEFAULT_PORT, DSH_PROFILE, ENV } = require('./config');
 const { locateDistribution, readDistribution } = require('./distribution');
 const { buildHostEnv } = require('./host');
-const { BROKER_ENV, TICKET_FILE_NAME, decideModelMode, locateModelAdapter } = require('./model-mode');
+const { BROKER_ENV, TICKET_FILE_NAME, decideModelMode, ignoresModelBaseUrl, locateModelAdapter } = require('./model-mode');
 const { writeShellOverlay } = require('./overlay');
 const { resolveStateRoot, prepareStateDirs } = require('./state');
 const { describeVersion } = require('./version');
@@ -38,6 +39,8 @@ function parsePort(raw) {
  * @param {string} input.electronBinary Electron 可执行文件（用它自带的 Node 跑 DSH）
  * @param {string} [input.productVersion] app.getVersion() 的原值；不是合规的产品版本号时按「本地开发」处理
  * @param {boolean} [input.platformConfigured] 配置了平台地址（解析得出平台）。决定没设 JX_MODEL_BASE_URL 时是不是平台模式
+ * @param {unknown} [input.bakedPlatform] 打包时写进应用的平台地址（package.json 的 jiangxin.platform）。
+ *   打包的应用里有这一份时，不认 JX_MODEL_BASE_URL（见 src/model-mode.js）
  * @returns {{
  *   dirs: ReturnType<typeof prepareStateDirs>,
  *   stateSource: 'env' | 'dev' | 'baked',
@@ -46,11 +49,11 @@ function parsePort(raw) {
  *   host: string,
  *   port: number,
  *   overlayFile: string,
- *   model: { mode: import('./model-mode').ModelMode, adapter: string | undefined, ticketFile: string },
+ *   model: { mode: import('./model-mode').ModelMode, adapter: string | undefined, ticketFile: string, ignoredModelBaseUrl: boolean },
  *   hostOptions: import('./host').DshHostOptions,
  * }}
  */
-function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, electronBinary, productVersion, platformConfigured = false }) {
+function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, electronBinary, productVersion, platformConfigured = false, bakedPlatform }) {
   const state = resolveStateRoot({ env, envName: ENV.stateDir, isPackaged, appDir, bakedStateRoot });
   const dirs = prepareStateDirs(state.root);
 
@@ -61,7 +64,10 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
   const port = parsePort(env[ENV.port]);
 
   // 模型用哪里的（见 src/model-mode.js）。平台模式要发行目录里有构建好的适配器，没有就报错。
-  const modelMode = decideModelMode({ modelBaseUrl: env.JX_MODEL_BASE_URL, platformConfigured });
+  // 打包的应用里预置了平台地址时，不认 JX_MODEL_BASE_URL，也不把它传给 DSH。
+  const platformPreset = isPackaged && hasPlatformPreset(bakedPlatform);
+  const ignoredModelBaseUrl = ignoresModelBaseUrl({ modelBaseUrl: env.JX_MODEL_BASE_URL, platformPreset });
+  const modelMode = decideModelMode({ modelBaseUrl: env.JX_MODEL_BASE_URL, platformConfigured, platformPreset });
   const modelAdapter = modelMode === 'platform' ? locateModelAdapter(distribution.dir) : undefined;
 
   // 壳的补丁排在发行目录的补丁之后。
@@ -80,8 +86,9 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
   //   - 另外用 JX_DESKTOP_PASS_ENV 点名的变量。
   //   - 模型中转的地址和票据文件（JX_MODEL_BROKER、JX_MODEL_TICKET_FILE）只由壳在平台模式下给，
   //     父环境里的同名变量一律不传，点名也不传。
+  //   - 不认 JX_MODEL_BASE_URL 的时候（见上），它也不传，点名也不传。
   const shellOwn = new Set(Object.values(ENV));
-  const brokerOwn = new Set(Object.values(BROKER_ENV));
+  const neverPass = new Set([...Object.values(BROKER_ENV), ...(ignoredModelBaseUrl ? ['JX_MODEL_BASE_URL'] : [])]);
   const distributionNames = Object.keys(env).filter(
     (name) => name.startsWith('JX_') && !name.startsWith('JX_DESKTOP_') && !name.startsWith('JX_PACK_') && !shellOwn.has(name),
   );
@@ -89,7 +96,7 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
     .split(',')
     .map((name) => name.trim())
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
-  const passNames = [...new Set([...distributionNames, ...namedPass])].filter((name) => !brokerOwn.has(name));
+  const passNames = [...new Set([...distributionNames, ...namedPass])].filter((name) => !neverPass.has(name));
 
   // 产品版本号也交给 DSH 一份，品牌包可以显示同一个版本（一个版本号同时进壳和界面）。
   // 变量名与 Web 端的启动器（distribution/bin/jx-dsh）一致：带 v 的 JX_PRODUCT_VERSION，没注入时不设。
@@ -131,7 +138,7 @@ function planLaunch({ env, isPackaged, resourcesPath, appDir, bakedStateRoot, el
     port,
     overlayFile,
     // 平台模式下，中转的地址要等它监听好才知道，由 main.js 在拉起 DSH 之前用 attachModelBroker 补进环境变量。
-    model: { mode: modelMode, adapter: modelAdapter, ticketFile: path.join(dirs.run, TICKET_FILE_NAME) },
+    model: { mode: modelMode, adapter: modelAdapter, ticketFile: path.join(dirs.run, TICKET_FILE_NAME), ignoredModelBaseUrl },
     hostOptions: {
       nodeBinary: useExternalNode ? /** @type {string} */ (externalNode) : electronBinary,
       electronAsNode: !useExternalNode,
