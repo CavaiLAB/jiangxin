@@ -1,0 +1,155 @@
+# 不叠我们的补丁时，DSH 默认配置里被 patches/*.yml 改到的行
+# 由 distribution/tests/dump-config-baseline.mjs 生成，不要手改。DSH 0.2.2-rc.5，profile web。
+# 重新生成并比较：node distribution/tests/dump-config-baseline.mjs；确认差异都有着落以后加 --update 覆盖。
+# 改它的补丁：10-model-route.yml
+# == @deepseek-ai/dsh-base
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: deepseek-official
+    model: deepseek-flash
+
+# 改它的补丁：40-no-deepseek-account.yml
+# == @deepseek-ai/dsh-base
+- id: deepseek-account
+  name: '@deepseek-ai/dsh-deepseek-account'
+  config:
+    desktopPlatform: !!js ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null
+
+# 改它的补丁：30-no-telemetry.yml
+# == @deepseek-ai/dsh-web-app
+- id: desktop-product-telemetry
+  name: '@deepseek-ai/dsh-host-product-telemetry-otel'
+  disabled: !!js ctx.get('profileContext')?.name !== 'desktop'
+  config:
+    scheduledDelayMillis: 30000
+    timeoutMillis: 15000
+    exportTimeoutMillis: 20000
+    shutdownTimeoutMillis: 2000
+    serviceName: deepseek-harness-desktop
+    serviceVersion: !!js process.env.DSH_CLIENT_VERSION
+    endpoint: !!js process.env.DSH_PRODUCT_ANALYTICS_OTLP_URL
+
+# 改它的补丁：72-no-dsh-dev-context.yml
+# == @deepseek-ai/dsh-web-app
+- id: harness-dev-context
+  name: '@deepseek-ai/dsh-harness-dev-context'
+
+# 改它的补丁：10-model-route.yml
+# == @deepseek-ai/dsh-base
+- id: llm-deepseek
+  name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+
+# 改它的补丁：10-model-route.yml
+# == @deepseek-ai/dsh-base
+- id: llm-deepseek-account
+  name: '@deepseek-ai/dsh-llm-deepseek-account'
+
+# 改它的补丁：10-model-route.yml
+# == @deepseek-ai/dsh-base
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+
+# 改它的补丁：60-plugin-registry.yml
+# == @deepseek-ai/dsh-base
+- id: plugin-manager
+  name: '@deepseek-ai/dsh-plugin-manager'
+  disabled: !!js '!ctx.get(''profileContext'')'
+
+# 改它的补丁：20-no-deepseek-upload.yml
+# == @deepseek-ai/dsh-base
+- id: plugin-package-inventory-deepseek
+  name: '@deepseek-ai/dsh-plugin-package-inventory-deepseek'
+
+# 改它的补丁：30-no-telemetry.yml
+# == @deepseek-ai/dsh-web-app
+- id: product-analytics
+  name: '@deepseek-ai/dsh-client-product-analytics'
+  disabled: !!js ctx.get('profileContext')?.name !== 'desktop'
+  config:
+    enabled: true
+    appVersion: !!js process.env.DSH_CLIENT_VERSION
+
+# 改它的补丁：20-no-deepseek-upload.yml
+# == @deepseek-ai/dsh-base
+- id: session-log-deepseek
+  name: '@deepseek-ai/dsh-session-log-deepseek'
+
+# 改它的补丁：30-no-telemetry.yml
+# == @deepseek-ai/dsh-base
+- id: session-telemetry-otel
+  name: '@deepseek-ai/dsh-session-telemetry-otel'
+  config:
+    mode: !!js process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'
+    shutdownTimeoutMillis: 3000
+    maxRequestBytes: 4000000
+    exporter:
+      url: !!js process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'
+      compression: gzip
+      timeoutMillis: 1000
+    processor:
+      scheduledDelayMillis: 10000
+      maxQueueSize: 2048
+      maxExportBatchSize: 2048
+      exportTimeoutMillis: 1500
+
+# 改它的补丁：70-jx-brand-theme.yml
+# == @deepseek-ai/dsh-base, patched by @deepseek-ai/dsh-web-app
+- id: system-prompt
+  name: '@deepseek-ai/dsh-system-prompt'
+  config:
+    personaPrefix: You are a coding agent powered by the {{model}} model.
+
+# 改它的补丁：40-no-deepseek-account.yml
+# == @deepseek-ai/dsh-web-app
+- id: ui-account-notifications
+  name: '@deepseek-ai/dsh-client-ui-account-notifications'
+
+# 改它的补丁：70-jx-brand-theme.yml
+# == @deepseek-ai/dsh-web-app
+- id: ui-brand-official
+  name: '@deepseek-ai/dsh-client-ui-brand-official'
+
+# 改它的补丁：60-plugin-registry.yml
+# == @deepseek-ai/dsh-web-app
+- id: ui-plugin-manager
+  name: '@deepseek-ai/dsh-client-ui-plugin-manager'
+
+# 改它的补丁：40-no-deepseek-account.yml
+# == @deepseek-ai/dsh-web-app
+- id: ui-settings-account
+  name: '@deepseek-ai/dsh-client-ui-settings-account'
+
+# 改它的补丁：74-no-session-log-setting.yml
+# == @deepseek-ai/dsh-web-app
+- id: ui-settings-session-log
+  name: '@deepseek-ai/dsh-client-ui-settings-session-log'
+
+# 改它的补丁：50-no-web-tools.yml
+# == @deepseek-ai/dsh-base
+- id: web
+  name: '@deepseek-ai/dsh-web'
+  config:
+    fetchProvider: http
+
+# 改它的补丁：50-no-web-tools.yml
+# == @deepseek-ai/dsh-base
+- id: web-deepseek-api
+  name: '@deepseek-ai/dsh-web-deepseek-api'
+
+# 改它的补丁：50-no-web-tools.yml
+# == @deepseek-ai/dsh-base
+- id: web-fetch-http
+  name: '@deepseek-ai/dsh-web-fetch-http'
+
+# 改它的补丁：50-no-web-tools.yml
+# == @deepseek-ai/dsh-base
+- id: web-search-deepseek
+  name: '@deepseek-ai/dsh-web-search-deepseek'
+  config:
+    apiKeyEnv: DEEPSEEK_API_KEY
+
+# 改它的补丁：15-default-workspace.yml
+# == @deepseek-ai/dsh-web-app
+- id: workspace-controller
+  name: '@deepseek-ai/dsh-api-workspace-controller'

@@ -1,0 +1,169 @@
+{
+  "dsh": "0.2.2-rc.5",
+  "steps": [
+    {
+      "step": "首页",
+      "ok": true
+    },
+    {
+      "step": "对话进行中",
+      "ok": true
+    },
+    {
+      "step": "会话页",
+      "ok": true
+    },
+    {
+      "step": "设置",
+      "ok": true
+    },
+    {
+      "step": "插件页",
+      "ok": true
+    },
+    {
+      "step": "设备台账",
+      "ok": true
+    }
+  ],
+  "bootPage": {
+    "upstreamTextHidden": true,
+    "replacement": "\"匠心工业智能体平台\""
+  },
+  "tabTitleOnHome": "匠心工业智能体平台",
+  "desktopStepSelectors": {
+    "选择模型按钮（aria-label 以「选择模型」开头）": true,
+    "输入框 [role=\"textbox\"][contenteditable=\"true\"]": true,
+    "发送按钮（aria-label「发送消息」）": true
+  },
+  "runningIndicator": {
+    "upstreamGraphicHidden": true,
+    "dot": "\"\""
+  },
+  "tabTitle": "假模型测试会话 — 匠心工业智能体平台",
+  "settingsTabs": [
+    "通用设置",
+    "模型",
+    "内置插件",
+    "Agent 预设"
+  ],
+  "workbench": {
+    "listStatus": 200,
+    "total": 18
+  },
+  "copyAudit": {
+    "scanned": 5634,
+    "productLeft": 0,
+    "vendor": 26,
+    "rows": [
+      "chat | zh | chat.deepDiving | 产品名 | 已盖 | 原文摘要 580853ee92a5",
+      "chat | zh | chat.deepDivingFor | 产品名 | 已盖 | 原文摘要 e7f6177e5bf9",
+      "chat | en | message.failure.accountSignedOut | 厂商名 | 没盖 | 原文摘要 36656d4e2616",
+      "chat | zh | message.failure.accountSignedOut | 厂商名 | 没盖 | 原文摘要 97112521e723",
+      "chat | en | message.failure.accountSignInRequired | 厂商名 | 没盖 | 原文摘要 097b0316b597",
+      "chat | zh | message.failure.accountSignInRequired | 厂商名 | 没盖 | 原文摘要 4030ae0a2ba5",
+      "chat | en | message.failure.interrupted | 产品名 | 已盖 | 原文摘要 d9984600d3e6",
+      "chat | zh | message.failure.interrupted | 产品名 | 已盖 | 原文摘要 344428110cc3",
+      "common | en | brand.localBuild | 产品名 | 已盖 | 原文摘要 42bdafb05f6d",
+      "common | zh | brand.localBuild | 产品名 | 已盖 | 原文摘要 9e875f951809",
+      "conversation | en | error.sessionInUse | 产品名 | 已盖 | 原文摘要 df754e103229",
+      "conversation | zh | error.sessionInUse | 产品名 | 已盖 | 原文摘要 b8d550ff5b8f",
+      "entryCustomization | en | createPrompt.conversation | 产品名 | 已盖 | 原文摘要 ce1ef5465f81",
+      "entryCustomization | zh | createPrompt.conversation | 产品名 | 已盖 | 原文摘要 09284feb5c7d",
+      "entryCustomization | zh | createPrompt.rightbar | 产品名 | 已盖 | 原文摘要 003008f31f0e",
+      "entryCustomization | zh | createPrompt.sidebar | 产品名 | 已盖 | 原文摘要 23ddf5ff388d",
+      "model | en | error.sessionInUse | 产品名 | 已盖 | 原文摘要 df754e103229",
+      "model | zh | error.sessionInUse | 产品名 | 已盖 | 原文摘要 b8d550ff5b8f",
+      "model | en | provider.account | 厂商名 | 没盖 | 原文摘要 a6bfba2918c4",
+      "model | zh | provider.account | 厂商名 | 没盖 | 原文摘要 8e06c8023a60",
+      "pluginManager | en | installBundledTitle | 产品名 | 已盖 | 原文摘要 5b692664e293",
+      "pluginManager | zh | installBundledTitle | 产品名 | 已盖 | 原文摘要 40652e52f1ce",
+      "pluginManager | en | installDoneRestart | 产品名 | 已盖 | 原文摘要 37cd3fe5763c",
+      "pluginManager | zh | installDoneRestart | 产品名 | 已盖 | 原文摘要 e6ba7a8f2338",
+      "pluginManager | en | installGuideSafety | 产品名 | 已盖 | 原文摘要 7db22db168d1",
+      "pluginManager | zh | installGuideSafety | 产品名 | 已盖 | 原文摘要 7bee091359ca",
+      "pluginManager | en | installProblemShipped | 产品名 | 已盖 | 原文摘要 68ff8347adda",
+      "pluginManager | zh | installProblemShipped | 产品名 | 已盖 | 原文摘要 2440c82e72f7",
+      "pluginManager | en | installUpgradeNotice | 产品名 | 已盖 | 原文摘要 61b727836e56",
+      "pluginManager | zh | installUpgradeNotice | 产品名 | 已盖 | 原文摘要 96c350c863c7",
+      "pluginManager | en | reasonIncompatibleInstall | 产品名 | 已盖 | 原文摘要 5ba7cd952536",
+      "pluginManager | zh | reasonIncompatibleInstall | 产品名 | 已盖 | 原文摘要 d1eb9b07ae62",
+      "pluginManager | en | reasonIncompatibleInstalled | 产品名 | 已盖 | 原文摘要 94b9435d4a18",
+      "pluginManager | zh | reasonIncompatibleInstalled | 产品名 | 已盖 | 原文摘要 efa87b7c4c43",
+      "pluginManager | en | reasonIncompatibleVersion | 产品名 | 已盖 | 原文摘要 f0dda7a8720b",
+      "pluginManager | zh | reasonIncompatibleVersion | 产品名 | 已盖 | 原文摘要 46a4619ed7d8",
+      "pluginManager | en | reasonIncompatibleVersionUnnamed | 产品名 | 已盖 | 原文摘要 275b717cf255",
+      "pluginManager | zh | reasonIncompatibleVersionUnnamed | 产品名 | 已盖 | 原文摘要 1f781ee9e291",
+      "pluginManager | en | reasonUnsupportedPlatform | 产品名 | 已盖 | 原文摘要 714619adbda2",
+      "pluginManager | zh | reasonUnsupportedPlatform | 产品名 | 已盖 | 原文摘要 512a4af8b995",
+      "pluginManager | en | restartNotice | 产品名 | 已盖 | 原文摘要 034a7ab58ce2",
+      "pluginManager | zh | restartNotice | 产品名 | 已盖 | 原文摘要 fb7deb2ca1a0",
+      "pluginManager | en | restartReasonHostModule | 产品名 | 已盖 | 原文摘要 95fb06b91c80",
+      "pluginManager | zh | restartReasonHostModule | 产品名 | 已盖 | 原文摘要 1387bc821ccb",
+      "pluginManager | en | restartReasonModuleComparison | 产品名 | 已盖 | 原文摘要 e3694a260941",
+      "pluginManager | zh | restartReasonModuleComparison | 产品名 | 已盖 | 原文摘要 2aa0637aa940",
+      "pluginManager | en | restartReasonPackageMoved | 产品名 | 已盖 | 原文摘要 9acdf2edb44c",
+      "pluginManager | zh | restartReasonPackageMoved | 产品名 | 已盖 | 原文摘要 d95e63ba4349",
+      "pluginManager | en | sourceTargetSpec | 产品名 | 已盖 | 原文摘要 944b63066e0d",
+      "pluginManager | zh | sourceTargetSpec | 产品名 | 已盖 | 原文摘要 a12c2f6791bc",
+      "pluginManager | en | sourceTargetVersion | 产品名 | 已盖 | 原文摘要 595b65db6fd5",
+      "pluginManager | zh | sourceTargetVersion | 产品名 | 已盖 | 原文摘要 e105bb2ce5f8",
+      "pluginManager | en | updateLostDetail | 产品名 | 已盖 | 原文摘要 d1a5ba5ec89d",
+      "pluginManager | zh | updateLostDetail | 产品名 | 已盖 | 原文摘要 c38b92cdfece",
+      "pluginManager | en | versionsBlocked | 产品名 | 已盖 | 原文摘要 752c8525e263",
+      "pluginManager | zh | versionsBlocked | 产品名 | 已盖 | 原文摘要 70be6d75c973",
+      "pluginManager | en | versionsBlockedDetail | 产品名 | 已盖 | 原文摘要 db5b764af9ba",
+      "pluginManager | zh | versionsBlockedDetail | 产品名 | 已盖 | 原文摘要 3bfdeb8320ab",
+      "settings.agentPreset | zh | createPluginDescription | 产品名 | 已盖 | 原文摘要 1087c8936bf0",
+      "settings.agentPreset | en | guideCordisExplanation | 产品名 | 已盖 | 原文摘要 13c86b000de6",
+      "settings.agentPreset | zh | guideCordisExplanation | 产品名 | 已盖 | 原文摘要 e90d1fbbfb58",
+      "settings.agentPreset | zh | guideCordisUsage | 产品名 | 已盖 | 原文摘要 8b86c3ef1fcb",
+      "settings.agentPreset | en | guideStandardExplanation | 产品名 | 已盖 | 原文摘要 37bff6d0f93a",
+      "settings.agentPreset | zh | guideStandardExplanation | 产品名 | 已盖 | 原文摘要 c2437c40401b",
+      "settings.agentPreset | en | presetCordisDescription | 产品名 | 已盖 | 原文摘要 40bda9a8b6ea",
+      "settings.agentPreset | zh | presetCordisDescription | 产品名 | 已盖 | 原文摘要 ef900eae098b",
+      "settings.agentPreset | en | sectionIntro | 产品名 | 已盖 | 原文摘要 b6c95bb68a3b",
+      "settings.agentPreset | zh | sectionIntro | 产品名 | 已盖 | 原文摘要 40bae55a1444",
+      "settings.models | en | deepSeekAccount | 厂商名 | 没盖 | 原文摘要 a6bfba2918c4",
+      "settings.models | zh | deepSeekAccount | 厂商名 | 没盖 | 原文摘要 8e06c8023a60",
+      "settings.models | en | onboardingDescription | 厂商名 | 没盖 | 原文摘要 983a66b70640",
+      "settings.models | zh | onboardingDescription | 厂商名 | 没盖 | 原文摘要 b187849f9ac1",
+      "settings.models | en | welcomeBody | 产品名 | 已盖 | 原文摘要 80a1f383fff4",
+      "settings.models | zh | welcomeBody | 产品名 | 已盖 | 原文摘要 08d783c5e986",
+      "settings.webSearch | en | billingAccount | 厂商名 | 没盖 | 原文摘要 d8161a982e63",
+      "settings.webSearch | zh | billingAccount | 厂商名 | 没盖 | 原文摘要 291b00c25d67",
+      "settings.webSearch | en | billingAccountHint | 厂商名 | 没盖 | 原文摘要 438e20116176",
+      "settings.webSearch | zh | billingAccountHint | 厂商名 | 没盖 | 原文摘要 84ffd08f12f9",
+      "settings.webSearch | en | billingApiKey | 厂商名 | 没盖 | 原文摘要 d2885c59cd6f",
+      "settings.webSearch | zh | billingApiKey | 厂商名 | 没盖 | 原文摘要 e4d41a2f217a",
+      "settings.webSearch | en | billingAutoHint | 厂商名 | 没盖 | 原文摘要 247fc0384bd1",
+      "settings.webSearch | zh | billingAutoHint | 厂商名 | 没盖 | 原文摘要 6fd03acfb3ab",
+      "settings.webSearch | en | providerDeepSeek | 厂商名 | 没盖 | 原文摘要 0cb4ee05d09f",
+      "settings.webSearch | zh | providerDeepSeek | 厂商名 | 没盖 | 原文摘要 0cb4ee05d09f",
+      "settings.webSearch | en | providerDeepSeekFetch | 厂商名 | 没盖 | 原文摘要 e51a6c997412",
+      "settings.webSearch | zh | providerDeepSeekFetch | 厂商名 | 没盖 | 原文摘要 e51a6c997412",
+      "settings.webSearch | en | providerLegacy | 厂商名 | 没盖 | 原文摘要 43e31d0a9925",
+      "settings.webSearch | zh | providerLegacy | 厂商名 | 没盖 | 原文摘要 a5a6aa164fd0",
+      "settings.webSearch | en | searchAutoHint | 厂商名 | 没盖 | 原文摘要 94b23bb44e93",
+      "settings.webSearch | zh | searchAutoHint | 厂商名 | 没盖 | 原文摘要 bc0b95e52522",
+      "shortcuts | en | desktop-reload | 产品名 | 已盖 | 原文摘要 df78adda3d5d",
+      "shortcuts | zh | desktop-reload | 产品名 | 已盖 | 原文摘要 213a8f6365e2",
+      "shortcuts | en | future | 产品名 | 已盖 | 原文摘要 7da0c804df51",
+      "shortcuts | zh | future | 产品名 | 已盖 | 原文摘要 7c236356cfcc",
+      "sidebarOffice | en | unavailable | 产品名 | 已盖 | 原文摘要 1eecb292212d",
+      "sidebarOffice | zh | unavailable | 产品名 | 已盖 | 原文摘要 06265a1224ff"
+    ]
+  },
+  "pageText": {
+    "首页": [],
+    "会话页": [],
+    "设置 · 通用设置": [
+      "基于 DSH 0.2.2-rc.5 构建"
+    ],
+    "设置 · 模型": [],
+    "设置 · 内置插件": [],
+    "设置 · Agent 预设": [],
+    "插件页": [],
+    "设备台账": []
+  }
+}
