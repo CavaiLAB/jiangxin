@@ -7,7 +7,8 @@
 #   bash scripts/pack-mac.sh                       不注入：应用里显示「本地开发」
 #
 # 可选的环境变量：
-#   JX_PACK_DISTRIBUTION_DIR   打进包里的发行目录，默认是 apps/desktop/runtime
+#   JX_PACK_DISTRIBUTION_DIR   打进包里的发行目录，默认是 apps/desktop/runtime。
+#                              要带着构建好的平台模型适配器（platform-models/adapter.mjs），见 scripts/build-model-adapter.js
 #   JX_PACK_STATE_ROOT         写进包里的状态根目录（绝对路径），默认是 apps/desktop/.dev。
 #                              要拷进「应用程序」长期用的本机构建，设成不依赖构建目录的位置，
 #                              比如 ~/Library/Application Support/cn.jiangxin.agent.desktop.dev
@@ -56,6 +57,16 @@ if [ ! -f "$PACK_DIST/bin/jx-preflight.mjs" ]; then
   exit 1
 fi
 node "$PACK_DIST/bin/jx-preflight.mjs" --dist "$PACK_DIST" --profile web
+# 平台模式用的模型适配器（platform-models/adapter.mjs）跟着发行目录整个进包（scripts/after-pack.js）。
+# 默认的 runtime/ 在上面同步时已经构建好；跳过同步时在这里重新构建一次，免得带进去的是旧的。
+# 指定了别的发行目录时只查不建，没有就不打。
+if [ -z "${JX_PACK_DISTRIBUTION_DIR:-}" ] && [ "${JX_PACK_SKIP_RUNTIME_SYNC:-}" = "1" ]; then
+  node scripts/build-model-adapter.js "$PACK_DIST"
+fi
+if [ ! -f "$PACK_DIST/platform-models/adapter.mjs" ]; then
+  echo "pack-mac: $PACK_DIST 里没有平台模型适配器 platform-models/adapter.mjs，先跑 node scripts/build-model-adapter.js ${PACK_DIST}" >&2
+  exit 1
+fi
 bash scripts/make-icons.sh
 
 # 这是本机构建：把状态根目录（默认 apps/desktop/.dev，JX_PACK_STATE_ROOT 可改）写进包里。
