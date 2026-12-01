@@ -40,6 +40,7 @@
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 根 pnpm 工作区。`pnpm --filter @jx/console check`；认证页浏览器回归见 [`apps/console/auth/README.md`](apps/console/auth/README.md) |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本 `jx-dsh-plugin-build`） | 根 pnpm 工作区。`pnpm run check` 统一跑类型检查、单测与构建 |
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（`brand-theme`、`enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
+| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox 的 XFCE 桌面镜像与接管验证页 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机假模型 | 只用 Node 自带模块 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
@@ -68,7 +69,7 @@
 - `docs/index.md` 是生成物，不进 git，不要手改。首页改根目录的 `README.md`。Kun 的文档在 Kun 的仓库里，站点导航里的「Kun」链到那里。
 - 改了 `README.md` 或 `docs/` 下的文档，在 `website/` 下跑 `pnpm build`：死链和失效的锚点会让构建失败。PR 上 CI 跑的是同样的检查。
 - 图用 Mermaid 语法写在 `` ```mermaid `` 代码块里。站点在构建时把它渲染成静态图，画不出来构建会失败；站点上的排版和 GitHub 上不一样。
-- 合并到 `main` 后 CI 把站点发布到 `docs-site` 分支。那个分支是发布产物，不要在上面提交。
+- 文档、站点项目或站点工作流的变更合并到 `main` 后，CI 把站点发布到 `docs-site` 分支。那个分支是发布产物，不要在上面提交。
 - `docs/` 顶层新增页面，在 `docs/_meta.json` 里登记。
 - 图片放在 `docs/_images/` 下，用相对路径引用；放在 `docs/` 之外的带不进站点。界面示意图要写明是示意，图里不出现真实的企业、人名与数据。
 - 改了 `website/scripts/`，跑 `pnpm test` 与 `pnpm typecheck`。

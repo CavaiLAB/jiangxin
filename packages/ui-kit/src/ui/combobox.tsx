@@ -79,18 +79,25 @@ function useComboboxDialogKeyDown(onKeyDown?: InputKeyDown): InputKeyDown {
   }
 }
 
+type ComboboxInputProps = ComboboxPrimitive.Input.Props & (
+  | { showTrigger?: boolean; triggerLabel: string }
+  | { showTrigger: false; triggerLabel?: never }
+) & (
+  | { showClear?: boolean; clearLabel: string }
+  | { showClear?: false; clearLabel?: never }
+)
+
 const ComboboxInput = React.forwardRef(function ComboboxInput({
   className,
   children,
   disabled = false,
   showTrigger = true,
+  triggerLabel,
   showClear = false,
+  clearLabel,
   onKeyDown,
   ...props
-}: ComboboxPrimitive.Input.Props & {
-  showTrigger?: boolean
-  showClear?: boolean
-}, ref: React.ForwardedRef<HTMLInputElement>) {
+}: ComboboxInputProps, ref: React.ForwardedRef<HTMLInputElement>) {
   const handleKeyDown = useComboboxDialogKeyDown(onKeyDown)
   return (
     <InputGroup className={cn("jx:w-auto jx:has-data-popup-open:border-ring", className)}>
@@ -105,12 +112,13 @@ const ComboboxInput = React.forwardRef(function ComboboxInput({
             size="icon-xs"
             variant="ghost"
             render={<ComboboxTrigger />}
+            aria-label={triggerLabel}
             data-slot="input-group-button"
             className="jx:group-has-data-[slot=combobox-clear]/input-group:hidden jx:data-pressed:bg-transparent"
             disabled={disabled}
           />
         )}
-        {showClear && <ComboboxClear disabled={disabled} />}
+        {showClear && <ComboboxClear aria-label={clearLabel} disabled={disabled} />}
       </InputGroupAddon>
       {children}
     </InputGroup>

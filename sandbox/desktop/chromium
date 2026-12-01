@@ -1,0 +1,3 @@
+#!/bin/sh
+# 本机 Docker 默认禁止创建 Chromium 需要的命名空间。
+exec /opt/chromium/chrome --no-sandbox --no-first-run --disable-background-networking "$@"

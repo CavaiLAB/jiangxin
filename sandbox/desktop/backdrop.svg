@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+  <defs>
+    <linearGradient id="shade" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#34363b"/>
+      <stop offset=".4" stop-color="#202125"/>
+      <stop offset="1" stop-color="#121316"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" x2="1" y1="0" y2=".8">
+      <stop stop-color="#65676a" stop-opacity=".28"/>
+      <stop offset=".6" stop-color="#36373a" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#08090b" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="url(#shade)"/>
+  <path d="M60 0h140c108 195 307 350 429 491 93 108 124 195 122 309h-58c14-123-55-234-147-348C391 267 169 159 60 0Z" fill="url(#fold)"/>
+</svg>

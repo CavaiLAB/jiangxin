@@ -18,7 +18,7 @@ async function renderSelection(location: 'dialog' | 'page', onKeyDown?: InputKey
   const items = ['机床', '仪表']
   const selection = (
     <Combobox items={items} defaultValue="仪表" onValueChange={onChange}>
-      <ComboboxInput aria-label="类别" onKeyDown={onKeyDown} />
+      <ComboboxInput aria-label="类别" triggerLabel="展开类别列表" onKeyDown={onKeyDown} />
       <ComboboxContent>
         <ComboboxList>
           {(item: string) => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}

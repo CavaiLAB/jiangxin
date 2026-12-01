@@ -1,0 +1,45 @@
+# 改自 TencentCloud/CubeSandbox v0.8.0 的 examples/ubuntu-desktop，有改动。
+# Apache-2.0，Copyright (C) 2026 Tencent
+services:
+  desktop:
+    image: jx-sandbox-desktop:${JX_DESKTOP_TAG:-dev}
+    pull_policy: never
+    platform: linux/amd64
+    shm_size: 1gb
+    environment:
+      SCREEN_WIDTH: ${SCREEN_WIDTH:-1280}
+      SCREEN_HEIGHT: ${SCREEN_HEIGHT:-800}
+      SCREEN_DEPTH: ${SCREEN_DEPTH:-24}
+    volumes:
+      - passwords:/run/jx-vnc
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /run/jx-vnc/passwords && pgrep -x xfce4-panel >/dev/null && wmctrl -m >/dev/null && ss -Hltn 'sport = :6080' | grep -q LISTEN"]
+      interval: 2s
+      timeout: 4s
+      retries: 45
+
+  verify:
+    image: node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+    command: ["node", "/verify/server.mjs"]
+    environment:
+      NOVNC_HOST: desktop
+    depends_on:
+      desktop:
+        condition: service_healthy
+    volumes:
+      - ./verify:/verify:ro
+      - passwords:/run/jx-vnc:ro
+    read_only: true
+    cap_drop: [ALL]
+    ports:
+      - target: 6081
+        published: "${VERIFY_PORT:-0}"
+        host_ip: 127.0.0.1
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:6081/novnc/core/rfb.js').then(async r => { await r.arrayBuffer(); process.exit(r.ok ? 0 : 1) })"]
+      interval: 2s
+      timeout: 4s
+      retries: 15
+
+volumes:
+  passwords:
