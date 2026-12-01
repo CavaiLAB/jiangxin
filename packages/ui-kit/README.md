@@ -70,7 +70,7 @@ const items = [{ value: 'all', label: '全部车间' }, { value: 'weld', label: 
 
 ### 带搜索的单选选择器
 
-下面的类别筛选由调用方保存选中值。输入框和两个图标按钮各有自己的读屏名字。
+下面的类别筛选由调用方保存选中值。输入框和两个图标按钮各有自己的读屏名字。列表默认按输入框的外框定位，与外框同宽、左边对齐，相隔 4px；需要换锚点时才给 `ComboboxContent` 传 `anchor`。
 
 ```tsx
 import { useState } from 'react'
@@ -94,6 +94,10 @@ function CategoryFilter({ categories }: { categories: string[] }) {
 
 - `showTrigger` 默认为 `true`，必须传 `triggerLabel`。显式写 `showTrigger={false}` 时可以省略名字。
 - `showClear` 默认为 `false`，可以省略 `clearLabel`。启用 `showClear` 时必须传 `clearLabel`；有选中值时，清除按钮出现在展开按钮的位置。开关由布尔变量控制时，也要传对应的名字。
+
+**只用键盘清空选择。** 清除按钮沿用 Base UI 的 `tabIndex=-1`，Tab 会跳过它。用 Tab 进入已有选中项的输入框，全选文字后按退格键，或逐字退格直到删空，两种操作都会清除选择，`onValueChange` 在删空时收到一次 `null`。在列表原本收起时，全选后一次删空，列表仍收起；逐字退格时，剩余文字会打开搜索列表，最后一个字删掉后列表仍展开。
+
+在 DSH 的 Modal 和 Drawer 中，删除文字会让焦点留在输入框。Esc 用来关闭当前层级：列表展开时先收列表，再按一次关外壳；列表已收起时一次就关外壳，焦点回到打开按钮。
 
 ### 带搜索的多选选择器
 
