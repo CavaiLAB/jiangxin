@@ -1,0 +1,86 @@
+name: egress
+
+# 外联检查（tests/egress/）：在不通外网的 Docker 网络里，分别用 DSH 默认配置和发行补丁跑同一组操作，
+# 记下实例和浏览器想连哪些地址，归一化以后和入库的基线 tests/egress/baseline.json 比（tests/egress/baseline.mjs），
+# 不一致就失败。
+# 要先构建三个镜像（Playwright 底座、装好 DSH 的镜像、浏览器），所以只在改到发行目录的启动器、补丁、依赖，
+# 或者外联检查本身时跑；也可以手动触发。
+
+on:
+  pull_request:
+    paths:
+      - 'distribution/bin/**'
+      - 'distribution/patches/**'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'distribution/.npmrc'
+      - 'distribution/vendor/**'
+      - 'tests/egress/**'
+      - 'tools/mock-model/**'
+      - '.github/workflows/egress.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'distribution/bin/**'
+      - 'distribution/patches/**'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'distribution/.npmrc'
+      - 'distribution/vendor/**'
+      - 'tests/egress/**'
+      - 'tools/mock-model/**'
+      - '.github/workflows/egress.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: egress-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  egress:
+    name: 外联检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 构建镜像
+        run: tests/egress/build-images.sh
+
+      - name: 跑两遍外联检查
+        # 容器里的 DSH、假模型和浏览器以镜像里的 pwuser（用户编号 1001）往挂进去的结果目录里写。
+        # 运行器的用户编号和它不同时目录写不进去，所以放开新建目录和文件的权限位，换一种运行器也照样能跑。
+        run: |
+          umask 000
+          tests/egress/run.sh
+
+      - name: 和基线比
+        run: node tests/egress/baseline.mjs
+
+      - name: 写入运行摘要
+        if: always()
+        run: |
+          latest=""
+          for dir in tests/egress/.dev/runs/*/; do latest="$dir"; done
+          if [ -f "${latest}summary.md" ]; then cat "${latest}summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # 只传摘要和浏览器每一步的记录与截图；抓包、DSH 的日志和状态目录不传。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: egress
+          path: |
+            tests/egress/.dev/runs/*/summary.*
+            tests/egress/.dev/runs/*/*/browser/drive.jsonl
+            tests/egress/.dev/runs/*/*/browser/*.png
+          if-no-files-found: ignore
+          retention-days: 7

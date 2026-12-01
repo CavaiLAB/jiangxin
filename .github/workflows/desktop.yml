@@ -1,0 +1,65 @@
+name: desktop
+
+# 桌面壳（apps/desktop）的单测与覆盖率阈值。
+# 单测只用 Node 自带的模块和仓库里的文件，不用装依赖：不下载 Electron，不装 DSH 运行时。
+# 要运行时的冒烟和自检在本机跑，见 apps/desktop/README.md 的「验证」。
+# 用 Node 24，和桌面壳里 Electron 自带的 Node 是同一个大版本。桌面壳的 test 脚本是 `node --test tests/`，传的是目录，
+# Node 24 的测试运行器不认目录参数，所以这里用通配写明测试文件，跑的是同一组文件。
+# 触发路径里除了桌面壳和发行目录，还有单测读到的几个文件：假模型、托管镜像的模型适配器与它的 Dockerfile、
+# 根锁文件与工作区配置（核 esbuild 的版本）。
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'distribution/**'
+      - 'apps/web/managed/adapter.mjs'
+      - 'apps/web/managed/Dockerfile'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tools/mock-model/**'
+      - 'tools/check-coverage.mjs'
+      - 'tools/coverage-thresholds.json'
+      - '.github/workflows/desktop.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+      - 'distribution/**'
+      - 'apps/web/managed/adapter.mjs'
+      - 'apps/web/managed/Dockerfile'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tools/mock-model/**'
+      - 'tools/check-coverage.mjs'
+      - 'tools/coverage-thresholds.json'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 单测与覆盖率
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 单元测试
+        working-directory: apps/desktop
+        run: node --test 'tests/**/*.test.js'
+
+      - name: 覆盖率阈值
+        run: node tools/check-coverage.mjs --group desktop
