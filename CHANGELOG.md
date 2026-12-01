@@ -76,6 +76,8 @@
 
 ### 文档与工程
 
+- 新增本机联调环境 `tools/dev-env/`：一条命令在本机起真的 Kun（身份服务、网关、模型组件）和假模型，种好演示账号与开放的模型；桌面端新增 `npm run e2e:dev-env`，不开窗口对着它把登录、模型目录、对话和退出走一遍。（[#127](https://github.com/CavaiLAB/jiangxin/pull/127)）
+- 新增任务看板：要做的事登记在 `pm/tasks/`，一个任务一个文件，`tools/pm.py` 校验、生成看板页、认领与改状态；CI 新增 `pm` 工作流校验任务文件。（[#126](https://github.com/CavaiLAB/jiangxin/pull/126)）
 - 新增版本矩阵：仓库根的 `versions.json` 和《版本矩阵》一篇，记着这一版匠心配哪一版 Kun、DSH 与工具链；`pnpm run check` 第一步核对各处写的版本一致，CI 新增 `contracts` 工作流。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 根 README 改成入口，补上快速开始与各目录的说明；新增 `CONTRIBUTING.md`、PR 模板和 `.node-version`，仓库根要求 Node 24.9 以上。（[#122](https://github.com/CavaiLAB/jiangxin/pull/122)）
 - 主干上只有根 README、`docs/`、`website/` 或站点工作流变了，才重新发布文档站；每个 PR 仍完整构建检查。（[#119](https://github.com/CavaiLAB/jiangxin/pull/119)）

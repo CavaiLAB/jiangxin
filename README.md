@@ -82,14 +82,16 @@ pnpm --filter @jx/console dev:auth
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
+| [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：真的 Kun 平台宿主与网关加假模型上游，桌面端、管理端、认证页在本机对着它跑 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
+| [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板由 [`tools/pm.py`](tools/pm.py) 生成 | 已有 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 占位：只有两个样例，没有用于任何构建 |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 已有：收了 Kun 登录渠道的契约，按 Kun 的标签钉住，认证页对着生成的类型在编译期核对；账号接口还没有进 Kun 的公开契约 |
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本：这一版匠心配哪一版 Kun、DSH 与工具链，说明见[版本矩阵](docs/17-versions.md) | 已有。核对是 `pnpm run check` 的第一步，CI 的 `contracts` 工作流也跑 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
 | [`website/`](website/README.md) | 文档站，只放本仓库的文档 | 已有 |
-| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts` 四个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
+| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm` 五个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
 
 同一批目录也列在 [AGENTS.md](AGENTS.md) 的「产品的代码」和[包与应用的去向](docs/15-packages.md)第 2 节，三处各管一面：有哪些目录、各放什么，以这张表为准；怎么装依赖、跑哪些检查，以 AGENTS.md 为准；到了哪一步、以后往哪去，以包与应用的去向为准。
@@ -150,6 +152,6 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 
 ## 参与
 
-先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。
+先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。要做的事登记在[任务看板](pm/README.md)，认领、改状态都用同一套命令。
 
 产品的代码和平台的文档在本仓库，企业级框架的代码去 [Kun 的仓库](https://github.com/CavaiLAB/kun)提 PR。

@@ -95,6 +95,8 @@ pnpm --filter @jx/console dev:auth
 
 ## 交给 Kun 的身份服务托管
 
+更省事的是用本仓库的[本机联调环境](../../../tools/dev-env/README.md)：它起的平台宿主直接托管 `apps/console/dist/auth/`，改了以后 `build:auth`、刷新页面即可，不用往 Kun 的检出里拷文件。下面是用 Kun 自己的联调环境的办法。
+
 身份服务有一个配置项指向认证页的构建产物目录，在 `/login` 下托管，见 Kun [身份服务的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Identity.Server/README.md)。在 Kun 的本机联调环境里这样换成这份产物（Kun 一侧怎么装、要哪些工具，见 Kun 仓库里 `scripts/dev-shell.sh` 的说明）：
 
 1. 在仓库根目录执行 `pnpm --filter @jx/console build:auth`。
@@ -102,7 +104,7 @@ pnpm --filter @jx/console dev:auth
 3. 在 Kun 的检出里设 `QIAN_DEV_SHELL_SKIP_UI_BUILD=1` 再起联调环境（`scripts/dev-shell.sh up`），它就不重建 Kun 自己的那一套。
 4. 浏览器打开网关的地址（缺省 `https://localhost:5443/`，自签名证书），会跳到身份服务域名下的新登录页。
 
-联调宿主现在把托管目录写死在 Kun 的那个路径，所以第 2 步要放进去；Kun 一侧以后有没有可配的目录，要 Kun 那边定。
+Kun 的联调宿主现在把托管目录写死在那个路径，所以第 2 步要放进去；正式的平台宿主可以用配置项把托管目录指到别处，本机联调环境就是这样做的。
 
 ## 验收
 

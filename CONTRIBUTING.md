@@ -8,6 +8,7 @@
 2. [在平台上做开发](docs/11-development.md)：能在哪几层做东西，各从哪里开始。
 3. [AGENTS.md](AGENTS.md)：仓库给编码代理的规矩，人也照这一份办。产品代码的目录、DSH 钉版本不改源码、发行目录怎么更新、shell 脚本的写法、文档站的约束，都在里面。
 4. 要改的那个目录自己的 README。各目录的入口见[主页](README.md)的「现状」。
+5. [任务看板](pm/README.md)：要做的事在 `pm/tasks/`，一个任务一个文件；认领、改状态用 `tools/pm.py`。
 
 ## 分支与合并
 
@@ -15,7 +16,7 @@
 
 - `main` 是主干，受保护，不直接推送。
 - 改动走分支和 PR，CI 通过、至少一人复核以后合入。谁复核、谁发话合并，见协作约定第 2 节。
-- 提交信息写清改了什么、为什么；有任务编号的带上编号。
+- 提交信息写清改了什么、为什么；有任务编号的带上编号，写在标题末尾，比如 `[JX-ADM-003]`。开 PR 时把任务置 `review`，合入以后置 `done`。
 - 分支名以自己的前缀开头，后面写做什么，例如 `<前缀>/<做什么>`。
 - 提交的作者写清是谁做的。作者用每次提交的环境变量或仓库级的配置给，不为此改全局的 git 配置。
 - 用编码代理干活时，代理写的日志和提交要写明是哪个代理：提交信息末尾加一行 `Co-Authored-By:`，见协作约定第 9 节。
@@ -37,6 +38,7 @@
 | 任何钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET），或收进来的 Kun 契约 | `pnpm run versions:check`；版本矩阵 `versions.json` 和[说明](docs/17-versions.md)一起改。换 Kun 的契约照 [contracts 的说明](contracts/README.md)同步，`pnpm --filter @jx/contracts test` 核对生成的类型。这两项都在 `pnpm run check` 里 |
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |
+| 任务文件（`pm/tasks/`）或看板脚本（`tools/pm.py`、`pm/_template.html`） | `python3 tools/pm.py validate`；要看看板，`python3 tools/pm.py build` 以后打开 `pm/index.html`（生成物不进 git） |
 | 微信确认小程序（`plugins/auth-wechat/miniprogram/`） | 在那个目录下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview` |
 | 改了产品行为 | 在 `CHANGELOG.md` 的「未发布」下对应的分组里加一条 |
 | 所有 PR | 没有密钥、内部地址、本机路径和用户名，见[协作约定](docs/14-governance.md)第 11 节 |
