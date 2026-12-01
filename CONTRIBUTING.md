@@ -29,11 +29,12 @@
 
 | 改了什么 | 跑什么 |
 |---|---|
-| 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
+| 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：先核对版本矩阵，再跑前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
 | 桌面壳（`apps/desktop/`） | 在 `apps/desktop/` 下 `npm test`，不需要先装依赖。准备好随包的 `runtime/` 以后可以再跑不开窗口的冒烟 `npm run smoke`，见[桌面壳的说明](apps/desktop/README.md#验证) |
 | shell 脚本 | `node tools/check-shell-vars.mjs`；启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍 |
 | 进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`，包括它们的 README）、`packages/ui-kit/`、`packages/plugin-build/` | `distribution/scripts/vendor-packages.sh`（要联网），把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。见[发行目录的说明](distribution/README.md#插件包怎么装进来) |
 | 发行目录（`distribution/`） | 在 `distribution/` 下 `npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs` |
+| 任何钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET），或收进来的 Kun 契约 | `pnpm run versions:check`；版本矩阵 `versions.json` 和[说明](docs/17-versions.md)一起改。换 Kun 的契约照 [contracts 的说明](contracts/README.md)同步，`pnpm --filter @jx/contracts test` 核对生成的类型。这两项都在 `pnpm run check` 里 |
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |
 | 微信确认小程序（`plugins/auth-wechat/miniprogram/`） | 在那个目录下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview` |

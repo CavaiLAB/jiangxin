@@ -4,7 +4,7 @@
 
 ## 怎么记
 
-- 改了产品行为的 PR，在下面「未发布」一节对应的分组里加一条，和改动放在同一个 PR 里。只改文档措辞、不改行为的重构、测试与 CI 的小调整这类纯内部的整理，不加；同一件事分几个 PR 做的，并成一条，链接都带上。
+- 改了产品行为的 PR，在下面「未发布」一节对应的分组里加一条，和改动放在同一个 PR 里。新的检查、工作流、工具这类做开发的人用得上的工程变化，也加一条。只改文档措辞、不改行为的重构、测试与 CI 的小调整这类纯内部的整理，不加；同一件事分几个 PR 做的，并成一条，链接都带上。
 - 一条一句话：用的人或做开发的人能看到什么不同，不写怎么改的。末尾带 PR 链接；没有经过 PR 的改动，链到提交。
 - 分组固定为七个：桌面端；Web 端与工作区服务；管理端与认证页；插件与共享库；发行目录；沙箱；文档与工程。一个 PR 动了几块，在每块各写一句。组里新的写在上面。
 - 用词照[协作约定](docs/14-governance.md)第 5、11 节：不写内部编号，不写某天定了什么、谁定的。
@@ -53,6 +53,7 @@
 
 ### 插件与共享库
 
+- 新增 `@jx/contracts`：按 Kun 的发布标签收进登录渠道的契约，生成 TypeScript 类型；认证页手写的类型和组的请求体，对着它在编译期核对。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 单选选择器的列表默认按整个外框定位、与外框同宽；传了 `anchor` 的以传入的为准。（[#121](https://github.com/CavaiLAB/jiangxin/pull/121)）
 - 单选选择器的展开、清除按钮有了读屏名称；显示这两个按钮时必须传 `triggerLabel`、`clearLabel`，漏传是类型错误。（[#118](https://github.com/CavaiLAB/jiangxin/pull/118)）
 - 单选选择器在弹窗和抽屉里，列表收起时按一次 Esc 直接关掉弹窗，不再先清空已选的值。（[#115](https://github.com/CavaiLAB/jiangxin/pull/115)）
@@ -64,6 +65,7 @@
 
 ### 发行目录
 
+- 在同一台机器上用同一份源码重跑 `scripts/vendor-packages.sh`，打出的 tarball 和锁文件里的校验值逐字节相同。（[#123](https://github.com/CavaiLAB/jiangxin/pull/123)）
 - 启动器在 macOS 的 UTF-8 语言环境下不再报变量未定义。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
 - 首次加入发行目录：钉死版本的 DSH（`0.2.2-rc.5`）、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。（[#59](https://github.com/CavaiLAB/jiangxin/pull/59)）
 
@@ -74,6 +76,7 @@
 
 ### 文档与工程
 
+- 新增版本矩阵：仓库根的 `versions.json` 和《版本矩阵》一篇，记着这一版匠心配哪一版 Kun、DSH 与工具链；`pnpm run check` 第一步核对各处写的版本一致，CI 新增 `contracts` 工作流。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 根 README 改成入口，补上快速开始与各目录的说明；新增 `CONTRIBUTING.md`、PR 模板和 `.node-version`，仓库根要求 Node 24.9 以上。（[#122](https://github.com/CavaiLAB/jiangxin/pull/122)）
 - 主干上只有根 README、`docs/`、`website/` 或站点工作流变了，才重新发布文档站；每个 PR 仍完整构建检查。（[#119](https://github.com/CavaiLAB/jiangxin/pull/119)）
 - 文档写明文档站的公网入口，指向 Kun 文档的链接改到 Kun 的公开使用指南。（[#109](https://github.com/CavaiLAB/jiangxin/pull/109)、[#110](https://github.com/CavaiLAB/jiangxin/pull/110)、[#112](https://github.com/CavaiLAB/jiangxin/pull/112)）

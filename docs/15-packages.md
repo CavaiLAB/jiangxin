@@ -61,16 +61,16 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 
 | 项 | 是什么 | 到了哪一步 | 依据 | 去向 |
 |---|---|---|---|---|
-| [`distribution/`](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md) | 发行目录：钉死版本的 DSH、以打包件装入的插件包、配置补丁、启动器与启动前检查。Web 端和桌面端共用 | 有代码能跑 | `npm ci --ignore-scripts` 以后 `node bin/jx-preflight.mjs` 能过；`vendor/` 下两个打包件；`patches/` 下 11 个配置补丁；`scripts/vendor-packages.sh` 重打插件包 | 照旧。检查接进 CI（已定），还没有做 |
-| [`patches/`](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 对 DSH 源码的补丁 | 只有骨架：两个样例，没有用于任何构建 | 两个 `.patch` 文件；`apps/desktop/scripts/check-patches.sh` 只检查它们能不能打上 | 照旧。原则上不改 DSH 的源码 |
+| [`distribution/`](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器与启动前检查。Web 端和桌面端共用 | 有代码能跑 | `npm ci --ignore-scripts` 以后 `node bin/jx-preflight.mjs` 能过；`vendor/` 下两个 tarball；`patches/` 下 11 个配置补丁；`scripts/vendor-packages.sh` 重打插件包 | 照旧。检查接进 CI（已定），接上的只有两处：CI 的 `workspace` 工作流在托管实例的镜像里冒烟，经启动器跑一次启动前检查；`contracts` 工作流的版本矩阵核对 DSH 的版本与 Node 的要求各处一致。其余的检查还在本机跑 |
+| [`patches/`](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 只有骨架：两个样例，没有用于任何构建 | 两个 `.patch` 文件；`apps/desktop/scripts/check-patches.sh` 只检查它们能不能打上 | 照旧。原则上不改 DSH 的源码 |
 | [`contracts/`](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md)（`@jx/contracts`） | 从 Kun 发布的契约生成的类型：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 有代码能跑 | `kun/source.json` 记着契约取自 Kun 的哪个标签与提交，`kun/vendor/` 下是原件，`kun/generated/` 下是生成的类型；`scripts/kun-contracts.mjs` 同步、生成与核对，核对接进了根上的 `pnpm run check` 与 CI 的 `contracts` 工作流 | 照旧。从 Kun 的契约生成类型放这里（提议，已照此实现）：现在收了登录渠道这一份，认证页组请求体和页面用的类型都对着它核对；账号密码登录、选择租户、改密等账号接口进了 Kun 的公开契约以后一并收进来，在那以前它们的类型仍是照身份服务的说明手写的 |
 | [`brand/`](https://github.com/CavaiLAB/jiangxin/blob/main/brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 有原图 | `source/` 下五张图 | 照旧。认证页、管理端和品牌包用同一份原图（提议）；认证页已照此实现 |
 | [`tools/mock-model/`](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md) | 本机的假模型服务 | 有代码能跑 | `server.mjs`，只用 Node 自带模块 | 照旧 |
-| `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
+| `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
 | [`versions.json`](https://github.com/CavaiLAB/jiangxin/blob/main/versions.json) 与 `tools/check-versions.mjs` | 版本矩阵与它的核对脚本 | 有代码能跑 | 核对接进了根上的 `pnpm run check` 与 CI 的 `contracts` 工作流；说明见[版本矩阵](17-versions.md) | 照旧 |
 | [`tests/egress/`](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 有代码能跑，要 Docker | `run.sh`、`build-images.sh` 与三份镜像定义 | 照旧 |
 | [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`。每个 PR 都构建。文档、站点项目或站点工作流的变更合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
-| `.github/workflows/` | CI | 文档站、前端工作区、工作区服务、契约与版本矩阵的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`、`contracts.yml`。其中 `frontend.yml` 在仓库根跑全量的类型检查、单测与构建，连同微信确认小程序测试；`contracts.yml` 核对版本矩阵、收进来的契约与生成的类型，并跑全量类型检查 | 照旧。产品代码的检查接进 CI（已定） |
+| `.github/workflows/` | CI | 文档站、前端工作区、Web 端与工作区服务、契约与版本矩阵的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`、`contracts.yml`。其中 `frontend.yml` 在仓库根跑全量的类型检查、单测与构建，连同微信确认小程序测试；`workspace.yml` 校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts.yml` 核对版本矩阵、收进来的契约与生成的类型，并跑全量类型检查 | 照旧。产品代码的检查接进 CI（已定） |
 | `deploy/` | 产品的部署清单 | 还没有 | 目录没有建 | 新建。放这里、只有一套、企业版与单机版共用（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
 
