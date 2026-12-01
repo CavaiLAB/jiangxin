@@ -650,12 +650,12 @@ test('系统钥匙串用不了：不落盘，只在这次运行里记着，并�
 test('工作空间的名字取不到：照样算登录成功，只是不显示', async () => {
   const env = await setup();
   try {
-    env.platform.behavior.bootstrapStatus = 403;
+    env.platform.behavior.catalogStatus = 403;
     const { session, changes, fireRenewal } = env.createSession();
     const view = await session.signIn();
     assert.deepEqual(view, { configured: true, status: 'signedIn', name: '测试成员', workspace: null, persisted: true, reason: null });
     // 下次续期时再问一次；问到了就补上。
-    env.platform.behavior.bootstrapStatus = 200;
+    env.platform.behavior.catalogStatus = 200;
     await fireRenewal();
     assert.equal(session.view.workspace, '示例工作空间');
     assert.equal(changes.at(-1)?.workspace, '示例工作空间');
@@ -671,6 +671,9 @@ test('工作空间的名字取不到：照样算登录成功，只是不显示',
     const view = await session.signIn();
     assert.equal(view.name, '平台运营');
     assert.equal(view.workspace, null);
+    // 没有工作空间就不去问外壳目录，也不去问只认 Cookie 的聚合接口。
+    assert.equal(platformUser.platform.record.catalogRequests, 0);
+    assert.equal(platformUser.platform.record.bootstrapRequests, 0);
     session.dispose();
   } finally {
     await platformUser.cleanup();

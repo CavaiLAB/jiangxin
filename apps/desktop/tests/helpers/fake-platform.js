@@ -52,8 +52,8 @@ async function startFakePlatform(options = {}) {
     tokenStatus: /** @type {number | undefined} */ (undefined),
     /** 令牌端点答复前先等这么久（演慢请求，测并发）。 */
     tokenDelayMs: 0,
-    /** 聚合接口答这个状态码。 */
-    bootstrapStatus: 200,
+    /** 外壳目录（GET /api/capabilities/shell）答这个状态码。 */
+    catalogStatus: 200,
     /** 没有吊销端点。 */
     noRevocation: false,
   };
@@ -66,6 +66,7 @@ async function startFakePlatform(options = {}) {
     /** 发出去过的所有令牌与授权码：日志里一个都不该出现。 */
     /** @type {Set<string>} */ secrets: new Set(),
     bootstrapRequests: 0,
+    catalogRequests: 0,
     /** 同一时刻在处理的令牌请求数的最大值。 */
     maxConcurrentTokenRequests: 0,
     familiesRevokedForReuse: 0,
@@ -220,16 +221,19 @@ async function startFakePlatform(options = {}) {
     }
 
     if (request.method === 'GET' && url.pathname === '/api/shell/bootstrap') {
+      // 真实网关的外壳聚合接口只认浏览器的 Cookie 会话，带访问令牌一律 401（2026-12-01 与真实平台联调实测）。
       record.bootstrapRequests += 1;
+      return json(401, { code: 'UNAUTHENTICATED' });
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/capabilities/shell') {
+      // 平台表面的外壳目录，经网关、认访问令牌：{ tenant: { id, name }, remotes }。平台一侧的账号没有租户表面，真实平台答 401。
+      record.catalogRequests += 1;
       const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
       const entry = token === undefined ? undefined : accessTokens.get(token);
-      if (entry === undefined || !liveFamilies.has(entry.family)) return json(401, { code: 'unauthenticated' });
-      if (behavior.bootstrapStatus !== 200) return json(behavior.bootstrapStatus, { code: 'error' });
-      return json(200, {
-        session: { subject: user.sub, kind: 'user', tenantId: user.tenantId, membershipId: null, identityRevision: 1, displayName: null },
-        context: { tenant: user.tenantId === null ? null : { id: user.tenantId, name: user.tenantName ?? user.tenantId }, membership: null, app: null, locale: 'zh-CN', theme: 'light' },
-        remotes: [], mounted: [], entitled: [], permissions: [], navigation: null, managed: false,
-      });
+      if (entry === undefined || !liveFamilies.has(entry.family) || user.tenantId === null) return json(401, { code: 'UNAUTHENTICATED' });
+      if (behavior.catalogStatus !== 200) return json(behavior.catalogStatus, { code: 'error' });
+      return json(200, { tenant: { id: user.tenantId, name: user.tenantName ?? user.tenantId }, remotes: [], cacheScope: 'private' });
     }
 
     response.writeHead(404, { 'Content-Length': 0 });

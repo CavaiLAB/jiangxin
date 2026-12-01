@@ -206,26 +206,29 @@ test('身份令牌：发行方、受众、有效期、主体、nonce 都要对',
   assert.throws(() => readIdToken(`a.${Buffer.from('[1]').toString('base64url')}.c`, expected), { code: 'bad_response' });
 });
 
-test('工作空间的名字：带着访问令牌经网关问；问不到、说的不是同一个人、拿编号顶替的，都当没有', async () => {
+test('工作空间的名字：带着访问令牌经网关问外壳目录；问不到、说的不是这个工作空间、拿编号顶替的，都当没有', async () => {
   /** @type {{ status: number, body?: unknown }} */
   let answer = { status: 200 };
   /** @type {string | undefined} */
   let authorization;
+  let asked = 0;
   const server = await serve((request) => {
     authorization = request.headers.authorization;
-    return request.url === '/api/shell/bootstrap' ? answer : undefined;
+    if (request.url !== '/api/capabilities/shell') return undefined;
+    asked += 1;
+    return answer;
   });
   try {
-    const ask = () => fetchWorkspace({ gateway: server.origin, accessToken: 'the-access-token', subject: 'person-1', fetch });
-    answer = { status: 200, body: { session: { subject: 'person-1' }, context: { tenant: { id: 'tenant-1', name: '示例工作空间' } } } };
+    const ask = () => fetchWorkspace({ gateway: server.origin, accessToken: 'the-access-token', tenantId: 'tenant-1', fetch });
+    answer = { status: 200, body: { tenant: { id: 'tenant-1', name: '示例工作空间' }, remotes: [] } };
     assert.deepEqual(await ask(), { name: '示例工作空间', status: 200 });
     assert.equal(authorization, 'Bearer the-access-token');
 
-    answer = { status: 200, body: { session: { subject: 'someone-else' }, context: { tenant: { id: 'tenant-1', name: '别人的工作空间' } } } };
+    answer = { status: 200, body: { tenant: { id: 'tenant-2', name: '别的工作空间' }, remotes: [] } };
     assert.equal((await ask()).name, null);
-    answer = { status: 200, body: { session: { subject: 'person-1' }, context: { tenant: { id: 'tenant-1', name: 'tenant-1' } } } };
+    answer = { status: 200, body: { tenant: { id: 'tenant-1', name: 'tenant-1' }, remotes: [] } };
     assert.equal((await ask()).name, null);
-    answer = { status: 200, body: { session: { subject: 'person-1' }, context: { tenant: null } } };
+    answer = { status: 200, body: { tenant: null, remotes: [] } };
     assert.equal((await ask()).name, null);
     for (const status of [401, 403, 404, 502]) {
       answer = { status, body: { code: 'error' } };
@@ -233,8 +236,13 @@ test('工作空间的名字：带着访问令牌经网关问；问不到、说�
     }
     answer = { status: 200, body: '不是 JSON' };
     assert.equal((await ask()).name, null);
+
+    // 没有工作空间的身份（平台一侧的账号）不问。
+    const before = asked;
+    assert.deepEqual(await fetchWorkspace({ gateway: server.origin, accessToken: 't', tenantId: null, fetch }), { name: null, status: 'no_tenant' });
+    assert.equal(asked, before);
   } finally {
     await server.close();
   }
-  assert.deepEqual(await fetchWorkspace({ gateway: server.origin, accessToken: 't', subject: 'person-1', fetch }), { name: null, status: 'error' });
+  assert.deepEqual(await fetchWorkspace({ gateway: server.origin, accessToken: 't', tenantId: 'tenant-1', fetch }), { name: null, status: 'error' });
 });

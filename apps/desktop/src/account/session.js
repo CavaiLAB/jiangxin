@@ -220,17 +220,17 @@ class AccountSession extends EventEmitter {
     return this.#refreshing;
   }
 
-  /** 问一次工作空间的名字。问不到只记一笔，不影响登录状态。 */
+  /** 问一次工作空间的名字。问不到只记一笔，不影响登录状态；没有工作空间的身份不问。 */
   async #loadWorkspace() {
     if (this.#identity === undefined || this.#access === undefined) return;
     const { name, status } = await fetchWorkspace({
       gateway: /** @type {any} */ (this.#config).gateway,
       accessToken: this.#access.token,
-      subject: this.#identity.subject,
+      tenantId: this.#identity.tenantId,
       fetch: this.#fetch,
     });
     this.#workspace = name;
-    if (name === null) this.#log(`登录：没有取到工作空间的名字（${String(status)}）`);
+    if (name === null && status !== 'no_tenant') this.#log(`登录：没有取到工作空间的名字（${String(status)}）`);
   }
 
   /** 定下一次续期。 */
