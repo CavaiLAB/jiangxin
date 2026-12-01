@@ -1,7 +1,7 @@
 ---
 id: JX-DIST-002
 title: 设置锁定验证改成自动判对错并进 CI
-status: review
+status: done
 stage: MX
 area: DIST
 wave: 7
@@ -33,3 +33,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：加了 --check：和入库的基线比，不一致就失败；还没有进 CI
 - 2026-12-02 claude：distribution 工作流：装好发行目录、过启动前检查，再跑版本核对、合成配置的基线和 settings-lock.mjs --check；在 Linux 容器里和基线一致；说明跟着改。还没在 GitHub 上跑过
+- 2026-12-02 claude：已合入 PR #130
