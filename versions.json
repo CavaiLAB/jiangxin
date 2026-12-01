@@ -33,6 +33,7 @@
         { "file": "pnpm-workspace.yaml", "catalogPrefix": "@deepseek-ai/dsh-" },
         { "file": "plugins/brand-theme/package.json", "json": "/engines/dsh" },
         { "file": "plugins/enterprise-workbench/package.json", "json": "/engines/dsh" },
+        { "file": "examples/hello-plugin/package.json", "json": "/engines/dsh" },
         { "file": "packages/ui-kit/package.json", "json": "/peerDependencies/@deepseek-ai~1dsh-client-ui-primitives" }
       ]
     },

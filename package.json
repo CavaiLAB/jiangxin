@@ -13,7 +13,10 @@
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
     "versions:check": "node tools/check-versions.mjs",
-    "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build"
+    "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build",
+    "dev:plugin": "bash tools/plugin-dev/workspace.sh start",
+    "dev:plugin:stop": "bash tools/plugin-dev/workspace.sh stop",
+    "new:plugin": "node tools/plugin-dev/new-plugin.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "catalog:"
