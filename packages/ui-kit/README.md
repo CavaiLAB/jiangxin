@@ -68,6 +68,33 @@ const items = [{ value: 'all', label: '全部车间' }, { value: 'weld', label: 
 
 完整用法见 `plugins/enterprise-workbench/src/client/WorkbenchFilters.tsx`：页面上的快捷筛选、抽屉里的「更多筛选」、DSH 弹窗里的导出选项。
 
+### 带搜索的单选选择器
+
+下面的类别筛选由调用方保存选中值。输入框和两个图标按钮各有自己的读屏名字。
+
+```tsx
+import { useState } from 'react'
+import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@jx/ui-kit'
+
+function CategoryFilter({ categories }: { categories: string[] }) {
+  const [category, setCategory] = useState<string | null>(null)
+
+  return (
+    <Combobox items={categories} value={category} onValueChange={setCategory}>
+      <ComboboxInput aria-label="类别" triggerLabel="展开类别列表" showClear clearLabel="清除已选类别" />
+      <ComboboxContent>
+        <ComboboxList aria-label="类别">
+          {(item: string) => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}
+```
+
+- `showTrigger` 默认为 `true`，必须传 `triggerLabel`。显式写 `showTrigger={false}` 时可以省略名字。
+- `showClear` 默认为 `false`，可以省略 `clearLabel`。启用 `showClear` 时必须传 `clearLabel`；有选中值时，清除按钮出现在展开按钮的位置。开关由布尔变量控制时，也要传对应的名字。
+
 ### 带搜索的多选选择器
 
 下面是受控的类别筛选。把同一个 `ref` 给外框和弹层，列表就按整个外框对齐，换行后也会跟着移动。可删除的标签必须传 `removeLabel`，其中包含对应的类别名。输入框和标签上的键盘提示也由调用方翻译。在 DSH 弹窗里，输入框即使通过 `id` 关联了可见标签，也要传同文案的 `aria-label`，这样展开列表后读屏仍能读出字段名。
@@ -230,6 +257,8 @@ DSH 的弹窗打开时在整个页面上听按键：Esc 没被别人处理掉，
 Base UI 1.9.0 的 `ComboboxPopup` 在输入框位于弹层外时以模态方式管理焦点（`focusManagerModal = !inputInsidePopup || modal`）。它把外部控件或其祖先标为 `aria-hidden="true"`，同时允许键盘焦点离开输入框。页面上，这些可聚焦控件因此命中 `aria-hidden-focus`（serious）。DSH 的 Modal 打开时，axe 把同一组节点列为待人工复核。
 
 八种情况下按 Tab 都会收起弹层。单选和多选收起后，邻近控件的隐藏标记随即撤销；下拉选择和日期选择的邻近控件始终没有被标为 `aria-hidden`，收起时焦点守卫从 DOM 移除。组件库沿用上游的焦点管理，以保留上述键盘顺序。实际读屏朗读尚未核对。
+
+扫描时应把同一行或同一表单的相邻控件包括在内，列表收起和展开时各扫一遍。展开时弹层外的按钮会被标为读屏隐藏，收起时才能检查到按钮自身的名字。
 
 ## 加一个组件怎么做
 
