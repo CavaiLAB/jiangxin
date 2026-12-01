@@ -12,6 +12,7 @@
 2. [docs/glossary.md](docs/glossary.md)：名字与术语各指什么。
 3. [docs/14-governance.md](docs/14-governance.md)：协作约定。方向怎么定、还有哪些事待定，都在里面。文档里标「已定」的才是已定。
 4. 要改产品的代码，再读下面「产品的代码」和那个目录里的 README。
+5. 要认领或登记任务，读 [pm/README.md](pm/README.md)：任务看板怎么用、编号怎么取、提交信息怎么带任务编号。
 
 ## 规则
 
@@ -29,6 +30,7 @@
 - 改动走分支和 PR，不直接推 `main`。建仓期间的初始文档除外，见[协作约定](docs/14-governance.md)第 2 节。
 - 分支名以自己的前缀开头。提交的作者用每次提交的环境变量给，rebase、amend 时也带上，不为此改全局的 git 配置；代理参与的提交，信息末尾加一行 `Co-Authored-By:` 写明是哪个代理。改了产品行为的 PR，在 [CHANGELOG.md](CHANGELOG.md) 的「未发布」下加一条。见[协作约定](docs/14-governance.md)第 2、9 节。
 - 几方合作做一件活时，照[协作约定](docs/14-governance.md)第 9 节现在的做法。做实施的：照任务单的范围做，不碰任务单里说不能碰的地方；从最新的 `main` 开分支，开 PR，不自己合并，等独立验收；退回的意见在原分支上追加提交来改，不改写已经推送的历史；合并以前把 `main` 合回分支、重跑检查。几路并行时，入口文件（`README.md`、`AGENTS.md`、`CONTRIBUTING.md`）只由一路改，别的路把要改的句子交给那一路。
+- 要做的事登记在[任务看板](pm/README.md)。动手前先认领：`python3 tools/pm.py set <编号> --status doing --owner <名字> --by <名字> --note "开始"`；开 PR 时置 `review`，合入以后置 `done`，把「验收」里做完的项打勾。日志署实际的人名或代理名。提交信息的标题末尾带任务编号，比如 `[JX-ADM-003]`。要人拍板的事不建成任务：写进对应文档的「待定」或协作约定第 10 节，等它的任务置 `blocked`。
 
 ## 产品的代码
 
@@ -47,6 +49,7 @@
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务 | 只用 Node 自带模块 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
+| [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页由 [`tools/pm.py`](tools/pm.py) 生成，生成物不进 git | 只用 Python 3 标准库。改了任务文件或看板脚本，跑 `python3 tools/pm.py validate` |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 根 pnpm 工作区。`pnpm --filter @jx/contracts test` 核对原件与生成物；换 Kun 的契约用 `sync:kun`，见它的 README |
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本，说明见 [docs/17-versions.md](docs/17-versions.md) | 只用 Node 自带模块。`pnpm run versions:check`，也是 `pnpm run check` 的第一步 |
@@ -71,11 +74,12 @@
   - 容器、镜像标签、Compose 项目名用自己的前缀，只停、只删自己建的。
   - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
   - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
-- CI 有四个工作流，在 `.github/workflows/` 下：
+- CI 有五个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/` 或根目录的 `README.md` 有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查、单测与构建。
   - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器起实例冒烟，顺带跑一次发行目录的启动前检查。
   - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
+  - `pm`：改到 `pm/`、`docs/`、`tools/pm.py` 或这个工作流时，在 PR 上和推到 `main` 时跑：校验任务文件，再确认看板能生成，不发布。
 
   其余检查只在本机跑（上表最后一列）：桌面壳的单测与冒烟、设置锁定验证、外联检查、反向代理验证、插件包重新打包、shell 脚本的变量写法、源码补丁的检查、认证页的浏览器流程。
 - 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`，启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。

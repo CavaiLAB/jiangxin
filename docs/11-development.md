@@ -146,7 +146,7 @@ Kun 现行规格里另有两条规则：Agent 生成的组件和人写的组件�
 
 - 两个仓库各有一份入口说明，人和编码代理用同一份，先读：匠心的 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md)，Kun 的 [AGENTS.md](https://github.com/CavaiLAB/kun/blob/main/AGENTS.md)。
 - 改动走分支和 PR，见[协作约定](14-governance.md)。
-- 匠心的 CI 有四个工作流：`docs-site` 在每个 PR 上构建文档站；`frontend` 对前端工作区（管理端与认证页、共享库、插件）跑类型检查、单测与构建，连同微信确认小程序的测试；`workspace` 在改到 Web 端、工作区服务或发行目录的 PR 上，校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts` 核对版本矩阵和从 Kun 的契约生成的类型。其余代码的检查在本机跑，命令见 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 的「产品的代码」。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
+- 匠心的 CI 有五个工作流：`docs-site` 在每个 PR 上构建文档站；`frontend` 对前端工作区（管理端与认证页、共享库、插件）跑类型检查、单测与构建，连同微信确认小程序的测试；`workspace` 在改到 Web 端、工作区服务或发行目录的 PR 上，校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts` 核对版本矩阵和从 Kun 的契约生成的类型；`pm` 校验任务文件。其余代码的检查在本机跑，命令见 [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) 的「产品的代码」。Kun 的检查在 CI 里。对着哪些标准、有哪些检查、还缺什么，见[遵循的标准](12-standards.md)。
 - 名字与术语见[术语表](glossary.md)。
 
 ## 10 找组件、接口与示例的入口

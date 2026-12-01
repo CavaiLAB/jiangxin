@@ -68,9 +68,11 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | [`tools/mock-model/`](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md) | 本机的假模型服务 | 有代码能跑 | `server.mjs`，只用 Node 自带模块 | 照旧 |
 | `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
 | [`versions.json`](https://github.com/CavaiLAB/jiangxin/blob/main/versions.json) 与 `tools/check-versions.mjs` | 版本矩阵与它的核对脚本 | 有代码能跑 | 核对接进了根上的 `pnpm run check` 与 CI 的 `contracts` 工作流；说明见[版本矩阵](17-versions.md) | 照旧 |
+| [`pm/`](https://github.com/CavaiLAB/jiangxin/blob/main/pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页与进度表从任务文件生成，生成物不进 git | 有代码能跑 | `pm/tasks/` 下的任务文件与看板模板 `pm/_template.html`；`python3 tools/pm.py validate` 能过 | 照旧。和 Kun 的任务看板同一种格式；汇总看板还没有建 |
+| `tools/pm.py` | 任务看板的命令：校验、生成看板、新建任务、改状态，从 Kun 的同名脚本移过来改的 | 有代码能跑 | 单个脚本，只用 Python 3 标准库；用法见任务看板的说明 | 照旧 |
 | [`tests/egress/`](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 有代码能跑，要 Docker | `run.sh`、`build-images.sh` 与三份镜像定义 | 照旧 |
 | [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`。每个 PR 都构建。文档、站点项目或站点工作流的变更合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
-| `.github/workflows/` | CI | 文档站、前端工作区、Web 端与工作区服务、契约与版本矩阵的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`、`contracts.yml`。其中 `frontend.yml` 在仓库根跑全量的类型检查、单测与构建，连同微信确认小程序测试；`workspace.yml` 校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts.yml` 核对版本矩阵、收进来的契约与生成的类型，并跑全量类型检查 | 照旧。产品代码的检查接进 CI（已定） |
+| `.github/workflows/` | CI | 文档站、前端工作区、Web 端与工作区服务、契约与版本矩阵的检查，任务文件的校验 | `docs-site.yml`、`frontend.yml`、`workspace.yml`、`contracts.yml`、`pm.yml`。其中 `frontend.yml` 在仓库根跑全量的类型检查、单测与构建，连同微信确认小程序测试；`workspace.yml` 校验 Web 端本机入口的配置、发布工作区服务、在托管实例的镜像里冒烟；`contracts.yml` 核对版本矩阵、收进来的契约与生成的类型，并跑全量类型检查；`pm.yml` 在改到任务文件、文档或看板脚本时校验任务文件 | 照旧。产品代码的检查接进 CI（已定） |
 | `deploy/` | 产品的部署清单 | 还没有 | 目录没有建 | 新建。放这里、只有一套、企业版与单机版共用（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
 

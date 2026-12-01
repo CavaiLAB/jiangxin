@@ -55,7 +55,7 @@
 
 ### 3.3 过程与测试
 
-- **已有，过程。** 两个仓库的改动都走分支和 PR，见[协作约定](14-governance.md)。Kun 另有任务文件与看板，见 [pm/](https://github.com/CavaiLAB/kun/blob/main/pm/README.md)。
+- **已有，过程。** 两个仓库的改动都走分支和 PR，见[协作约定](14-governance.md)。两个仓库各有任务文件与看板，见 Kun 的 [pm/](https://github.com/CavaiLAB/kun/blob/main/pm/README.md) 与匠心的 [pm/](https://github.com/CavaiLAB/jiangxin/blob/main/pm/README.md)；匠心的任务文件在 PR 上由 `pm` 工作流校验。
 - **已有，Kun 的测试。** 单元测试；集成测试，用容器起真实的依赖；运行时语义的一致性测试，见 [tck/runtime](https://github.com/CavaiLAB/kun/blob/main/tck/runtime/README.md)；冻结契约的正例与反例，见 [contracts/v0](https://github.com/CavaiLAB/kun/blob/main/contracts/v0/README.md)；NativeAOT 的发布与冒烟。覆盖率每次收集并上传。
 - **已有，匠心的测试。** 各包的单测、桌面壳的单测、发行目录的启动前检查；认证页的单测，和它对着 Kun 本机联调环境跑的浏览器流程。前端工作区的单测在 CI 里；桌面壳的单测、浏览器流程等其余的在本机跑。
 - **还缺。** 覆盖率没有设阈值，先补（已定）。测试文档没有照 ISO/IEC/IEEE 29119-3 的结构整理过。匠心的测试只有前端工作区的单测进了 CI，其余的要接进去（已定）。

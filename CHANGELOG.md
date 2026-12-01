@@ -76,6 +76,7 @@
 
 ### 文档与工程
 
+- 新增任务看板：要做的事登记在 `pm/tasks/`，一个任务一个文件，`tools/pm.py` 校验、生成看板页、认领与改状态；CI 新增 `pm` 工作流校验任务文件。（[#126](https://github.com/CavaiLAB/jiangxin/pull/126)）
 - 新增版本矩阵：仓库根的 `versions.json` 和《版本矩阵》一篇，记着这一版匠心配哪一版 Kun、DSH 与工具链；`pnpm run check` 第一步核对各处写的版本一致，CI 新增 `contracts` 工作流。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 根 README 改成入口，补上快速开始与各目录的说明；新增 `CONTRIBUTING.md`、PR 模板和 `.node-version`，仓库根要求 Node 24.9 以上。（[#122](https://github.com/CavaiLAB/jiangxin/pull/122)）
 - 主干上只有根 README、`docs/`、`website/` 或站点工作流变了，才重新发布文档站；每个 PR 仍完整构建检查。（[#119](https://github.com/CavaiLAB/jiangxin/pull/119)）
