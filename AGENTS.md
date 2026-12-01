@@ -48,6 +48,7 @@
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务 | 只用 Node 自带模块 |
+| [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：一条命令起真的 Kun（平台宿主带同进程的身份服务与模型组件，加网关）和假模型上游，种好账号、演示工作空间和开放的模型 | 要 Docker、.NET SDK 10 和 Kun 的源码检出（`JX_DEVENV_KUN_ROOT`）。`tools/dev-env/dev-env.sh up`、`status`、`down` |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页由 [`tools/pm.py`](tools/pm.py) 生成，生成物不进 git | 只用 Python 3 标准库。改了任务文件或看板脚本，跑 `python3 tools/pm.py validate` |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
@@ -68,6 +69,7 @@
 - 改了 `plugins/` 下进发行目录的 DSH 插件包（`brand-theme`、`enterprise-workbench`）或 `@jx/ui-kit` / `@jx/plugin-build`，跑 `distribution/scripts/vendor-packages.sh`，把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。
 - 启动 DSH 一律经 `distribution/bin/jx-dsh` 或桌面壳。它们会显式设 `DSH_HOME`、`DSH_AGENTS_HOME`，并用补丁把默认工作区放进状态目录。直接跑 `dsh` 时这三样缺一不可，不然会读写这台机器上别人自己的 DSH 状态（`~/.dsh`、`~/.agents`、`~/Documents/deepseek-harness`）。
 - 本机试用走假模型（`tools/mock-model/`），不用真的模型密钥，不登录任何上游账号。
+- 桌面端、管理端、认证页要对着真的平台跑，用 [`tools/dev-env/`](tools/dev-env/README.md) 在本机起，不连已部署的环境。
 - 本机试用时，和这台机器上别的东西隔开：
   - 状态目录显式指到新建的临时目录，试完删掉：DSH 的 `DSH_HOME`、`DSH_AGENTS_HOME`，桌面壳的 `JX_DESKTOP_STATE_DIR`。不靠默认位置。
   - 不碰这台机器上用的人自己装的应用（装好的桌面端、DSH 等）和它们的状态目录。
