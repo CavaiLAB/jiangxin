@@ -11,7 +11,7 @@
 3. 开一个窗口装载 DSH 的 Web 界面，窗口发往本机 DSH 的请求由壳附上这个 cookie；
 4. 退出时把 DSH 停干净。
 
-配了平台地址时，壳还管登录平台这一步：在系统浏览器里登录，登录后在菜单和关于窗口里看得到是谁、在哪个工作空间，可以退出登录。见下面「登录平台」。
+配了平台地址时，壳还管登录平台这一步：在系统浏览器里登录，登录后在菜单和关于窗口里看得到是谁、在哪个工作空间，可以退出登录。见下面「登录平台」。配了平台地址、又没指定别的模型地址时，DSH 用平台开放给这个人的模型，经壳里的本机模型中转调用，见下面「平台的模型」。
 
 壳这一层管应用名、图标、窗口、菜单、右键菜单、关于、版本号。界面里面的名称和 logo（侧栏、首页、网页标题）由品牌包换（`plugins/brand-theme/`），它装在发行目录里。壳的图标是从匠心的 logo 生成的，和 logo 一样不在代码许可之内，见 [brand 的说明](../../brand/README.md)。
 
@@ -21,15 +21,15 @@
 
 ```
 apps/desktop/
-  src/                  壳的源码（主进程、预加载、关于窗口、启动页）
+  src/                  壳的源码（主进程、预加载、关于窗口、启动页、模型用哪里的、本机模型中转）
   src/account/          登录平台：平台地址的配置、授权码加 PKCE、本机回调服务、令牌的存取、登录状态机、界面文字
   scripts/              准备、启动、打包、清理、验证用的脚本
   tests/                单元测试（版本号规则、隔离规则、右键菜单、残留进程的识别、登录）和自检用的界面操作脚本
-  tests/helpers/        登录测试用的假平台（本机 HTTP 服务，扮演身份服务和网关）与小工具
+  tests/helpers/        登录和模型中转测试用的假平台（本机 HTTP 服务，扮演身份服务和网关，网关上有模型服务的三个接口）与小工具
   assets/ build/        图标，由 scripts/make-icons.sh 从 brand/source/icon-1024.png 生成，入库
   docs/                 对上游桌面壳的只读盘点（换品牌的改动面、独有功能、改动频率）
   electron-builder.yml  打包配置
-  runtime/              随包的发行目录，由 scripts/install-runtime.sh 从 distribution/ 同步生成，不入库
+  runtime/              随包的发行目录，由 scripts/install-runtime.sh 从 distribution/ 同步生成，另外构建平台模型适配器（platform-models/），不入库
   release/              构建产物，不入库
   .dev/                 本机状态、缓存、日志、截图，不入库
 ```
@@ -68,6 +68,7 @@ npm run icons
 
 - `node node_modules/electron/install.js` 这一步不能省。npm 11 默认不跑依赖包的安装脚本，Electron 44 的 npm 包也不再自带安装脚本，不手动跑就没有 Electron 的可执行文件。
 - `npm run runtime:install` 从 `distribution/` 同步清单、锁文件、补丁、插件包 tarball 和启动前检查到 `runtime/`，再按锁文件装钉死版本的 DSH（约 1.3 GB，要几分钟）。npm 会提示有几个包的安装脚本没跑，在 macOS arm64 上不影响使用，原因见 `distribution/README.md` 的「安装」。
+- 最后它构建平台模式用的模型适配器 `runtime/platform-models/adapter.mjs`（`scripts/build-model-adapter.js`）。源码只有一份，`apps/web/managed/adapter.mjs`，托管实例的镜像也用它；打法和镜像一样（esbuild，DSH 的包留作外部依赖，从 `runtime/node_modules` 解析）。esbuild 用仓库根锁文件里登记的版本，经 `npm exec` 取用，第一次要下载。构建完会核对产物里的每个外部依赖都在 `runtime/node_modules` 里找得到。
 - 图标已经生成好入库了，换了 logo 才要重跑 `npm run icons`。
 
 ## 开发启动
@@ -108,9 +109,10 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 
 打包时：
 
-- 先从 `distribution/` 同步并重装 `runtime/`（`JX_PACK_SKIP_RUNTIME_SYNC=1` 跳过），再跑 `runtime/bin/jx-preflight.mjs`，查不过不打；
+- 先从 `distribution/` 同步并重装 `runtime/`（`JX_PACK_SKIP_RUNTIME_SYNC=1` 跳过，这时只重新构建一次平台模型适配器），再跑 `runtime/bin/jx-preflight.mjs`，查不过不打；
+- 发行目录里要有构建好的平台模型适配器（`platform-models/adapter.mjs`），没有就不打。用 `JX_PACK_DISTRIBUTION_DIR` 换了发行目录时，先用 `node scripts/build-model-adapter.js <那个目录>` 给它构建；
 - 用本地 `node_modules/electron/dist`，不另下 Electron；
-- `scripts/after-pack.js` 把发行目录整个放进 `Contents/Resources/runtime`，把 DSH、Electron、Chromium 的许可文件放进 `Contents/Resources/licenses`，把假模型放进 `Contents/Resources/mock-model/`（只是一个文件，一律放；只有打开了才会起），去掉 Electron 自带的示例应用和用不到的权限用途说明；
+- `scripts/after-pack.js` 把发行目录整个放进 `Contents/Resources/runtime`（平台模型适配器跟着进去，这一步再核一遍），把 DSH、Electron、Chromium 的许可文件放进 `Contents/Resources/licenses`，把假模型放进 `Contents/Resources/mock-model/`（只是一个文件，一律放；只有打开了才会起），去掉 Electron 自带的示例应用和用不到的权限用途说明；
 - 不写 `CFBundleURLTypes`（不声明任何协议），不带更新配置。
 
 应用包里 1.3 GB 的发行目录里，有 LibreOffice 的原生引擎和 WASM 版各一份（加起来约 300 MB），还有别的平台用不到的东西，正式发布前要按平台裁剪。DSH 依赖的几百个 npm 包各自的许可还没有汇总，正式发布前要做。
@@ -143,9 +145,9 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 - 壳会校验：`package.json` 里的 DSH 是精确版本，装的版本和钉的一致，不一致就不启动。
 - DSH 在标准错误里报告没加载我们自己的插件（`jx-` 开头的行、`@jx/` 开头的包：版本对不上或找不到包）时，壳当成启动失败，停掉 DSH、显示失败页，不会带着 DSH 的品牌打开窗口（`src/host.js` 的 `OWN_PLUGIN_NOT_LOADED`）。
 
-壳启动 DSH 时的补丁顺序：发行目录 `patches/` 下的文件按文件名排序，最后加一个壳自己生成的 `zz-desktop-shell.yml`。它只改一个键：`workspace-controller` 的 `documentsDirectory`，指到状态目录下。发行目录的补丁 15 改的是同一个键，壳的排在最后，以壳的为准。
+壳启动 DSH 时的补丁顺序：发行目录 `patches/` 下的文件按文件名排序，最后加一个壳自己生成的 `zz-desktop-shell.yml`。它总是改一个键：`workspace-controller` 的 `documentsDirectory`，指到状态目录下。发行目录的补丁 15 改的是同一个键，壳的排在最后，以壳的为准。平台模式下它还停掉三行、插入平台模型适配器，见「平台的模型」。
 
-发行目录的补丁要从环境变量取值时（比如模型网关地址 `JX_MODEL_BASE_URL`），名字以 `JX_` 开头的变量原样传给 DSH；壳自己的开关（`JX_DESKTOP_*`、`JX_DISTRIBUTION_DIR`、`JX_PACK_*`）不传。别的变量默认不传，要传就用 `JX_DESKTOP_PASS_ENV` 点名。
+发行目录的补丁要从环境变量取值时（比如模型网关地址 `JX_MODEL_BASE_URL`），名字以 `JX_` 开头的变量原样传给 DSH；壳自己的开关（`JX_DESKTOP_*`、`JX_DISTRIBUTION_DIR`、`JX_PACK_*`）不传。别的变量默认不传，要传就用 `JX_DESKTOP_PASS_ENV` 点名。`JX_MODEL_BROKER`、`JX_MODEL_TICKET_FILE` 例外：只由壳在平台模式下给，父环境里的同名变量不传，点名也不传。
 
 ## 壳认的开关
 
@@ -183,8 +185,8 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 | `host-cwd/` | DSH 进程的工作目录（DSH 会读工作目录下的 `.env`，所以给它一个自己管的空目录） |
 | `account/` | 壳自己的登录状态：加密后的刷新令牌（`session.json`）。不在 DSH 的目录里 |
 | `generated/` | 壳生成的配置补丁 |
-| `run/` | DSH 进程的记录文件（下次启动时用来清理上次没停干净的进程） |
-| `logs/` | `desktop-shell.log`、`dsh-host.log`、`window-egress.log`；起了自带假模型时还有 `mock-model.log`、`mock-model-requests.jsonl` |
+| `run/` | DSH 进程的记录文件（下次启动时用来清理上次没停干净的进程）；平台模式下还有本机模型中转的票据文件 `model-ticket`（权限 0600，退出时删掉） |
+| `logs/` | `desktop-shell.log`（平台模式下也记模型中转的路径、状态码和耗时）、`dsh-host.log`、`window-egress.log`；起了自带假模型时还有 `mock-model.log`、`mock-model-requests.jsonl` |
 | `screenshots/` | 自检的截图和结果 |
 
 根目录怎么定：
@@ -219,7 +221,7 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 
 ## 登录平台
 
-壳能登录平台，是原型：对着测试用的假平台走通了；登录这一段的代码也对着本机起的身份服务联调过，装好的应用连部署好的平台还没有验过。这一步只做登录，登录得到的身份还没有拿来做别的事：模型地址和密钥还是照「发行目录」一节的办法给。不登录也能照原来的样子用，不拦任何功能。
+壳能登录平台，是原型：对着测试用的假平台走通了；登录这一段的代码也对着本机起的身份服务联调过，装好的应用连部署好的平台还没有验过。登录得到的身份现在只用来调平台开放的模型（见「平台的模型」），还没有拿来做别的事。不登录也能打开应用，不拦别的功能；平台模式下没登录就没有可用的模型。
 
 ### 平台地址
 
@@ -260,6 +262,7 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 - **刷新令牌**用 Electron 的 `safeStorage` 加密后存在状态目录的 `account/session.json`，密钥由系统钥匙串保管。文件里同时记着发行方和客户端编号，平台地址换了，旧的不会被发到新地址去。
 - **访问令牌和身份令牌**只在主进程的内存里。
 - 都**不写进环境变量，不传给 DSH 进程，不写进 DSH 的配置或凭据文件，不进渲染进程**。页面拿到的只有展示用的信息：登录了没有、叫什么、哪个工作空间。登录入口用的几个调用只暴露给壳自己的启动页，DSH 的界面里没有；主进程收到调用时会再核一遍是不是启动页发的。
+- 平台模式下 DSH 调模型，走壳里的本机模型中转：访问令牌由同在主进程里的中转加在发往平台网关的请求上（`AccountSession` 只给它一个取令牌的方法，别处不调）。DSH 拿到的只是中转的地址和一张票据，票据只在本机、只对这一次运行有效，见「平台的模型」。
 - 系统钥匙串用不了时不落盘，登录只保留到退出应用，登录成功时弹一个说明，菜单「账号」里也有一行。
 - 没登录过的人启动应用，壳不联网、也不去碰系统钥匙串：只有真的要存、要读令牌时才用到它。
 - 日志里只写结果和错误码，不写令牌、授权码和授权地址；写日志前还会把 JWT 样子的串隐去（`src/host.js` 的 `redact`）。
@@ -292,11 +295,49 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 ### 还没做的
 
 - 装好的应用还没有连部署好的平台验过（系统钥匙串、系统浏览器、https 的平台地址）。登录这一段的代码对着本机起的身份服务联调过。
-- 登录得到的身份没有用来调模型，也没有用来调平台的其他能力。
+- 登录得到的身份只用来调平台开放的模型，没有用来调平台的其他能力。
 - 退出登录不结束浏览器里的登录：之后再点「登录」，浏览器里还登录着的话不用再输密码，但照样要在确认页上点一次「允许」。已经发出去的访问令牌到期前（平台现在是 15 分钟）仍然有效，壳只是把它从内存里丢掉了。
 - 「先不登录」不记，下次启动还会问。
 - 界面上不能改平台地址。
 - 只在 macOS 上试过。
+
+## 平台的模型
+
+DSH 用哪里的模型，壳在拉起 DSH 之前定下来（`src/model-mode.js`），一次运行里不变：
+
+| 情况 | 模式 | 做什么 |
+|---|---|---|
+| 设了 `JX_MODEL_BASE_URL` | 直连 | 和以前一样：走发行目录补丁 10 配的路由，直连这个地址，密钥取 `JX_MODEL_API_KEY` |
+| 没设 `JX_MODEL_BASE_URL`，配置了平台地址（打包时预置，或 `JX_DESKTOP_PLATFORM_*`，见「平台地址」） | 平台 | 用平台开放给这个人的模型，见下 |
+| 两样都没有 | 假模型 | 和以前一样：补丁 10 的缺省地址，或者自带的假模型（`JX_DESKTOP_MOCK_MODEL`、`JX_PACK_MOCK_MODEL`） |
+
+平台地址配得不合法时当没配置（登录也不可用）。`desktop-shell.log` 里记着这次是哪种模式。
+
+平台模式下：
+
+1. 拉起 DSH 之前，壳在 `127.0.0.1` 的随机端口上起本机模型中转（`src/model-broker.js`）。每次启动生成一张票据（32 字节随机数），写进状态目录的 `run/model-ticket`（权限 0600），退出时删掉。
+2. 交给 DSH 的只有两样，都由壳固定给：中转的地址 `JX_MODEL_BROKER` 和票据文件的路径 `JX_MODEL_TICKET_FILE`。
+3. 壳生成的 `zz-desktop-shell.yml` 停掉 `llm-pi-ai`、`agent-default-model`、`ui-settings-models` 三行（DSH 自己的模型路由、默认模型、设置里的「模型」页），插入平台模型适配器 `jx-workspace-models`。只停这三行，`config-editor` 和插件管理那几行不动。不起假模型。适配器写的是它在发行目录里的绝对路径：DSH 读补丁时把插入行里的绝对路径换成 file URL，相对路径按补丁文件所在的目录算，而这份补丁在状态目录里。
+4. 适配器和托管实例用的是同一份（`apps/web/managed/adapter.mjs`）。它在列模型、解析模型、发起对话之前都问一次中转的 `catalog`，按答复组出 OpenAI 兼容的路由：地址是中转的 `v1/`，密钥是票据。
+5. 中转的接口和托管工作区的中转一样：`GET catalog` 转网关的 `GET /api/models/available`，`GET v1/models` 转 `GET /api/models/v1/models`，`POST v1/chat/completions` 转 `POST /api/models/v1/chat/completions`。转发时带上这个人的访问令牌（快到期时先续期），只转请求体、`Content-Type` 和 `Accept`；回程只带状态码、`Content-Type` 和响应体，流式的答复一块一块转，不缓冲；DSH 那头断开就取消上游请求；平台答 401 时续期一次、重试一次。平台的错误原样转回。发往平台的请求和登录一样走 Chromium 的网络栈，认系统代理和系统根证书。
+6. 中转只接受这样的请求：`Host` 是自己的 `127.0.0.1:<端口>`，不带 `Origin`，票据对（按摘要做常数时间比较），是上面三条路径和各自的方法，请求体不超过 8 MiB。
+7. 没登录：`catalog` 答 200 的空数组，DSH 的模型选择里没有模型；中转对 `v1/*` 答 401 和一句「请先登录匠心工业智能体平台……」（OpenAI 的错误格式），不过这句只在取完目录、发出对话之间正好登录失效时才用得上，而且 DSH 把 401、403 一律显示成它自己的「API 密钥无效」，显示不出来。没登录时发消息，看到什么分两种：
+   - 会话已经用过平台的模型（比如登录时用过、后来退出了登录）：适配器在发起对话之前重新取一次目录，没有可用的模型，就在对话里报「现在没有可用的模型：请先登录匠心工业智能体平台；已经登录的话，是平台还没有向你开放模型，请联系管理员。」，对话请求不发出去。托管实例用的是同一份适配器，模型被全部收回时也是这句。
+   - 会话还没有选过模型（比如没登录时新建的会话）：DSH 在调适配器之前就停了，报的是它自己的英文（`agent "…" has no provider/model: …`），适配器管不到这一步。
+8. 登录以后不用重启 DSH：适配器每次都重新问中转。不过 DSH 的界面把模型目录缓存着，只在连接重置、模型或设置变更这几种事件之后才重新取。所以先选了「先不登录」、之后从菜单登录的，壳在登录成功时把 DSH 的界面重新载入一次（输入框里没发出去的草稿 DSH 自己存着）。在启动页上登录、启动时恢复登录，都在装载界面之前，不用重新载入。退出登录不重新载入：界面里可能还列着之前的模型，在用过模型的会话里再发消息，看到的是第 7 条说的「现在没有可用的模型……」。
+9. 日志里只有中转的路径、状态码、耗时和错误码，没有令牌、票据和请求体。
+10. 发行目录里没有构建好的适配器时，平台模式拒绝启动并说明怎么办（先跑 `npm run runtime:install`），不退回假模型。
+
+平台一侧要先准备好两件事：平台上登记桌面客户端时，它登记的资源要和网关校验的受众一致，不然网关不认桌面端的访问令牌，桌面端调模型接口会得到 401；平台的模型组件要启用，并向这个人所在的工作空间开放模型，没开放时目录是空的，发消息时看到什么见第 7 条。
+
+还没做的、没验过的：
+
+- 只对着测试用的假平台和真的 DSH 走通过（`npm run smoke:platform`），没有连部署好的平台验过。
+- 单测和冒烟里中转用的是 Node 自带的 fetch。应用里用的 Chromium 网络栈（`platformFetch`）上，流式透传和中途取消没有单独验过。
+- 登录后重新载入界面这一步没有在窗口里验过。
+- 只停了第 3 条说的三行，配置编辑和插件管理照旧开着（桌面端可以自己装插件）。配置编辑（`config-editor`）不能单独停：DSH 的设置服务（`settings`）依赖它，停了以后设置服务起不来，设置的读写都会报错（实测）。
+- 平台的错误是平台自己的格式，不是 OpenAI 的错误格式，DSH 里显示的是状态码加平台答复的原文（冒烟时实测，比如 `503 {"type":…,"title":…,"status":503}`）。
+- 会话还没有选过模型时发消息（见第 7 条），看到的是 DSH 自己的英文报错。要显示中文，得改 DSH，或者在没有模型时给会话一个假的模型名，两样都没做。
 
 ## 用 Electron 自带的 Node 跑 DSH
 
@@ -310,13 +351,19 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 npm test
 ```
 
-单元测试：版本号规则、隔离规则、右键菜单、残留进程的识别、没加载自己插件时的告警识别，以及登录（平台地址的配置、PKCE、本机回调服务、令牌的存取、登录状态机对着假平台走的各条路：正常登录，`state` 不符，发行方不符，超时，取消，端口被占时换下一个，续期与轮换写回，失效后清空，退出登录）。不需要先装依赖，也不需要 `runtime/`。登录的测试会在 `127.0.0.1` 上开几个临时端口，在系统临时目录里写几个测完就删的文件；不碰系统钥匙串，不开浏览器。
+单元测试：版本号规则、隔离规则、右键菜单、残留进程的识别、没加载自己插件时的告警识别，登录（平台地址的配置、PKCE、本机回调服务、令牌的存取、登录状态机对着假平台走的各条路：正常登录，`state` 不符，发行方不符，超时，取消，端口被占时换下一个，续期与轮换写回，失效后清空，退出登录，给模型中转的令牌：快到期先续期、同时来的合用一次续期、没登录给空），以及平台的模型（三种模式各自的补丁和环境变量；中转的票据、`Host`、`Origin`、路径与方法、请求体上限、没登录、平台答 401 后续期重试、流式透传与中途断开、只转该转的头；适配器构建脚本里取 esbuild 版本和找外部依赖）。不需要先装依赖，也不需要 `runtime/`（装好了会顺带核一下里面构建好的适配器）。这些测试会在 `127.0.0.1` 上开几个临时端口，在系统临时目录里写几个测完就删的文件；不碰系统钥匙串，不开浏览器。
 
 ```bash
 npm run smoke
 ```
 
 不开窗口的冒烟（要先准备好 `runtime/`）：启动 DSH、等就绪、换 cookie、不带 cookie 应得 401、带 cookie 应得 200、日志里没有令牌和 cookie、能停掉、端口释放；端口被占时报「端口 3182 已经被别的程序占用」，不去动占着端口的程序。
+
+```bash
+npm run smoke:platform
+```
+
+平台模式的冒烟，也不开窗口（要先准备好 `runtime/` 和 Electron）：真的 DSH（用 Electron 自带的 Node 跑，和壳一样）加测试用的假平台加本机模型中转。核对：生成的补丁只停那三行；没登录时 DSH 的模型目录是空的，新建会话发一句话，对话请求没有发到中转（DSH 报的那句只记下来，见第 7 条）；登录以后不重启 DSH，目录里就是平台开放的对话模型；建一个会话、发一句话，平台的答复出现在会话里，平台收到的请求带着登录得到的访问令牌、过得了平台网关的字段白名单；退出登录后目录又是空的，在用过模型的会话里再发一句，会话里出现的是「现在没有可用的模型……」那句（错误码是 DSH 照原文显示的那种），对话请求没有发到中转；日志里没有票据和令牌；停掉以后票据文件删掉、DSH 的端口释放。状态都在系统临时目录里新建的目录下（DSH 进程的 `HOME`、`TMPDIR` 也指到那里；起 DSH 之前先核一遍 `DSH_HOME`、`DSH_AGENTS_HOME`、`HOME` 都在里面，不在就不跑），DSH 监听一个临时端口，跑完删掉。加 `--keep` 不删，加 `--system-node` 用当前的 node 跑 DSH。
 
 自检（窗口全程不显示，不打扰人）。开发启动：
 

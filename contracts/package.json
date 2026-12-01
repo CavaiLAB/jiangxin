@@ -1,0 +1,23 @@
+{
+  "name": "@jx/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "从 Kun 发布的接口契约生成的 TypeScript 类型：收进来的契约原件、生成物，以及同步、生成与核对的脚本。",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./kun/*": "./kun/generated/*.ts",
+    "./type-assert": "./src/type-assert.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "sync:kun": "node scripts/kun-contracts.mjs sync",
+    "generate": "node scripts/kun-contracts.mjs generate",
+    "test": "node scripts/kun-contracts.mjs check",
+    "check": "pnpm run test"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

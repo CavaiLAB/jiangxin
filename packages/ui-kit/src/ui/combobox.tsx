@@ -24,7 +24,22 @@ import "../styles/jx.tailwind.css"
  * 删除按钮覆盖标签末端，24×24px 的命中区域不参与行高计算。
  */
 
-const Combobox = ComboboxPrimitive.Root
+const SingleInputFrameContext = React.createContext<{
+  frame: HTMLDivElement | null
+  setFrame: React.RefCallback<HTMLDivElement>
+} | null>(null)
+
+function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>(
+  props: ComboboxPrimitive.Root.Props<Value, Multiple, Item>
+) {
+  const [frame, setFrame] = React.useState<HTMLDivElement | null>(null)
+  const singleInput = React.useMemo(() => ({ frame, setFrame }), [frame])
+  return (
+    <SingleInputFrameContext.Provider value={props.multiple ? null : singleInput}>
+      <ComboboxPrimitive.Root<Value, Multiple, Item> {...props} />
+    </SingleInputFrameContext.Provider>
+  )
+}
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />
@@ -99,8 +114,9 @@ const ComboboxInput = React.forwardRef(function ComboboxInput({
   ...props
 }: ComboboxInputProps, ref: React.ForwardedRef<HTMLInputElement>) {
   const handleKeyDown = useComboboxDialogKeyDown(onKeyDown)
+  const singleInput = React.useContext(SingleInputFrameContext)
   return (
-    <InputGroup className={cn("jx:w-auto jx:has-data-popup-open:border-ring", className)}>
+    <InputGroup ref={singleInput?.setFrame} className={cn("jx:w-auto jx:has-data-popup-open:border-ring", className)}>
       <ComboboxPrimitive.Input ref={ref}
         onKeyDown={handleKeyDown}
         render={<InputGroupInput disabled={disabled} />}
@@ -139,6 +155,7 @@ const ComboboxContent = React.forwardRef(function ComboboxContent({
     "side" | "align" | "sideOffset" | "alignOffset" | "anchor"
   >, ref: React.ForwardedRef<HTMLDivElement>) {
   const portalContainer = usePortalContainer()
+  const singleInput = React.useContext(SingleInputFrameContext)
   return (
     <ComboboxPrimitive.Portal container={portalContainer}>
       <ComboboxPrimitive.Positioner
@@ -146,13 +163,18 @@ const ComboboxContent = React.forwardRef(function ComboboxContent({
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
-        anchor={anchor}
+        anchor={anchor ?? singleInput?.frame ?? undefined}
         className="jx:isolate jx:z-[1100]"
       >
         <ComboboxPrimitive.Popup ref={ref}
           data-slot="combobox-content"
-          data-chips={!!anchor}
-          className={cn(popupCard, "jx:group/combobox-content jx:relative jx:max-h-(--available-height) jx:w-(--anchor-width) jx:max-w-(--available-width) jx:min-w-[calc(var(--anchor-width)+--spacing(7))] jx:origin-(--transform-origin) jx:overflow-hidden jx:duration-100 jx:data-[chips=true]:min-w-(--anchor-width) jx:data-[chips=true]:motion-reduce:animate-none jx:data-[side=bottom]:slide-in-from-top-2 jx:data-[side=inline-end]:slide-in-from-left-2 jx:data-[side=inline-start]:slide-in-from-right-2 jx:data-[side=left]:slide-in-from-right-2 jx:data-[side=right]:slide-in-from-left-2 jx:data-[side=top]:slide-in-from-bottom-2 jx:*:data-[slot=input-group]:m-1 jx:*:data-[slot=input-group]:mb-0 jx:*:data-[slot=input-group]:h-8 jx:*:data-[slot=input-group]:border-input/30 jx:*:data-[slot=input-group]:bg-input/30 jx:*:data-[slot=input-group]:shadow-none jx:data-open:animate-in jx:data-open:fade-in-0 jx:data-open:zoom-in-95 jx:data-closed:animate-out jx:data-closed:fade-out-0 jx:data-closed:zoom-out-95", className)}
+          data-chips={!singleInput && !!anchor}
+          className={cn(
+            popupCard,
+            "jx:group/combobox-content jx:relative jx:max-h-(--available-height) jx:w-(--anchor-width) jx:max-w-(--available-width) jx:origin-(--transform-origin) jx:overflow-hidden jx:duration-100 jx:data-[chips=true]:min-w-(--anchor-width) jx:data-[chips=true]:motion-reduce:animate-none jx:data-[side=bottom]:slide-in-from-top-2 jx:data-[side=inline-end]:slide-in-from-left-2 jx:data-[side=inline-start]:slide-in-from-right-2 jx:data-[side=left]:slide-in-from-right-2 jx:data-[side=right]:slide-in-from-left-2 jx:data-[side=top]:slide-in-from-bottom-2 jx:*:data-[slot=input-group]:m-1 jx:*:data-[slot=input-group]:mb-0 jx:*:data-[slot=input-group]:h-8 jx:*:data-[slot=input-group]:border-input/30 jx:*:data-[slot=input-group]:bg-input/30 jx:*:data-[slot=input-group]:shadow-none jx:data-open:animate-in jx:data-open:fade-in-0 jx:data-open:zoom-in-95 jx:data-closed:animate-out jx:data-closed:fade-out-0 jx:data-closed:zoom-out-95",
+            !singleInput?.frame && "jx:min-w-[calc(var(--anchor-width)+--spacing(7))]",
+            className
+          )}
           {...props}
         />
       </ComboboxPrimitive.Positioner>

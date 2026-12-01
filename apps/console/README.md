@@ -40,6 +40,8 @@ pnpm --filter @jx/console build:admin   # 输出 apps/console/dist/admin/
 pnpm --filter @jx/console build:auth    # 输出 apps/console/dist/auth/ 并跑 CSP/隔离校验
 ```
 
+开发服务器：管理端用 `pnpm --filter @jx/console dev:admin`（Vite，只听 `127.0.0.1`，基路径 `/admin/`，地址以终端打印的为准）；认证页用 `dev:auth`，见[认证页](auth/README.md)的「本机预览」。管理端的开发服务器没有配接口代理，`/auth`、`/api` 的请求到不了 Kun，取不到会话和数据；要连真实的 Kun 看，用下面的 Compose 预览。
+
 本机可用 [Compose 预览](../web/local/README.md#预览本机构建的管理端)，通过已有管理端域名和真实 Kun 会话查看本机构建。
 
 - **管理端托管**：把 `apps/console/dist/admin/` 的内容放进网关外壳静态目录的 `admin/` 子目录。让入口 `/admin/` 内部转到 `/admin/index.html`，将 `/admin` 重定向到 `/admin/`。网关的 `/auth`、`/api` 保持同源。退出登录由网关的 `POST /auth/logout` 一次完成（连身份服务里的那次登录一起结束），要网关与身份服务都是带这项行为的 Kun 版本。过渡：网关还是旧版本的部署，可以在站点同源的 `/app-config.json` 里设同源路径 `endSessionPath`，管理端退出后把页面带到那里去结束身份服务的会话；没有这个文件、或者没配这一项，都不影响退出。网关换上新版本以后把这项配置去掉（留着会多出一页确认表单）；各部署都换完，管理端里读它的这一段随之删除。启用 Kun 的模型组件，管理接口前缀 `/api/model-gateway/` 走运营受众。

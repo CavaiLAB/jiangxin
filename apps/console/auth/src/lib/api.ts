@@ -1,8 +1,12 @@
+import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
+import type { PostJsonBody } from '@jx/contracts/type-assert'
 import { validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
 /**
  * Kun 身份服务的账号接口（同源的 /api/identity/*）与确认登录的两个接口（同源的 /connect/consent），只封装认证页用得到的几个。
- * 接口的说明在 Kun 身份服务的 README；这些接口还没有进 Kun 的公开契约，进了以后类型改从契约生成。
+ * 接口的说明在 Kun 身份服务的 README。其中登录方式、验证码、注册与微信扫码几个接口已进 Kun 的公开契约（登录渠道）：
+ * 组请求体时用 satisfies 对着从契约生成的类型（只在编译期起作用），页面用的类型和契约怎么对见 kun-contract.ts。
+ * 其余接口还没有进 Kun 的公开契约，进了以后同样改从契约生成。
  *
  * 约束（都照身份服务的要求）：
  *   - 每个 POST 前都先 GET /csrf 取防伪令牌，请求头的名字取响应里给的，不写死；
@@ -436,23 +440,23 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
       return { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
     },
     async requestCode({ clientId, channel, identifier, purpose }, signal) {
-      const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose }, signal))
+      const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose } satisfies PostJsonBody<LoginChannels, '/api/identity/codes'>, signal))
       if (!isRecord(data)) throw new IdentityNetworkError('验证码响应无效')
       return { id: challengeId(data), retryAfter: seconds(data.retry_after, 0), expiresIn: seconds(data.expires_in, 1) }
     },
     loginWithCode: ({ clientId, channel, identifier, challengeId, code }, signal) =>
-      signIn(`${API_BASE}/codes/login`, { client_id: clientId, channel, identifier, challenge_id: challengeId, code }, signal),
+      signIn(`${API_BASE}/codes/login`, { client_id: clientId, channel, identifier, challenge_id: challengeId, code } satisfies PostJsonBody<LoginChannels, '/api/identity/codes/login'>, signal),
     async register({ clientId, email, username, password, challengeId, code }, signal) {
-      const data = await readBody(await post(`${API_BASE}/register/verify`, { client_id: clientId, email, username, password, challenge_id: challengeId, code }, signal))
+      const data = await readBody(await post(`${API_BASE}/register/verify`, { client_id: clientId, email, username, password, challenge_id: challengeId, code } satisfies PostJsonBody<LoginChannels, '/api/identity/register/verify'>, signal))
       if (!isRecord(data) || data.status !== 'registered') throw new IdentityNetworkError('注册结果无效')
     },
     async startWechat(clientId, signal) {
-      const data = await readBody(await post(`${API_BASE}/wechat/start`, { client_id: clientId }, signal))
+      const data = await readBody(await post(`${API_BASE}/wechat/start`, { client_id: clientId } satisfies PostJsonBody<LoginChannels, '/api/identity/wechat/start'>, signal))
       if (!isRecord(data)) throw new IdentityNetworkError('微信扫码响应无效')
       return { id: challengeId(data), image: decodeQrImage(data.qr_image), expiresIn: seconds(data.expires_in, 1) }
     },
     async pollWechat({ clientId, challengeId }, signal) {
-      const data = await readBody(await post(`${API_BASE}/wechat/status`, { client_id: clientId, challenge_id: challengeId }, signal))
+      const data = await readBody(await post(`${API_BASE}/wechat/status`, { client_id: clientId, challenge_id: challengeId } satisfies PostJsonBody<LoginChannels, '/api/identity/wechat/status'>, signal))
       if (isRecord(data) && (data.status === 'pending' || data.status === 'expired')) return { kind: data.status }
       return parseSignIn(data)
     },

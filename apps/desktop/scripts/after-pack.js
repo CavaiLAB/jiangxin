@@ -7,6 +7,7 @@
  *      默认是 apps/desktop/runtime；设了 JX_PACK_DISTRIBUTION_DIR 就打那个目录。
  *      不用 electron-builder 的 extraResources：它对 node_modules 有自己的一套默认排除规则
  *      （比如各包里的 test、example 目录），DSH 的依赖树有九万多个文件，按原样整目录放最稳。
+ *      平台模式用的模型适配器（platform-models/adapter.mjs）在发行目录里，跟着一起进去，这里再核一遍。
  *   2. 许可文件 → Contents/Resources/licenses
  *      DSH 是 MIT 许可，分发时必须带版权声明和许可全文；Electron 和 Chromium 也各有声明。
  *   3. 自带的假模型 → Contents/Resources/mock-model/server.mjs
@@ -56,6 +57,12 @@ exports.default = async function afterPack(context) {
   // 发行目录里的本机状态（.dev/）不进包。
   fs.rmSync(path.join(resourcesDir, 'runtime', '.dev'), { recursive: true, force: true });
   console.log(`  • after-pack  已放入发行目录 ${distributionDir}（DSH ${installed}，${String(Date.now() - started)} ms）`);
+  // 平台模式少了它就没有模型可用（src/model-mode.js），所以没带进去就不让打出来。
+  const adapter = path.join(resourcesDir, 'runtime', 'platform-models', 'adapter.mjs');
+  if (!fs.existsSync(adapter)) {
+    throw new Error(`after-pack: 应用包里没有平台模型适配器 ${adapter}。先跑 npm run runtime:install，或用 scripts/build-model-adapter.js 给发行目录构建。`);
+  }
+  console.log('  • after-pack  已带上平台模型适配器');
 
   // 2. 许可文件
   const licensesDir = path.join(resourcesDir, 'licenses');

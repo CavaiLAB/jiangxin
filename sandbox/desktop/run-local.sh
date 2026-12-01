@@ -14,8 +14,14 @@ esac
 # 各次启动使用单独的网络、口令卷和宿主端口，可并行验收。
 project="jx-sandbox-$(date +%s)-$$"
 compose=(docker compose -f compose.yaml -p "$project")
+target=${JX_DESKTOP_TARGET:-desktop}
+case "$target" in
+  desktop) ;;
+  office) export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-office-dev} ;;
+  *) echo 'JX_DESKTOP_TARGET 可选 desktop 或 office。' >&2; exit 1 ;;
+esac
 image=$("${compose[@]}" config --images desktop)
-docker build --builder "$context" --platform linux/amd64 -t "$image" .
+docker build --builder "$context" --platform linux/amd64 --target "$target" -t "$image" .
 cleanup() { "${compose[@]}" down -v; }
 trap cleanup EXIT
 trap 'exit 130' INT

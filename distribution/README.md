@@ -211,12 +211,12 @@ DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个�
 4. `node distribution/scripts/check-dsh-version.mjs`：清单上每一处都和钉的版本一致；装好的 DSH 和品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表也对得上。
 5. `node distribution/bin/jx-preflight.mjs`。
 6. `node distribution/tests/dump-config-baseline.mjs`，看合成配置的差异。补丁按行 id 命中，上游改了行 id 或默认值不报错，启动前检查也看不出来，只能靠这一步：`upstream-rows` 里出现「上游的默认配置里没有这一行」就是补丁落空；补丁写了 `config` 的行是整行替换，看上游有没有多出键、改了默认值。改了补丁就回到第 5 步。
-7. `node distribution/tests/settings-lock.mjs --check`：锁定的结果和升级前一样。
+7. `node distribution/tests/settings-lock.mjs --check`：锁定的结果和升级前一样。脚本里临时建的测试用组合包写着 `engines.dsh: '>=0.2.2-rc.5 <0.3.0'`，升到 `0.3` 这条线或更新的线时，先把这个范围跟着改（第 4 步也查它认不认钉的版本）。
 8. 外联检查：镜像标签第 3 步已经改过，`tests/egress/build-images.sh` 重建镜像，再 `node tests/egress/baseline.mjs --run`。「关之后」那一遍要符合 [tests/egress/README.md](../tests/egress/README.md) 的「期望」。
 9. 反向代理：`node apps/web/proxy-test/baseline.mjs --run`。
 10. 品牌与接触面：`node distribution/tests/brand-audit.mjs --check`，看 `distribution/.dev/brand-audit/` 下的截图；再照 [docs/touchpoints.md](docs/touchpoints.md) 第 4 节逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用：`pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`。
 11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。
-12. 桌面壳：`apps/desktop/` 下 `npm run runtime:install`、`npm test`、`npm run smoke`（本机的桌面端占着 3182 时，用 `JX_DESKTOP_PORT` 换一个），再跑自检，重新打包。
+12. 桌面壳：`apps/desktop/` 下 `npm run runtime:install`、`npm test`、`npm run smoke`（本机的桌面端占着 3182 时，用 `JX_DESKTOP_PORT` 换一个）、平台模式的 `npm run smoke:platform`，再跑自检，重新打包。
 13. 源码补丁：`bash apps/desktop/scripts/check-patches.sh`，对着第 2 步检出的新源码。
 14. 差异都有了着落，各基线加 `--update` 覆盖，和版本、锁文件、tarball、生成的补丁一起提交。
 

@@ -14,8 +14,7 @@ tests/egress/build-images.sh
 tests/egress/run.sh
 ```
 
-- `build-images.sh` 只需要跑一次，这一步要联网（apt 装 tcpdump，`npm ci` 按 `distribution/package-lock.json` 装 DSH 的 Linux 依赖，装 `playwright-core`）。镜像：`jx-egress/base:1`、`jx-egress/dsh:0.2.2-rc.5`、`jx-egress/browser:1.64.0`。改了 `distribution/package.json`、锁文件或 `distribution/vendor/` 之后要重建（镜像里装着发行目录的全部依赖，包括品牌包和样板插件）。
-- 换 DSH 版本时，镜像标签里的版本要一起改：`build-images.sh`、`run.sh`、`docker/dsh.Dockerfile` 的注释和 `apps/web/proxy-test/run.sh`，改完重建，漏改的由 `distribution/scripts/check-dsh-version.mjs` 查出来。
+- `build-images.sh` 只需要跑一次，这一步要联网（apt 装 tcpdump，`npm ci` 按 `distribution/package-lock.json` 装 DSH 的 Linux 依赖，装 `playwright-core`）。镜像：`jx-egress/base:1`、`jx-egress/dsh:0.2.2-rc.5`、`jx-egress/browser:1.64.0`。改了 `distribution/package.json`、锁文件或 `distribution/vendor/` 之后要重建（镜像里装着发行目录的全部依赖，包括品牌包和样板插件）。DSH 镜像的标签里写着钉的 DSH 版本，`build-images.sh`、`run.sh` 和 `apps/web/proxy-test/run.sh` 三个脚本里都有，`docker/dsh.Dockerfile` 开头的注释里也有；升级 DSH 时这几处一起改，再重建镜像；漏改的由 `distribution/scripts/check-dsh-version.mjs` 查出来。
 - `run.sh` 默认两遍都跑，`run.sh before` 或 `run.sh after` 只跑一遍。两遍大约 3～4 分钟。环境变量：`IDLE_SECONDS`（操作完静置多久，默认 20 秒）、`KEEP_NETWORK=1`（结束后保留 Docker 网络）。
 - 跑完会删掉自己起的容器和网络。所有容器带标签 `jx.owner=jiangxin-web-egress`，名字以 `jx-egress-` 开头。
 - 发行目录的 `bin/` 和 `patches/` 是挂载进容器的，改补丁不用重建镜像。

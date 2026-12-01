@@ -40,17 +40,17 @@ RPC 通道报错的原因（读源码得出）：`HostConnectionService.register
 
 ## 安装
 
-先构建（要先在 `packages/ui-kit` 里装好依赖，见 [packages/README.md](../README.md)）：
+先构建。依赖在仓库根的 pnpm 工作区里装（见 [plugins 的说明](../README.md)），在仓库根：
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ```bash
-pnpm run build
+pnpm --filter @jx/enterprise-workbench build
 ```
 
-构建要 `@jx/ui-kit`（开发依赖，链接到 `../ui-kit`）。它是源码库，组件代码在构建时打进 `lib/client.js`，所以**发行目录里不用装 `@jx/ui-kit`**。
+构建脚本是 `jx-dsh-plugin-build`，由开发依赖 `@jx/plugin-build`（工作区里的 `packages/plugin-build/`）提供。构建还要 `@jx/ui-kit`（开发依赖，工作区里的 `packages/ui-kit/`）。它是源码库，组件代码在构建时打进 `lib/client.js`，所以**发行目录里不用装 `@jx/ui-kit`**。
 
 ### 两种装法
 
@@ -138,4 +138,4 @@ pnpm run typecheck && pnpm run test && pnpm run build
 8. DSH 的包全是开发依赖，只为类型，版本钉死 `0.2.2-rc.5`。运行时依赖只有 `@deepseek-ai/schemastery`（写配置的结构），对等依赖 `@deepseek-ai/cordis`。
 9. DSH 发布的类型声明引用了一批没写进它们 `dependencies` 的包（`dsh-client-store`、`dsh-typert-protocol`、`dsh-client-shortcuts`、`dsh-api-remotes`、`dsh-client-ui-layout`、`dsh-agent`、`dsh-session` 等二十多个）。开着 `skipLibCheck` 时，解析不到的类型会**悄悄变成 `any`**，不报错。例子：插槽里合成出来的 `useLocale` 选择器，回调参数成了隐式 `any`，补装 `@deepseek-ai/dsh-client-store@0.2.2-rc.5` 才恢复。最省事的办法是把整个 `@deepseek-ai/dsh` 装成开发依赖（约 800 MB）；我们是缺哪个补哪个。
 
-构建用 `@jx/ui-kit` 带的 `jx-dsh-plugin-build`，产物格式和要注意的地方见 [`packages/ui-kit/README.md`](../ui-kit/README.md) 的「构建脚本」。
+构建用 `@jx/plugin-build` 带的 `jx-dsh-plugin-build`，产物格式和升级 DSH 时要核对的地方见 [`packages/plugin-build/README.md`](../../packages/plugin-build/README.md)。
