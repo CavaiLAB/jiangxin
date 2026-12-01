@@ -1,7 +1,7 @@
 ---
 id: JX-PM-001
 title: 建匠心的任务看板：任务文件、看板命令、看板页与任务文件的 CI 校验
-status: review
+status: done
 stage: MX
 area: PM
 wave: 10
@@ -32,10 +32,11 @@ updated: 2026-12-02
 - [x] `python3 tools/pm.py build` 在本机生成看板页，生成物不进 git
 - [x] `.github/workflows/pm.yml` 在改到任务目录或看板脚本时跑 `validate`，只读权限，官方的 Action 按提交钉住
 - [x] 协作约定第 4 节改成现状，引用它的路线、包与应用的去向、遵循的标准跟着改
-- [ ] 开 PR 时置 review，合入以后置 done
+- [x] 开 PR 时置 review，合入以后置 done
 
 ## 进度日志
 
 - 2026-12-02 claude：创建任务并认领
 - 2026-12-02 claude：看板命令、模板、说明、CI 校验与第一批任务在分支上，`validate` 通过、看板能生成；还没有开 PR
 - 2026-12-02 claude：开 PR #126
+- 2026-12-02 claude：已合入 PR #126
