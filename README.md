@@ -30,7 +30,7 @@
 | DSH | 上游的 Agent 运行时，界面外壳也用它自己的客户端。我们钉死版本，不改它的源码 | 以 npm 包装进本仓库的发行目录 |
 
 - 人用平台，入口是 Agent 工作区；管理端是另一块，给很多人用，不需要 DSH 实例。见[产品形态](docs/03-product.md)。
-- 登录、工作区和管理端等产品页面统一放到匠心重新设计，旧布局和样式可以淘汰；页面由匠心出，认证、会话和权限的接口由 Kun 出（已定）。匠心根据工业填报、管理和 Agent 工作区的实际场景制定自己的设计规范，Ant Design 仅供参考（已定）；这份规范以 DSH 的视觉变量和组件为底，加匠心红，匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。设计稿和设计规范最后定稿（已定）；现在是底稿，登录页照现在的样子做，见[设计规范](docs/16-design.md)。次序是先列清各个包的去向，再修订文档，再用登录页跑通前后端流程（已定），见[包与应用的去向](docs/15-packages.md)与[路线](docs/13-roadmap.md)第 2.4 节。
+- 登录、工作区和管理端等产品页面统一放到匠心重新设计，旧布局和样式可以淘汰；页面由匠心出，认证、会话和权限的接口由 Kun 出（已定）。匠心根据工业填报、管理和 Agent 工作区的实际场景制定自己的设计规范，Ant Design 仅供参考（已定）；这份规范以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。设计稿和设计规范最后定稿（已定）；现在是底稿，登录页照现在的样子做，见[设计规范](docs/16-design.md)。次序是先列清各个包的去向，再修订文档，再用登录页跑通前后端流程（已定），见[包与应用的去向](docs/15-packages.md)与[路线](docs/13-roadmap.md)第 2.4 节。
 - 前后端都要有面向开发者和 Agent 的文档、MCP 和 CLI 入口，让人能找到匠心组件、Kun 接口和可运行的示例（已定）。现在加这些入口，是为了以后照平台的样式风格创建插件（已定）。现在有什么、缺什么，见[在平台上做开发](docs/11-development.md)第 10 节。
 - 平台上不论做什么系统，权限都走 Kun 这一套；模型服务由 Kun 提供，留一套标准的接口，整个平台只有这一个模型服务。见[总体架构](docs/04-architecture.md)。
 - [Kun 开发文档](https://kun.zcclaw.cn/)介绍如何安装框架、接入 ASP.NET Core 应用、编写模块和组件。
@@ -46,7 +46,7 @@
 | [`apps/web/`](apps/web/README.md) | Web 端：启动脚本，放在反向代理后面的配置与验证 | 已有。本机起 Web 端的脚本与反向代理的验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 |
 | [`services/workspace/`](services/workspace/README.md) | C# 工作区服务，接入 Kun 身份与模型服务 | 已有，是过渡的实现：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，还没有做 |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：一个薄的 Electron 壳，里面跑发行目录里的 DSH | 已有：原型 |
-| [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与认证页（`/login/`，由 Kun 身份服务同源托管） | 已有。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心红 |
+| [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与认证页（`/login/`，由 Kun 身份服务同源托管） | 已有。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） |
 | [`packages/`](packages/README.md) | 共享库：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 品牌包 `@jx/brand-theme`、企业插件样板 `@jx/enterprise-workbench`（假数据）、管理端功能插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |

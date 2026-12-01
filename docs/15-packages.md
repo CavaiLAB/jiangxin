@@ -92,7 +92,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | 共用的 | 怎么用 |
 |---|---|
 | 基础组件 | DSH 原语（`@deepseek-ai/dsh-client-ui-primitives`）优先，缺失部分统一在 `@jx/ui-kit`（shadcn 加 `jx:` 前缀 Tailwind + CSS Modules + `--dsw-*` 变量）补齐（已定）。不再维护独立的 `@jx/ui-kit/standalone`；管理端、认证页与 DSH 插件共用同一套组件和主题样式表 `@jx/platform/theme.css` |
-| 设计规范 | 同一份匠心的设计规范：以 DSH 的视觉变量和组件为底，加匠心红，不另起一套取值（已定）；品牌配色来自 `@jx/brand-theme`，见[设计规范](16-design.md) |
+| 设计规范 | 同一份匠心的设计规范：以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），不另起一套取值（已定）；品牌配色来自 `@jx/brand-theme`，见[设计规范](16-design.md) |
 | 品牌 | 同一份 `brand/source/` logo 原图、产品名与 `@jx/brand-theme` 配色表（已定用匠心的名称与 logo）。DSH 里由 `@jx/brand-theme` 插件注入；独立宿主由 `@jx/platform` 从 `@jx/brand-theme/palette` 在构建期生成静态 CSS（满足认证页严格 CSP） |
 | 登录状态 | 照 Kun 现有的做法，各自做依赖方：浏览器在身份服务那里登录一次，身份服务的域名上留下单点登录的会话；管理端经 Kun 的网关、工作区服务用 Kun 的登录组件，各自走授权码流程换自己的会话，已经登录过就不用再输一遍。令牌不进浏览器的脚本。哪个页面都不另存一套用户 |
 

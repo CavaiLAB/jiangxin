@@ -20,6 +20,9 @@ import { fromDateString, parseIds, RUNTIME_STEPS, toDateString, type Filters } f
 import type { WorkbenchPageProps } from './WorkbenchPage.tsx'
 import css from './WorkbenchPage.module.css'
 
+/** 匠心页面范围的类名（见 @jx/brand-theme 的 overrides.global.css）。抽屉和弹窗挂在页面外面，所以它们自己也要带上。 */
+export const SURFACE = 'jx-surface'
+
 type Translate = WorkbenchPageProps['t']
 
 /** 车间、类别的全集，来自宿主。 */
@@ -176,6 +179,7 @@ export function FilterDrawer({ t, open, onClose, options, filters, onApply, date
       onClose={onClose}
       title={t('drawer.title')}
       closeLabel={t('drawer.close')}
+      className={SURFACE}
       footer={(
         <>
           <Button variant="ghost" onClick={() => { setDraft({}); setIdsText('') }}>{t('drawer.reset')}</Button>
@@ -244,6 +248,7 @@ export function ExportDialog({ t, open, onClose, filteredCount, total, onExport 
       onClose={onClose}
       title={t('export.title')}
       closeLabel={t('export.close')}
+      className={SURFACE}
       description={t('export.description')}
       footer={(
         <>

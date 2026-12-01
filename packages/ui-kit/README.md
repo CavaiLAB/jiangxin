@@ -120,12 +120,13 @@ function CategoryFilter({ categories }: { categories: string[] }) {
 | 搜索 | 输入文字，用 ↑ / ↓ 定位结果 | 空格会作为搜索文字输入。搜索「数控」只剩一项时，按 ↓、Enter 选中，搜索词清空，列表收起，焦点仍在输入框 |
 | 选中或取消 | 搜索词为空时，在高亮项上按 Enter，再按一次 Enter | 第一次出现标签和勾，第二次移除。列表保持打开，可以继续选 |
 | 关闭列表 | Esc | 列表收起，焦点仍在输入框 |
+| 在 DSH 弹窗或抽屉中退出单选 | 输入框有焦点时按 Esc | 列表已收起时，一次 Esc 关闭外壳，保留已选值，焦点回到打开按钮。列表展开时，第一次 Esc 只收列表，再按一次才关外壳 |
 | 到某个标签 | 空输入框按 ← 到最后一枚标签，再用 ← / → 移动 | 焦点移到相应标签，从最后一枚按 → 返回输入框 |
 | 移除指定标签 | 聚焦标签后按 Delete | 两枚标签中删除第一枚，焦点落到余下那枚 |
 | 移除最后一枚 | 空输入框按 Backspace | 一次按键即移除末尾标签，焦点仍在输入框 |
 | 离开或返回 | Tab / Shift+Tab | 列表收起。快捷筛选中 Tab 到上次保养，Shift+Tab 从该字段回到类别输入框 |
 
-**与 Base UI 默认行为的区别。** 在页面上，已有选项且焦点在输入框时，列表完全收起后再按 Esc 会清空选择。在 DSH 的 Drawer 和包了 `PortalContainerProvider` 的 Modal 里，同样的第二次 Esc 交给外层关闭抽屉或弹窗，选中项不会被此次按键清空。标签上的方向键和移除键遵循 Base UI 的多选用法。[Base UI 多选示例](https://base-ui.com/react/components/combobox#multiple-select)
+**单选和多选的 Esc。** 普通页面沿用 Base UI 默认行为。输入框有焦点且列表已完全收起时，Esc 会清空已选值。在 DSH 的 `Drawer` 和包了 `PortalContainerProvider` 的 `Modal` 里，列表展开时 Esc 先收列表，列表已收起时 Esc 交给外壳关闭，保留选择。正在组字时，Esc 留给输入法。调用方的 `onKeyDown` 先执行，可通过 `preventBaseUIHandler()` 接管按键。多选标签的方向键和删除键见上表。[Base UI 多选示例](https://base-ui.com/react/components/combobox#multiple-select)
 
 ### 抽屉
 
@@ -215,6 +216,21 @@ DSH 的弹窗打开时在整个页面上听按键：Esc 没被别人处理掉，
 
 层级：弹层是 1100，和 DSH 的浮层菜单同一层；DSH 的弹窗是 1000。两个数在 `LAYER` 里。
 
+### 弹层展开时的 `aria-hidden-focus`
+
+在浅色 DSH 网页宿主中，用 axe-core 4.14.1 检查展开的弹层、同一行的车间、类别、上次保养和「更多筛选」。类别每次放一种带搜索的选择器。下表按 axe 标出的 DOM 节点计数，同一行放进 DSH 的 `Modal` 后再测一次。
+
+| 展开的控件 | 页面 | Modal | 标出的元素 | 从弹层按 Tab 后的焦点 |
+|---|---|---|---|---|
+| 带搜索的单选 | 4 处违规 | 4 处待人工复核 | 车间、上次保养、「更多筛选」三个按钮，以及单选展开按钮的外层 | 从输入框到自身的展开按钮 |
+| 带搜索的多选 | 3 处违规 | 3 处待人工复核 | 车间、上次保养、「更多筛选」 | 从输入框到上次保养 |
+| 下拉选择（`Select`） | 4 处待人工复核 | 4 处待人工复核 | 弹层内外各 2 个用于引导焦点的 `span` | 从车间选项到类别输入框 |
+| 日期选择（`DatePicker`） | 6 处待人工复核 | 6 处待人工复核 | 同样的 4 个焦点守卫，另有 2 个未标内外位置的守卫 | 从日期格到「更多筛选」 |
+
+Base UI 1.9.0 的 `ComboboxPopup` 在输入框位于弹层外时以模态方式管理焦点（`focusManagerModal = !inputInsidePopup || modal`）。它把外部控件或其祖先标为 `aria-hidden="true"`，同时允许键盘焦点离开输入框。页面上，这些可聚焦控件因此命中 `aria-hidden-focus`（serious）。DSH 的 Modal 打开时，axe 把同一组节点列为待人工复核。
+
+八种情况下按 Tab 都会收起弹层。单选和多选收起后，邻近控件的隐藏标记随即撤销；下拉选择和日期选择的邻近控件始终没有被标为 `aria-hidden`，收起时焦点守卫从 DOM 移除。组件库沿用上游的焦点管理，以保留上述键盘顺序。实际读屏朗读尚未核对。
+
 ## 加一个组件怎么做
 
 1. **先看 DSH 有没有。** `@deepseek-ai/dsh-client-ui-primitives` 里有的（按钮、输入框、复选框、开关、标签、提示、菜单、弹窗、轻提示、分段切换、图标等），直接用 DSH 的，不进这个包。
@@ -284,14 +300,14 @@ pnpm --filter @jx/ui-kit test
 `pnpm run test` 包含两组检查：
 
 - Node 单测（`node --test "tests/*.test.ts"`）：数据表格排序与选择逻辑，以及 `src/` 下全部组件在 React 18 上都能收到 `ref`（`tools/react18-refs.mjs`）。这一条类型检查替代不了：按 React 19 写的组件在 React 18 的类型下 0 个错误。
-- Vitest 渲染测试（`tests/components.test.tsx`）：覆盖 `Field` 一组、`PasswordInput`（显示密码切换与大写锁定提示）、`Notice`、`Spinner` 与 `DataTable`（受控分页与按行禁用勾选）。`tests/combobox-multi.test.tsx` 还验证多选的数组回调、按名移除指定标签、禁用态，以及有选中项时在弹窗中分两次按 Esc。
+- Vitest 渲染测试（`tests/components.test.tsx`）：覆盖 `Field` 一组、`PasswordInput`（显示密码切换与大写锁定提示）、`Notice`、`Spinner` 与 `DataTable`（受控分页与按行禁用勾选）。`tests/combobox-multi.test.tsx` 还验证多选的数组回调、按名移除指定标签、禁用态，以及有选中项时在弹窗中分两次按 Esc。`tests/combobox-dialog-esc.test.tsx` 验证单选在弹窗和普通页面里的 Esc、组字期间的按键，以及调用方接管按键。
 
 DSH 插件构建脚本与 Tailwind 样式编译测试已独立迁至 [`packages/plugin-build`](../plugin-build/README.md)；品牌对比度检查在 [`plugins/brand-theme`](../../plugins/brand-theme/README.md)。
 
 ## 还没做的
 
-- **每个插件各打一份组件库。** 样板插件用了这几个组件，浏览器一半从 24 KB 涨到 769 KB（gzip 后从 7 KB 到 174 KB），其中 Base UI 约占六成，日期一组（react-day-picker、date-fns）近两成。组件库做成一个插件、各插件共用一份，在 DSH 里试过，可行：提供方 366 KB，两个使用方各 6.5 KB，模块在页面里只执行一次。还没做。 设备台账样板的 `lib/client.js` 启用多选前为 789,024 字节，启用后为 792,262 字节。以 `gzip -n -c` 压缩，分别为 178,684 和 179,657 字节。
+- **每个插件各打一份组件库。** 样板插件用了这几个组件，浏览器一半从 24 KB 涨到 769 KB（gzip 后从 7 KB 到 174 KB），其中 Base UI 约占六成，日期一组（react-day-picker、date-fns）近两成。组件库做成一个插件、各插件共用一份，在 DSH 里试过，可行：提供方 366 KB，两个使用方各 6.5 KB，模块在页面里只执行一次。还没做。设备台账样板的 `lib/client.js` 启用多选前为 789,024 字节，启用后为 792,262 字节。以 `gzip -n -c` 压缩，分别为 178,684 和 179,657 字节。
 - 每个用组件的插件注入自己的一份 Tailwind 样式，规则相同，重复但不冲突。编出来的样式包含本包所有组件的类名，和插件用了几个组件无关。
 - 弹层的卡片用不透明的底色。DSH 自己的菜单是半透明加模糊，DSH 在 macOS 的桌面上还要多垫一层，没有照搬。
-- 只在网页端核对过。桌面壳里、用输入法打中文时的带搜索的选择器，都没试。 多选在网页端用浏览器模拟中文组字并提交「数控」，已核对搜索结果和键盘选择。桌面壳、系统中文输入法候选窗和系统读屏的实际朗读尚未核对。
+- 本包只在网页端核对过，其中多选已用浏览器模拟中文组字并提交「数控」，验证了搜索结果和键盘选择。桌面壳、系统中文输入法候选窗和读屏软件的实际朗读尚未核对。
 - 时间选择、日期范围、树与树选择还没有。
