@@ -66,7 +66,7 @@ docker run --rm --network none -v "$PWD/verify:/verify:ro" node:24.22.3-bookworm
 
 ## 办公与 PDF
 
-**已有**。可选的 `office` 构建目标在桌面上增加 LibreOffice Calc、Writer、Impress、Poppler 和生成 Office 文件的 Python 库。缺省构建目标仍是 `desktop`。办公软件是否进入缺省桌面待定。版本、来源和许可见[办公目标新增软件](samples/office/software.md)。
+**已有**。可选的 `office` 构建目标在桌面上增加 LibreOffice Calc、Writer、Impress、Poppler 和生成 Office 文件的 Python 库。缺省构建目标仍是 `desktop`。版本、来源和许可见[办公目标新增软件](samples/office/software.md)。
 
 ### 构建与启动
 
@@ -101,6 +101,8 @@ office_compose port verify 6081
 | `jx-office inspect <文件.pdf>` | 用 Poppler 在标准输出打印 `pages: <页数>`，随后按页面布局打印 UTF-8 正文 |
 
 成功的退出码为 `0`。参数、格式选项或扩展名错误返回 `2`。读写、转换或 PDF 提取失败返回 `1`。生成和导出成功时打印产物路径，成功后才替换同名目标文件。
+
+本镜像的 LibreOffice 在导出时会向标准错误输出 `failed to launch javaldx`。三个样例都能在该提示出现后成功导出。调用方应检查 `jx-office export` 的退出码。
 
 下面的命令以普通桌面用户运行。Agent 的工作目录为 `/home/user/workspace`，从桌面菜单打开的 Thunar 和终端也从这里开始。打开同目录下的文件即可在桌面与命令行之间交接。
 
@@ -151,7 +153,7 @@ docker exec -u user "$DESKTOP_ID" jx-office inspect ledger.pdf
 
 Calc 持有 `.~lock.ledger.xlsx#` 时也能导出。已在桌面上将 B4 改为 31 并按回车，此时尚未保存；独立导出的 PDF 读回第二批 **30**、合计 **42**。按 Ctrl+S、选择「Use Excel 2007-365 Format」后，保持 Calc 和文件打开并交还桌面。再次导出同一份 `ledger.xlsx`，PDF 读回第二批 **31**、合计 **43**，B5 仍为 `=SUM(B3:B4)`。因此，交还前须保存要交付的修改；导出读取磁盘上的版本。
 
-本镜像未安装中文输入法。接管样例使用数字键改数，中文由源文件写入。
+**已知限制**。本镜像未安装中文输入法。接管样例使用数字键改数，中文由源文件写入。导出只读取已保存的版本。
 
 文字、演示样例各导出 1 页，读回标题分别为「生产交接记录」和「生产进度简报」。可在桌面容器用下面的命令核对字体和首页图像。本次抽查两份 PDF 的 Noto CJK 字体均已嵌入，首页中文标题和正文可辨。
 
@@ -195,10 +197,13 @@ Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览
 | Noto CJK | 中文字体，SIL Open Font License 1.1 |
 | Chromium | 浏览器，BSD-3-Clause 及各第三方组件许可。见 `chrome://credits` |
 | Playwright 1.56.1 | Apache-2.0。构建阶段下载 Chromium 141.0.7390.37（revision 1194），最终桌面镜像仅复制浏览器 |
+| 办公目标（可选） | LibreOffice、Poppler 和生成文档的 Python 库，版本及许可见[办公目标新增软件](samples/office/software.md) |
 | Node.js | 验证页运行于独立的 Node 容器，仅使用内置模块。Node.js 采用 MIT 及其依赖各自的许可 |
 
 要查看 Ubuntu 包内每个文件适用的声明，在容器中读取 `/usr/share/doc/<包名>/copyright`。镜像使用系统包提供 noVNC，工作区没有为验证页新增 pnpm 依赖。
 
 ## 规划
+
+办公软件是否进入缺省桌面，待产品负责人根据镜像体积、启动时间和闲置内存确定。
 
 后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换、多用户协调及按角色隔离剪贴板，再到 CubeSandbox 上创建和验收模板。

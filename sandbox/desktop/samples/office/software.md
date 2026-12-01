@@ -102,7 +102,7 @@ Ubuntu 行给出实际安装的二进制包版本、发行渠道及源包链接�
 | Ubuntu | `uno-libs-private` | `1:7.3.7-0ubuntu0.22.04.13` | jammy-updates/main，[libreoffice](https://launchpad.net/ubuntu/+source/libreoffice/1:7.3.7-0ubuntu0.22.04.13) | 主体 MPL-2.0；共同源包公告还列 Apache-2.0、GPL-2、GPL-2+、GPL-3+、LGPL-3/3+、CC-BY-SA-3.0、CC0-1.0、BSD 等，覆盖范围按 Files 段 | 是 |
 | Ubuntu | `ure` | `1:7.3.7-0ubuntu0.22.04.13` | jammy-updates/main，[libreoffice](https://launchpad.net/ubuntu/+source/libreoffice/1:7.3.7-0ubuntu0.22.04.13) | 主体 MPL-2.0；共同源包公告还列 Apache-2.0、GPL-2、GPL-2+、GPL-3+、LGPL-3/3+、CC-BY-SA-3.0、CC0-1.0、BSD 等，覆盖范围按 Files 段 | 是 |
 | Python | `et_xmlfile` | `2.0.0` | [PyPI wheel](https://pypi.org/project/et_xmlfile/2.0.0/) | MIT；另附 Python 历史许可 | — |
-| Python | `lxml` | `6.0.2` | [PyPI wheel](https://pypi.org/project/lxml/6.0.2/) | BSD-3-Clause；公告另列 ElementTree、ISO Schematron 等及测试脚本的 GPL 声明 | 是 |
+| Python | `lxml` | `6.0.2` | [PyPI wheel](https://pypi.org/project/lxml/6.0.2/) | lxml 主体为 BSD-3-Clause。wheel 静态链接 libxml2 2.14.6、libxslt 1.1.43（均为 MIT）、zlib 1.3.1（Zlib）和 GNU libiconv 1.18（库为 LGPL-2.1-or-later）。版本分别取自 lxml.etree 的运行时版本、扩展模块的 zlibVersion() 与 _libiconv_version。公告另列 ElementTree、ISO Schematron 等条款及上游测试脚本的 GPL 声明 | 是 |
 | Python | `openpyxl` | `3.1.5` | [PyPI wheel](https://pypi.org/project/openpyxl/3.1.5/) | MIT | — |
 | Python | `pillow` | `12.2.0` | [PyPI wheel](https://pypi.org/project/pillow/12.2.0/) | MIT-CMU；wheel 随附 FreeType（FTL 或 GPL-2+）及其他依赖条款 | 是 |
 | Python | `pip` | `22.0.2` | Ubuntu jammy-updates/universe 的 `python3-pip-whl`（ensurepip 引导） | MIT；随包第三方组件另有条款，见 Ubuntu wheel 公告 | — |
