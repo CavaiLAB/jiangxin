@@ -4,11 +4,14 @@
 #   jx-egress/dsh:0.2.2-rc.5      上面 + 按 distribution/package-lock.json 装好的 DSH
 #   jx-egress/browser:1.64.0      上面 + playwright-core
 # 已有的镜像会走缓存；加 --no-cache 强制重建。
+# JX_EGRESS_IMAGE_REPO 换掉镜像名的前缀（默认 jx-egress），同一台机器上要和别人的镜像分开时用；
+# run.sh 和 apps/web/proxy-test/run.sh 认同一个变量。
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 stage="$here/.dev/build"
+repo="${JX_EGRESS_IMAGE_REPO:-jx-egress}"
 extra=("$@")
 
 rm -rf "$stage" && mkdir -p "$stage/base" "$stage/dsh" "$stage/browser"
@@ -20,7 +23,7 @@ mkdir -p "$stage/dsh/vendor"
 if [ -d "$root/distribution/vendor" ]; then cp "$root/distribution/vendor/"*.tgz "$stage/dsh/vendor/"; fi
 cp "$here/docker/browser.Dockerfile" "$stage/browser/Dockerfile"
 
-docker build ${extra[@]+"${extra[@]}"} -t jx-egress/base:1 "$stage/base"
-docker build ${extra[@]+"${extra[@]}"} -t jx-egress/dsh:0.2.2-rc.5 "$stage/dsh"
-docker build ${extra[@]+"${extra[@]}"} -t jx-egress/browser:1.64.0 "$stage/browser"
+docker build ${extra[@]+"${extra[@]}"} -t "$repo/base:1" "$stage/base"
+docker build ${extra[@]+"${extra[@]}"} --build-arg BASE="$repo/base:1" -t "$repo/dsh:0.2.2-rc.5" "$stage/dsh"
+docker build ${extra[@]+"${extra[@]}"} --build-arg BASE="$repo/base:1" -t "$repo/browser:1.64.0" "$stage/browser"
 docker images --filter label=jx.owner=jiangxin-web-egress --format '{{.Repository}}:{{.Tag}} {{.Size}}'
