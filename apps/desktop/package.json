@@ -11,7 +11,7 @@
     "icons": "bash scripts/make-icons.sh",
     "runtime:install": "bash scripts/install-runtime.sh",
     "dev": "bash scripts/dev.sh",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/**/*.test.js\"",
     "smoke": "node scripts/smoke-host.js",
     "smoke:platform": "node scripts/smoke-platform-models.js",
     "e2e:dev-env": "node scripts/e2e-dev-env.js",

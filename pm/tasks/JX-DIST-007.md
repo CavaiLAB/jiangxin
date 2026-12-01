@@ -1,7 +1,7 @@
 ---
 id: JX-DIST-007
 title: 升级 DSH 的说明补上桌面壳单测里写死的版本号
-status: review
+status: done
 stage: MX
 area: DIST
 wave: 7
@@ -31,3 +31,4 @@ DSH 更新之后做什么第 5 节逐行核对过升级要改的地方。桌面�
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：桌面壳的说明与第 5 节都写了，核对脚本也查这一处
 - 2026-12-02 claude：随 PR #128
+- 2026-12-02 claude：已合入 PR #128

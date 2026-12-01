@@ -50,6 +50,7 @@ bash distribution/scripts/vendor-packages.sh
 
 ## 写插件的约定
 
+- **从示例起步**：`pnpm run new:plugin -- <名字>` 把 `examples/hello-plugin` 复制成 `plugins/<名字>`，包名、插件 ID 按下一条的规矩改好；`pnpm run dev:plugin -- plugins/<名字>` 装进本机的 DSH 实例看效果。步骤见[快速上手](../docs/18-quickstart.md)。
 - **包名与插件 ID**：包名用 `@jx/` 开头，DSH 插件行 ID 用 `jx-` 开头。
 - **不改 DSH 源码**：只使用 DSH 公开插件接口、插槽与配置；必须依赖的内部细节逐条记录在 `distribution/docs/touchpoints.md`。
 - **界面规范统一**：DSH 自带原语优先（直接从 `@deepseek-ai/dsh-client-ui-primitives` 引入），缺失组件补进 `@jx/ui-kit`，样式一律使用 `--dsw-*` 语义变量。

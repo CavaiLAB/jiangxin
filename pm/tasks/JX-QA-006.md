@@ -1,13 +1,13 @@
 ---
 id: JX-QA-006
 title: 无障碍的自动检查进 CI
-status: todo
+status: review
 stage: MX
 area: QA
 wave: 10
 priority: P1
 type: test
-owner: ""
+owner: "claude"
 estimate: 3d
 depends: []
 refs:
@@ -26,8 +26,9 @@ updated: 2026-12-02
 
 - [ ] CI 里对认证页与管理端跑自动的无障碍检查，不依赖 Kun 的联调环境
 - [ ] 门槛先照设计规范第 6 节的提议：严重与关键问题为零，深浅色、宽窄屏都扫
-- [ ] 遵循的标准第 3.9、4 节与协作约定第 6 节的现状跟着改
+- [x] 遵循的标准第 3.9、4 节与协作约定第 6 节的现状跟着改
 
 ## 进度日志
 
 - 2026-12-02 claude：创建任务
+- 2026-12-02 claude：只做了认证页：六个页面在单测里用 axe 扫（jsdom，零 serious、零 critical），随 frontend 工作流进了 CI；文档跟着改。差：管理端没有自动检查；jsdom 查不了颜色对比度、深浅色与宽窄屏，要在 CI 里起浏览器才查得了

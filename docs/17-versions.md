@@ -24,7 +24,7 @@
 | Kun：契约取自的标签 | `v2026.12.2` | `contracts/kun/source.json` 的 `tag`，由同步命令写入 | 生成的类型的文件头 |
 | Kun：契约标签对应的提交 | `ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f` | `contracts/kun/source.json` 的 `commit` | 生成的类型的文件头 |
 | Kun：工作区服务构建时用的提交 | `dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
-| DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
+| DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench`、`examples/hello-plugin` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
 | Node：发行目录（运行 DSH）要求的版本 | `>=24.9.0` | `distribution/package.json` 的 `engines.node` | 发行目录的锁文件里 DSH 自己声明的 `engines.node` |
 | Node：前端工作区要求的版本 | `>=24.9.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json` 的 `engines.node` |
 | Node：文档站要求的版本 | `>=22.18.0` | `website/package.json` 的 `engines.node` | — |
@@ -35,7 +35,7 @@
 | .NET：工作区服务的目标框架 | `net10.0` | `services/workspace/Workspace.csproj` 的 `TargetFramework` | — |
 | .NET：CI 构建工作区服务用的 SDK | `10.0.x` | `.github/workflows/workspace.yml` 的 `dotnet-version` | — |
 
-不在矩阵里的：CI 装的 Node（`frontend`、`docs-site`、`contracts` 三个工作流都是大版本 24），各个镜像的摘要，外联检查与沙箱桌面用的镜像。它们写在各自的工作流和镜像定义里。
+不在矩阵里的：CI 装的 Node（装了 Node 的工作流都用大版本 24），CI 里 gitleaks 与 CodeQL 的版本，各个镜像的摘要，外联检查与沙箱桌面用的镜像。它们写在各自的工作流和镜像定义里。
 
 ## 3 怎么核对
 

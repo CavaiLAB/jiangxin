@@ -1,7 +1,7 @@
 ---
 id: JX-DIST-008
 title: 照「DSH 更新之后做什么」在钉的版本上走一遍，要对照的几样入库成基线
-status: review
+status: done
 stage: MX
 area: DIST
 wave: 7
@@ -33,3 +33,5 @@ DSH 更新之后做什么写了升级要做的检查，但没有人照着完整�
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：检查、基线、核对脚本与文档修订在分支上；只在 macOS 上跑过
 - 2026-12-02 claude：开 PR #128
+- 2026-12-02 claude：已合入 PR #128
+- 2026-12-02 claude：接进 CI 的：版本核对、合成配置与设置锁定的基线（distribution 工作流，在 Linux 容器里跑过），外联检查的基线（egress 工作流，只在 Docker Desktop 上跑过）；品牌回归与反向代理验证还没接
