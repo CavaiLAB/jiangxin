@@ -1,11 +1,11 @@
 # 托管实例的模型清单由已登录成员所属租户决定。
+# 配置编辑（config-editor）这一行不停：DSH 的设置服务依赖它，停了以后设置读写都会失败。
+# 只能使用平台开放的模型，由下面插入的适配器保证。
 - id: llm-pi-ai
   disabled: true
 - id: agent-default-model
   disabled: true
 - id: ui-settings-models
-  disabled: true
-- id: config-editor
   disabled: true
 - id: tool-plugin-manager
   disabled: true

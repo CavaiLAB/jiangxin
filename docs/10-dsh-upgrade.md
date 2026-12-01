@@ -97,7 +97,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 | 6 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 已有，要 Docker。要人对照说明里的「期望」 |
 | 7 | 反向代理的验证 | 用令牌换 cookie、cookie 的属性、WebSocket，以及没带凭据、主机名不对时的应答 | [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)第 3 节 | 已有，要 Docker。说明里的升级步骤没有列它，提议一起跑 |
 | 8 | 接触面逐项核对，品牌回归 | 照接触面清单逐项看。品牌包：在浏览器里跑文案审计，没盖掉的、带上游字样的句子应当是 0；再把界面走一遍，看启动加载页、对话进行中的样子、打开会话以后标签页上的标题；独立宿主跑 `pnpm --filter @jx/console e2e:channels` | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)第 4 节；[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「检查」「升级 DSH 时」 | 已有，部分人工 |
-| 9 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，要 macOS |
+| 9 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；平台模式的冒烟，查平台的模型走得通、只能使用平台开放的模型（托管实例的同一组行为由 CI 里的镜像冒烟查）；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，要 macOS |
 | 10 | 源码补丁 | 补丁还能不能干净地打到新版本的源码上 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 已有。现在只有样例 |
 | 11 | shell 脚本与文档站 | 改了 shell 脚本，跑变量写法的检查；改了 `docs/` 或根目录的说明，构建一次文档站 | [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 已有 |
 
