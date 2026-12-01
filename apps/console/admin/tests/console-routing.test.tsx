@@ -71,6 +71,26 @@ it('旧模块的迟到响应不会改写当前模块，模块权限拒绝后侧�
   host.dispose()
 })
 
+it('退出没成时留在管理端并提示重试，不显示成已退出', async () => {
+  const user = userEvent.setup()
+  // 身份服务连不上时网关回 502、会话保留：退出接口抛错。
+  const api = { ...testApi(), logout: vi.fn<() => Promise<string>>().mockRejectedValue(new RequestError(502)) }
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} />)
+  await screen.findByRole('heading', { name: '模型服务' })
+  await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: '退出登录' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('退出未完成，请重试。')
+  expect(screen.getByRole('navigation', { name: '管理端导航' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: '已退出登录' })).toBeNull()
+  expect(location.search).toBe('')
+  // 可以再点一次重试。
+  await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: '退出登录' }))
+  await waitFor(() => expect(api.logout).toHaveBeenCalledTimes(2))
+  host.dispose()
+})
+
 it('旧的集成中心与添加供应商书签仍然有效，退出后重新登录保留模块落点', async () => {
   const api = testApi()
   const host = await createConsoleHost(api)

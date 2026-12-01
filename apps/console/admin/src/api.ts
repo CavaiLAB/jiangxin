@@ -89,12 +89,24 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),
     remove: (resource: 'models' | 'upstreams', id: string, revision: number) => write(prefix + '/' + resource + '/' + encodeURIComponent(id), 'DELETE', { revision }),
     discover: (upstream: Upstream) => write(prefix + '/upstreams/' + encodeURIComponent(upstream.id) + ':sync', 'POST', { revision: upstream.revision }),
+    // 退出：一次 POST /auth/logout 完成。Kun 网关的退出接口先结束身份服务里的那次登录，再删网关自己的会话；
+    // 身份服务连不上时它回 502、会话保留，这里抛错，页面提示重试，不落到「已退出」。
     async logout(): Promise<string> {
-      const config = await request<{ endSessionPath?: string }>('/app-config.json')
-      const path = config.endSessionPath
-      if (path !== undefined && (!/^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(path) || path.includes('..'))) throw new Error('invalid end-session path')
+      const path = await endSessionPath()
       await write('/auth/logout', 'POST')
       return path ?? '/admin/?signed-out'
     },
+  }
+
+  // 过渡用的老路，可选：站点的 /app-config.json 里配了同源的 endSessionPath 时，退出以后把页面带到那个地址。
+  // 只给网关还没有换上「退出时连身份服务一起退」的部署用；这个文件读不到、不是 JSON、没配这一项，都按没配处理，不影响退出。
+  // 部署的 Kun 都带上这项行为以后，这一段连同站点里的这项配置一起删掉。
+  async function endSessionPath(): Promise<string | undefined> {
+    let config: { endSessionPath?: unknown } | null
+    try { config = await request<{ endSessionPath?: unknown } | null>('/app-config.json') } catch { return undefined }
+    const path = config?.endSessionPath
+    if (path === undefined || path === null) return undefined
+    if (typeof path !== 'string' || !/^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(path) || path.includes('..')) throw new Error('invalid end-session path')
+    return path
   }
 }
