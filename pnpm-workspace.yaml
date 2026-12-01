@@ -38,6 +38,8 @@ catalog:
   '@vitejs/plugin-react': '6.3.0'
   vite: '8.3.8'
   vitest: '5.1.0'
+  # 覆盖率阈值（tools/check-coverage.mjs）用的 Vitest 覆盖率插件，版本跟 vitest 一致。
+  '@vitest/coverage-v8': '5.1.0'
   jsdom: '31.0.0'
   '@testing-library/dom': '10.4.2'
   '@testing-library/react': '16.3.3'

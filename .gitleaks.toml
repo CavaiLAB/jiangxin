@@ -1,0 +1,22 @@
+# 密钥扫描（gitleaks）的配置：在 gitleaks 自带的规则之上，逐条放行已知的误报。
+# CI 的 checks 工作流用它扫当前提交可达的全部历史，本机照 .github/workflows/checks.yml 里的命令跑。
+# 每条放行都要写明是什么、为什么不是密钥；只放行那一个文件里的那一处，不按规则整个关掉。
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "桌面壳的隔离测试：验证写日志前隐去令牌与认证 Cookie 的用例里，故意写的假 Cookie 值（v1 加 base64 的 {\"v\":1} 和 sig）"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/desktop/tests/isolation\.test\.js$''']
+regexTarget = "match"
+regexes = ['''dsh-auth-Zm9v=v1\.eyJ2IjoxfQ\.c2ln''']
+
+[[allowlists]]
+description = "docs-site 分支上文档站的构建产物：打包后脚本里模块的文件键（_fileKey），是构建工具生成的哈希，不是密钥"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^static/js/[^/]+\.js$''']
+regexTarget = "match"
+regexes = ['''^_fileKey:"[^"]+"$''']

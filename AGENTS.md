@@ -38,10 +38,10 @@
 
 | 目录 | 是什么 | 包管理与检查 |
 |---|---|---|
-| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs`；跟着 DSH 版本走的地方用 `node distribution/scripts/check-dsh-version.mjs` 核对，升级前后的基线见 [distribution/README.md](distribution/README.md) 的「基线」 |
+| [`distribution/`](distribution/README.md) | 发行目录：钉死版本的 DSH、以 tarball 装入的插件包、按文件名叠加的配置补丁、启动器 `bin/jx-dsh` 与启动前检查 `bin/jx-preflight.mjs`。Web 端和桌面端共用 | npm。`npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs`；跟着 DSH 版本走的地方用 `node distribution/scripts/check-dsh-version.mjs` 核对，升级前后的基线见 [distribution/README.md](distribution/README.md) 的「基线」；入库的插件包产物和源码对不对得上，用 `node distribution/scripts/check-vendor.mjs` 核 |
 | [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；`local/` 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 用 `distribution/` 装好的依赖；`apps/web/dev.sh` 在本机起假模型和 Web 端。`local/` 与反向代理的验证要 Docker |
 | [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例；过渡的实现 | .NET 10。构建时引用 Kun 的源码检出（`-p:KunRoot=`），命令见它的 README |
-| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；启动与打包的准备见它的 README |
+| [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；覆盖率阈值在仓库根跑 `node tools/check-coverage.mjs --group desktop`；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 根 pnpm 工作区。`pnpm --filter @jx/console check`；认证页浏览器回归见 [`apps/console/auth/README.md`](apps/console/auth/README.md) |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本 `jx-dsh-plugin-build`） | 根 pnpm 工作区。`pnpm run check` 统一跑类型检查、单测与构建 |
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
@@ -52,6 +52,7 @@
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：一条命令起真的 Kun（平台宿主带同进程的身份服务与模型组件，加网关）和假模型上游，种好账号、演示工作空间和开放的模型 | 要 Docker、.NET SDK 10 和 Kun 的源码检出（`JX_DEVENV_KUN_ROOT`）。`tools/dev-env/dev-env.sh up`、`status`、`down` |
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的脚本：起装好插件的本机工作区、从示例复制新插件 | `pnpm run dev:plugin [-- <插件目录>]`、`pnpm run dev:plugin:stop`、`pnpm run new:plugin -- <名字>`。改了 `workspace.sh` 跑 `node tools/check-shell-vars.mjs`，再在 `LANG=zh_CN.UTF-8` 和 `LANG=C` 下各起停一次 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 只用 Node 自带模块。改了 shell 脚本就跑，见下面 shell 脚本那一条 |
+| [`tools/check-coverage.mjs`](tools/check-coverage.mjs) 与 [`tools/coverage-thresholds.json`](tools/coverage-thresholds.json) | 各包单测的覆盖率阈值：逐包带覆盖率跑单测，行、分支、函数任何一项低于阈值就失败 | 只用 Node 自带模块。先在仓库根 `pnpm install`，再 `node tools/check-coverage.mjs --group frontend`；桌面壳是 `--group desktop`，不用装依赖。确实要降阈值的，改阈值文件并在 PR 里写明原因 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板页由 [`tools/pm.py`](tools/pm.py) 生成，生成物不进 git | 只用 Python 3 标准库。改了任务文件或看板脚本，跑 `python3 tools/pm.py validate` |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | `apps/desktop/scripts/check-patches.sh` |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 根 pnpm 工作区。`pnpm --filter @jx/contracts test` 核对原件与生成物；换 Kun 的契约用 `sync:kun`，见它的 README |
@@ -78,15 +79,21 @@
   - 容器、镜像标签、Compose 项目名用自己的前缀，只停、只删自己建的。
   - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
   - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
-- CI 有五个工作流，在 `.github/workflows/` 下：
+- CI 有十一个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
-  - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`、`examples/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/` 或根目录的 `README.md` 有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查、单测与构建。
+  - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`、`examples/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/`、根目录的 `README.md`，或覆盖率的脚本与阈值有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查与单测（单测里含认证页的无障碍自动检查），查各包单测的覆盖率阈值，最后构建。
   - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器起实例冒烟，顺带跑一次发行目录的启动前检查。
   - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
   - `pm`：改到 `pm/`、`docs/`、`tools/pm.py` 或这个工作流时，在 PR 上和推到 `main` 时跑：校验任务文件，再确认看板能生成，不发布。
+  - `desktop`：改到 `apps/desktop/`、`distribution/`，或桌面壳的单测读到的文件（假模型、托管实例的模型适配器与 `Dockerfile`、根锁文件与 `pnpm-workspace.yaml`）、覆盖率的脚本与阈值时，在 PR 上和推到 `main` 时跑：用 Node 24 跑桌面壳的单测（`npm test`，不装依赖），再查覆盖率阈值。
+  - `distribution`：改到 `distribution/`，或者别处写着 DSH 版本、要跟着改的文件（`node distribution/scripts/check-dsh-version.mjs --list` 列着）时，在 PR 上和推到 `main` 时跑：按锁文件装发行目录、过启动前检查，再核对跟着 DSH 版本走的地方、合成配置的基线，最后做设置锁定验证（`node distribution/tests/settings-lock.mjs --check`，和入库的基线比）。
+  - `vendor`：改到进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`）、`packages/ui-kit/`、`packages/plugin-build/`、`brand/`，发行目录的依赖、补丁与脚本，或根上的工作区配置时，在 PR 上和推到 `main` 时跑：`node distribution/scripts/check-vendor.mjs` 从源码重新构建、打包，核对 `distribution/vendor/` 下入库的 tarball、`distribution/package.json`、`distribution/package-lock.json` 与生成的补丁。
+  - `egress`：改到发行目录的启动器、补丁、依赖、`.npmrc` 或 `vendor/`，或者 `tests/egress/`、假模型时，在 PR 上和推到 `main` 时跑，也可以手动触发：构建三个镜像，跑两遍外联检查，再用 `tests/egress/baseline.mjs` 和入库的基线比。
+  - `checks`：每个 PR 和推到 `main` 时都跑：shell 脚本的变量写法（`node tools/check-shell-vars.mjs`）；gitleaks 按 `.gitleaks.toml` 扫当前提交可达的全部历史，已知的误报在那个文件里逐条放行。
+  - `codeql`：每个 PR、推到 `main` 时和每周一次：CodeQL 分析 JavaScript/TypeScript 与 C#，结果进仓库的代码扫描。有告警不会让这个工作流失败，PR 上新出现的告警由代码扫描的检查标出。
 
-  其余检查只在本机跑（上表最后一列）：桌面壳的单测与冒烟、设置锁定验证、外联检查、反向代理验证、插件包重新打包、shell 脚本的变量写法、插件开发脚本在两种语言环境下的起停、源码补丁的检查、认证页的浏览器流程、跟着 DSH 版本走的地方的核对、合成配置与品牌回归的基线对比。
-- 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`，启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。
+  其余检查只在本机跑（上表最后一列）：桌面壳的冒烟与自检、反向代理验证、插件开发脚本在两种语言环境下的起停、源码补丁的检查、认证页的浏览器流程、品牌回归的基线对比。
+- 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`（CI 的 `checks` 工作流每个 PR 也跑），启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。
 - 代码里的标识符用英文，注释和说明用中文。
 
 ## 文档站

@@ -1,0 +1,125 @@
+name: distribution
+
+# 发行目录的检查：按锁文件装好 DSH，过一遍启动前检查，再跑三项对照：
+# - 跟着 DSH 版本走的地方都和钉的版本一致，装好的 DSH 的几样内容也对得上（distribution/scripts/check-dsh-version.mjs）；
+# - 经启动器叠上补丁以后的合成配置和入库的基线一致（distribution/tests/dump-config-baseline.mjs）；
+# - 设置锁定验证：把发行补丁分别放进 DSH 配置的四层，用界面同样的写入接口去改钉住的设置，四层的结果和入库的基线
+#   distribution/baselines/settings-lock.json 一致（distribution/tests/settings-lock.mjs --check）。
+# 有一项不一致就失败。见 distribution/README.md 的「基线」与 docs/10-dsh-upgrade.md 第 5、6 节。
+# 触发路径除了发行目录，还有版本核对脚本读到的那些文件（`node distribution/scripts/check-dsh-version.mjs --list` 列着），
+# 改了别处写着的 DSH 版本，也在那个 PR 上核。
+
+on:
+  pull_request:
+    paths:
+      - 'distribution/**'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'versions.json'
+      - 'docs/17-versions.md'
+      - 'docs/glossary.md'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'packages/README.md'
+      - 'packages/*/package.json'
+      - 'packages/plugin-build/src/build-plugin.mjs'
+      - 'plugins/*/package.json'
+      - 'plugins/brand-theme/README.md'
+      - 'plugins/brand-theme/NOTICE.md'
+      - 'plugins/brand-theme/cordis.patch.yml'
+      - 'plugins/brand-theme/src/brand.ts'
+      - 'plugins/brand-theme/tests/index-html.test.ts'
+      - 'plugins/enterprise-workbench/README.md'
+      - 'apps/console/package.json'
+      - 'apps/console/auth/NOTICE.md'
+      - 'apps/desktop/README.md'
+      - 'apps/desktop/src/overlay.js'
+      - 'apps/desktop/tests/isolation.test.js'
+      - 'apps/desktop/scripts/check-patches.sh'
+      - 'apps/web/README.md'
+      - 'apps/web/proxy-test/run.sh'
+      - 'patches/**'
+      - 'tests/egress/README.md'
+      - 'tests/egress/build-images.sh'
+      - 'tests/egress/run.sh'
+      - 'tests/egress/docker/dsh.Dockerfile'
+      - '.github/workflows/distribution.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'distribution/**'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'versions.json'
+      - 'docs/17-versions.md'
+      - 'docs/glossary.md'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'packages/README.md'
+      - 'packages/*/package.json'
+      - 'packages/plugin-build/src/build-plugin.mjs'
+      - 'plugins/*/package.json'
+      - 'plugins/brand-theme/README.md'
+      - 'plugins/brand-theme/NOTICE.md'
+      - 'plugins/brand-theme/cordis.patch.yml'
+      - 'plugins/brand-theme/src/brand.ts'
+      - 'plugins/brand-theme/tests/index-html.test.ts'
+      - 'plugins/enterprise-workbench/README.md'
+      - 'apps/console/package.json'
+      - 'apps/console/auth/NOTICE.md'
+      - 'apps/desktop/README.md'
+      - 'apps/desktop/src/overlay.js'
+      - 'apps/desktop/tests/isolation.test.js'
+      - 'apps/desktop/scripts/check-patches.sh'
+      - 'apps/web/README.md'
+      - 'apps/web/proxy-test/run.sh'
+      - 'patches/**'
+      - 'tests/egress/README.md'
+      - 'tests/egress/build-images.sh'
+      - 'tests/egress/run.sh'
+      - 'tests/egress/docker/dsh.Dockerfile'
+      - '.github/workflows/distribution.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distribution-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 发行目录的检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: distribution/package-lock.json
+      # 组合包那一层要用 `dsh plugin add` 装测试用的组合包，DSH 的插件管理器调的是 PATH 上的 pnpm。
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          package_json_file: package.json
+
+      - name: 按锁文件安装发行目录
+        working-directory: distribution
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: 启动前检查
+        run: node distribution/bin/jx-preflight.mjs
+
+      - name: 跟着 DSH 版本走的地方
+        run: node distribution/scripts/check-dsh-version.mjs
+
+      - name: 合成配置的基线
+        run: node distribution/tests/dump-config-baseline.mjs
+
+      - name: 设置锁定验证
+        run: node distribution/tests/settings-lock.mjs --check

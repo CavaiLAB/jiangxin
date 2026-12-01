@@ -61,7 +61,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 
 下表逐行对着仓库核对过。怎么改、跑什么命令，在右边一栏指的说明里。
 
-跟着版本走的地方有一份清单和一个核对脚本（已有，`distribution/scripts/check-dsh-version.mjs`）：加 `--list` 列出每一处在哪、为什么要跟着改；不带参数逐处核对，和 `distribution/package.json` 钉的版本对不上就失败。发行目录装了依赖时，它还拿装好的 DSH 核几样内容：品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表，以及 `@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 的版本。它还没有接进 CI。它和版本矩阵的核对（`pnpm run versions:check`，见[版本矩阵](17-versions.md)第 3 节）各管一处：版本矩阵只管 `versions.json` 里登记的来源和跟着写的几处，CI 里也跑；这个脚本管下表的全部地方和装好的 DSH 的内容，两边都登记的锁文件、catalog、`engines.dsh` 两边都查。
+跟着版本走的地方有一份清单和一个核对脚本（已有，`distribution/scripts/check-dsh-version.mjs`）：加 `--list` 列出每一处在哪、为什么要跟着改；不带参数逐处核对，和 `distribution/package.json` 钉的版本对不上就失败。发行目录装了依赖时，它还拿装好的 DSH 核几样内容：品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表，以及 `@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 的版本。CI 的 `distribution` 工作流跑它，触发路径照它读的范围定，改了别处写着的版本也在那个 PR 上核。它和版本矩阵的核对（`pnpm run versions:check`，见[版本矩阵](17-versions.md)第 3 节）各管一处：版本矩阵只管 `versions.json` 里登记的来源和跟着写的几处，CI 里也跑；这个脚本管下表的全部地方和装好的 DSH 的内容，两边都登记的锁文件、catalog、`engines.dsh` 两边都查。
 
 | 改哪里 | 改什么 | 说明在哪 |
 |---|---|---|
@@ -90,23 +90,23 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 
 带基线的几项（第 5 到第 9 项），改版本之前先在旧版本上对一遍：都一致，基线才是升级前的样子。升级以后再对，差异就是这次升级带来的；逐条归到上游改的、要我们跟着改的、可疑的三类，都有了着落再更新基线。基线放在哪、怎么重新生成、怎么比，见[发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「基线」。
 
-按下面的顺序过。这些检查都能在本机跑；CI 里现在接上的只有几处：第 1 项，改到前端工作区的 PR 上 `frontend` 工作流会跑；第 10 项的镜像构建和冒烟，改到 Web 端、工作区服务或发行目录的 PR 上 `workspace` 工作流会跑，冒烟经启动器也跑到第 4 项；第 13 项里构建文档站的那一半，`docs-site` 工作流在每个 PR 上跑；第 3 项里版本矩阵登记的那几处，`contracts` 工作流的版本矩阵核对会查，见第 5 节。其余的要接进 CI（已定），还没有做。「多久」是 2026-12-02 在钉的版本上实测的，不含第一次装依赖、下载镜像和浏览器的时间。
+按下面的顺序过。这些检查都能在本机跑；CI 里现在接上的有：第 1 项，改到前端工作区的 PR 上 `frontend` 工作流会跑；第 2 项不在 CI 里重新打包，但入库的 tarball 和生成的补丁跟源码对不对得上，`vendor` 工作流会核；第 3、5、6 项，改到发行目录或别处写着 DSH 版本的文件的 PR 上 `distribution` 工作流会跑，它也先过一次第 4 项；第 7 项，改到发行目录的启动器、补丁、依赖或外联检查本身的 PR 上 `egress` 工作流会跑；第 10 项的镜像构建和冒烟，改到 Web 端、工作区服务或发行目录的 PR 上 `workspace` 工作流会跑，冒烟经启动器也跑到第 4 项；第 11 项里的单测，`desktop` 工作流会跑；第 13 项，变量写法的检查（`checks` 工作流）和构建文档站（`docs-site` 工作流）在每个 PR 上跑；第 3 项里版本矩阵登记的那几处，`contracts` 工作流的版本矩阵核对也查，见第 5 节。其余的要接进 CI（已定），还没有做。「多久」是 2026-12-02 在钉的版本上实测的，不含第一次装依赖、下载镜像和浏览器的时间。
 
 | 顺序 | 检查 | 查什么 | 说明在哪 | 现状 |
 |---|---|---|---|---|
 | 1 | 各插件包自己的检查 | 类型检查、单测、构建。DSH 改了接口，类型检查能抓到一部分 | [packages 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/README.md) | 已有，约 40 秒 |
-| 2 | 重新打包插件包 | 打包脚本先把上面的检查再跑一遍，然后生成 tarball 和两个补丁 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 | 已有，约 20 秒。源码不变时重跑，tarball 和生成的补丁逐字节不变 |
-| 3 | 跟着版本走的地方 | 第 5 节那些地方写的版本都和钉的一致；装好的 DSH 和品牌包夹具、许可全文、照抄的 `personaPrefix`、共享模块表对得上 | 同上，「升级 DSH」第 4 步 | 已有，不到 1 秒。版本矩阵登记的几处，`pnpm run versions:check` 也查，它是 `pnpm run check` 的第一步 |
+| 2 | 重新打包插件包 | 打包脚本先把上面的检查再跑一遍，然后生成 tarball 和两个补丁 | [发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)「插件包怎么装进来」 | 已有，约 20 秒。源码不变时重跑，tarball 里的每个文件和生成的补丁都不变；压缩的字节随 Node 用的 zlib 可能不同。入库的产物和源码对不对得上，CI 的 `vendor` 工作流核 |
+| 3 | 跟着版本走的地方 | 第 5 节那些地方写的版本都和钉的一致；装好的 DSH 和品牌包夹具、许可全文、照抄的 `personaPrefix`、共享模块表对得上 | 同上，「升级 DSH」第 4 步 | 已有，不到 1 秒。版本矩阵登记的几处，`pnpm run versions:check` 也查，它是 `pnpm run check` 的第一步。CI 的 `distribution` 工作流跑 |
 | 4 | 启动前检查 | 装的 DSH 正好是钉的版本；插件包装着，声明的版本认这个 DSH；合成配置时没有插件被停用；我们插入的行都在 | 同上，「启动前检查」 | 已有，不到 1 秒。启动器每次启动、桌面壳打包之前也自动跑；CI 里托管实例镜像的冒烟经启动器跑到它。它不查补丁落空 |
-| 5 | 合成配置的对比 | 补丁碰到的那些行：行还在不在，默认值变没变，整行替换的那几行上游有没有多出键 | 同上，「基线」「升级 DSH」第 6 步 | 已有，脚本对比入库的基线，不到 1 秒。补丁落空只有这一项查得出来 |
-| 6 | 设置锁定验证 | 该锁住的设置，界面上仍然改不动，结果和升级前一样 | 同上，「配置补丁」「基线」 | 已有，脚本对比基线，约 20 秒 |
-| 7 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)；发行目录的说明「基线」 | 已有，要 Docker。脚本对比基线，两遍约 2～3 分钟 |
+| 5 | 合成配置的对比 | 补丁碰到的那些行：行还在不在，默认值变没变，整行替换的那几行上游有没有多出键 | 同上，「基线」「升级 DSH」第 6 步 | 已有，脚本对比入库的基线，不到 1 秒。补丁落空只有这一项查得出来。CI 的 `distribution` 工作流跑 |
+| 6 | 设置锁定验证 | 该锁住的设置，界面上仍然改不动，结果和升级前一样 | 同上，「配置补丁」「基线」 | 已有，脚本对比基线，约 20 秒。CI 的 `distribution` 工作流跑 |
+| 7 | 外联检查 | 实例往外连的地方和升级前一样：模型请求只发往指定的地址，没有多出别的外部地址 | [外联检查的说明](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)；发行目录的说明「基线」 | 已有，要 Docker。脚本对比基线，两遍约 2～3 分钟。CI 的 `egress` 工作流跑 |
 | 8 | 反向代理的验证 | 用令牌换 cookie、cookie 的属性、WebSocket，以及没带凭据、主机名不对时的应答 | [apps/web 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)第 3 节；发行目录的说明「基线」 | 已有，要 Docker。脚本对比基线，约 10 秒 |
 | 9 | 接触面逐项核对，品牌回归 | 照接触面清单逐项看。品牌回归：文案审计里没盖掉的、带上游字样的句子应当是 0；启动加载页、对话进行中的样子、打开会话以后标签页上的标题；独立宿主跑 `pnpm --filter @jx/console e2e:channels` | [接触面清单](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/docs/touchpoints.md)第 4 节；[品牌包的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/README.md)「检查」「升级 DSH 时」；发行目录的说明「基线」 | 已有。品牌回归由脚本起实例、用无头浏览器走一遍并对比基线，约 30 秒；截图、深色和英文界面要人看。`e2e:channels` 约 10 秒 |
 | 10 | 托管工作区的过渡实现 | 镜像构建得出来；镜像里的冒烟：实例启动、建会话、开放模型变了能跟上、设置读写得了且重启后还在、只能使用平台开放的模型 | 同上，「升级 DSH」第 11 步 | 已有，要 Docker。有缓存时构建约 10 秒，冒烟约 10 秒（实例起三次） |
-| 11 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；平台模式的冒烟（`npm run smoke:platform`），查平台模型适配器加载得了、模型目录和对话走得通、只能使用平台开放的模型；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，要 macOS。单测约 2 秒，冒烟约 15 秒（默认占 3182 端口）；平台模式的冒烟要先装好 Electron；自检要起 Electron 的窗口进程，窗口不显示 |
+| 11 | 桌面壳 | 重新同步随包的发行目录；单测；不开窗口的冒烟，查启动参数、就绪行、换 cookie、不带凭据得 401；平台模式的冒烟（`npm run smoke:platform`），查平台模型适配器加载得了、模型目录和对话走得通、只能使用平台开放的模型；自检，含在窗口里发一条消息的那一条 | [桌面壳的说明](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)「验证」「接触面」 | 已有，冒烟和自检要 macOS。单测约 2 秒，CI 的 `desktop` 工作流跑；冒烟约 15 秒（默认占 3182 端口）；平台模式的冒烟要先装好 Electron；自检要起 Electron 的窗口进程，窗口不显示 |
 | 12 | 源码补丁 | 补丁还能不能干净地打到新版本的源码上 | [patches 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 已有，现在只有样例。检出源码约 15 秒，检查不到 1 秒 |
-| 13 | shell 脚本与文档站 | 改了 shell 脚本，跑变量写法的检查；改了 `docs/` 或根目录的说明，构建一次文档站 | [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 已有 |
+| 13 | shell 脚本与文档站 | 改了 shell 脚本，跑变量写法的检查；改了 `docs/` 或根目录的说明，构建一次文档站 | [AGENTS.md](https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md) | 已有。两样 CI 都跑：变量写法的检查在 `checks` 工作流，文档站在 `docs-site` 工作流 |
 
 第 5 项查出补丁落空，就改补丁，再从第 4 项重来。
 
@@ -118,7 +118,7 @@ DSH 出了新版本，不用马上做什么。版本是钉死的，上游发版�
 |---|---|
 | 带旧状态的升级演练 | 现有的检查没有一项是拿上一版用过的状态来启动新版本的。要拿一份用过的状态目录，里面有会话、改过设置，用新版本启动，看会话能不能开、设置在不在 |
 | 回退演练 | 新版本写过以后，用旧版本再打开，看哪些读不了。回退时能不能不恢复备份，靠它来确认 |
-| 检查接进 CI | 除了本节开头说的几处，现在全靠人记得跑。要接进 CI 已定，还没有做。第 3、5 项只要装好发行目录的依赖，最容易先接 |
+| 检查接进 CI | 本节开头说的那些已接进 CI。第 8、9、12 项，第 11 项里的冒烟与自检，还靠人记得跑；要接进 CI 已定，还没有做 |
 | 工作区服务与实例的对接点、管理端的外壳 | 管理端已有独立的浏览器外壳。DSH 页签适配和工作区服务接入时应补充接触面检查 |
 
 ## 7 送到用的人手里
