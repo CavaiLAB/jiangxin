@@ -63,13 +63,14 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 |---|---|---|---|---|
 | [`distribution/`](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md) | 发行目录：钉死版本的 DSH、以打包件装入的插件包、配置补丁、启动器与启动前检查。Web 端和桌面端共用 | 有代码能跑 | `npm ci --ignore-scripts` 以后 `node bin/jx-preflight.mjs` 能过；`vendor/` 下两个打包件；`patches/` 下 11 个配置补丁；`scripts/vendor-packages.sh` 重打插件包 | 照旧。检查接进 CI（已定），还没有做 |
 | [`patches/`](https://github.com/CavaiLAB/jiangxin/blob/main/patches/README.md) | 对 DSH 源码的补丁 | 只有骨架：两个样例，没有用于任何构建 | 两个 `.patch` 文件；`apps/desktop/scripts/check-patches.sh` 只检查它们能不能打上 | 照旧。原则上不改 DSH 的源码 |
-| [`contracts/`](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md) | 以后从 Kun 的契约生成的类型 | 只有文档 | 目录里只有 `README.md` | 照旧占位。认证页要调的账号接口进了 Kun 的公开契约以后，类型从那里生成到这里（提议）；现在认证页里的类型是照身份服务的说明手写的 |
+| [`contracts/`](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md)（`@jx/contracts`） | 从 Kun 发布的契约生成的类型：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 有代码能跑 | `kun/source.json` 记着契约取自 Kun 的哪个标签与提交，`kun/vendor/` 下是原件，`kun/generated/` 下是生成的类型；`scripts/kun-contracts.mjs` 同步、生成与核对，核对接进了根上的 `pnpm run check` 与 CI 的 `contracts` 工作流 | 照旧。从 Kun 的契约生成类型放这里（提议，已照此实现）：现在收了登录渠道这一份，认证页组请求体和页面用的类型都对着它核对；账号密码登录、选择租户、改密等账号接口进了 Kun 的公开契约以后一并收进来，在那以前它们的类型仍是照身份服务的说明手写的 |
 | [`brand/`](https://github.com/CavaiLAB/jiangxin/blob/main/brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 有原图 | `source/` 下五张图 | 照旧。认证页、管理端和品牌包用同一份原图（提议）；认证页已照此实现 |
 | [`tools/mock-model/`](https://github.com/CavaiLAB/jiangxin/blob/main/tools/mock-model/README.md) | 本机的假模型服务 | 有代码能跑 | `server.mjs`，只用 Node 自带模块 | 照旧 |
 | `tools/check-shell-vars.mjs` | 查 shell 脚本里变量后面紧跟中文的写法 | 有代码能跑 | 单个脚本，`AGENTS.md` 里写了什么时候跑 | 照旧 |
+| [`versions.json`](https://github.com/CavaiLAB/jiangxin/blob/main/versions.json) 与 `tools/check-versions.mjs` | 版本矩阵与它的核对脚本 | 有代码能跑 | 核对接进了根上的 `pnpm run check` 与 CI 的 `contracts` 工作流；说明见[版本矩阵](17-versions.md) | 照旧 |
 | [`tests/egress/`](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 有代码能跑，要 Docker | `run.sh`、`build-images.sh` 与三份镜像定义 | 照旧 |
 | [`website/`](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md) | 文档站，只放本仓库的文档 | 有代码能跑，CI 在构建 | `pnpm build`。每个 PR 都构建。文档、站点项目或站点工作流的变更合并后发布 | 照旧。加上给大模型的入口，见[在平台上做开发](11-development.md)第 10 节（提议） |
-| `.github/workflows/` | CI | 文档站、前端工作区与工作区服务的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`。其中 `frontend.yml` 在仓库根跑全量 `pnpm run check` 与微信确认小程序测试 | 照旧。产品代码的检查接进 CI（已定） |
+| `.github/workflows/` | CI | 文档站、前端工作区、工作区服务、契约与版本矩阵的检查 | `docs-site.yml`、`frontend.yml`、`workspace.yml`、`contracts.yml`。其中 `frontend.yml` 在仓库根跑全量的类型检查、单测与构建，连同微信确认小程序测试；`contracts.yml` 核对版本矩阵、收进来的契约与生成的类型，并跑全量类型检查 | 照旧。产品代码的检查接进 CI（已定） |
 | `deploy/` | 产品的部署清单 | 还没有 | 目录没有建 | 新建。放这里、只有一套、企业版与单机版共用（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
 
@@ -108,7 +109,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | 登录页的设计 | 设计规范里登录页的模板：版式、状态、错误态、深浅色、中英文 | 不等 | 第一版有了，照现在的样子做（已定），定稿随设计稿最后定，见[设计规范](16-design.md)第 3、5.1 节 |
 | 认证页的应用 | `apps/console/auth/`：构建、本机预览、单测，产物能被身份服务托管 | 不等 | 有了 |
 | 能在 DSH 以外用的基础组件 | 见第 3 节「基础组件」一行 | 不等 | 已统一为 DSH 原语 + `@jx/ui-kit` + `@jx/platform/theme.css` |
-| 调哪些接口 | 身份服务的账号接口（在 `/api/identity` 下：取防伪令牌、登录、选择租户、改密、列连接器等）与 OpenID Connect 的协议端点。接口已有，写在身份服务的说明里 | 要等：账号接口还没有进 Kun 的公开契约。进了以后从契约生成类型放 `contracts/` | 照身份服务的说明手写了封装与类型，契约还没有 |
+| 调哪些接口 | 身份服务的账号接口（在 `/api/identity` 下：取防伪令牌、登录、选择租户、改密、列连接器等）与 OpenID Connect 的协议端点。接口已有，写在身份服务的说明里 | 要等：账号接口还没有进 Kun 的公开契约。进了以后从契约生成类型放 `contracts/` | 照身份服务的说明手写了封装与类型。登录方式、验证码、注册与微信扫码这几个接口已进 Kun 的公开契约，类型从契约生成放在 `contracts/`，手写的对着它在编译期核对；账号接口的契约还没有 |
 | 错误怎么显示 | 结构化错误按 Kun 冻结的契约；页面按错误码分支 | 部分要等：认证相关的错误码在 Kun 的认证页规格里还是提案，要先登记 | 页面按错误码出中英文文案；错误码的登记还在等 Kun |
 | 本机怎么起 | 构建认证页，起 Kun 的身份服务或本机联调的宿主，让它托管这份产物，再起一个最小的依赖方 | 要等：托管目录怎么配、本机联调的宿主怎么起，要写进 Kun 的使用文档 | 本机能起：把产物放进 Kun 联调宿主托管的目录、让它跳过自己的那一套，见认证页的说明。Kun 的使用文档还没有写 |
 | 登录以后到哪 | 已定的是普通用户进工作区、管理员进管理端、入口页兜底。跑通这一步时工作区服务和管理端都还没有，用一个最小的依赖方页面显示当前的人与租户、能登出 | 不等 | 没有另做依赖方页面：用的是 Kun 联调环境里的外壳（经网关），它显示当前的人与租户、能登出 |
