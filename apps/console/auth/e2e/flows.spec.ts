@@ -62,25 +62,20 @@ test('主流程：外壳 → 登录 → 选择工作空间 → 回到外壳 → 
   expect(tenantB).toMatch(/^[0-9a-f-]{36}$/)
   expect(tenantB).not.toBe(tenantA)
 
-  // 5. 退出：网关只结束自己的会话。点「登录」时身份服务的账号 Cookie 还在，直接签码回到原来的页面，不经过登录页。
+  // 5. 退出：点一次，网关连身份服务里的那次登录一起结束，页面不离开外壳。
   await page.getByRole('button', { name: '用户菜单' }).click()
   await page.getByRole('menuitem', { name: '退出登录' }).click()
   const signedOut = page.getByTestId('shell-signed-out')
   await expect(signedOut).toBeVisible()
-  await signedOut.getByRole('button').click()
-  await expect(page).toHaveURL(`${rp}/session`)
-  await expect(card.locator('[data-field=displayName]')).toHaveText('演示用户（乙方）')
+  expect(new URL(page.url()).origin, '退出以后还在外壳').toBe(rp)
 
-  // 6. 换一个浏览器（清掉全部 Cookie）重新登录：又出现登录页，这次进丙方。
-  await page.getByRole('button', { name: '用户菜单' }).click()
-  await page.getByRole('menuitem', { name: '退出登录' }).click()
-  await expect(signedOut).toBeVisible()
-  await page.context().clearCookies()
-  await openLogin(page)
+  // 6. 同一个浏览器再点「登录」：身份服务的账号 Cookie 还在浏览器里，但那次登录已经结束，又出现登录页；重新登录，这次进丙方，回到原来的页面。
+  await signedOut.getByRole('button').click()
+  await expect(page).toHaveURL(loginPage)
+  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
   await fillLogin(page, owner)
   await page.getByRole('button', { name: gamma.name, exact: true }).click()
-  await expect(page).toHaveURL(home)
-  await openSession(page)
+  await expect(page).toHaveURL(`${rp}/session`)
   await expect(card.locator('[data-field=displayName]')).toHaveText('演示用户（丙方）')
 
   expectWellFormedCalls(seen)

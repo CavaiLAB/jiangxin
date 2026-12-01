@@ -5,7 +5,7 @@
 - **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `plugins/model-services`（`@jx/model-services`）和 `plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
 - **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`plugins/auth-wechat/miniprogram/`](../../plugins/auth-wechat/miniprogram/README.md)。
 
-多人可以同时使用管理端，Kun 按各自的身份校验管理权限。管理端运行只需网关和平台提供相应服务，可以独立于托管工作区部署。登录完成后返回管理端，刷新时重新读取网关会话。退出会清除网关会话，并按站点配置结束身份服务会话。
+多人可以同时使用管理端，Kun 按各自的身份校验管理权限。管理端运行只需网关和平台提供相应服务，可以独立于托管工作区部署。登录完成后返回管理端，刷新时重新读取网关会话。点一次「退出登录」，Kun 的网关先结束身份服务里的那次登录，再清除自己的会话，不需要站点另配；身份服务连不上时管理端提示重试，不显示成已退出。
 
 登录后默认打开模型服务。左侧「服务管理」下可以切换已注册的管理端页面插件（当前为模型服务与集成中心），共用工作空间、账号菜单和主题设置。管理端保留浏览器的前进和后退记录，也可以收藏当前页签。切换工作空间时由 Kun 重新确认身份和租户。
 
@@ -42,7 +42,7 @@ pnpm --filter @jx/console build:auth    # 输出 apps/console/dist/auth/ 并跑 
 
 本机可用 [Compose 预览](../web/local/README.md#预览本机构建的管理端)，通过已有管理端域名和真实 Kun 会话查看本机构建。
 
-- **管理端托管**：把 `apps/console/dist/admin/` 的内容放进网关外壳静态目录的 `admin/` 子目录。让入口 `/admin/` 内部转到 `/admin/index.html`，将 `/admin` 重定向到 `/admin/`。网关的 `/auth`、`/api` 和 `/app-config.json` 保持同源；可在站点的 `app-config.json` 设置同源 `endSessionPath`。启用 Kun 的模型组件，管理接口前缀 `/api/model-gateway/` 走运营受众。
+- **管理端托管**：把 `apps/console/dist/admin/` 的内容放进网关外壳静态目录的 `admin/` 子目录。让入口 `/admin/` 内部转到 `/admin/index.html`，将 `/admin` 重定向到 `/admin/`。网关的 `/auth`、`/api` 保持同源。退出登录由网关的 `POST /auth/logout` 一次完成（连身份服务里的那次登录一起结束），要网关与身份服务都是带这项行为的 Kun 版本。过渡：网关还是旧版本的部署，可以在站点同源的 `/app-config.json` 里设同源路径 `endSessionPath`，管理端退出后把页面带到那里去结束身份服务的会话；没有这个文件、或者没配这一项，都不影响退出。网关换上新版本以后把这项配置去掉（留着会多出一页确认表单）；各部署都换完，管理端里读它的这一段随之删除。启用 Kun 的模型组件，管理接口前缀 `/api/model-gateway/` 走运营受众。
 - **认证页托管**：把 `apps/console/dist/auth/` 的内容交给 Kun 身份服务在 `/login/` 同源托管，见[认证页](auth/README.md)。
 
 管理端和认证页均为纯浏览器 Cordis 应用，页面与登录渠道分别由 `plugins/` 下的 Cordis 插件登记。租户与成员、角色授权、托管实例里的插件下发，以及将页面插件原生桥接到 DSH 的适配仍在规划中。
