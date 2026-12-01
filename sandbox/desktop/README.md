@@ -61,7 +61,7 @@ docker exec "$DESKTOP_ID" stat -c '%a %U:%G' /run/jx-vnc/passwords
 验证页服务的回归测试可在本机容器运行。
 
 ```sh
-docker run --rm --platform linux/amd64 --network none -v "$PWD/verify:/verify:ro" node:24.22.3-bookworm-slim node --test /verify/server.test.mjs
+docker run --rm --network none -v "$PWD/verify:/verify:ro" node:24.22.3-bookworm-slim node --test /verify/server.test.mjs
 ```
 
 ## 端口与口令

@@ -7,11 +7,11 @@ for n in "${SCREEN_WIDTH}" "${SCREEN_HEIGHT}" "${SCREEN_DEPTH}"; do
 done
 
 pids=()
-session_pid=
+session_job_pid=
 cleanup() {
     trap - EXIT
     for pid in "${pids[@]}"; do kill "${pid}" 2>/dev/null || true; done
-    if [[ -n "${session_pid}" ]]; then kill "${session_pid}" 2>/dev/null || true; fi
+    if [[ -n "${session_job_pid}" ]]; then kill "${session_job_pid}" 2>/dev/null || true; fi
     wait || true
 }
 trap cleanup EXIT
@@ -84,10 +84,11 @@ pids+=("$!")
 xhost +SI:localuser:user >/dev/null
 cd /home/user/workspace
 start_session() {
+    session_started=$SECONDS
     sudo -H -u user env DISPLAY=:0 XDG_RUNTIME_DIR=/run/jx-session \
         XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
         dbus-run-session -- startxfce4 &
-    session_pid=$!
+    session_job_pid=$!
 }
 start_session
 
@@ -113,15 +114,34 @@ done
 vnc_is_local || { echo "x11vnc 未仅在回环地址就绪" >&2; exit 1; }
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 &
 pids+=("$!")
-# 注销仅结束用户会话；其余服务结束时由 EXIT 清理整个桌面。
-while :; do
+# 会话和退避定时器轮流运行；等待期间仍要响应关键服务退出和停机信号。
+wait_for_session_job() {
+    local pid stopped_pid
     for pid in "${pids[@]}"; do kill -0 "${pid}" 2>/dev/null || exit 1; done
-    if kill -0 "${session_pid}" 2>/dev/null; then
-        status=0
-        wait -n -p stopped_pid || status=$?
-        [[ "${stopped_pid:-}" == "${session_pid}" ]] || exit "${status}"
+    job_status=0
+    if kill -0 "${session_job_pid}" 2>/dev/null; then
+        wait -n -p stopped_pid || job_status=$?
+        if [[ "${stopped_pid:-}" != "${session_job_pid}" ]]; then
+            exit "$((job_status == 0 ? 1 : job_status))"
+        fi
+    else
+        # 极短的会话可能在 wait -n 之前就已退出，按 PID 取回真实退出码。
+        wait "${session_job_pid}" || job_status=$?
     fi
-    session_pid=
-    sleep 1
+    session_job_pid=
+}
+
+retry_delay=1
+while :; do
+    wait_for_session_job
+    lifetime=$((SECONDS - session_started))
+    if ((lifetime >= 60)); then retry_delay=1; fi
+    printf 'XFCE 会话退出，退出码 %d，%d 秒后重开。\n' "${job_status}" "${retry_delay}" >&2
+    sleep "${retry_delay}" &
+    session_job_pid=$!
+    if ((lifetime < 10)); then
+        retry_delay=$((retry_delay < 15 ? retry_delay * 2 : 30))
+    fi
+    wait_for_session_job
     start_session
 done
