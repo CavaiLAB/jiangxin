@@ -17,6 +17,8 @@
   document.getElementById('built-on').textContent = `基于 DSH ${info.dshVersion} 构建`;
   document.getElementById('runtime').textContent =
     `Electron ${info.electron} · Chromium ${info.chrome} · Node ${info.node} · ${info.platform}`;
+  // 登录的是谁、在哪个工作空间；没登录就写没登录。
+  document.getElementById('account').textContent = info.account;
   document.getElementById('license').textContent = info.dshLicense;
 
   const button = document.getElementById('open-licenses');

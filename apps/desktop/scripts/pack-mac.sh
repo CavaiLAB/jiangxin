@@ -13,6 +13,12 @@
 #                              比如 ~/Library/Application Support/cn.jiangxin.agent.desktop.dev
 #   JX_PACK_MOCK_MODEL=1       打开自带的假模型：应用启动时先起假模型，再把地址交给 DSH，
 #                              不用另外开终端跑 tools/mock-model（已设 JX_MODEL_BASE_URL 时不起）
+#   JX_PACK_PLATFORM_ISSUER    预置的平台地址：身份服务（OIDC 发行方）的地址，比如 https://id.example.com
+#   JX_PACK_PLATFORM_GATEWAY   预置的平台地址：网关的源地址，比如 https://platform.example.com
+#                              这两个要一起给，写进包里以后应用启动就认这个平台；都不给就不预置，
+#                              应用里不显示登录入口（运行时还可以用 JX_DESKTOP_PLATFORM_* 给）
+#   JX_PACK_PLATFORM_CLIENT_ID        可选：桌面端在平台上登记的客户端编号，缺省 jiangxin-desktop
+#   JX_PACK_PLATFORM_LOOPBACK_PORTS   可选：登录回调用的本机候选端口，逗号分隔；不给就由系统分配
 #
 # 产物：release/mac-arm64/匠心工业智能体平台.app
 set -euo pipefail
@@ -70,6 +76,36 @@ fi
 if [ "${JX_PACK_MOCK_MODEL:-}" = "1" ]; then
   # 本机试用：应用自己起假模型。只在没设 JX_MODEL_BASE_URL 时起，见 src/mock-model.js。
   EXTRA+=("--config.extraMetadata.jiangxin.mockModel=true")
+fi
+
+# 预置的平台地址：写进包里（package.json 的 jiangxin.platform），应用启动时读，见 src/account/platform-config.js。
+# 先用和运行时同一段代码校验一遍，写错了就不打。
+if [ -n "${JX_PACK_PLATFORM_ISSUER:-}" ] || [ -n "${JX_PACK_PLATFORM_GATEWAY:-}" ]; then
+  if ! PLATFORM_CHECK="$(node -e "
+    const { resolvePlatformConfig } = require('./src/account/platform-config');
+    const names = { issuer: 'JX_PACK_PLATFORM_ISSUER', gateway: 'JX_PACK_PLATFORM_GATEWAY', clientId: 'JX_PACK_PLATFORM_CLIENT_ID', loopbackPorts: 'JX_PACK_PLATFORM_LOOPBACK_PORTS' };
+    try {
+      const config = resolvePlatformConfig({ env: process.env, envNames: names, baked: undefined });
+      console.log(config.issuer + ' ' + config.gateway);
+    } catch (error) {
+      console.log(error.message);
+      process.exit(1);
+    }
+  ")"; then
+    echo "pack-mac: 预置的平台地址不合法：${PLATFORM_CHECK}" >&2
+    exit 1
+  fi
+  EXTRA+=(
+    "--config.extraMetadata.jiangxin.platform.issuer=${JX_PACK_PLATFORM_ISSUER:-}"
+    "--config.extraMetadata.jiangxin.platform.gateway=${JX_PACK_PLATFORM_GATEWAY:-}"
+  )
+  if [ -n "${JX_PACK_PLATFORM_CLIENT_ID:-}" ]; then
+    EXTRA+=("--config.extraMetadata.jiangxin.platform.clientId=${JX_PACK_PLATFORM_CLIENT_ID}")
+  fi
+  if [ -n "${JX_PACK_PLATFORM_LOOPBACK_PORTS:-}" ]; then
+    EXTRA+=("--config.extraMetadata.jiangxin.platform.loopbackPorts=${JX_PACK_PLATFORM_LOOPBACK_PORTS}")
+  fi
+  echo "pack-mac: 预置平台地址 ${PLATFORM_CHECK}"
 fi
 
 rm -rf release/mac-arm64

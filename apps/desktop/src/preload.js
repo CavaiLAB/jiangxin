@@ -11,7 +11,7 @@
  * 半套模仿会让 Web 客户端误以为自己在上游桌面壳里。
  */
 
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 /**
  * @param {string} prefix
@@ -33,3 +33,24 @@ contextBridge.exposeInMainWorld('jiangxinDesktop', Object.freeze({
   /** 里面跑的 DSH 版本。 */
   dshVersion: readArg('--jx-dsh-version='),
 }));
+
+/**
+ * 启动页上的登录入口用的几个调用。只在壳自己的页面（file: 协议的启动页）里才有；
+ * DSH 的界面里没有这个对象，主进程收到调用时也会再核一遍是不是启动页发的。
+ * 页面拿到的只有展示用的信息（登录了没有、叫什么、哪个工作空间），拿不到任何令牌。
+ */
+if (location.protocol === 'file:') {
+  contextBridge.exposeInMainWorld('jxShell', Object.freeze({
+    /** 文字和当前的登录状态。 */
+    gate: () => ipcRenderer.invoke('jx-shell:gate'),
+    /** 开始登录（在系统浏览器里）。结果是 { ok, cancelled?, message? }。 */
+    signIn: () => ipcRenderer.invoke('jx-shell:sign-in'),
+    cancelSignIn: () => ipcRenderer.invoke('jx-shell:cancel-sign-in'),
+    /** 先不登录，直接进入。 */
+    enter: () => ipcRenderer.invoke('jx-shell:enter'),
+    /** 登录状态变了的时候叫一声。 */
+    onAccountChange: (/** @type {(view: unknown) => void} */ listener) => {
+      ipcRenderer.on('jx-shell:account-changed', (_event, view) => listener(view));
+    },
+  }));
+}

@@ -32,6 +32,8 @@ const OWN_PLUGIN_NOT_LOADED = /(?:disabling profile plugin row|skipping profile 
 /** 地址里的令牌，以及 dsh 发的认证 Cookie。写日志前都要隐去。 */
 const TOKEN_IN_URL = /([?&]token=)[^\s&#"'<>]+/g;
 const AUTH_COOKIE = /(dsh-auth-[A-Za-z0-9_-]+=)[A-Za-z0-9_.-]+/g;
+/** JWT 样子的串（三到五段，以 eyJ 开头）：平台发的访问令牌、身份令牌、刷新令牌都是这个样子。壳本来就不打印它们，这里再兜一道。 */
+const JWT_LIKE = /\beyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*){2,4}/g;
 
 /**
  * 把一段文字里的凭据隐去。
@@ -39,7 +41,7 @@ const AUTH_COOKIE = /(dsh-auth-[A-Za-z0-9_-]+=)[A-Za-z0-9_.-]+/g;
  * @returns {string}
  */
 function redact(text) {
-  return text.replace(TOKEN_IN_URL, '$1<已隐去>').replace(AUTH_COOKIE, '$1<已隐去>');
+  return text.replace(TOKEN_IN_URL, '$1<已隐去>').replace(AUTH_COOKIE, '$1<已隐去>').replace(JWT_LIKE, '<已隐去>');
 }
 
 /** 透传给 DSH 进程的环境变量白名单。不在名单里的（各种密钥、代理、令牌）一律不传。 */

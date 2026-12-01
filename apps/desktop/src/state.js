@@ -28,6 +28,8 @@ const SUBDIRS = Object.freeze({
   hostCwd: 'host-cwd',
   /** 壳的日志、DSH 的输出（令牌已隐去）、窗口外联记录。 */
   logs: 'logs',
+  /** 壳自己的登录状态：加密后的刷新令牌。不在 DSH 的目录里，DSH 的配置和凭据文件里没有它。 */
+  account: 'account',
   /** 壳每次启动时生成的补丁文件。 */
   generated: 'generated',
   /** 运行时文件：DSH 进程的 pid。 */
