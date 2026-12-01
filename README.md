@@ -78,7 +78,7 @@ pnpm --filter @jx/console dev:auth
 | [`apps/console/`](apps/console/README.md) | Web 前端宿主：单工程双入口构建，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
 | [`packages/`](packages/README.md) | 共享库：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
 | [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 品牌包 `@jx/brand-theme`、企业插件样板 `@jx/enterprise-workbench`（假数据）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
-| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页 | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
+| [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有 |
