@@ -14,7 +14,7 @@ const MESSAGES = Object.freeze({
     gateHint: '登录在系统浏览器里完成，密码不在这里输入。',
     gateSignIn: '登录',
     gateSkip: '先不登录，直接进入',
-    gateWaiting: '已在浏览器里打开登录页。登录完成后会自动回到这里。',
+    gateWaiting: '已在浏览器里打开登录页。请在浏览器里登录并点「允许」，完成后会自动回到这里。',
     gateCancel: '取消',
     gateOffline: '连不上平台，暂时没法确认登录状态。',
     gateExpired: '上次的登录已失效，请重新登录。',
@@ -44,7 +44,7 @@ const MESSAGES = Object.freeze({
     errorCancelled: '登录已取消。',
     errorTimeout: '等了很久没有收到登录结果，请重新登录。',
     errorIssuerMismatch: '登录结果不是配置的平台给出的，已拒收。',
-    errorDenied: '登录页上没有完成授权。',
+    errorDenied: '这次登录在浏览器里被拒绝了。要登录，请重新点「登录」，并在浏览器里点「允许」。',
     errorRejected: '平台没有接受这次登录（{detail}）。',
     errorBadResponse: '平台的答复不完整，没能完成登录。',
     // 浏览器里的回调页
@@ -52,6 +52,8 @@ const MESSAGES = Object.freeze({
     pageDoneBody: '可以关掉这个页面，回到{product}。',
     pageFailedTitle: '登录没有成功',
     pageFailedBody: '请回到{product}里重试。',
+    pageDeniedTitle: '已拒绝这次登录',
+    pageDeniedBody: '{product}没有登录。可以关掉这个页面；要登录，请回到{product}里重新点「登录」。',
     pageStaleTitle: '这个登录请求已失效',
     pageStaleBody: '请回到{product}里重新点「登录」。',
   }),
@@ -60,7 +62,7 @@ const MESSAGES = Object.freeze({
     gateHint: 'Sign-in happens in your system browser. Your password is never typed here.',
     gateSignIn: 'Sign in',
     gateSkip: 'Continue without signing in',
-    gateWaiting: 'The sign-in page is open in your browser. You will come back here automatically when it is done.',
+    gateWaiting: 'The sign-in page is open in your browser. Sign in and choose Allow there; you will come back here automatically when it is done.',
     gateCancel: 'Cancel',
     gateOffline: 'Cannot reach the platform, so your sign-in could not be confirmed.',
     gateExpired: 'Your previous sign-in has expired. Please sign in again.',
@@ -86,13 +88,15 @@ const MESSAGES = Object.freeze({
     errorCancelled: 'Sign-in was cancelled.',
     errorTimeout: 'No sign-in result arrived in time. Please sign in again.',
     errorIssuerMismatch: 'The sign-in result did not come from the configured platform and was rejected.',
-    errorDenied: 'Authorization was not completed on the sign-in page.',
+    errorDenied: 'This sign-in was denied in the browser. To sign in, choose “Sign in” again and choose Allow in the browser.',
     errorRejected: 'The platform did not accept this sign-in ({detail}).',
     errorBadResponse: 'The platform returned an incomplete response, so sign-in could not finish.',
     pageDoneTitle: 'Signed in',
     pageDoneBody: 'You can close this page and return to the app.',
     pageFailedTitle: 'Sign-in did not complete',
     pageFailedBody: 'Please return to the app and try again.',
+    pageDeniedTitle: 'Sign-in denied',
+    pageDeniedBody: 'The app was not signed in. You can close this page. To sign in, return to the app and choose “Sign in” again.',
     pageStaleTitle: 'This sign-in request is no longer valid',
     pageStaleBody: 'Please return to the app and choose “Sign in” again.',
   }),
@@ -170,7 +174,7 @@ function accountLine(lang, view) {
  */
 function callbackPageText(productName) {
   return (kind, lang) => {
-    const prefix = kind === 'done' ? 'pageDone' : kind === 'failed' ? 'pageFailed' : 'pageStale';
+    const prefix = kind === 'done' ? 'pageDone' : kind === 'failed' ? 'pageFailed' : kind === 'denied' ? 'pageDenied' : 'pageStale';
     const title = t(lang, /** @type {MessageKey} */ (`${prefix}Title`));
     return { title: `${title} · ${productName}`, heading: title, body: t(lang, /** @type {MessageKey} */ (`${prefix}Body`), { product: productName }) };
   };

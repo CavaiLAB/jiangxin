@@ -62,11 +62,14 @@ describe('上游身份源地址', () => {
   })
 })
 
-describe('三个落点', () => {
+describe('落点', () => {
   it.each([
     ['/login', { page: 'login' }],
     ['/login/', { page: 'login' }],
     ['/login/select-tenant', { page: 'select-tenant' }],
+    ['/login/consent', { page: 'consent' }],
+    ['/login/consent/', { page: 'consent' }],
+    ['/login/consent/extra', { page: 'invalid' }],
     ['/login/connector/dex', { page: 'connector', connectorId: 'dex' }],
     ['/login/connector/dex/', { page: 'connector', connectorId: 'dex' }],
     ['/login/other', { page: 'invalid' }],
@@ -84,5 +87,7 @@ describe('三个落点', () => {
     expect(parseFlowId('')).toBeNull()
     expect(parseFlowId('?flow=a&flow=b')).toBeNull()
     expect(parseFlowId('?flow=%3Cscript%3E')).toBeNull()
+    // 确认页的流程编号是 base64url 的随机串，和授权请求放在同一个查询串里。
+    expect(parseFlowId('?flow=q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk&return_url=%2Fconnect%2Fauthorize%3Fclient_id%3Djx-shell')).toBe('q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk')
   })
 })

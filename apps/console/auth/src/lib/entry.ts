@@ -1,7 +1,7 @@
 /**
  * 入口参数与跳转地址的校验。页面只往三种地址顶层跳，三种都只能由这里的函数得到（类型上加了标记）：
  *
- *   - AuthorizeUrl：登录完成后回到的授权请求。身份服务把它放在 /login?ReturnUrl= 或 /login/select-tenant?return_url= 里，
+ *   - AuthorizeUrl：登录完成后回到的授权请求。身份服务把它放在 /login?ReturnUrl=、/login/select-tenant?return_url= 或 /login/consent?return_url= 里，
  *     必须是同源的相对路径、路径正好是 /connect/authorize、带一个合法的 client_id，不带令牌样的参数；
  *   - LoginPageUrl：回到本页的登录入口，带着上面那个授权请求；
  *   - UpstreamUrl：单点登录时身份服务给的上游身份源地址，只许 http 或 https、不带账号口令和令牌样的参数。
@@ -12,6 +12,7 @@
 export const AUTHORIZE_PATH = '/connect/authorize'
 export const LOGIN_PATH = '/login'
 export const SELECT_TENANT_PATH = '/login/select-tenant'
+export const CONSENT_PATH = '/login/consent'
 export const CONNECTOR_PATH_PREFIX = '/login/connector/'
 
 declare const brand: unique symbol
@@ -94,11 +95,12 @@ export function validateUpstreamUrl(raw: unknown): UpstreamUrl | null {
   return url.href as UpstreamUrl
 }
 
-/** 页面的三个落点。别的路径都是无效入口。 */
+/** 页面的几个落点。别的路径都是无效入口。 */
 export type Route =
   | { page: 'setup' }
   | { page: 'login' }
   | { page: 'select-tenant' }
+  | { page: 'consent' }
   | { page: 'connector'; connectorId: string }
   | { page: 'invalid' }
 
@@ -109,6 +111,7 @@ export function matchRoute(pathname: string): Route {
   if (path === LOGIN_PATH + '/setup') return { page: 'setup' }
   if (path === LOGIN_PATH) return { page: 'login' }
   if (path === SELECT_TENANT_PATH) return { page: 'select-tenant' }
+  if (path === CONSENT_PATH) return { page: 'consent' }
   if (path.startsWith(CONNECTOR_PATH_PREFIX)) {
     const segment = path.slice(CONNECTOR_PATH_PREFIX.length)
     let connectorId: string
@@ -124,7 +127,7 @@ export function matchRoute(pathname: string): Route {
 
 const FLOW_ID = /^[A-Za-z0-9_-]{1,100}$/
 
-/** 连接器落点的 flow 参数：只能有一个、只含安全字符。 */
+/** 连接器落点与确认页的 flow 参数：只能有一个、只含安全字符。 */
 export function parseFlowId(search: string): string | null {
   const values = new URLSearchParams(search).getAll('flow')
   const value = values[0]

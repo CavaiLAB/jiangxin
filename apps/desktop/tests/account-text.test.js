@@ -33,6 +33,15 @@ test('界面文字：按系统语言挑；错误码各有一句话', () => {
   const page = callbackPageText('匠心工业智能体平台');
   assert.deepEqual(page('done', 'zh'), { title: '已登录 · 匠心工业智能体平台', heading: '已登录', body: '可以关掉这个页面，回到匠心工业智能体平台。' });
   assert.equal(page('stale', 'en').heading, 'This sign-in request is no longer valid');
+  // 人在浏览器的确认页上点了「拒绝」：回调页照实说已拒绝，壳里的提示说清怎么再登录。
+  assert.deepEqual(page('denied', 'zh'), {
+    title: '已拒绝这次登录 · 匠心工业智能体平台', heading: '已拒绝这次登录',
+    body: '匠心工业智能体平台没有登录。可以关掉这个页面；要登录，请回到匠心工业智能体平台里重新点「登录」。',
+  });
+  assert.equal(page('denied', 'en').heading, 'Sign-in denied');
+  assert.equal(errorText('zh', new AccountError('denied', 'x')), '这次登录在浏览器里被拒绝了。要登录，请重新点「登录」，并在浏览器里点「允许」。');
+  assert.match(MESSAGES.zh.gateWaiting, /在浏览器里登录并点「允许」/);
+  assert.match(MESSAGES.en.gateWaiting, /choose Allow/);
 });
 
 /** @type {import('../src/account/session').AccountView} */

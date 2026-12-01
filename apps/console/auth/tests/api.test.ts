@@ -174,3 +174,68 @@ describe('连接器与开通申请', () => {
     await expect(createIdentityApi({ fetch: down }).signupAvailable()).resolves.toBe(false)
   })
 })
+
+describe('确认登录的两个接口', () => {
+  const shown = {
+    client: { id: 'jx-desktop', name: '匠心桌面端' },
+    account: { display_name: '演示用户' },
+    tenant: { id: 't1', name: '甲方科技' },
+    platform: false,
+    redirect: { host: '127.0.0.1:53124', loopback: true },
+    expires_at: '2026-12-01T10:05:00Z',
+  }
+
+  it('读请求：GET /connect/consent?flow=，只取要显示的几项', async () => {
+    const { fetch, calls } = scripted(json(200, shown))
+    await expect(createIdentityApi({ fetch }).readConsent('flow-1')).resolves.toEqual({
+      client: { id: 'jx-desktop', name: '匠心桌面端' },
+      accountName: '演示用户',
+      platform: false,
+      workspaceName: '甲方科技',
+      redirect: { host: '127.0.0.1:53124', loopback: true },
+    })
+    expect(calls.map(call => `${call.init.method} ${call.url}`)).toEqual(['GET /connect/consent?flow=flow-1'])
+    expect(calls[0]!.init).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store' })
+  })
+
+  it('读请求：404 是读不到；平台身份没有工作空间；缺的项是 null', async () => {
+    const missing = scripted(problem(404, { code: 'NOT_FOUND' }))
+    await expect(createIdentityApi({ fetch: missing.fetch }).readConsent('f')).resolves.toBeNull()
+    const platform = scripted(json(200, { client: shown.client, account: {}, platform: true }))
+    await expect(createIdentityApi({ fetch: platform.fetch }).readConsent('f')).resolves.toEqual({
+      client: { id: 'jx-desktop', name: '匠心桌面端' }, accountName: null, platform: true, workspaceName: null, redirect: null,
+    })
+  })
+
+  it.each([
+    ['没有应用', { account: {} }],
+    ['应用没有名字', { client: { id: 'jx-desktop' } }],
+    ['应用的名字带控制字符', { client: { id: 'jx-desktop', name: '匠心\u0007桌面端' } }],
+    ['不是对象', 'x'],
+  ])('读请求：%s 当作响应不对', async (_name, body) => {
+    const { fetch } = scripted(json(200, body))
+    await expect(createIdentityApi({ fetch }).readConsent('f')).rejects.toBeInstanceOf(IdentityNetworkError)
+  })
+
+  it('读请求：回调的主机样子不对就不显示', async () => {
+    const { fetch } = scripted(json(200, { ...shown, redirect: { host: '127.0.0.1:1/<b>', loopback: true } }))
+    await expect(createIdentityApi({ fetch }).readConsent('f')).resolves.toMatchObject({ redirect: null })
+  })
+
+  it('提交决定：先取防伪令牌，再 POST /connect/consent，请求体只有 flow 与 decision', async () => {
+    for (const [decision, status] of [['allow', 'allowed'], ['deny', 'denied']] as const) {
+      const { fetch, calls } = scripted(csrf('RequestVerificationToken', 'tok-9'), json(200, { status }))
+      await expect(createIdentityApi({ fetch }).decideConsent({ flow: 'flow-1', decision })).resolves.toBeUndefined()
+      expect(calls.map(call => `${call.init.method} ${call.url}`)).toEqual(['GET /api/identity/csrf', 'POST /connect/consent'])
+      expect(calls[1]!.init.headers).toMatchObject({ RequestVerificationToken: 'tok-9', 'Content-Type': 'application/json' })
+      expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ flow: 'flow-1', decision })
+    }
+  })
+
+  it('提交决定：记录读不到是 404；结果和提交的决定对不上当作响应不对', async () => {
+    const gone = scripted(csrf(), problem(404, { code: 'NOT_FOUND' }))
+    await expect(createIdentityApi({ fetch: gone.fetch }).decideConsent({ flow: 'f', decision: 'allow' })).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' })
+    const mismatch = scripted(csrf(), json(200, { status: 'denied' }))
+    await expect(createIdentityApi({ fetch: mismatch.fetch }).decideConsent({ flow: 'f', decision: 'allow' })).rejects.toBeInstanceOf(IdentityNetworkError)
+  })
+})

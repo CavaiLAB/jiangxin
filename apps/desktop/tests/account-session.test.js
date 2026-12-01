@@ -313,14 +313,24 @@ test('iss 不符：发现文档或身份令牌里的发行方不对，都不算�
   }
 });
 
-test('登录页上拒绝授权，或者平台回了别的错误', async () => {
+test('浏览器的确认页上点了拒绝，或者平台回了别的错误', async () => {
   const env = await setup();
   try {
     const { session } = env.createSession();
     env.platform.behavior.authorizeError = 'access_denied';
     await assert.rejects(session.signIn(), { code: 'denied' });
+    // 人在浏览器的确认页上点了「拒绝」：浏览器里那一页说「已拒绝这次登录」，不说成出了错；本机的回调端口已经关掉。
+    const denied = await env.browser.visits[0];
+    assert.ok(!('error' in denied), JSON.stringify(denied));
+    assert.equal(denied.status, 400);
+    assert.match(denied.text, /已拒绝这次登录/);
+    assert.doesNotMatch(denied.text, /登录没有成功/);
+    await assert.rejects(fetch(denied.location), /fetch failed/);
     env.platform.behavior.authorizeError = 'invalid_scope';
     await assert.rejects(session.signIn(), { code: 'rejected', detail: 'invalid_scope' });
+    const rejected = await env.browser.visits[1];
+    assert.ok(!('error' in rejected), JSON.stringify(rejected));
+    assert.match(rejected.text, /登录没有成功/);
     assert.equal(env.platform.record.tokenRequests.length, 0);
     assert.equal(session.view.status, 'signedOut');
   } finally {

@@ -361,6 +361,31 @@ body[data-ds-dark-theme] {
   gap: 8px;
 }
 
+/* 确认登录：应用、账号、工作空间与登录结果的去向，一行一项。 */
+.jx-consent-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.jx-consent-facts dt {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-consent-facts dd {
+  margin: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+}
+
 .jx-back {
   display: inline-flex;
   align-items: center;

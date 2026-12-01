@@ -7,9 +7,11 @@ import { fillSecret } from './secret.ts'
 const origin = 'https://identity.example.test'
 const authorize = '/connect/authorize?client_id=jx-workspace&response_type=code&state=sample'
 const entry = origin + '/login?ReturnUrl=' + encodeURIComponent(authorize)
+const flow = 'q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk'
+const consentEntry = origin + '/login/consent?flow=' + flow + '&return_url=' + encodeURIComponent(authorize)
 const bitmap = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNg63TAihiGlgQAKnQzwR5exRIAAAAASUVORK5CYII='
 
-async function serve(page: Page) {
+async function serve(page: Page, start = entry) {
   const csp: string[] = []
   const writes: { path: string; data: Record<string, unknown> }[] = []
   let polls = 0
@@ -23,7 +25,7 @@ async function serve(page: Page) {
   await page.route(origin + '/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
-    if (path === '/login') return route.fulfill({ path: resolve('dist/auth/index.html'), contentType: 'text/html' })
+    if (path === '/login' || path === '/login/consent') return route.fulfill({ path: resolve('dist/auth/index.html'), contentType: 'text/html' })
     if (path.startsWith('/login/assets/')) return route.fulfill({ path: resolve('dist/auth/assets', basename(path)) })
     if (path === '/connect/authorize')
       return route.fulfill({ contentType: 'text/html', body: '<title>授权回调</title>' })
@@ -72,11 +74,25 @@ async function serve(page: Page) {
         })
       case '/api/identity/login/select':
         return route.fulfill({ json: { status: 'authenticated' } })
+      case '/connect/consent':
+        if (req.method() === 'POST')
+          return route.fulfill({ json: { status: (req.postDataJSON() as { decision: string }).decision === 'allow' ? 'allowed' : 'denied' } })
+        if (new URL(req.url()).searchParams.get('flow') !== flow) return route.fulfill({ status: 404, body: '' })
+        return route.fulfill({
+          json: {
+            client: { id: 'jx-workspace', name: '示例桌面应用' },
+            account: { display_name: '测试成员' },
+            tenant: { id: 'org-a', name: '示例工厂' },
+            platform: false,
+            redirect: { host: '127.0.0.1:53124', loopback: true },
+            expires_at: '2030-01-01T00:05:00Z',
+          },
+        })
       default:
         return route.fulfill({ status: 404, body: '' })
     }
   })
-  await page.goto(entry)
+  await page.goto(start)
   return { csp, writes }
 }
 
@@ -167,5 +183,41 @@ test('深色微信扫码：在原 CSP 下绘制返回的位图，确认后回到
     .toBe(137)
   await expect(page).toHaveURL(origin + authorize)
   expect(writes.filter((row) => row.path.endsWith('/status'))).toHaveLength(2)
+  expect(csp).toEqual([])
+})
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`确认登录（${scheme}）：显示服务端给的应用、账号与工作空间，不自动提交，点「允许」才提交并回到授权请求`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    const { csp, writes } = await serve(page, consentEntry)
+    const view = page.getByTestId('identity-consent')
+    await expect(view.getByRole('heading', { level: 1, name: '确认登录' })).toBeFocused()
+    await expect(view.getByText('示例桌面应用 请求用你的账号登录。')).toBeVisible()
+    await expect(view.getByText('这台电脑上的本机程序（127.0.0.1:53124）')).toBeVisible()
+    await expect(view.getByRole('button')).toHaveText(['拒绝', '允许'])
+    await accessible(page)
+    // 窄屏下两个按钮与四项内容都还在视口里。
+    await page.setViewportSize({ width: 375, height: 800 })
+    await expect(view.getByRole('button', { name: '允许' })).toBeInViewport()
+    await accessible(page)
+    // 停在页面上、直接按回车：没有任何提交。
+    await page.keyboard.press('Enter')
+    expect(writes).toEqual([])
+    await expect(page).toHaveURL(consentEntry)
+    await view.getByRole('button', { name: '允许' }).click()
+    await expect(page).toHaveURL(origin + authorize)
+    expect(writes).toEqual([{ path: '/connect/consent', data: { flow, decision: 'allow' } }])
+    expect(csp).toEqual([])
+  })
+
+test('确认登录：点「拒绝」提交 deny；请求读不到时只说明已失效', async ({ page }) => {
+  const { csp, writes } = await serve(page, consentEntry)
+  await page.getByRole('button', { name: '拒绝' }).click()
+  await expect(page).toHaveURL(origin + authorize)
+  expect(writes).toEqual([{ path: '/connect/consent', data: { flow, decision: 'deny' } }])
+  await page.goto(origin + '/login/consent?flow=expired-flow&return_url=' + encodeURIComponent(authorize))
+  await expect(page.getByRole('heading', { level: 1, name: '这次登录请求已失效' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '允许' })).toHaveCount(0)
+  await accessible(page)
   expect(csp).toEqual([])
 })
