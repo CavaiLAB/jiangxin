@@ -11,7 +11,7 @@
  *   cancelled        用户取消
  *   timeout          等浏览器回调超时
  *   issuer_mismatch  回调或令牌里的发行方不是配置的那个
- *   denied           登录页上被拒绝（平台回了 access_denied）
+ *   denied           人在浏览器的确认页上点了「拒绝」（平台回了 access_denied）
  *   rejected         平台明确拒绝了这次请求（detail 里是平台给的错误码）
  *   bad_response     平台的答复缺字段或校验不过
  */

@@ -87,9 +87,9 @@ function listenOn(server, port) {
 }
 
 /**
- * @typedef {'done' | 'failed' | 'stale'} PageKind
+ * @typedef {'done' | 'failed' | 'denied' | 'stale'} PageKind
  * @typedef {(kind: PageKind, lang: 'zh' | 'en') => { title: string, heading: string, body: string }} PageText
- * @typedef {{ params: URLSearchParams, respond: (kind: 'done' | 'failed') => void }} LoopbackCallback
+ * @typedef {{ params: URLSearchParams, respond: (kind: 'done' | 'failed' | 'denied') => void }} LoopbackCallback
  */
 
 /**

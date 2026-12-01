@@ -373,7 +373,8 @@ class AccountSession extends EventEmitter {
         });
         this.#acceptLogin(tokens, metadata, nonce);
       } catch (error) {
-        callback.respond('failed');
+        // 人在浏览器的确认页上点了「拒绝」：浏览器里那一页照实说「已拒绝」，不说成出了错。
+        callback.respond(error instanceof AccountError && error.code === 'denied' ? 'denied' : 'failed');
         throw error;
       }
       // 先让浏览器那一页落定，再去问工作空间的名字。
