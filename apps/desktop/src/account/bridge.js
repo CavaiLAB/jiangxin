@@ -4,14 +4,14 @@
  * DSH 界面里的账号行（plugins/desktop-account）和主进程之间的约定。不依赖 Electron，方便测试。
  *
  * DSH 的界面可能受模型左右，所以这条路给得很窄：
- *   - 读：只有展示用的四样（登录了没有、名字、工作空间、有没有管理端），没有令牌，也没有平台上的各种编号；
- *   - 动作：只有四个（登录、切换工作空间、打开管理端、退出登录），都是低风险的；
+ *   - 读：只有展示用的三样（登录了没有、名字、工作空间），没有令牌，也没有平台上的各种编号；
+ *   - 动作：只有两个（登录、退出登录），都是低风险的；要换工作空间就退出后重新登录时选。
  *     预加载只在用户刚有过操作（navigator.userActivation.isActive）时才发，主进程再核发送方是主窗口的
  *     主框架、页面是本机的 DSH。
  */
 
-/** DSH 界面能发的四个动作。 */
-const ACCOUNT_ACTIONS = Object.freeze(/** @type {const} */ (['signIn', 'switchWorkspace', 'openAdmin', 'signOut']));
+/** DSH 界面能发的两个动作。 */
+const ACCOUNT_ACTIONS = Object.freeze(/** @type {const} */ (['signIn', 'signOut']));
 
 /** @typedef {typeof ACCOUNT_ACTIONS[number]} AccountAction */
 
@@ -28,22 +28,19 @@ function isAccountAction(value) {
  * @property {import('./session').AccountStatus} status
  * @property {string | null} name 登录的人的显示名
  * @property {string | null} workspace 工作空间的名字
- * @property {boolean} admin 菜单里有没有「打开管理端」
  */
 
 /**
  * 从登录状态挑出账号行能看的那几样。
  * @param {import('./session').AccountView} view
- * @param {{ adminUrl: string | null }} options
  * @returns {BridgeView}
  */
-function bridgeView(view, { adminUrl }) {
+function bridgeView(view) {
   const signedIn = view.status === 'signedIn';
   return {
     status: view.status,
     name: signedIn ? view.name : null,
     workspace: signedIn ? view.workspace : null,
-    admin: signedIn && adminUrl !== null,
   };
 }
 

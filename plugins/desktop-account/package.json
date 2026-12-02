@@ -2,7 +2,7 @@
   "name": "@jx/desktop-account",
   "version": "0.1.0",
   "private": true,
-  "description": "匠心客户端里 DSH 侧栏底部的账号行：登录的是谁、在哪个工作空间，菜单里切换工作空间、打开管理端、退出登录。只在客户端里显示。",
+  "description": "匠心客户端里 DSH 侧栏底部的账号行：登录的是谁、在哪个工作空间，菜单里退出登录。只在客户端里显示。",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",

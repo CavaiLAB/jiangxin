@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { avatarChar, desktopAccount, menuEntries, moveFocus, readView, rowModel, type AccountView } from '../src/client/model.ts'
 
 const noop = (): Promise<unknown> => Promise.resolve(undefined)
-const fullApi = { get: noop, subscribe: () => () => {}, signIn: noop, switchWorkspace: noop, openAdmin: noop, signOut: noop }
+const fullApi = { get: noop, subscribe: () => () => {}, signIn: noop, signOut: noop }
 
 test('只有客户端给了完整的账号接口才认；Web 端没有就是 null', () => {
   assert.equal(desktopAccount({ jiangxinDesktop: { account: fullApi } }), fullApi)
@@ -17,14 +17,17 @@ test('只有客户端给了完整的账号接口才认；Web 端没有就是 nul
   assert.equal(desktopAccount({ jiangxinDesktop: { account: 'x' } }), null)
   const { signOut: _dropped, ...partial } = fullApi
   assert.equal(desktopAccount({ jiangxinDesktop: { account: partial } }), null)
+  // 接口上多出来的方法不碍事，组件也不会去调用。
+  const wider = { ...fullApi, extra: noop }
+  assert.equal(desktopAccount({ jiangxinDesktop: { account: wider } }), wider)
 })
 
-test('账号信息：格式对才认，名字和工作空间去掉首尾空白，admin 只认 true', () => {
+test('账号信息：格式对才认，名字和工作空间去掉首尾空白，别的字段不收', () => {
   assert.deepEqual(readView({ status: 'signedIn', name: ' 林晓舟 ', workspace: '华辰精工', admin: true }), {
-    status: 'signedIn', name: '林晓舟', workspace: '华辰精工', admin: true,
+    status: 'signedIn', name: '林晓舟', workspace: '华辰精工',
   })
-  assert.deepEqual(readView({ status: 'signedOut', name: '', workspace: 3, admin: 'yes' }), {
-    status: 'signedOut', name: null, workspace: null, admin: false,
+  assert.deepEqual(readView({ status: 'signedOut', name: '', workspace: 3 }), {
+    status: 'signedOut', name: null, workspace: null,
   })
   assert.equal(readView({ status: 'loggedIn' }), null)
   assert.equal(readView({ name: 'x' }), null)
@@ -45,7 +48,7 @@ test('头像上的字：中文名取「名」的第一个字，别的取第一�
   assert.equal(avatarChar('𠀀𠀁'), '𠀁')
 })
 
-const signedIn: AccountView = { status: 'signedIn', name: '林晓舟', workspace: '华辰精工', admin: true }
+const signedIn: AccountView = { status: 'signedIn', name: '林晓舟', workspace: '华辰精工' }
 
 test('账号行：没配平台地址或没拿到信息不显示；没登录是「未登录」；已登录是名字和工作空间', () => {
   assert.deepEqual(rowModel(null), { kind: 'hidden' })
@@ -56,19 +59,11 @@ test('账号行：没配平台地址或没拿到信息不显示；没登录是�
   assert.deepEqual(rowModel({ ...signedIn, name: null, workspace: null }), { kind: 'signedIn', name: null, avatar: '', subtitle: null })
 })
 
-test('菜单：切换工作空间、打开管理端（有地址才有）、分隔、退出登录；没登录时没有菜单', () => {
-  assert.deepEqual(menuEntries(signedIn), [
-    { type: 'item', id: 'switchWorkspace' },
-    { type: 'item', id: 'openAdmin' },
-    { type: 'separator' },
-    { type: 'item', id: 'signOut' },
-  ])
-  assert.deepEqual(menuEntries({ ...signedIn, admin: false }), [
-    { type: 'item', id: 'switchWorkspace' },
-    { type: 'separator' },
-    { type: 'item', id: 'signOut' },
-  ])
+test('菜单：可点的只有「退出登录」（不放切换工作空间、打开管理端）；没登录时没有菜单', () => {
+  assert.deepEqual(menuEntries(signedIn), [{ type: 'item', id: 'signOut' }])
+  assert.deepEqual(menuEntries({ ...signedIn, workspace: null }), [{ type: 'item', id: 'signOut' }])
   assert.deepEqual(menuEntries({ ...signedIn, status: 'signedOut' }), [])
+  assert.deepEqual(menuEntries({ ...signedIn, status: 'signingIn' }), [])
 })
 
 test('方向键挪焦点：上下绕回，Home、End 到两头，别的键不管', () => {

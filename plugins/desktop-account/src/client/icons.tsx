@@ -18,16 +18,6 @@ function Outline({ size, children }: { size: number; children: ReactNode }): Rea
   )
 }
 
-/** 切换工作空间：两道相反的箭头。 */
-export function SwapIcon({ size = 16 }: { size?: number }): ReactNode {
-  return <Outline size={size}><path d="M5 8h13l-3.5-3.5M19 16H6l3.5 3.5" /></Outline>
-}
-
-/** 打开管理端：在外面打开。 */
-export function ExternalIcon({ size = 16 }: { size?: number }): ReactNode {
-  return <Outline size={size}><path d="M14 4.5h5.5V10M19.5 4.5 11 13" /><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></Outline>
-}
-
 /** 退出登录：从门里出去。 */
 export function SignOutIcon({ size = 16 }: { size?: number }): ReactNode {
   return <Outline size={size}><path d="M9.5 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h3.5" /><path d="m15.5 16.5 4.5-4.5-4.5-4.5" /><path d="M20 12H9.5" /></Outline>

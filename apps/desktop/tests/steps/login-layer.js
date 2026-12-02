@@ -7,10 +7,10 @@
  *   2. DSH 的界面上，侧栏底部是「未登录」加「登录」；页面不经人点、直接调账号接口时，预加载不发；
  *   3. 点「登录」：主窗口回到欢迎页，打开登录层，认证页装在窗口里（授权地址带 display=popup），截一张合成图；
  *   4. 在登录层里用演示管理员登录，确认页上点「允许」：登录层收掉，回到 DSH 的界面，侧栏是这个人和工作空间；
- *   5. 点账号行：菜单弹出来，有「切换工作空间…」「打开管理端」「退出登录」，截一张；按 Esc 收起；
- *   6. 「切换工作空间…」：回到欢迎页开登录层，原来的登录还在；在登录层里按 Esc，回到 DSH 的界面，还是原来的登录；
- *   7. 「退出登录」：回到欢迎页并打开登录层，状态是没登录；按 Esc 关掉登录层，停在欢迎页；
- *   8. 「先不登录，直接进入」：回到 DSH 的界面，侧栏又是「未登录」。
+ *   5. 点账号行：菜单弹出来，抬头是名字、下面是工作空间，可点的只有「退出登录」（不放「切换工作空间」「打开管理端」），
+ *      截一张；按 Esc 收起；侧栏收起成窄栏时再看一遍；
+ *   6. 「退出登录」：回到欢迎页并打开登录层，状态是没登录；按 Esc 关掉登录层，停在欢迎页；
+ *   7. 「先不登录，直接进入」：回到 DSH 的界面，侧栏又是「未登录」。
  *
  * 前提：壳配了联调环境的平台地址（JX_DESKTOP_PLATFORM_ISSUER、JX_DESKTOP_PLATFORM_GATEWAY），状态目录是新的（没登录过）。
  * 演示管理员的账号从联调环境的状态目录读（JX_DEVENV_STATE，缺省是仓库的 tools/dev-env/.dev），口令只在内存里，
@@ -270,8 +270,13 @@ module.exports = async function loginLayer({ contents, evaluate, log, waitFor, c
       };
     })()`);
     const actions = /** @type {any} */ (result.menu)?.actions ?? [];
-    checks.menuItems = JSON.stringify(actions) === JSON.stringify(['switchWorkspace', 'openAdmin', 'signOut'])
-      || JSON.stringify(actions) === JSON.stringify(['switchWorkspace', 'signOut']);
+    // 可点的只有「退出登录」；要换工作空间是退出后重新登录时选。
+    checks.menuItems = JSON.stringify(actions) === JSON.stringify(['signOut']);
+    // 抬头是名字，下面是当前工作空间（只是显示；没取到名字的工作空间不显示那一行）。
+    const menuText = String(/** @type {any} */ (result.menu)?.text ?? '');
+    const shown = shell.account();
+    checks.menuShowsWho = typeof shown?.name === 'string' && menuText.includes(shown.name)
+      && (shown.workspace === null || menuText.includes(shown.workspace));
     result.accountMenu = await capture('account-menu.png');
     await pressEscape();
     checks.menuClosedByEscape = await waitFor(`${SEL.menu} === null`, 3000);
@@ -294,19 +299,8 @@ module.exports = async function loginLayer({ contents, evaluate, log, waitFor, c
     // 等展开的动画走完，账号行停在最后的位置上再点。
     await sleep(800);
 
-    // 6. 切换工作空间：原来的登录先留着；在登录层里按 Esc 取消，回到 DSH 的界面，还是原来的登录。
-    log('6 切换工作空间后取消');
-    checks.menuOpenedForSwitch = await openMenu();
-    checks.clickedSwitch = await click(SEL.item('switchWorkspace'));
-    checks.switchLayerOpened = await until(() => showing() === 'shell' && shell.layer().phase === 'card', 15_000);
-    checks.keptLoginWhileSwitching = shell.account()?.status === 'signedIn';
-    checks.switchPageLoaded = await waitInView(`document.readyState === 'complete' && ${byLabel('用户名、手机号或邮箱')}`, 30_000);
-    escapeInView();
-    checks.switchCancelledBackToDsh = await until(() => shell.layer().phase === 'closed', 10_000) && await dshWithRow('signedIn', 30_000);
-    checks.stillSignedInAfterCancel = shell.account()?.status === 'signedIn';
-
-    // 7. 退出登录：回到欢迎页并打开登录层；Esc 关掉登录层，停在欢迎页。
-    log('7 退出登录');
+    // 6. 退出登录：回到欢迎页并打开登录层；Esc 关掉登录层，停在欢迎页。
+    log('6 退出登录');
     checks.menuOpenedForSignOut = await openMenu();
     checks.clickedSignOut = await click(SEL.item('signOut'));
     checks.signedOut = await until(() => shell.account()?.status === 'signedOut', 15_000);
@@ -321,8 +315,8 @@ module.exports = async function loginLayer({ contents, evaluate, log, waitFor, c
     await sleep(600);
     result.welcomeAfterEscape = await capture('welcome-after-escape.png');
 
-    // 8. 「先不登录，直接进入」。
-    log('8 先不登录，直接进入');
+    // 7. 「先不登录，直接进入」。
+    log('7 先不登录，直接进入');
     checks.skipped = await exec(`(() => { const b = document.getElementById('skip'); if (!b || b.hidden) return false; b.click(); return true; })()`);
     checks.backToDshSignedOut = await dshWithRow('signedOut', 30_000);
 

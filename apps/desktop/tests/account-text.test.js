@@ -95,20 +95,16 @@ test('账号菜单：没登录给「登录…」，已登录显示名字、工�
   assert.deepEqual(calls, ['signIn', 'cancel', 'signOut']);
 });
 
-test('账号菜单：和侧栏一样有「切换工作空间…」「打开管理端」；推不出管理端的地址就没有那一项', () => {
+test('账号菜单：和侧栏一样不放「切换工作空间」「打开管理端」，给了多余的回调也不出现', () => {
   /** @type {string[]} */
   const calls = [];
   const view = { ...signedOut, status: /** @type {const} */ ('signedIn'), name: '张三', workspace: '示例工作空间', persisted: true };
   const common = { signIn: () => calls.push('signIn'), cancelSignIn: () => calls.push('cancel'), signOut: () => calls.push('signOut') };
   const labels = (/** @type {ReturnType<typeof accountMenuTemplate>} */ items) => items.map((item) => item.type ?? item.label);
-  const full = accountMenuTemplate({ view, lang: 'zh', ...common, switchWorkspace: () => calls.push('switch'), openAdmin: () => calls.push('admin') });
-  assert.deepEqual(labels(full), ['张三', '工作空间：示例工作空间', 'separator', '切换工作空间…', '打开管理端', 'separator', '退出登录']);
-  full[3].click?.();
-  full[4].click?.();
-  full[6].click?.();
-  assert.deepEqual(calls, ['switch', 'admin', 'signOut']);
-  const noAdmin = accountMenuTemplate({ view, lang: 'en', ...common, switchWorkspace: () => {} });
-  assert.deepEqual(labels(noAdmin), ['张三', 'Workspace: 示例工作空间', 'separator', 'Switch Workspace…', 'separator', 'Sign Out']);
-  // 没登录时这两项不出现。
-  assert.deepEqual(labels(accountMenuTemplate({ view: signedOut, lang: 'zh', ...common, switchWorkspace: () => {}, openAdmin: () => {} })), ['登录…']);
+  // 要换工作空间就退出后重新登录时选：菜单里只有名字、工作空间、退出登录。
+  const extra = /** @type {Parameters<typeof accountMenuTemplate>[0]} */ ({ view, lang: 'zh', ...common, switchWorkspace: () => calls.push('switch'), openAdmin: () => calls.push('admin') });
+  const items = accountMenuTemplate(extra);
+  assert.deepEqual(labels(items), ['张三', '工作空间：示例工作空间', 'separator', '退出登录']);
+  for (const item of items) item.click?.();
+  assert.deepEqual(calls, ['signOut']);
 });

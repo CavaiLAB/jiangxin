@@ -36,8 +36,6 @@ const MESSAGES = Object.freeze({
     menuSignedIn: '已登录',
     menuWorkspace: '工作空间：{workspace}',
     menuNotPersisted: '登录状态只保留到退出应用（系统钥匙串不可用）',
-    menuSwitchWorkspace: '切换工作空间…',
-    menuOpenAdmin: '打开管理端',
     menuSignOut: '退出登录',
     // 关于窗口
     aboutAccountLine: '账号：{account}',
@@ -45,7 +43,6 @@ const MESSAGES = Object.freeze({
     aboutNotConfigured: '没有配置平台地址',
     accountWithWorkspace: '{name}（{workspace}）',
     // 对话框
-    signInFailedTitle: '登录没有成功',
     notPersistedTitle: '登录状态不会保存',
     notPersistedDetail: '系统钥匙串现在用不了，这次登录只保留到退出应用，下次启动要重新登录。',
     // 错误
@@ -92,14 +89,11 @@ const MESSAGES = Object.freeze({
     menuSignedIn: 'Signed in',
     menuWorkspace: 'Workspace: {workspace}',
     menuNotPersisted: 'Sign-in is kept only until you quit (system keychain unavailable)',
-    menuSwitchWorkspace: 'Switch Workspace…',
-    menuOpenAdmin: 'Open Admin Console',
     menuSignOut: 'Sign Out',
     aboutAccountLine: 'Account: {account}',
     aboutSignedOut: 'Not signed in',
     aboutNotConfigured: 'No platform address configured',
     accountWithWorkspace: '{name} ({workspace})',
-    signInFailedTitle: 'Sign-in did not complete',
     notPersistedTitle: 'Sign-in will not be saved',
     notPersistedDetail: 'The system keychain is unavailable, so this sign-in is kept only until you quit. You will need to sign in again next time.',
     errorNotConfigured: 'This build has no platform address configured.',

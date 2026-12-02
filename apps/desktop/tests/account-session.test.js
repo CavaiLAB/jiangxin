@@ -269,7 +269,6 @@ test('取消登录时，交给打开方式的 signal 跟着触发', async () => 
     const pending = session.signIn({ open: (_url, info) => { signal = info.signal; } });
     await settle(session);
     assert.ok(signal !== undefined && !signal.aborted);
-    assert.equal(session.switching, false);
     session.cancelSignIn();
     await assert.rejects(pending, { code: 'cancelled' });
     assert.equal(signal.aborted, true);
@@ -279,98 +278,19 @@ test('取消登录时，交给打开方式的 signal 跟着触发', async () => 
   }
 });
 
-test('切换工作空间：原来的登录一直有效，新的成了才替换，并让平台吊销原来的刷新令牌', async () => {
-  const env = await setup();
-  try {
-    const { session, changes, pendingTimer } = env.createSession();
-    await session.signIn();
-    const oldToken = env.storedToken();
-    const oldAccess = await session.accessTokenForBroker();
-    assert.ok(oldToken !== null && oldAccess !== null);
-    changes.length = 0;
-
-    env.platform.behavior.user = { sub: '6f1c1f0a-1111-4222-8333-444455556666', name: '测试成员（二厂）', tenantId: '1a1b1c1d-aaaa-4bbb-8ccc-ddddeeeeffff', tenantName: '第二工作空间' };
-    /** @type {string[]} */
-    const urls = [];
-    /** @type {(() => void) | undefined} */
-    let proceed;
-    const opened = new Promise((resolve) => { proceed = () => resolve(undefined); });
-    const switched = session.signIn({
-      replace: true,
-      display: 'popup',
-      open: async (url) => {
-        urls.push(url);
-        // 登录页还开着的时候：状态仍是已登录，中转拿到的还是原来的令牌。
-        assert.equal(session.view.status, 'signedIn');
-        assert.equal(session.switching, true);
-        assert.equal(await session.accessTokenForBroker(), oldAccess);
-        proceed?.();
-        env.browser.open(url);
-      },
-    });
-    await opened;
-    const view = await switched;
-    assert.deepEqual(view, { configured: true, status: 'signedIn', name: '测试成员（二厂）', workspace: '第二工作空间', persisted: true, reason: null });
-    // 一路都是已登录，没有经过「正在登录」。
-    assert.ok(changes.every((change) => change.status === 'signedIn'), JSON.stringify(changes));
-    assert.equal(changes.at(-1)?.workspace, '第二工作空间');
-    assert.equal(session.switching, false);
-    // 新的令牌落盘、中转拿新的；原来的刷新令牌被吊销。
-    const newToken = env.storedToken();
-    assert.ok(newToken !== null && newToken !== oldToken);
-    assert.notEqual(await session.accessTokenForBroker(), oldAccess);
-    await settle(session);
-    for (let i = 0; i < 50 && !env.platform.record.revoked.includes(/** @type {string} */ (oldToken)); i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.deepEqual(env.platform.record.revoked, [oldToken]);
-    assert.equal(new URL(urls[0]).searchParams.get('display'), 'popup');
-    // 续期按新的令牌定。
-    assert.ok(pendingTimer() !== undefined);
-    env.assertNoSecretsInLogs();
-    session.dispose();
-  } finally {
-    await env.cleanup();
-  }
-});
-
-test('切换工作空间取消或没成：还是原来的账号，令牌不动，也不吊销', async () => {
+test('已经登录时再调用登录（哪怕给了打开方式）：什么都不做，令牌不动；要换工作空间是先退出再登录', async () => {
   const env = await setup();
   try {
     const { session, changes } = env.createSession();
     const before = await session.signIn();
     const oldToken = env.storedToken();
-    const oldAccess = await session.accessTokenForBroker();
     changes.length = 0;
-
-    // 取消：登录页开着，人关掉了登录层。
-    const cancelled = session.signIn({ replace: true, open: () => {} });
-    await settle(session);
-    assert.equal(session.switching, true);
-    session.cancelSignIn();
-    await assert.rejects(cancelled, { code: 'cancelled' });
-    assert.deepEqual(session.view, before);
-    assert.equal(session.switching, false);
-
-    // 没成：人在确认页上点了「拒绝」。
-    env.platform.behavior.authorizeError = 'access_denied';
-    await assert.rejects(session.signIn({ replace: true, open: env.browser.open }), { code: 'denied' });
-    assert.deepEqual(session.view, before);
+    /** @type {string[]} */
+    const urls = [];
+    assert.deepEqual(await session.signIn({ display: 'popup', open: (url) => { urls.push(url); } }), before);
+    assert.deepEqual(urls, []);
     assert.deepEqual(changes, []);
     assert.equal(env.storedToken(), oldToken);
-    assert.equal(await session.accessTokenForBroker(), oldAccess);
-    assert.deepEqual(env.platform.record.revoked, []);
-    session.dispose();
-  } finally {
-    await env.cleanup();
-  }
-});
-
-test('没登录时 replace 不起作用：和普通登录一样经过「正在登录」', async () => {
-  const env = await setup();
-  try {
-    const { session, changes } = env.createSession();
-    const view = await session.signIn({ replace: true });
-    assert.equal(view.status, 'signedIn');
-    assert.deepEqual(changes.map((change) => change.status), ['signingIn', 'signedIn']);
     assert.deepEqual(env.platform.record.revoked, []);
     session.dispose();
   } finally {

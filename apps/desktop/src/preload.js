@@ -8,7 +8,7 @@
  * 客户端版本来自主进程的 app.getVersion()，经启动参数交过来；不拿 Electron 自己的版本号冒充客户端版本。
  *
  * account 这条路给得很窄（DSH 的界面可能受模型左右）：读到的只有展示用的信息，没有令牌；
- * 四个动作只在用户刚有过操作（navigator.userActivation.isActive）时才发给主进程，
+ * 两个动作（登录、退出登录）只在用户刚有过操作（navigator.userActivation.isActive）时才发给主进程，
  * 主进程再核一遍发送方是主窗口的主框架、页面是本机的 DSH（src/account/bridge.js）。
  *
  * 给壳自己的启动页（file: 协议）暴露 jxShell：欢迎页上的登录入口和登录层的顶部条用的几个调用。
@@ -64,7 +64,7 @@ if (location.protocol !== 'file:' && readArg('--jx-account=') === '1') {
     return ipcRenderer.invoke('jx-desktop:account-action', name);
   };
   desktop.account = Object.freeze({
-    /** 当前的账号：{ status, name, workspace, admin }。没有令牌。 */
+    /** 当前的账号：{ status, name, workspace }。没有令牌。 */
     get: () => ipcRenderer.invoke('jx-desktop:account-get'),
     /**
      * 账号变了叫一声。返回取消订阅的函数。
@@ -86,8 +86,6 @@ if (location.protocol !== 'file:' && readArg('--jx-account=') === '1') {
       };
     },
     signIn: action('signIn'),
-    switchWorkspace: action('switchWorkspace'),
-    openAdmin: action('openAdmin'),
     signOut: action('signOut'),
   });
 }

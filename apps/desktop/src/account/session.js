@@ -53,7 +53,6 @@ const RESTORE_STEP_TIMEOUT_MS = 8_000;
  * @typedef {object} SignInOptions
  * @property {Opener} [open] 这一次怎么打开授权地址；不给就用系统浏览器（构造时的 openBrowser）
  * @property {import('./oidc').Display} [display] 授权地址里的 display（窗口里的登录层给 popup）
- * @property {boolean} [replace] 已经登录时也登录一次（切换工作空间），新的成了才替换原来的
  */
 
 class AccountSession extends EventEmitter {
@@ -93,7 +92,7 @@ class AccountSession extends EventEmitter {
   #workspace = null;
   #persisted = false;
 
-  /** @type {{ promise: Promise<AccountView>, controller: AbortController, replacing: boolean } | undefined} */
+  /** @type {{ promise: Promise<AccountView>, controller: AbortController } | undefined} */
   #signIn;
   /** @type {Promise<void> | undefined} */
   #refreshing;
@@ -366,53 +365,41 @@ class AccountSession extends EventEmitter {
    *
    * 打开授权地址的方式按次选：不给 open 就用构造时给的 openBrowser（系统浏览器）；
    * 客户端窗口里的登录层给自己的 open，并带 display: 'popup'。其余流程（PKCE、本机回调、换令牌、落盘）都一样。
-   *
-   * replace（切换工作空间）：已经登录时照样走一遍登录，原来的登录先留着，状态一直是已登录、
-   * 本机模型中转照常拿原来的令牌；新的登录成了才替换，并让平台吊销原来的刷新令牌（成不成都不影响结果）；
-   * 取消或没成，原来的登录不动。没登录时 replace 不起作用，和普通登录一样。
+   * 已经登录时什么都不做（要换工作空间就先退出，再登录时选）。
    * @param {SignInOptions} [options]
    * @returns {Promise<AccountView>}
    * @throws {AccountError}
    */
   signIn(options = {}) {
     if (this.#config === null) return Promise.reject(new AccountError('not_configured', '没有配置平台地址'));
+    if (this.#status === 'signedIn') return Promise.resolve(this.view);
     if (this.#signIn !== undefined) return this.#signIn.promise;
-    const replacing = options.replace === true && this.#status === 'signedIn';
-    if (this.#status === 'signedIn' && !replacing) return Promise.resolve(this.view);
     const controller = new AbortController();
     const promise = this.#runSignIn(controller.signal, {
       open: options.open ?? this.#openBrowser,
       display: options.display,
-      replacing,
     }).finally(() => {
       this.#signIn = undefined;
     });
-    this.#signIn = { promise, controller, replacing };
+    this.#signIn = { promise, controller };
     return promise;
-  }
-
-  /** 正在进行的登录是不是切换工作空间（已经登录时再登录一次）。没有在登录时是 false。 */
-  get switching() {
-    return this.#signIn?.replacing === true;
   }
 
   /**
    * @param {AbortSignal} signal
-   * @param {{ open: Opener, display: import('./oidc').Display | undefined, replacing: boolean }} how
+   * @param {{ open: Opener, display: import('./oidc').Display | undefined }} how
    * @returns {Promise<AccountView>}
    */
-  async #runSignIn(signal, { open, display, replacing }) {
+  async #runSignIn(signal, { open, display }) {
     const config = /** @type {import('./platform-config').PlatformConfig} */ (this.#config);
-    // 切换工作空间时原来的登录还有效：状态一直是已登录，不经过「正在登录」。
-    if (!replacing) this.#become('signingIn');
+    this.#become('signingIn');
     /** @type {Awaited<ReturnType<typeof startLoopback>> | undefined} */
     let loopback;
     try {
       const metadata = await this.#discover({ signal });
 
       // 手里还有没确认过的刷新令牌（上次启动时连不上平台）：先用它试，成了就不用开浏览器。
-      // 切换工作空间不走这一步：手里的就是原来那个工作空间的。
-      if (!replacing && this.#refreshToken !== undefined) {
+      if (this.#refreshToken !== undefined) {
         try {
           await this.#refresh({ signal });
           await this.#finishSignedIn();
@@ -440,22 +427,15 @@ class AccountSession extends EventEmitter {
       // 先开始等，再打开授权地址：回调来得再快也不会落空。
       const pending = loopback.waitForCallback({ state, timeoutMs: this.#loginTimeoutMs, signal });
       pending.catch(() => {});
-      this.#log(`登录：在本机 ${String(loopback.port)} 端口等回调，交给${open === this.#openBrowser ? '系统浏览器' : '窗口里的登录层'}${replacing ? '（切换工作空间）' : ''}`);
+      this.#log(`登录：在本机 ${String(loopback.port)} 端口等回调，交给${open === this.#openBrowser ? '系统浏览器' : '窗口里的登录层'}`);
       await open(authorizeUrl, { redirectUri: loopback.redirectUri, signal });
 
       const callback = await pending;
-      /** 切换工作空间时被换下来的刷新令牌：新的登录收下以后让平台吊销。 */
-      let replaced;
       try {
         const code = readCallback(callback.params, metadata);
         const tokens = await exchangeCode({
           metadata, clientId: config.clientId, code, redirectUri: loopback.redirectUri, verifier: pkce.verifier, fetch: this.#fetch, signal,
         });
-        if (replacing) {
-          // 等在路上的续期落定再换：它拿的是原来的刷新令牌，晚到的结果不能盖掉新的登录。
-          await this.#refreshing?.catch(() => {});
-          replaced = this.#refreshToken;
-        }
         this.#acceptLogin(tokens, metadata, nonce);
       } catch (error) {
         // 人在浏览器的确认页上点了「拒绝」：浏览器里那一页照实说「已拒绝」，不说成出了错。
@@ -464,13 +444,8 @@ class AccountSession extends EventEmitter {
       }
       // 先让浏览器那一页落定，再去问工作空间的名字。
       callback.respond('done');
-      if (replacing) {
-        this.#workspace = null;
-        this.#retries = 0;
-      }
       await this.#finishSignedIn();
-      this.#log(`登录：成功${replacing ? '，已换成新的工作空间' : ''}${this.#persisted ? '' : '（系统钥匙串不可用，登录状态只保留到退出应用）'}`);
-      if (replaced !== undefined && replaced !== this.#refreshToken) this.#revokeReplaced(metadata, replaced);
+      this.#log(`登录：成功${this.#persisted ? '' : '（系统钥匙串不可用，登录状态只保留到退出应用）'}`);
       return this.view;
     } catch (error) {
       const failure = error instanceof AccountError ? error : new AccountError('unavailable', '登录时出了意外的错误', { cause: error });
@@ -481,18 +456,6 @@ class AccountSession extends EventEmitter {
       // 不管成没成，本机的回调端口都关掉。
       await loopback?.close();
     }
-  }
-
-  /**
-   * 切换工作空间成了以后，让平台吊销换下来的那个刷新令牌（连同它那份桌面端会话）。成不成只记一笔。
-   * @param {import('./oidc').Metadata} metadata
-   * @param {string} token
-   */
-  #revokeReplaced(metadata, token) {
-    void revokeToken({ metadata, clientId: this.#owner.clientId, token, fetch: this.#fetch }).then(
-      (revoked) => { this.#log(revoked ? '切换工作空间：原来的登录已让平台吊销' : '切换工作空间：平台没有吊销端点，原来的登录到期自己结束'); },
-      (error) => { this.#log(`切换工作空间：原来的登录没能吊销（${error instanceof AccountError ? error.detail ?? error.code : 'unknown'}）`); },
-    );
   }
 
   /**

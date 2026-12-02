@@ -70,7 +70,7 @@ test('DSH 的界面：只读信息照旧；配了平台地址才有 account，�
   assert.equal(page.exposed.jiangxinDesktop.shell, 'thin');
   assert.equal(page.exposed.jiangxinDesktop.displayVersion, '本地开发');
   assert.equal(page.exposed.jiangxinDesktop.dshVersion, '0.2.2-rc.5');
-  assert.deepEqual(Object.keys(page.exposed.jiangxinDesktop.account).sort(), ['get', 'openAdmin', 'signIn', 'signOut', 'subscribe', 'switchWorkspace']);
+  assert.deepEqual(Object.keys(page.exposed.jiangxinDesktop.account).sort(), ['get', 'signIn', 'signOut', 'subscribe']);
   assert.ok(Object.isFrozen(page.exposed.jiangxinDesktop));
   assert.ok(Object.isFrozen(page.exposed.jiangxinDesktop.account));
   assert.equal(page.exposed.jxShell, undefined);
@@ -78,17 +78,17 @@ test('DSH 的界面：只读信息照旧；配了平台地址才有 account，�
   assert.equal(load({ protocol: 'http:', account: false }).exposed.jiangxinDesktop.account, undefined);
 });
 
-test('DSH 的界面：四个动作只在用户刚有过操作时才发给主进程', async () => {
+test('DSH 的界面：两个动作只在用户刚有过操作时才发给主进程', async () => {
   let active = false;
   const page = load({ protocol: 'http:', active: () => active });
   const api = page.exposed.jiangxinDesktop.account;
-  for (const name of ['signIn', 'switchWorkspace', 'openAdmin', 'signOut']) {
+  for (const name of ['signIn', 'signOut']) {
     assert.deepEqual(plain(await api[name]()), { ok: false, reason: 'no-user-activation' }, name);
   }
   assert.deepEqual(page.invoked, []);
   active = true;
-  for (const name of ['signIn', 'switchWorkspace', 'openAdmin', 'signOut']) await api[name]();
-  assert.deepEqual(page.invoked, ['signIn', 'switchWorkspace', 'openAdmin', 'signOut'].map((name) => ({ channel: 'jx-desktop:account-action', args: [name] })));
+  for (const name of ['signIn', 'signOut']) await api[name]();
+  assert.deepEqual(page.invoked, ['signIn', 'signOut'].map((name) => ({ channel: 'jx-desktop:account-action', args: [name] })));
   // 读账号不要求用户操作。
   await api.get();
   assert.deepEqual(page.invoked.at(-1), { channel: 'jx-desktop:account-get', args: [] });
@@ -143,21 +143,20 @@ test('壳自己的启动页：有 jxShell，没有 account', async () => {
   assert.deepEqual(layers, [{ faded: true }, ['account', { status: 'signedIn' }]]);
 });
 
-test('账号行能看的只有四样，没登录时名字和工作空间都是空的', () => {
+test('账号行能看的只有三样，没登录时名字和工作空间都是空的', () => {
   const view = { configured: true, status: /** @type {const} */ ('signedIn'), name: '张三', workspace: '示例工作空间', persisted: true, reason: null };
-  assert.deepEqual(bridgeView(view, { adminUrl: 'https://platform.example.com/admin/' }), { status: 'signedIn', name: '张三', workspace: '示例工作空间', admin: true });
-  assert.deepEqual(bridgeView(view, { adminUrl: null }), { status: 'signedIn', name: '张三', workspace: '示例工作空间', admin: false });
+  assert.deepEqual(bridgeView(view), { status: 'signedIn', name: '张三', workspace: '示例工作空间' });
   assert.deepEqual(
-    bridgeView({ ...view, status: 'signedOut', name: '残留', workspace: '残留', persisted: false, reason: 'expired' }, { adminUrl: 'https://platform.example.com/admin/' }),
-    { status: 'signedOut', name: null, workspace: null, admin: false },
+    bridgeView({ ...view, status: 'signedOut', name: '残留', workspace: '残留', persisted: false, reason: 'expired' }),
+    { status: 'signedOut', name: null, workspace: null },
   );
-  assert.equal(bridgeView({ ...view, status: 'unconfigured', configured: false }, { adminUrl: null }).status, 'unconfigured');
+  assert.equal(bridgeView({ ...view, status: 'unconfigured', configured: false }).status, 'unconfigured');
 });
 
-test('动作只认四个名字', () => {
-  assert.deepEqual([...ACCOUNT_ACTIONS], ['signIn', 'switchWorkspace', 'openAdmin', 'signOut']);
+test('动作只认两个名字：切换工作空间、打开管理端都不再有', () => {
+  assert.deepEqual([...ACCOUNT_ACTIONS], ['signIn', 'signOut']);
   for (const name of ACCOUNT_ACTIONS) assert.equal(isAccountAction(name), true);
-  for (const value of ['quit', 'signout', '', undefined, null, 1, { name: 'signIn' }]) assert.equal(isAccountAction(value), false);
+  for (const value of ['switchWorkspace', 'openAdmin', 'quit', 'signout', '', undefined, null, 1, { name: 'signIn' }]) assert.equal(isAccountAction(value), false);
 });
 
 test('主进程只认主窗口主框架里本机 DSH 的界面发来的调用', () => {

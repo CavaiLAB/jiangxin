@@ -10,8 +10,6 @@
  *      classifyNavigation）核一遍；--via browser 照原来的「系统浏览器」走（不带 display，一直用同一个浏览器上下文）。
  *      在平台的登录页上用演示管理员的账号登录，在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
  *      平台的会话列表里桌面端单独一行；
- *   3b. 切换工作空间（只在缺省的登录层方式下）：已经登录时再登录一次，登录期间原来的登录还在；新的成了才替换，
- *      原来那份让平台吊销（会话列表里桌面端还是一行，原来的刷新令牌续期被拒）；
  *   4. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
  *   5. 建会话、发一句话，等假模型的答复出现在会话里；假模型收到的请求是平台转过来的（模型名是上游的名字，不带任何凭据）；
  *   6. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端那一行没了；目录又是空的；
@@ -242,7 +240,7 @@ async function main() {
     let browserContext = context;
     /** 浏览器这一侧看到了什么（不记口令、授权码，地址不带查询串）。 */
     /** @type {Record<string, unknown>} */
-    let seen = {};
+    const seen = {};
     /** @type {Promise<void> | undefined} */
     let driving;
     const origins = platformOrigins(config);
@@ -411,46 +409,6 @@ async function main() {
     // 列表里是这个人的全部会话：浏览器那份（由桌面端发起的登录，端类型取桌面端登记的）和桌面端自己那份（kind 是 client）。
     const desktopRows = platformSessions.rows.filter((row) => row.client === endpoints.clients.desktop && row.kind === 'client');
     step('platform-session', '平台的会话列表里桌面端自己单独一行', desktopRows.length === 1, platformSessions);
-
-    // 4b. 切换工作空间（登录层的方式下）：已经登录时再登录一次。登录期间原来的登录还在；新的成了才替换，原来那份让平台吊销。
-    if (via === 'window') {
-      const replaced = refreshTokens[refreshTokens.length - 1];
-      const tokensBefore = refreshTokens.length;
-      seen = {};
-      const switching = session.signIn({ ...signInOptions, replace: true });
-      const during = { status: session.view.status, switching: session.switching };
-      let switched;
-      try {
-        switched = await switching;
-      } catch (error) {
-        await driving?.catch(() => {});
-        step('switch-workspace', '切换工作空间：登录期间原来的登录还在，新的成了才替换', false, { error: error instanceof Error ? error.message : String(error), browser: seen });
-        throw new Error('切换工作空间没有成功，后面的步骤不跑了');
-      }
-      await driving;
-      step('switch-workspace', '切换工作空间：登录期间原来的登录还在，新的成了才替换',
-        during.status === 'signedIn' && during.switching === true && switched.status === 'signedIn' && switched.workspace === endpoints.tenant.name
-          && refreshTokens.length > tokensBefore && refreshTokens[refreshTokens.length - 1] !== replaced,
-        { during, after: { status: switched.status, workspace: switched.workspace, switching: session.switching }, consentPage: seen.consentPage });
-      // 原来那份的吊销是登录成了以后才发的：等会话列表里桌面端回到一行。
-      let rows = [];
-      const until = Date.now() + 10_000;
-      while (Date.now() < until) {
-        rows = (await sessionsInPlatform()).rows.filter((row) => row.client === endpoints.clients.desktop && row.kind === 'client');
-        if (rows.length === 1) break;
-        await delay(300);
-      }
-      const revokeLog = shellLogs.filter((line) => line.startsWith('切换工作空间：')).slice(-1)[0] ?? null;
-      step('switch-old-revoked', '切换以后平台的会话列表里桌面端还是一行（原来那份已吊销）', rows.length === 1 && revokeLog === '切换工作空间：原来的登录已让平台吊销', { desktopRows: rows.length, log: revokeLog });
-      const retryOld = await fetch(new URL('connect/token', endpoints.issuer), {
-        method: 'POST',
-        body: new URLSearchParams({ grant_type: 'refresh_token', client_id: endpoints.clients.desktop, refresh_token: replaced ?? '' }),
-      });
-      const retryOldBody = await retryOld.json().catch(() => undefined);
-      // 万一没吊销，平台会发新令牌：记进秘密，免得漏进结果。
-      for (const name of ['access_token', 'refresh_token', 'id_token']) if (typeof retryOldBody?.[name] === 'string') secrets.add(retryOldBody[name]);
-      step('switch-old-refresh-rejected', '原来那份刷新令牌再拿去续期，平台拒绝', retryOld.status === 400 && retryOldBody?.error === 'invalid_grant', { status: retryOld.status, error: retryOldBody?.error });
-    }
 
     // 5. 登录以后不重启 DSH，目录里就是平台开放的模型。
     const signedInCatalog = await catalogModels();

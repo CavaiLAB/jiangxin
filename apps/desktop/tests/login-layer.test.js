@@ -9,7 +9,7 @@ const { test } = require('node:test');
 
 const { AccountError } = require('../src/account/errors');
 const {
-  TOP_BAR_HEIGHT, CLOSED, viewBounds, platformOrigins, adminUrl, classifyNavigation, opensInBrowser, shellLayerModel, afterFailure,
+  TOP_BAR_HEIGHT, CLOSED, viewBounds, platformOrigins, classifyNavigation, opensInBrowser, shellLayerModel, afterFailure,
 } = require('../src/login-layer');
 
 const origins = platformOrigins({ issuer: 'https://id.example.com/', gateway: 'https://platform.example.com' });
@@ -26,14 +26,6 @@ test('视图放在窗口内容区去掉顶部条的地方，窗口再小也不�
 test('平台自己的源：身份服务和网关，去重', () => {
   assert.deepEqual(origins, ['https://id.example.com', 'https://platform.example.com']);
   assert.deepEqual(platformOrigins({ issuer: 'http://127.0.0.1:47910/', gateway: 'http://127.0.0.1:47910' }), ['http://127.0.0.1:47910']);
-});
-
-test('管理端的地址从网关推出来；没有平台配置就没有', () => {
-  assert.equal(adminUrl({ gateway: 'https://platform.example.com' }), 'https://platform.example.com/admin/');
-  assert.equal(adminUrl({ gateway: 'http://127.0.0.1:47911' }), 'http://127.0.0.1:47911/admin/');
-  assert.equal(adminUrl(null), null);
-  assert.equal(adminUrl({ gateway: 'not a url' }), null);
-  assert.equal(adminUrl({ gateway: 'ftp://platform.example.com' }), null);
 });
 
 test('主框架：平台的页面照常走，本机回调认出来，别的 https 源当企业 SSO', () => {

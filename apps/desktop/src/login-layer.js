@@ -35,22 +35,6 @@ function platformOrigins({ issuer, gateway }) {
 }
 
 /**
- * 管理端的地址：平台的网关上 /admin/（匠心的前端宿主把管理端挂在这里）。配置里没有网关就是 null，侧栏不显示「打开管理端」。
- * @param {{ gateway: string } | null} config
- * @returns {string | null}
- */
-function adminUrl(config) {
-  if (config === null) return null;
-  try {
-    const gateway = new URL(config.gateway);
-    if (gateway.protocol !== 'https:' && gateway.protocol !== 'http:') return null;
-    return new URL('/admin/', gateway.origin).href;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * @typedef {{ kind: 'platform' }
  *   | { kind: 'callback' }
  *   | { kind: 'sso', host: string }
@@ -197,7 +181,6 @@ module.exports = {
   CLOSED,
   viewBounds,
   platformOrigins,
-  adminUrl,
   classifyNavigation,
   opensInBrowser,
   shellLayerModel,

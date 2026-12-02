@@ -2,7 +2,7 @@
  * 侧栏底部的账号行（DSH 的 sidebar.footer.action 插槽，在「设置」上面）。
  *
  *   - 已登录：头像（名字里的一个字）、名字、工作空间、上下箭头；点开往上弹的菜单：抬头（名字）、当前工作空间、
- *     切换工作空间…、打开管理端、退出登录。
+ *     分隔、退出登录。要换工作空间就退出后重新登录时选。
  *   - 没登录：「未登录 / 登录后才能用平台的模型」加「登录」小按钮。
  *   - 侧栏收起成 56 像素的窄栏时只剩头像：已登录点开菜单（往右弹），没登录点了就登录。
  *
@@ -14,7 +14,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } fr
 import { createPortal } from 'react-dom'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import { ExternalIcon, SignOutIcon, SwapIcon, UpDownIcon, UserIcon } from './icons.tsx'
+import { SignOutIcon, UpDownIcon, UserIcon } from './icons.tsx'
 import { menuEntries, moveFocus, readView, rowModel, type AccountView, type DesktopAccount, type MenuAction } from './model.ts'
 import css from './AccountFooter.module.css'
 
@@ -69,7 +69,7 @@ export function AccountFooter({ wide, t, account }: AccountFooterProps): ReactNo
     if (returnFocus) triggerRef.current?.focus()
   }, [])
 
-  // 登录状态变了（退出、切换）就收起菜单。
+  // 登录状态变了（退出了）就收起菜单。
   useEffect(() => { if (row.kind !== 'signedIn') setOpen(false) }, [row.kind])
 
   // 打开时按触发按钮的位置定菜单的位置：宽栏往上弹，窄栏往右弹。
@@ -195,7 +195,7 @@ export function AccountFooter({ wide, t, account }: AccountFooterProps): ReactNo
               : (
                   <button key={entry.id} type="button" role="menuitem" className={css.item} data-action={entry.id}
                     onClick={() => { run(entry.id) }}>
-                    {entry.id === 'switchWorkspace' ? <SwapIcon /> : entry.id === 'openAdmin' ? <ExternalIcon /> : <SignOutIcon />}
+                    <SignOutIcon />
                     <span>{t(`menu.${entry.id}`)}</span>
                   </button>
                 ))}

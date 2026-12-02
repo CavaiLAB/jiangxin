@@ -2,7 +2,7 @@
  * 账号行的纯逻辑：认客户端给的账号信息、头像上写哪个字、菜单里有哪些项。不碰 DOM，有单测。
  *
  * 账号信息来自匠心客户端的预加载（window.jiangxinDesktop.account，见 apps/desktop/src/preload.js），
- * 只有展示用的四样：登录了没有、名字、工作空间、有没有管理端；没有令牌。
+ * 只有展示用的三样：登录了没有、名字、工作空间；没有令牌。
  */
 
 /** 登录状态：没配平台地址、没登录、正在登录、已登录。 */
@@ -13,22 +13,18 @@ export interface AccountView {
   status: AccountStatus
   name: string | null
   workspace: string | null
-  /** 菜单里有没有「打开管理端」。 */
-  admin: boolean
 }
 
-/** 预加载给 DSH 界面的账号接口。四个动作只在用户刚有过操作时才真的发出去。 */
+/** 预加载给 DSH 界面的账号接口。两个动作只在用户刚有过操作时才真的发出去。 */
 export interface DesktopAccount {
   get(): Promise<unknown>
   subscribe(listener: (view: unknown) => void): () => void
   signIn(): Promise<unknown>
-  switchWorkspace(): Promise<unknown>
-  openAdmin(): Promise<unknown>
   signOut(): Promise<unknown>
 }
 
 const STATUSES: readonly AccountStatus[] = ['unconfigured', 'signedOut', 'signingIn', 'signedIn']
-const METHODS = ['get', 'subscribe', 'signIn', 'switchWorkspace', 'openAdmin', 'signOut'] as const
+const METHODS = ['get', 'subscribe', 'signIn', 'signOut'] as const
 
 /**
  * 页面上有没有客户端给的账号接口。Web 端、托管实例里没有，账号行就什么都不显示。
@@ -52,7 +48,7 @@ export function readView(value: unknown): AccountView | null {
   const raw = value as Record<string, unknown>
   if (typeof raw.status !== 'string' || !STATUSES.includes(raw.status as AccountStatus)) return null
   const text = (field: unknown): string | null => (typeof field === 'string' && field.trim() !== '' ? field.trim() : null)
-  return { status: raw.status as AccountStatus, name: text(raw.name), workspace: text(raw.workspace), admin: raw.admin === true }
+  return { status: raw.status as AccountStatus, name: text(raw.name), workspace: text(raw.workspace) }
 }
 
 /** 一个字是不是汉字（含扩展区）。 */
@@ -96,25 +92,20 @@ export function rowModel(view: AccountView | null): RowModel {
 }
 
 /** 菜单里能点的项。 */
-export type MenuAction = 'switchWorkspace' | 'openAdmin' | 'signOut'
+export type MenuAction = 'signOut'
 
 /** 菜单的一项。 */
 export type MenuEntry = { type: 'item'; id: MenuAction } | { type: 'separator' }
 
 /**
- * 已登录时菜单里有哪些项：切换工作空间…、打开管理端（客户端推得出管理端的地址才有）、分隔、退出登录。
- * 抬头（名字）和当前工作空间不是可点的项，由组件画。
+ * 已登录时菜单里可点的项：只有「退出登录」。要换工作空间就退出后重新登录时选；不放「切换工作空间」「打开管理端」。
+ * 抬头（名字）、当前工作空间和它下面的分隔不是可点的项，由组件画。
  * @param view 账号信息。
  * @returns 菜单项；没登录时是空的。
  */
 export function menuEntries(view: AccountView): MenuEntry[] {
   if (view.status !== 'signedIn') return []
-  return [
-    { type: 'item', id: 'switchWorkspace' },
-    ...(view.admin ? [{ type: 'item', id: 'openAdmin' } as const] : []),
-    { type: 'separator' },
-    { type: 'item', id: 'signOut' },
-  ]
+  return [{ type: 'item', id: 'signOut' }]
 }
 
 /**

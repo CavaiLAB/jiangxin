@@ -15,8 +15,6 @@ export const zh = {
   'row.signingIn': '正在登录…',
   'menu.label': '账号菜单',
   'menu.workspace': '工作空间',
-  'menu.switchWorkspace': '切换工作空间…',
-  'menu.openAdmin': '打开管理端',
   'menu.signOut': '退出登录',
 } as const
 
@@ -33,8 +31,6 @@ export const en: Record<DesktopAccountKey, string> = {
   'row.signingIn': 'Signing in…',
   'menu.label': 'Account menu',
   'menu.workspace': 'Workspace',
-  'menu.switchWorkspace': 'Switch workspace…',
-  'menu.openAdmin': 'Open admin console',
   'menu.signOut': 'Sign out',
 }
 
