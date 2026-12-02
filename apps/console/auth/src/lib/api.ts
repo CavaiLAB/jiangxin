@@ -213,8 +213,7 @@ export class IdentityNetworkError extends Error {
 export interface IdentityApi {
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
-  loginMethods(signal?: AbortSignal): Promise<LoginMethods>
-  /** 紧凑排版读的目录：带上 client_id，身份服务按这个客户端登记的端类型回可用且打开的方式。 */
+  /** 登录方式目录（网页登录页和紧凑排版都读它）：带上 client_id，身份服务按这个客户端登记的端类型回可用且打开的方式。 */
   loginDirectory(clientId: string, signal?: AbortSignal): Promise<LoginDirectory>
   /** 按企业名称搜索开通了企业 SSO 的企业。搜索没开时身份服务回 404，照样抛出。 */
   searchEnterprises(query: string, signal?: AbortSignal): Promise<Enterprise[]>
@@ -501,13 +500,6 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     },
     async createFirstOperator(input, signal) {
       await post(`${API_BASE}/setup`, { ...input }, signal)
-    },
-    async loginMethods(signal) {
-      const response = await get(`${API_BASE}/login-methods`, signal)
-      if (!response.ok) return fail(response)
-      const data = await readBody(response)
-      if (!isRecord(data)) throw new IdentityNetworkError('登录方式目录无效')
-      return { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
     },
     async loginDirectory(clientId, signal) {
       const response = await get(`${API_BASE}/login-methods?client_id=${encodeURIComponent(clientId)}`, signal)

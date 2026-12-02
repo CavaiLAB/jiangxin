@@ -87,7 +87,8 @@ export const authPasswordPlugin = {
       label: t => t('method.account'),
       available: () => true,
       View: AccountLoginChannel,
-      compact: { method: 'password', label: t => t('compact.method.password'), icon: () => <KeyRound aria-hidden="true" /> },
+      method: 'password',
+      compact: { label: t => t('compact.method.password'), icon: () => <KeyRound aria-hidden="true" /> },
     }), 'jx.auth-password: channel')
   },
 }

@@ -31,12 +31,22 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
   it('登录页（中文）', async () => {
     renderAt(LOGIN_URL, fakeApi())
     await screen.findByRole('heading', { name: '企业级的 AI 原生平台。' })
+    await screen.findByTestId('identity-login-form')
     expect(await blockingViolations()).toEqual([])
   })
 
   it('登录页（英文）', async () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
     await screen.findByRole('heading', { name: 'Welcome to Jiangxin' })
+    await screen.findByTestId('identity-login-form')
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('登录页：照目录排的方式，底部有协议', async () => {
+    renderAt(LOGIN_URL, fakeApi({
+      loginDirectory: async () => directory({ methods: ['sms', 'password', 'wechat', 'email', 'sso'], flags: { sms: true, wechat: true, email: true, registration: true }, terms: TERMS }),
+    }))
+    await screen.findByRole('link', { name: '用户服务协议' })
     expect(await blockingViolations()).toEqual([])
   })
 

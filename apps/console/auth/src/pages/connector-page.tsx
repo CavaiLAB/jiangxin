@@ -7,7 +7,7 @@ import type { ConnectorFlow } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
 import { parseFlowId, validateReturnUrl } from '../lib/entry.ts'
 import { describeError, errorAction, isAbort } from '../lib/errors.ts'
-import { isCompactSso, rememberMethod } from '../lib/compact.ts'
+import { forgetCompactSso, isCompactSso, rememberMethod } from '../lib/compact.ts'
 import { navigation } from '../lib/navigation.ts'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
@@ -48,6 +48,10 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
   // 落点的地址里没有授权请求：从紧凑排版发起的单点登录在会话存储里记过一笔，接着用紧凑排版。
   const [compact] = useState(isCompactSso)
   const [phase, setPhase] = useState<Phase>(flowId ? { name: 'loading' } : { name: 'failed', message: 'connector.failed' })
+  // 走完或失败就清掉会话存储里那一笔；这一页已经读过，照旧用打开时的排版。
+  useEffect(() => {
+    if (phase.name === 'leaving' || phase.name === 'failed') forgetCompactSso()
+  }, [phase.name])
   const [stepError, setStepError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)

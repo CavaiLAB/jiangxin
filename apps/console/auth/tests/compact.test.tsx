@@ -49,7 +49,6 @@ describe('触发：授权请求带 display=popup', () => {
     expect(screen.queryByRole('button', { name: 'English' })).toBeNull()
     expect(screen.queryByRole('button', { name: /关闭/ })).toBeNull()
     expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
-    expect(api.loginMethods).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -61,9 +60,10 @@ describe('触发：授权请求带 display=popup', () => {
     renderAt(url, api)
     expect(screen.getByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'English' })).toBeTruthy()
-    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
-    await waitFor(() => expect(api.loginMethods).toHaveBeenCalledTimes(1))
-    expect(api.loginDirectory).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('identity-login-form')).toBeTruthy()
+    // 网页登录页也带 client_id 读同一个目录。
+    expect(api.loginDirectory).toHaveBeenCalledTimes(1)
+    expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
     expect(document.documentElement.classList.contains('jx-compact')).toBe(false)
   })
 
@@ -97,12 +97,25 @@ describe('触发：授权请求带 display=popup', () => {
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
   })
 
-  it('单点登录的落点：从紧凑排版发起过就接着用卡片，完成时记下企业 SSO', async () => {
+  it('单点登录的落点：从紧凑排版发起过就接着用卡片，完成时记下企业 SSO、清掉那一笔', async () => {
     window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
     renderAt(`/login/connector/dex?flow=f-1`, fakeApi({ readFlow: async () => flow({ next: 'done', binding: null, returnUrl: POPUP }) }))
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
     expect(document.querySelector('.jx-compact-card')).toBeTruthy()
     expect(window.localStorage.getItem(LAST_METHOD_STORAGE_KEY)).toBe('sso')
+    expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBeNull()
+  })
+
+  it('单点登录的落点失败：照样用卡片说明，清掉那一笔，以后同一个标签页里的落点是网页的排版', async () => {
+    window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
+    const failed = renderAt(`/login/connector/dex?flow=f-1`, fakeApi({ readFlow: async () => flow({ next: 'error', binding: null }) }))
+    expect(await screen.findByText(/身份源的登录失败或已经失效/)).toBeTruthy()
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBeNull()
+    failed.unmount()
+    renderAt(`/login/connector/dex?flow=f-1`, fakeApi({ readFlow: async () => flow({ next: 'error', binding: null }) }))
+    expect(await screen.findByText(/身份源的登录失败或已经失效/)).toBeTruthy()
+    expect(document.querySelector('.jx-compact-card')).toBeNull()
   })
 
   it('单点登录的落点：没从紧凑排版发起过就是网页的排版，不记方式', async () => {
@@ -287,6 +300,46 @@ describe('企业 SSO', () => {
     expect(screen.getByText('只列开通了企业 SSO、允许被搜到的企业')).toBeTruthy()
   })
 
+  it('选中的企业在列表没了以后作废：关键词删到不足两个字、搜索失败，「前往」都不能点', async () => {
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['sso'], sso: { searchEnabled: true } }),
+      searchEnterprises: async () => [{ name: '华辰精工科技有限公司', domain: 'huachen' }],
+    })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.click(await screen.findByRole('tab', { name: '搜索企业域名' }))
+    const query = screen.getByLabelText('企业名称')
+    const go = screen.getByRole('button', { name: '前往企业登录页面' }) as HTMLButtonElement
+    await user.type(query, '华辰')
+    await user.click(await screen.findByRole('button', { name: /华辰精工科技有限公司/ }))
+    expect(go.disabled).toBe(false)
+    await user.clear(query)
+    await waitFor(() => expect(go.disabled).toBe(true))
+    expect(screen.queryByRole('button', { name: /华辰精工科技有限公司/ })).toBeNull()
+
+    await user.type(query, '华辰')
+    await user.click(await screen.findByRole('button', { name: /华辰精工科技有限公司/ }))
+    expect(go.disabled).toBe(false)
+    api.searchEnterprises.mockRejectedValueOnce(apiError(503, 'UNAVAILABLE'))
+    await user.type(query, '精')
+    expect(await screen.findByText('搜索没有完成，请稍后重试。')).toBeTruthy()
+    expect(go.disabled).toBe(true)
+    await user.click(go)
+    expect(api.listConnectors).not.toHaveBeenCalled()
+  })
+
+  it('转小写会改变长度的企业名（土耳其语的 İ）不标高亮，别的照标', async () => {
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['sso'], sso: { searchEnabled: true } }),
+      searchEnterprises: async () => [{ name: 'İzmir 华辰贸易', domain: 'izmir' }, { name: '华辰精工科技有限公司', domain: 'huachen' }],
+    })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.click(await screen.findByRole('tab', { name: '搜索企业域名' }))
+    await user.type(screen.getByLabelText('企业名称'), '华辰')
+    const turkish = await screen.findByRole('button', { name: /İzmir 华辰贸易/ })
+    expect(turkish.querySelector('mark')).toBeNull()
+    expect(screen.getByRole('button', { name: /华辰精工科技有限公司/ }).querySelector('mark')?.textContent).toBe('华辰')
+  })
+
   it('多个连接器让人选，选了再去', async () => {
     const api = fakeApi({
       loginDirectory: async () => directory({ methods: ['sso'], sso: { defaultDomain: 'huachen' } }),
@@ -324,7 +377,7 @@ describe('企业 SSO', () => {
     window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
     const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user } = renderAt(WEB_LOGIN, api)
-    await user.click(screen.getByTestId('identity-sso'))
+    await user.click(await screen.findByTestId('identity-sso'))
     await user.type(screen.getByLabelText('租户代码'), 'acme')
     await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
     await waitFor(() => expect(nav.assign).toHaveBeenCalled())

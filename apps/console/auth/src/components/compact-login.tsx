@@ -13,12 +13,16 @@ import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
 import { describeError, inspectAuthError } from '../lib/errors.ts'
 import { AuthLayout } from './auth-layout.tsx'
 import { BusyLine, ErrorAlert } from './feedback.tsx'
+import { hasTerms, TermsLinksText } from './terms.tsx'
 
-/** 登记了紧凑排版的渠道。 */
-type CompactChannel = AuthChannelDescriptor & { readonly compact: NonNullable<AuthChannelDescriptor['compact']> }
+/** 登记了紧凑排版、也说了是哪种登录方式的渠道。 */
+type CompactChannel = AuthChannelDescriptor & {
+  readonly compact: NonNullable<AuthChannelDescriptor['compact']>
+  readonly method: NonNullable<AuthChannelDescriptor['method']>
+}
 
 function hasCompact(channel: AuthChannelDescriptor): channel is CompactChannel {
-  return channel.compact !== undefined
+  return channel.compact !== undefined && channel.method !== undefined
 }
 
 /** 品牌行：标志加产品名。 */
@@ -32,30 +36,12 @@ function BrandRow() {
   )
 }
 
-/** 协议的两个链接：在新窗口打开（客户端里交给系统浏览器），不离开登录卡片。 */
-function TermsLinksText({ terms }: { terms: TermsLinks }) {
-  const { t } = useI18n()
-  const service = terms.serviceUrl && (
-    <a className="jx-cc-terms-link" href={terms.serviceUrl} target="_blank" rel="noopener noreferrer">{t('compact.termsService')}</a>
-  )
-  const privacy = terms.privacyUrl && (
-    <a className="jx-cc-terms-link" href={terms.privacyUrl} target="_blank" rel="noopener noreferrer">{t('compact.termsPrivacy')}</a>
-  )
-  return (
-    <>
-      {service}
-      {service && privacy && <> {t('compact.termsAnd')} </>}
-      {privacy}
-    </>
-  )
-}
-
 /** 扫码页底部的一行：登录即表示已阅读并同意……。 */
 function TermsLine({ terms }: { terms: TermsLinks }) {
   const { t } = useI18n()
   return (
     <p className="jx-cc-terms">
-      {t('compact.termsLead')} <TermsLinksText terms={terms} />
+      {t('terms.lead')} <TermsLinksText terms={terms} linkClassName="jx-cc-terms-link" />
     </p>
   )
 }
@@ -68,7 +54,7 @@ function Agreement({ terms, checked, onChange }: { terms: TermsLinks; checked: b
     <div className="jx-cc-agree">
       <input id={`${id}-box`} type="checkbox" checked={checked} aria-labelledby={`${id}-text`} onChange={event => onChange(event.currentTarget.checked)} />
       <span id={`${id}-text`}>
-        <label htmlFor={`${id}-box`}>{t('compact.agreeLead')}</label> <TermsLinksText terms={terms} />
+        <label htmlFor={`${id}-box`}>{t('terms.agreeLead')}</label> <TermsLinksText terms={terms} linkClassName="jx-cc-terms-link" />
       </span>
     </div>
   )
@@ -92,7 +78,7 @@ function OtherMethods({ channels, size, note, onSelect }: {
           <ul className="jx-cc-methods" aria-labelledby={`${id}-label`}>
             {channels.map(channel => (
               <li key={channel.id}>
-                <button type="button" className="jx-cc-method" onClick={() => onSelect(channel.compact.method)}>
+                <button type="button" className="jx-cc-method" onClick={() => onSelect(channel.method)}>
                   <span className="jx-cc-method-icon" aria-hidden="true">{channel.compact.icon()}</span>
                   <span className="jx-cc-method-label">{channel.compact.label(translate)}</span>
                 </button>
@@ -172,8 +158,8 @@ function CompactMethod({
   notice: unknown
 }) {
   const { t } = useI18n()
-  const method = channel.compact.method
-  const termsShown = directory.terms.serviceUrl !== null || directory.terms.privacyUrl !== null
+  const method = channel.method
+  const termsShown = hasTerms(directory.terms)
   const backLabel = channel === defaultChannel ? null : t('compact.back', { method: defaultChannel.compact.label(translate) })
 
   const setDocumentTitle = useCallback((key: string) => {
@@ -278,7 +264,7 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
     if (!directory) return []
     const compactChannels = channels.filter(hasCompact)
     return orderedMethods(directory).flatMap(method => {
-      const channel = compactChannels.find(c => c.compact.method === method)
+      const channel = compactChannels.find(c => c.method === method)
       return channel && channel.available(directory.flags) ? [channel] : []
     })
   }, [channels, directory])
@@ -308,9 +294,9 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
       </CompactStatus>
     )
   }
-  const defaultId = defaultMethod(shown.map(c => c.compact.method), remembered)
-  const defaultChannel = shown.find(c => c.compact.method === defaultId)
-  const active = shown.find(c => c.compact.method === (selected ?? defaultId)) ?? defaultChannel
+  const defaultId = defaultMethod(shown.map(c => c.method), remembered)
+  const defaultChannel = shown.find(c => c.method === defaultId)
+  const active = shown.find(c => c.method === (selected ?? defaultId)) ?? defaultChannel
   if (!active || !defaultChannel) {
     return (
       <CompactStatus>
@@ -324,7 +310,7 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
       channel={active}
       others={shown.filter(c => c !== active)}
       defaultChannel={defaultChannel}
-      lastUsed={remembered === active.compact.method}
+      lastUsed={remembered === active.method}
       directory={directory}
       entry={entry}
       channelApi={channelApi}

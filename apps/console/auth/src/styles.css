@@ -509,6 +509,16 @@ body[data-ds-dark-theme] {
   text-decoration-thickness: 2px;
 }
 
+/* 网页登录页卡片底部的协议说明：比正文小一号，用二级文字色保证对比度；链接用 jx-inline-link，一直带下划线。 */
+.jx-terms {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  text-wrap: balance;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .jx-inline-link-lead {
   margin-inline-start: 4px;
   font-weight: 550;

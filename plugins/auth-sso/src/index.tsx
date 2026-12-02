@@ -22,7 +22,8 @@ export const authSsoPlugin = {
       label: t => t('sso.button'),
       available: () => true,
       View: SsoChannel,
-      compact: { method: 'sso', label: t => t('compact.method.sso'), icon: () => <Building2 aria-hidden="true" /> },
+      method: 'sso',
+      compact: { label: t => t('compact.method.sso'), icon: () => <Building2 aria-hidden="true" /> },
     }), 'jx.auth-sso: channel')
   },
 }

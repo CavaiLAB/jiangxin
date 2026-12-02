@@ -10,7 +10,6 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
   const defaults: IdentityApi = {
     firstRun: async () => 'complete',
     createFirstOperator: async () => {},
-    loginMethods: async () => ({ registration:false, email:false, sms:false, wechat:false }),
     loginDirectory: async () => directory(),
     searchEnterprises: async () => [],
     requestCode: async () => ({ id:'challenge', expiresIn:300, retryAfter:60 }),
@@ -76,7 +75,7 @@ export function flow(overrides: Partial<ConnectorFlow> = {}): ConnectorFlow {
   }
 }
 
-/** 紧凑排版读的登录方式目录：缺省是身份服务还没有新字段时的样子（四个开关都关、没有 methods）。 */
+/** 登录方式目录（网页登录页与紧凑排版都读它）：缺省是身份服务还没有新字段时的样子（四个开关都关、没有 methods）。 */
 export function directory(overrides: Partial<Omit<LoginDirectory, 'flags' | 'sso' | 'terms'>> & {
   flags?: Partial<LoginDirectory['flags']>
   sso?: Partial<LoginDirectory['sso']>

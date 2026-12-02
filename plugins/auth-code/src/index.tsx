@@ -34,7 +34,8 @@ export const authCodePlugin = {
           unavailableKey: 'code.phoneUnavailable',
           available: methods => !!methods?.sms,
           View: SmsChannel,
-          compact: { method: 'sms', label: t => t('compact.method.sms'), icon: () => <Smartphone aria-hidden="true" /> },
+          method: 'sms',
+          compact: { label: t => t('compact.method.sms'), icon: () => <Smartphone aria-hidden="true" /> },
         }),
         channels.register({
           id: 'email',
@@ -46,7 +47,8 @@ export const authCodePlugin = {
           icon: () => <Mail aria-hidden="true" className="jx-channel-icon" />,
           available: methods => !!methods?.email,
           View: EmailChannel,
-          compact: { method: 'email', label: t => t('compact.method.email'), icon: () => <Mail aria-hidden="true" /> },
+          method: 'email',
+          compact: { label: t => t('compact.method.email'), icon: () => <Mail aria-hidden="true" /> },
         }),
         channels.register({
           id: 'register',

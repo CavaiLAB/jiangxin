@@ -165,9 +165,8 @@ export interface AuthChannelViewProps {
   readonly compact: AuthCompactProps | null
 }
 
-/** 紧凑排版里渠道的登记：对应目录里的哪个登录方式，在「其他登录方式」一排里叫什么、用什么图标。 */
+/** 紧凑排版里渠道的登记：在「其他登录方式」一排里叫什么、用什么图标。 */
 export interface AuthChannelCompact {
-  readonly method: AuthMethodId
   readonly label: (t: AuthTranslate) => string
   readonly icon: () => ReactNode
 }
@@ -191,9 +190,14 @@ export interface AuthChannelDescriptor {
   readonly icon?: () => ReactNode
   /** 根据服务端能力判断该渠道当前是否可用。 */
   readonly available: (methods: AuthLoginMethods | null) => boolean
+  /**
+   * 这个渠道是登录方式目录里的哪一种。目录给了 methods（后台配的登录方式与顺序）时，网页登录页和紧凑排版都只显示
+   * 其中有的、按它排先后；不对应登录方式的渠道（比如注册）不填，照旧显示。
+   */
+  readonly method?: AuthMethodId
   /** 渠道视图组件。 */
   readonly View: ComponentType<AuthChannelViewProps>
-  /** 紧凑排版里的登记；不登记的渠道不出现在紧凑排版里。 */
+  /** 紧凑排版里的登记；不登记或没填 method 的渠道不出现在紧凑排版里。 */
   readonly compact?: AuthChannelCompact
 }
 

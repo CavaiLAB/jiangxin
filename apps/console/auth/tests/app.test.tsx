@@ -34,10 +34,10 @@ describe('落点与入口', () => {
     expect(toggle.getAttribute('lang')).toBe('en')
   })
 
-  it('英文界面', () => {
+  it('英文界面', async () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
     expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
-    expect(screen.getByLabelText('Username, phone or email')).toBeTruthy()
+    expect(await screen.findByLabelText('Username, phone or email')).toBeTruthy()
     expect(screen.getByRole('button', { name: '中文' })).toBeTruthy()
   })
 })
@@ -48,7 +48,7 @@ describe('单点登录面板', () => {
       listConnectors: async tenant => (tenant === 'acme' ? [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '甲方统一认证' }] : [{ id: 'dex', displayName: 'Dex 本机身份源' }]),
     })
     const { user } = renderAt(LOGIN_URL, api)
-    const toggle = screen.getByTestId('identity-sso')
+    const toggle = await screen.findByTestId('identity-sso')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(api.listConnectors).not.toHaveBeenCalled()
     await user.click(toggle)
@@ -70,7 +70,7 @@ describe('单点登录面板', () => {
   async function beginDex(api: ReturnType<typeof fakeApi>, user: ReturnType<typeof renderAt>['user']) {
     let release: (url: UpstreamUrl) => void = () => {}
     api.beginConnector.mockImplementation(() => new Promise<UpstreamUrl>(resolve => { release = resolve }))
-    await user.click(screen.getByTestId('identity-sso'))
+    await user.click(await screen.findByTestId('identity-sso'))
     await user.type(screen.getByLabelText('租户代码'), 'acme')
     await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
     await waitFor(() => expect(api.beginConnector).toHaveBeenCalledTimes(1))
@@ -108,7 +108,7 @@ describe('单点登录面板', () => {
   it('这个租户没有可用方式：照实说', async () => {
     const api = fakeApi({ listConnectors: async () => [] })
     const { user } = renderAt(LOGIN_URL, api)
-    await user.click(screen.getByTestId('identity-sso'))
+    await user.click(await screen.findByTestId('identity-sso'))
     await user.type(screen.getByLabelText('租户代码'), 'beta')
     expect(await screen.findByText('这个租户没有可用的单点登录方式，请改用账号密码登录。')).toBeTruthy()
   })

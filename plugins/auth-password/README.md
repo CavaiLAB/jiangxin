@@ -8,7 +8,7 @@
 
 | `id` | 位置 | 什么时候显示 |
 |---|---|---|
-| `account` | 主标签页（`tab`），`order` 10 | 一直显示 |
+| `account` | 主标签页（`tab`），`order` 10；`method` 是 `password` | 登录方式目录给了 `methods`（后台配的方式与顺序）时它列了才显示，没给时一直显示 |
 
 登录走认证流程内核交给它的受限接口 `api.loginWithPassword`。紧凑排版（客户端登录窗口，授权请求带 `display=popup`）下只有身份服务的登录方式目录列了账号密码才出现，表单同一个，换成填充式的框，配了协议时要勾选才能登录。插件拿不到 `LoginTicket` 和 `returnUrl`，也不做顶层跳转，见[认证页的说明](../../apps/console/auth/README.md)的「页面守的规矩」。包里另外导出表单组件 `PasswordForm`：单点登录的落点页在绑定账号以前，用它核验这家企业的账号密码。
 

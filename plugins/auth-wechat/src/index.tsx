@@ -22,7 +22,8 @@ export const authWechatPlugin = {
       icon: () => <WechatMark />,
       available: methods => !!methods?.wechat,
       View: WechatChannel,
-      compact: { method: 'wechat', label: t => t('compact.method.wechat'), icon: () => <ScanMark /> },
+      method: 'wechat',
+      compact: { label: t => t('compact.method.wechat'), icon: () => <ScanMark /> },
     }), 'jx.auth-wechat: channel')
   },
 }

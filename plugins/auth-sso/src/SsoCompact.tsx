@@ -7,11 +7,11 @@ import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 type Tab = 'domain' | 'search'
 type Problem = 'none' | 'failed' | null
 
-/** 企业名称里和关键词一样的部分（不分大小写）标出来。 */
+/** 企业名称里和关键词一样的部分（不分大小写）标出来。转小写会改变长度的名字（比如带土耳其语的 İ）位置对不上，不标。 */
 function highlight(name: string, query: string): ReactNode {
   const needle = query.trim().toLowerCase()
-  if (needle === '') return name
   const haystack = name.toLowerCase()
+  if (needle === '' || haystack.length !== name.length) return name
   const parts: ReactNode[] = []
   let from = 0
   let at = haystack.indexOf(needle)
@@ -72,8 +72,10 @@ export function SsoCompact({
   useEffect(() => {
     if (tab !== 'search') return
     const text = query.trim()
+    // 列表没了，选中的企业也作废：看不见的企业不能拿去前往。
     if (Array.from(text).length < MIN_QUERY) {
       setResults(null)
+      setPicked(null)
       setSearching('idle')
       return
     }
@@ -89,6 +91,7 @@ export function SsoCompact({
       }, (error: unknown) => {
         if (controller.signal.aborted || inspectError(error).isAbort) return
         setResults(null)
+        setPicked(null)
         setSearchError(error)
         setSearching('failed')
       })
