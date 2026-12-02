@@ -151,9 +151,9 @@ describe('登录方式页', () => {
 })
 
 describe('登录方式的检查与文案', () => {
-  it('协议链接按 URL 解析看协议和主机，不按字符串开头判断', () => {
+  it('协议链接要以 https:// 开头，再按 URL 解析看协议和主机', () => {
     for (const ok of ['', '  ', 'https://www.example.com/terms', 'HTTPS://www.example.com/a?b=1#c']) expect(httpsLink(ok)).toBe(true)
-    for (const bad of ['http://www.example.com', 'https://', '//www.example.com', 'javascript:alert(1)', 'https://a b.example.com',
+    for (const bad of ['http://www.example.com', 'https://', 'https:www.example.com', 'https:/www.example.com', '//www.example.com', 'javascript:alert(1)', 'https://a b.example.com',
       'https://reader@www.example.com', 'www.example.com', 'https://www.example.com/' + 'a'.repeat(2048)]) expect(httpsLink(bad)).toBe(false)
   })
   it('域名后缀逐段检查', () => {

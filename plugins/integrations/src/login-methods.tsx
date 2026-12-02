@@ -41,11 +41,14 @@ export function toInput(draft: Draft, revision: number): LoginMethodSettingsInpu
 
 const hasControl = (text: string) => [...text].some((ch) => { const code = ch.codePointAt(0) ?? 0; return code < 0x20 || code === 0x7f })
 
-/** 协议链接只收 https：用 URL 解析后看协议与主机，不按字符串开头判断；不许带账号口令、空白和控制字符。空的算合规（表示不填）。 */
+/**
+ * 协议链接：要以 https:// 开头（与 Kun 和登录页同一口径，URL 也能解析的 https:example.com 这类写法不收），再用 URL 解析看协议与主机；
+ * 不许带账号口令、空白和控制字符。空的算合规（表示不填）。Kun 存规范化后的写法，保存以后页面上显示的就是它。
+ */
 export function httpsLink(value: string): boolean {
   const text = value.trim()
   if (!text) return true
-  if (/\s/.test(text) || hasControl(text) || text.length > 2048) return false
+  if (/\s/.test(text) || hasControl(text) || text.length > 2048 || !/^https:\/\//i.test(text)) return false
   let url: URL
   try { url = new URL(text) } catch { return false }
   return url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === ''
@@ -225,7 +228,7 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError }: {
       </div></section>
 
     <section className="integration-panel"><div className="section-heading"><div><h2>协议</h2>
-      <p>登录页上的用户服务协议与隐私政策。只收 https 链接；两个都不填时，登录页不显示协议。</p></div></div>
+      <p>登录页上的用户服务协议与隐私政策。只收以 https:// 开头的链接；两个都不填时，登录页不显示协议。</p></div></div>
       <div className="settings-body">
         <SettingField label="用户服务协议" type="url" value={draft.serviceUrl} change={(v) => edit('serviceUrl', v)} disabled={busy} maxLength={2048}
           placeholder="https://" error={invalid.serviceUrl} />
