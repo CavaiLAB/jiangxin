@@ -65,12 +65,6 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
     icon: <Icon size={15} />,
   }))
 
-  const switcher = <a href={workspaceHref} aria-label={'切换工作空间，当前为' + workspace} title={'切换工作空间 · ' + workspace} className="console-workspace">
-    <span className="workspace-mark"><Building2 /></span>
-    <span className="sidebar-copy"><small>当前工作空间</small><strong>{workspace}</strong></span>
-    <ChevronsUpDown className="sidebar-trailing" />
-  </a>
-
   function accountMenu(sidebar: boolean) {
     const open = sidebar ? sidebarAccountOpen : toolbarAccountOpen
     const setOpen = sidebar ? setSidebarAccountOpen : setToolbarAccountOpen
@@ -122,7 +116,6 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
       <a className="console-brand" aria-label="匠心管理端首页" href={routePath(homeRoute)} onClick={e => navigate(homeRoute, e)}>
         <img src={brand} alt="" /><span className="sidebar-copy"><strong>匠心</strong><small>工业智能体平台</small></span>
       </a>
-      {switcher}
       <nav aria-label="管理端导航" className="console-navigation">
         <p className="sidebar-caption">平台管理</p>
         {groups.map(([group, groupPages]) => (

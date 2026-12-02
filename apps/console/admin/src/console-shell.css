@@ -26,7 +26,7 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
   box-shadow: 0 3px 12px rgb(18 28 50 / 5%);
 }
 [data-variant=inset] .console-sidebar { border: 0; border-radius: 12px; }
-.console-brand, .console-workspace, .console-shell .console-account {
+.console-brand, .console-shell .console-account {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0;
   text-align: start; color: var(--dsw-alias-label-primary); border-radius: 8px; text-decoration: none;
 }
@@ -39,16 +39,13 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .sidebar-copy strong { font-size: 14px; line-height: 21px; font-weight: 600; }
 .console-brand strong { font-size: 22px; line-height: 27px; letter-spacing: .035em; }
 .sidebar-copy small { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.console-workspace { padding: 9px; margin: 16px 0 22px; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); }
-.console-workspace:hover { border-color: var(--dsw-alias-border-l3); }
-.workspace-mark, .console-avatar {
+.console-avatar {
   display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px;
   /* 压在主色淡底上的字和图标用深一档的强调色（主按钮悬停色：调色板或主题设置算出来的），链接色在淡底上不够 4.5。 */
   background: var(--console-tint); color: var(--dsw-alias-button-primary-hover);
 }
-.workspace-mark svg { width: 17px; }
 .console-sidebar .sidebar-trailing { width: 14px; height: 14px; flex: none; margin-inline-start: auto; color: var(--dsw-alias-label-secondary); }
-.console-navigation { min-height: 0; overflow: auto; flex: 1; }
+.console-navigation { min-height: 0; overflow: auto; flex: 1; margin-top: 20px; }
 .sidebar-caption { margin: 0 10px 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .nav-group + .nav-group { margin-top: 12px; }
 .nav-group-label, .console-navigation a { display: flex; align-items: center; gap: 10px; }
@@ -104,7 +101,7 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .console-shell a:focus-visible, .color-options button:focus-visible, .appearance-choices label:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 [data-collapsed=true] .console-sidebar { padding-inline: 8px; }
 [data-collapsed=true] .sidebar-copy, [data-collapsed=true] .sidebar-trailing, [data-collapsed=true] .sidebar-caption, [data-collapsed=true] .nav-group-label, [data-collapsed=true] .console-navigation a span { display: none; }
-[data-collapsed=true] .console-brand, [data-collapsed=true] .console-workspace, [data-collapsed=true] .console-account, [data-collapsed=true] .console-navigation a { justify-content: center; }
+[data-collapsed=true] .console-brand, [data-collapsed=true] .console-account, [data-collapsed=true] .console-navigation a { justify-content: center; }
 [data-collapsed=true] .console-navigation ul { padding: 0; margin: 0; border: none; }
 .appearance-options { padding: 4px 0; overflow: auto; flex: 1; }
 .appearance-options fieldset { border: 0; margin: 0; padding: 0; }

@@ -63,6 +63,17 @@ it('侧栏底部的账号菜单往上开、左边对齐、至少和按钮一样�
   host.dispose()
 })
 
+it('侧栏顶部没有工作空间卡片，切换工作空间从账号菜单进，菜单第一行写着是谁、在哪个工作空间', async () => {
+  const user = userEvent.setup()
+  const host = await renderShell()
+  expect(within(sidebar()).queryByRole('link', { name: /切换工作空间/ })).toBeNull()
+  expect(within(sidebar()).queryByText('当前工作空间')).toBeNull()
+  const menu = await openMenu(user, within(sidebar()).getByRole('button', { name: /^账号菜单/ }))
+  expect(within(menu).getByText('管理员 · 平台管理')).toBeTruthy()
+  expect(within(menu).getByRole('menuitem', { name: '切换工作空间' })).toBeTruthy()
+  host.dispose()
+})
+
 it('侧栏收起时账号菜单仍贴着按钮往上开，宽度按内容，不跟只剩头像的按钮一样窄', async () => {
   localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ collapsed: true }))
   const user = userEvent.setup()
