@@ -5,7 +5,9 @@
  * 只是薄薄的一层转接，逻辑都在同目录不依赖 Electron 的模块里（由 node --test 测）。
  */
 
-const { safeStorage, session, shell } = require('electron');
+const { app, safeStorage, session, shell } = require('electron');
+
+const { PLATFORM_PARTITION, createPlatformFetch, platformUserAgent } = require('./platform-fetch');
 
 /**
  * 刷新令牌的加密：Electron 的 safeStorage，密钥由系统钥匙串保管（macOS 钥匙串、Windows DPAPI、Linux 的密钥环）。
@@ -42,11 +44,13 @@ async function openInBrowser(url) {
  *
  * 走 Chromium 的网络栈而不是 Node 自带的 fetch：这样认系统的代理设置和系统里装的根证书
  * （企业内网里自建证书的平台很常见）。用一个只在内存里的独立会话，不带、也不存任何 Cookie，
- * 和窗口的会话互不相干。
+ * 和窗口的会话互不相干。User-Agent 换成只含 ASCII 的那个（缺省的里面有中文的应用名，
+ * 平台网关转发时会整个拒掉），见 platform-fetch.js。
  * @type {typeof fetch}
  */
-function platformFetch(input, init) {
-  return /** @type {any} */ (session.fromPartition('jx-platform')).fetch(input, { ...init, credentials: 'omit', cache: 'no-store' });
-}
+const platformFetch = createPlatformFetch({
+  session: () => /** @type {any} */ (session.fromPartition(PLATFORM_PARTITION)),
+  userAgent: () => platformUserAgent({ appVersion: app.getVersion(), electronVersion: process.versions.electron }),
+});
 
 module.exports = { keychainCipher, openInBrowser, platformFetch };

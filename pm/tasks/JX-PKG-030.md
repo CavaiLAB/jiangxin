@@ -1,7 +1,7 @@
 ---
 id: JX-PKG-030
 title: 连接器登录的替身：假授权服务器与假连接器的 OAuth 方式
-status: review
+status: done
 stage: MX
 area: PKG
 wave: 7
@@ -13,7 +13,7 @@ depends: []
 refs:
   - tools/mock-oauth/README.md
   - tools/mock-connector/README.md
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 ## 背景
@@ -36,3 +36,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：开始：认领
 - 2026-12-02 claude：两边的单测与整条流程 44 个、假连接器 18 个都过；根上的 check、四个工具的测试、run-local.sh 全套、文档站构建与自测、shell 变量检查都过；授权页在浏览器里实点了允许、拒绝和错误页；更新日志的 PR 链接开 PR 以后补
 - 2026-12-02 claude：开 PR #139
+- 2026-12-03 claude：完成：随 PR #139 合入
