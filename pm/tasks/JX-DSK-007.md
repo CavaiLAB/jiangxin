@@ -24,13 +24,14 @@ updated: 2026-12-03
 
 ## 验收
 
-- [ ] 壳发往平台的请求（换令牌、能力目录、模型中转）都带只含 ASCII 的 User-Agent，形如 `JiangxinDesktop/<版本> Electron/<版本>`，版本取应用与 Electron 的版本号
-- [ ] 拼 User-Agent 和包装请求的逻辑不依赖 Electron，有单测：只含 ASCII、带版本号、每个请求都带上、调用的一方改不了 Cookie 与缓存的设置
-- [ ] 在真的 Electron 里经 Chromium 网络栈对着本机联调环境走一遍：登录、列出平台开放的模型、对话成功，网关不再报非 ASCII 的请求头
-- [ ] `npm test` 与桌面端的覆盖率阈值通过；`e2e:dev-env` 通过
-- [ ] 桌面端 README 写清 User-Agent，以及冒烟与端到端脚本走不到 Chromium 网络栈这一点
+- [x] 壳发往平台的请求（换令牌、能力目录、模型中转）都带只含 ASCII 的 User-Agent，形如 `JiangxinDesktop/<版本> Electron/<版本>`，版本取应用与 Electron 的版本号
+- [x] 拼 User-Agent 和包装请求的逻辑不依赖 Electron，有单测：只含 ASCII、带版本号、每个请求都带上、调用的一方改不了 Cookie 与缓存的设置
+- [x] 在真的 Electron 里经 Chromium 网络栈对着本机联调环境走一遍：登录、列出平台开放的模型、对话成功，网关不再报非 ASCII 的请求头
+- [x] `npm test` 与桌面端的覆盖率阈值通过；`e2e:dev-env` 通过
+- [x] 桌面端 README 写清 User-Agent，以及冒烟与端到端脚本走不到 Chromium 网络栈这一点
 
 ## 进度日志
 
 - 2026-12-03 claude：创建任务
 - 2026-12-03 claude：开始
+- 2026-12-03 claude：修复与单测；改前在 Electron 里对着本机联调环境复现了 502，改后登录、列模型、对话都通，e2e:dev-env 通过；验收打勾，等决定推送
