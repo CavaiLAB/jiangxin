@@ -9,6 +9,8 @@
 !distribution/bin/**
 !distribution/patches/
 !distribution/patches/**
+!distribution/scripts/
+!distribution/scripts/preset-rows.mjs
 !apps/
 !apps/web/
 !apps/web/start.sh
