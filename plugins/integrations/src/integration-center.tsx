@@ -155,6 +155,7 @@ export function IntegrationCenter({ api, data, onChange, onAccessError, tab: con
         description={description}
         closeLabel="关闭"
         className="provider-dialog"
+        contentClassName="provider-dialog-content"
         footer={editor?.kind === 'remove' ? (
           <div className="editor-footer">
             <Button variant="outline" onClick={close} disabled={busy}>取消</Button>
