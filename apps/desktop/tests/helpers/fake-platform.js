@@ -80,6 +80,8 @@ async function startFakePlatform(options = {}) {
     discoveryIssuer: /** @type {string | undefined} */ (undefined),
     /** 身份令牌里的 iss 换成这个值。 */
     idTokenIssuer: /** @type {string | undefined} */ (undefined),
+    /** 下一次换码登录的是谁（演切换工作空间：同一个人进另一个工作空间）。不给就是 options.user。续期沿用登录时的那个。 */
+    user: /** @type {{ sub: string, name: string, tenantId: string | null, tenantName: string | null } | undefined} */ (undefined),
     /** 账号停用：换码和续期一律 invalid_grant。 */
     accountDisabled: false,
     /** 令牌端点直接答这个状态码（演平台一时不可用）。 */
@@ -128,6 +130,10 @@ async function startFakePlatform(options = {}) {
   const refreshTokens = new Map();
   /** @type {Set<string>} */
   const liveFamilies = new Set();
+  /** 每条登录（族）登录的是谁。 */
+  /** @type {Map<string, typeof user>} */
+  const familyUsers = new Map();
+  const userOf = (/** @type {string} */ family) => familyUsers.get(family) ?? user;
   /** @type {Map<string, { family: string }>} */
   const accessTokens = new Map();
   /** 网关不再认的访问令牌（演访问令牌在网关那边过期了，登录本身还在）。 */
@@ -144,9 +150,10 @@ async function startFakePlatform(options = {}) {
     const refreshToken = random('rt');
     accessTokens.set(accessToken, { family });
     refreshTokens.set(refreshToken, { family, used: false });
+    const who = userOf(family);
     const claims = {
-      iss: behavior.idTokenIssuer ?? issuer(), aud: clientId, sub: user.sub, name: user.name,
-      ...(user.tenantId === null ? {} : { tenant_id: user.tenantId }),
+      iss: behavior.idTokenIssuer ?? issuer(), aud: clientId, sub: who.sub, name: who.name,
+      ...(who.tenantId === null ? {} : { tenant_id: who.tenantId }),
       ...(nonce === '' ? {} : { nonce }),
       iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 300,
     };
@@ -240,6 +247,7 @@ async function startFakePlatform(options = {}) {
           entry.used = true;
           const family = random('family');
           liveFamilies.add(family);
+          familyUsers.set(family, behavior.user ?? user);
           return json(200, issue(family, entry.nonce));
         }
         if (body.grant_type === 'refresh_token') {
@@ -283,9 +291,10 @@ async function startFakePlatform(options = {}) {
       record.catalogRequests += 1;
       const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
       const entry = token === undefined ? undefined : accessTokens.get(token);
-      if (entry === undefined || !liveFamilies.has(entry.family) || user.tenantId === null) return json(401, { code: 'UNAUTHENTICATED' });
+      const who = entry === undefined ? user : userOf(entry.family);
+      if (entry === undefined || !liveFamilies.has(entry.family) || who.tenantId === null) return json(401, { code: 'UNAUTHENTICATED' });
       if (behavior.catalogStatus !== 200) return json(behavior.catalogStatus, { code: 'error' });
-      return json(200, { tenant: { id: user.tenantId, name: user.tenantName ?? user.tenantId }, remotes: [], cacheScope: 'private' });
+      return json(200, { tenant: { id: who.tenantId, name: who.tenantName ?? who.tenantId }, remotes: [], cacheScope: 'private' });
     }
 
     const modelRoutes = {
@@ -326,7 +335,7 @@ async function startFakePlatform(options = {}) {
         }
         entryRecord.body = body;
       }
-      if (entry === undefined || expiredAccessTokens.has(/** @type {string} */ (token)) || !liveFamilies.has(entry.family) || user.tenantId === null) {
+      if (entry === undefined || expiredAccessTokens.has(/** @type {string} */ (token)) || !liveFamilies.has(entry.family) || userOf(entry.family).tenantId === null) {
         return answer(401, { code: 'UNAUTHENTICATED' });
       }
       const chatModels = models.filter((model) => model.kind === 'chat');
