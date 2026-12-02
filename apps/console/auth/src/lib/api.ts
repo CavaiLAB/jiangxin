@@ -1,6 +1,6 @@
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
-import { connectionSessions } from '../../../shared/connection-session.ts'
+import { connectionSessions, isCsrfHeaderName, standardCsrfHeader, type CsrfReply } from '../../../shared/connection-session.ts'
 import { connectorSegment, type ConnectionView, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
 import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
@@ -11,7 +11,7 @@ import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, t
  * 其余接口还没有进 Kun 的公开契约，进了以后同样改从契约生成。
  *
  * 约束（都照身份服务的要求）：
- *   - 普通 POST 先从 /csrf 取防伪头；连接器写操作复核当前身份后使用打开该视图时取得的防伪头。头名由服务端返回；
+ *   - 普通 POST 先从 /csrf 取防伪头；连接器写操作复核当前身份后发送原视图同一响应中的防伪头和连接上下文；
  *   - 请求体是 JSON，只放接口规定的字段；
  *   - fetch 用同源凭据、不跟随重定向、不缓存；
  *   - 登录票据（选择工作空间、强制改密用）只在内存里，装在 LoginTicket 里，序列化和打印都只出现 [ticket]；
@@ -206,7 +206,6 @@ export interface IdentityApi extends AccountConnectionsApi {
 
 type Fetch = typeof fetch
 
-const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -403,14 +402,14 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     return await response.json() as T
   }
 
-  async function antiforgery(signal?: AbortSignal): Promise<[string, string]> {
+  async function antiforgery(signal?: AbortSignal): Promise<CsrfReply> {
     const response = await get(`${API_BASE}/csrf`, signal)
     if (!response.ok) return fail(response)
     const data = await readBody(response)
-    if (!isRecord(data) || typeof data.header !== 'string' || !HEADER_NAME.test(data.header) || typeof data.token !== 'string' || data.token === '') {
+    if (!isRecord(data) || !isCsrfHeaderName(data.header) || typeof data.token !== 'string' || data.token === '') {
       throw new IdentityNetworkError('防伪令牌的格式不对')
     }
-    return [data.header, data.token]
+    return { headerName: data.header, token: data.token, connection_context: data.connection_context }
   }
 
   const views = connectionSessions(async signal => {
@@ -419,11 +418,11 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }, antiforgery)
 
   /** 先取防伪令牌，再 POST。body 由调用方按接口逐个字段写出来。 */
-  async function post(path: string, body: Record<string, unknown> | undefined, signal?: AbortSignal, bound?: readonly [string, string]): Promise<Response> {
-    const [header, token] = bound ?? await antiforgery(signal)
+  async function post(path: string, body: Record<string, unknown> | undefined, signal?: AbortSignal, bound?: Record<string, string>): Promise<Response> {
+    const headers = bound ?? standardCsrfHeader(await antiforgery(signal))
     const response = await send(path, {
       method: 'POST',
-      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), [header]: token },
+      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: JSON.stringify(body),
       signal: signal ?? null,
     })
