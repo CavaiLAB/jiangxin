@@ -125,6 +125,16 @@ test('入参校验：不认识的工具、多余的参数、类型不对、坏�
     ['check_item', { id: 'JX-PKG-001', by: 'claude', index: 0, checked: 'yes' }],
     ['create_task', { by: 'claude', title: 't', stage: 'MX', area: 'PKG', wave: 10, refs: ['../../etc/passwd'] }],
     ['list_tasks', { limit: 1.5 }],
+    ['list_tasks', { limit: -1 }],
+    ['list_tasks', { limit: 0 }],
+    ['list_tasks', { limit: 501 }],
+    ['list_tasks', { constructor: 'x' }],
+    ['list_tasks', JSON.parse('{"__proto__": {"x": 1}}')],
+    ['get_task', { id: 'JX-PKG-001', toString: 'x' }],
+    ['create_task', { by: 'claude', title: 't', stage: 'constructor', area: 'PKG', wave: 10 }],
+    ['create_task', { by: 'claude', title: '2026-12-03', stage: 'MX', area: 'PKG', wave: 10 }],
+    ['create_task', { by: 'P123', title: 't', stage: 'MX', area: 'PKG', wave: 10 }],
+    ['log_progress', { id: 'JX-PKG-001', by: 'P123', note: '正常' }],
   ]
   for (const [name, args] of bad) {
     const result = await runner.call(name, args)
@@ -145,6 +155,7 @@ test('协议：握手认版本，ping、tools/list、tools/call，未知方法 -
   assert.equal(((await handleMessage({ jsonrpc: '2.0', id: 4, method: 'tools/list' }, runner))?.result as { tools: unknown[] }).tools.length, 8)
   assert.equal((await handleMessage({ jsonrpc: '2.0', id: 5, method: 'server/discover' }, runner))?.error?.code, -32601)
   assert.equal((await handleMessage({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: {} }, runner))?.error?.code, -32602)
+  assert.equal((await handleMessage({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: [1] }, runner))?.error?.code, -32602)
   assert.equal((await handleMessage([1], runner))?.error?.code, -32600)
   assert.equal((await handleMessage({ jsonrpc: '2.0', id: { x: 1 }, method: 'ping' }, runner))?.error?.code, -32600)
 })
@@ -178,16 +189,17 @@ test('经 stdio 真起一次：握手、列工具、调工具，进程收到 EOF
     { jsonrpc: '2.0', id: 2, method: 'tools/list' },
     { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'log_progress', arguments: { id: 'JX-PKG-001', by: 'claude', note: '经 stdio 写的' } } },
   ]
-  child.stdin.write(`${lines.map(line => JSON.stringify(line)).join('\n')}\n{not json}\n`)
+  child.stdin.write(`${lines.map(line => JSON.stringify(line)).join('\n')}\n{not json}\n[]\n`)
   child.stdin.end()
   const code = await new Promise<number | null>((resolve) => { child.on('exit', resolve) })
   assert.equal(code, 0, err)
   const replies = out.trim().split('\n').map(line => JSON.parse(line) as { id: number | null; result?: Record<string, unknown>; error?: { code: number } })
-  assert.equal(replies.length, 4)
+  assert.equal(replies.length, 5)
   assert.equal(replies[0]?.result?.protocolVersion, '2025-11-25')
   assert.equal((replies[1]?.result?.tools as unknown[]).length, 8)
   assert.notEqual((replies[2]?.result as { isError?: boolean }).isError, true)
   assert.equal(replies[3]?.error?.code, -32700)
+  assert.equal(replies[4]?.error?.code, -32600)
   assert.match(readFileSync(join(dir, 'pm', 'tasks', 'JX-PKG-001.md'), 'utf8'), /claude：经 stdio 写的\n$/)
   assert.equal(err, '')
 })

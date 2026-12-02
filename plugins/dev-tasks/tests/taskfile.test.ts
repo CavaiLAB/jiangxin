@@ -207,7 +207,12 @@ test('取号：同组最大序号加一，Kun 按阶段加领域分组', () => {
   assert.equal(JIANGXIN.nextId(['JX-PKG-001', 'JX-PKG-030', 'JX-ADM-099'], 'MX', 'PKG'), 'JX-PKG-031')
   assert.equal(JIANGXIN.nextId([], 'MX', 'SBX'), 'JX-SBX-001')
   assert.equal(KUN.nextId(['S1-RT-041', 'S2-RT-007'], 'S2', 'RT'), 'S2-RT-008')
-  assert.equal(JIANGXIN.nextId(FILES.map(f => f.name.slice(0, -3)), 'MX', 'PKG'), 'JX-PKG-032')
+  const liveIds = FILES.map(f => f.name.slice(0, -3))
+  const nextPkg = JIANGXIN.nextId(liveIds, 'MX', 'PKG')
+  assert.match(nextPkg, /^JX-PKG-\d{3}$/)
+  assert.ok(!liveIds.includes(nextPkg))
+  const maxPkg = Math.max(...liveIds.filter(id => id.startsWith('JX-PKG-')).map(id => Number(id.slice(-3))))
+  assert.equal(nextPkg, `JX-PKG-${String(maxPkg + 1).padStart(3, '0')}`)
 })
 
 test('卡片、筛选、排序与交给 Agent 的提示词', () => {
@@ -217,7 +222,7 @@ test('卡片、筛选、排序与交给 Agent 的提示词', () => {
   const summaries = FILES.map(f => toSummary(parseTask(f.text)))
   assert.ok(filterTasks(summaries, { area: 'PKG' }).every(t => t.area === 'PKG'))
   assert.ok(filterTasks(summaries, { owner: '' }).every(t => t.owner === ''))
-  assert.ok(filterTasks(summaries, { query: 'jx-pkg-031' }).some(t => t.id === 'JX-PKG-031'))
+  assert.ok(filterTasks(summaries, { query: 'jx-pkg-001' }).some(t => t.id === 'JX-PKG-001'))
   const sorted = [...summaries].sort(compareForBoard)
   assert.equal(sorted[0]?.priority, 'P0')
   const zh = agentPrompt(detail, 'jiangxin', 'zh')

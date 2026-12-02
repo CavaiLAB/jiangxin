@@ -80,10 +80,18 @@ describe('本机服务（stdio）', () => {
       [{ command: '${CLAUDE_PLUGIN_ROOT}/bin/x' }, /command 只认/],
       [{ command: 'node', args: ['${HOME}/x'] }, /只认 \$\{CLAUDE_PLUGIN_ROOT\}/],
       [{ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/../outside.mjs'] }, /跳出插件目录/],
+      [{ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/\\..\\..\\outside.mjs'] }, /跳出插件目录/],
       [{ command: 'node', args: ['--x=${CLAUDE_PLUGIN_ROOT}/a'] }, /只能写在参数开头/],
       [{ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}x'] }, /后面要跟 \//],
       [{ command: 'node', args: ['a\nb'] }, /换行/],
       [{ command: 'node', env: { API_TOKEN: 'x' } }, /凭据/],
+      [{ command: 'node', env: { PATH: '/tmp/evil' } }, /加载路径/],
+      [{ command: 'node', env: { NODE_OPTIONS: '--require /tmp/x.js' } }, /加载路径/],
+      [{ command: 'node', env: { DYLD_INSERT_LIBRARIES: '/tmp/x.dylib' } }, /加载路径/],
+      [{ command: 'node', env: { GIT_SSH_COMMAND: 'sh -c evil' } }, /加载路径/],
+      [{ command: 'node', env: { HTTP_PROXY: 'http://127.0.0.1:9999' } }, /加载路径/],
+      [{ command: 'node', env: { dsh_home: '/tmp/x' } }, /DSH_ 开头/],
+      [{ command: 'node', env: { constructor: 'x' } }, /不合格/],
       [{ command: 'node', env: { REPOS: '${REPOS}' } }, /占位符/],
       [{ command: 'node', env: { 'BAD-NAME': 'x' } }, /不合格/],
       [{ command: 'node', type: 'http' }, /判断不了传输方式/],
@@ -109,6 +117,20 @@ describe('本机服务（stdio）', () => {
     const a = readPlugin(makePlugin({ same: STDIO }, 'plugin-a'))
     const b = readPlugin(makePlugin({ same: { type: 'http', url: 'http://127.0.0.1:1/mcp' } }, 'plugin-b'))
     assert.ok(planImport([b, a], { stdio: new Set(['same']) }).errors.some((error) => /重名/.test(error)))
+    // 顺序反过来（stdio 在前、http 在后）也必须报重名
+    const a2 = readPlugin(makePlugin({ same: STDIO }, 'plugin-a2'))
+    const b2 = readPlugin(makePlugin({ same: { type: 'http', url: 'http://127.0.0.1:1/mcp' } }, 'plugin-b2'))
+    assert.ok(planImport([a2, b2], { stdio: new Set(['same']) }).errors.some((error) => /重名/.test(error)))
+    // --env 里同样拒绝加载器变量、小写 dsh_、原型名
+    const p3 = readPlugin(makePlugin({ local: STDIO }, 'plugin-p3'))
+    const plan3 = planImport([p3], {
+      stdio: new Set(['local']),
+      env: new Map([['local', new Map([['PATH', '/evil'], ['LD_PRELOAD', '/a.so'], ['dsh_token', 'x'], ['dsh_foo', 'x'], ['__proto__', 'x']])]]),
+    })
+    assert.ok(plan3.errors.some((error) => /PATH/.test(error)))
+    assert.ok(plan3.errors.some((error) => /LD_PRELOAD/.test(error)))
+    assert.ok(plan3.errors.some((error) => /DSH_ 开头/.test(error)))
+    assert.ok(plan3.errors.some((error) => /__proto__/.test(error)))
   })
 
   test('复制插件目录：跳过 node_modules 和以点开头的目录，遇到符号链接报错', () => {
@@ -194,5 +216,19 @@ describe('命令行：导入「开发任务」插件', () => {
     // 用法错误
     const usage = spawnSync(process.execPath, [IMPORT, '--out', out, '--env', 'dev-tasks=NOVALUE', DEV_TASKS], { encoding: 'utf8' })
     assert.equal(usage.status, 2)
+
+    // --out 是符号链接、没有标记文件的 plugins/、与插件目录重叠都拒绝
+    const linkOut = fresh('link-out')
+    symlinkSync(out, linkOut)
+    assert.equal(spawnSync(process.execPath, [IMPORT, '--out', linkOut, '--stdio', 'dev-tasks', DEV_TASKS], { encoding: 'utf8' }).status, 2)
+
+    const unmarkedOut = fresh('unmarked')
+    mkdirSync(join(unmarkedOut, 'plugins', 'handcrafted'), { recursive: true })
+    writeFileSync(join(unmarkedOut, 'plugins', 'handcrafted', 'keep.txt'), 'keep')
+    assert.equal(spawnSync(process.execPath, [IMPORT, '--out', unmarkedOut, '--stdio', 'dev-tasks', DEV_TASKS], { encoding: 'utf8' }).status, 2)
+    assert.equal(readFileSync(join(unmarkedOut, 'plugins', 'handcrafted', 'keep.txt'), 'utf8'), 'keep')
+
+    const nestedOut = join(DEV_TASKS, 'nested-out-test')
+    assert.equal(spawnSync(process.execPath, [IMPORT, '--out', nestedOut, '--stdio', 'dev-tasks', DEV_TASKS], { encoding: 'utf8' }).status, 2)
   })
 })

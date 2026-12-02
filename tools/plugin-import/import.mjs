@@ -19,10 +19,10 @@
 //
 // 退出码：0 导入成功；1 校验没过；2 用法错误。规则与取舍见 README.md。
 
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import {
-  PATCH_FILE, PLUGINS_DIR, REPORT_FILE, SKILLS_DIR, buildReport, commentText, copyPlugins, copySkills, planImport, readMcpAppsPackage,
+  PATCH_FILE, PLUGINS_DIR, REPORT_FILE, SKILLS_DIR, buildReport, commentText, copyPlugins, copySkills, isOurPluginsDir, planImport, readMcpAppsPackage,
   readPlugin, renderPatch, verifyPatch,
 } from './lib.mjs'
 
@@ -134,10 +134,28 @@ function entryRelativeTo(dir, entry) {
 const options = parseArgs(process.argv.slice(2))
 const outDir = resolve(options.out)
 const artifacts = [SKILLS_DIR, PATCH_FILE, REPORT_FILE, PLUGINS_DIR]
-if (existsSync(outDir)) {
-  if (!statSync(outDir).isDirectory()) fail(`--out 不是目录：${outDir}`)
+const outStat = lstatSync(outDir, { throwIfNoEntry: false })
+if (outStat !== undefined) {
+  if (outStat.isSymbolicLink()) fail(`--out 不能是符号链接：${outDir}`)
+  if (!outStat.isDirectory()) fail(`--out 不是目录：${outDir}`)
   const foreign = readdirSync(outDir).filter((name) => !artifacts.includes(name))
   if (foreign.length > 0) fail(`输出目录里有不是导入器生成的东西（${foreign.join('、')}），换一个空目录`)
+  for (const name of artifacts) {
+    const childStat = lstatSync(join(outDir, name), { throwIfNoEntry: false })
+    if (childStat !== undefined && childStat.isSymbolicLink()) fail(`输出目录里的 ${name} 是符号链接，拒绝覆盖`)
+  }
+  const existingPlugins = join(outDir, PLUGINS_DIR)
+  if (existsSync(existingPlugins) && !isOurPluginsDir(existingPlugins)) {
+    fail(`输出目录里的 ${PLUGINS_DIR}/ 不是导入器生成的（缺少标记文件），拒绝覆盖；请换一个空目录`)
+  }
+}
+for (const dir of options.dirs) {
+  const pluginRoot = resolve(dir)
+  const relOut = relative(pluginRoot, outDir)
+  const relIn = relative(outDir, pluginRoot)
+  if (relOut === '' || (!relOut.startsWith('..') && !relOut.startsWith(sep)) || (!relIn.startsWith('..') && !relIn.startsWith(sep))) {
+    fail(`--out 不能与插件目录重叠：${outDir} 与 ${pluginRoot}`)
+  }
 }
 
 const plugins = options.dirs.map((dir) => readPlugin(dir))

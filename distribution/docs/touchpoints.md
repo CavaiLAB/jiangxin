@@ -85,7 +85,7 @@
 | `@deepseek-ai/dsh-host-webserver` | `ctx.webServer.register({ kind: 'exact', path, resource })` | 用同名路由顶掉站点图标与清单文件 | 公开；「精确路由先于静态文件匹配」是摸出来的 |
 | 同上 | `ctx.webServer.tapIndex(fn)` | 改写首页 HTML | 公开 |
 | 同上 | 事件 `webserver/index-inject`（`global`、`script`、`style` 三种项） | 版本信息、守标题的脚本、加载页样式 | 公开 |
-| `@deepseek-ai/dsh-client-connection` | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` | 插件样板的台账接口 | 公开（参数从类型声明摸来） |
+| `@deepseek-ai/dsh-client-connection` | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` | 插件样板的台账接口、`@jx/mcp-apps`、`@jx/dev-tasks` | 公开（参数从类型声明摸来） |
 | 同上 | `ctx.connection.rpc.handle` | 试过，rc.5 里不可用 | 公开 |
 | `@deepseek-ai/dsh-system-prompt` | `ctx.systemPrompt.section({ name, order, text, interpolate })` | 模型的自我介绍 | 公开 |
 | `@deepseek-ai/dsh-workspace` | `ctx.workspaceRegistry.list()`，用到实体的 `id`、`path`、`title`；经 `ctx.inject(['workspaceRegistry'], …)` 可选注入 | 「开发任务」插件取 DSH 已知的工作区，找里面的 `pm/tasks/` | 公开（README 写了用法）；类型是插件自己按 README 写的最小接口，没有引这个包 |

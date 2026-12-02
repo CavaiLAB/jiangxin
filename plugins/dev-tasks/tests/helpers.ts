@@ -66,3 +66,21 @@ export function pmValidate(dir: string): { status: number | null; output: string
   const result = spawnSync('python3', ['tools/pm.py', 'validate'], { cwd: dir, encoding: 'utf8' })
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
+
+/** 本机的 python3 装没装 PyYAML（pm.py 装了就用它读头部）。 */
+export const HAS_PYYAML = HAS_PYTHON && spawnSync('python3', ['-c', 'import yaml']).status === 0
+
+/**
+ * 在拷出来的仓库里跑 `python3 tools/pm.py <参数>`。
+ * @param dir 仓库目录。
+ * @param args pm.py 的参数。
+ * @param options noYaml：挡住 PyYAML，让 pm.py 走它自带的简易解析器。
+ * @returns 退出码和输出。
+ */
+export function pmRun(dir: string, args: string[], options: { noYaml?: boolean } = {}): { status: number | null; output: string } {
+  const argv = options.noYaml === true
+    ? ['-c', 'import sys, runpy\nsys.modules["yaml"] = None\nsys.argv = sys.argv[1:]\nrunpy.run_path("tools/pm.py", run_name="__main__")', 'tools/pm.py', ...args]
+    : ['tools/pm.py', ...args]
+  const result = spawnSync('python3', argv, { cwd: dir, encoding: 'utf8' })
+  return { status: result.status, output: `${result.stdout}${result.stderr}` }
+}

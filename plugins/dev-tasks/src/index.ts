@@ -10,7 +10,7 @@
  *
  * 改了这个文件要重启 DSH 才生效。
  */
-import { basename, isAbsolute } from 'node:path'
+import { basename, isAbsolute, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-client-connection'
@@ -61,13 +61,19 @@ export function apply(ctx: Context, config: Config): void {
     return () => { registry = undefined }
   })
 
-  const extra: RepoCandidate[] = config.extraRepos
-    .filter(dir => isAbsolute(dir))
-    .map((dir, index) => ({ key: `extra-${index + 1}`, title: basename(dir) || dir, dir }))
+  const extra: RepoCandidate[] = []
+  const extraSeen = new Set<string>()
+  for (const dir of config.extraRepos) {
+    if (!isAbsolute(dir)) continue
+    const normalized = resolve(dir)
+    if (extraSeen.has(normalized)) continue
+    extraSeen.add(normalized)
+    extra.push({ key: `extra-${extra.length + 1}`, title: basename(normalized) || normalized, dir: normalized, isWorkspace: false })
+  }
 
   const repos = (): RepoCandidate[] => {
     const fromRegistry = (registry?.list() ?? []).map(workspace => ({
-      key: workspace.id, title: workspace.title || basename(workspace.path), dir: workspace.path,
+      key: workspace.id, title: workspace.title || basename(workspace.path), dir: resolve(workspace.path), isWorkspace: true,
     }))
     const known = new Set(fromRegistry.map(item => item.dir))
     return [...fromRegistry, ...extra.filter(item => !known.has(item.dir))]

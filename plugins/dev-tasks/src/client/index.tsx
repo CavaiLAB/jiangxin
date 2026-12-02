@@ -124,8 +124,8 @@ export function apply(ctx: Context): void {
 
   const handToAgent = (repo: RepoInfo, prompt: string): HandOff => {
     if (uiWorkspace === undefined) return 'unavailable'
-    // 宿主一半给的键：登记过的工作区是工作区 id；插件配置里另列的目录是 extra-N，不是工作区。
-    const isWorkspace = !repo.key.startsWith('extra-')
+    // 宿主一半明确标出是不是工作区；兼容旧数据时再退回按 key 判断。
+    const isWorkspace = repo.isWorkspace ?? !repo.key.startsWith('extra-')
     uiWorkspace.startSession(isWorkspace ? repo.key : undefined, { prompt, whenDraftExists: 'replace' })
     return isWorkspace ? 'workspace' : 'default'
   }

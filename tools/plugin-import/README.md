@@ -113,7 +113,7 @@ front matter 用一个 YAML 子集解析：普通标量（按 YAML 1.2 的核心
 - `command` 只认在 PATH 里找的程序名（`node`、`python3` 这类），不认路径和占位符。DSH 起子进程时按它继承的 PATH 找。
 - `args` 里只认 `${CLAUDE_PLUGIN_ROOT}` 这一个占位符（社区通行布局的写法），只能写在参数开头、后面跟 `/` 和插件里的相对路径，不能用 `..` 跳出插件目录。导入时整个插件目录复制到输出目录的 `plugins/<插件名>/` 下，占位符换成这份拷贝的绝对路径；服务的工作目录（`cwd`）也固定是这份拷贝，`.mcp.json` 里写的 `cwd` 被忽略。
 - 复制时跳过 `node_modules` 和以点开头的目录与文件（`.claude-plugin`、`.mcp.json` 除外）；遇到符号链接、名字带控制字符的文件，或者超过 2000 个文件、20 MiB，整次导入失败，不复制一半。
-- 环境变量：`.mcp.json` 的 `env` 和 `--env` 的值都不能带换行、控制字符和 `${...}` 占位符；名字只能用字母、数字、下划线，不以数字打头；名字里有 KEY、PASSWORD、SECRET、TOKEN 的不收（DSH 起子进程时本来也会从继承的环境里删掉这类名字，凭据不该写进补丁），`DSH_` 开头的也不收。其余字符（引号、冒号、`#`、`!!js`、反斜杠、YAML 的各种记号）照原样写进双引号字符串，结构自检照旧把关。
+- 环境变量：`.mcp.json` 的 `env` 和 `--env` 的值都不能带换行、控制字符和 `${...}` 占位符；名字只能用字母、数字、下划线，不以数字打头，也不能是原型保留名；名字看起来像凭据的（含 `KEY`、`PASSW`、`SECRET`、`TOKEN`、`CREDENTIAL`、`PRIVATE`、`COOKIE`、`BEARER`、`OAUTH`、`SIGNING` 或独立词段 `PAT`/`PWD`/`PASS`/`CRED`/`AUTH`/`SESSION`/`SID`/`CERT`）、会改程序加载路径或流量出口的（`PATH`、`NODE_OPTIONS`、`DYLD_*`、`LD_*`、`PYTHON*`、`BASH_ENV`、`ZDOTDIR`、`GIT_SSH_COMMAND`、`OPENSSL_CONF`、`HTTP_PROXY` 等），以及 `DSH_` 开头（不分大小写，归 DSH 自己用）的都不收。注意 DSH 起子进程只清洗继承自父进程的环境变量，补丁里的 `env` 会直接叠给子进程，所以上述变量必须在导入时挡住。其余字符（引号、冒号、`#`、`!!js`、反斜杠、YAML 的各种记号）照原样写进双引号字符串，结构自检照旧把关。
 - `--url`、`--credential` 不能指向本机服务。两种写法下本机服务都是每个一行 `dsh-mcp-client`（`@jx/mcp-apps` 只管远程服务）。
 - 报告里本机服务只列命令、参数和环境变量的名字，不列值。
 

@@ -12,7 +12,7 @@ import {
   Drawer, Field, FieldDescription, FieldGroup, FieldLabel, PortalContainerProvider,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner,
 } from '@jx/ui-kit'
-import { STATUSES, dialectByName } from '../core/dialect.ts'
+import { STATUSES, dialectByName, lookup } from '../core/dialect.ts'
 import { agentPrompt, toSummaryFromDetail, type RepoInfo, type TaskDetail, type TaskSummary } from '../core/model.ts'
 import type { ChangeAction } from '../shared/protocol.ts'
 import { isStatus } from './board.ts'
@@ -65,24 +65,29 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
   }, [api, repo.key, onChanged])
 
   useEffect(() => {
+    request.current += 1
     setLoaded(undefined)
     setError(undefined)
     setNotice(undefined)
+    setBusy(false)
     if (taskId !== undefined) void load(taskId)
   }, [taskId, load])
 
-  /** 要署名才能做的事：有署名直接做，没有先问。 */
+  /** 要署名才能做的事：有合法署名直接做，没有先问。 */
   const withActor = (then: (who: string) => void): void => {
-    if (actor !== '') then(actor)
+    if (!actorProblem(actor)) then(actor.trim())
     else setAskActor({ then })
   }
 
-  const apply = (change: ChangeAction): void => {
+  const apply = (change: ChangeAction, actorOverride?: string): void => {
     if (loaded === undefined) return
-    withActor((who) => {
+    const target = loaded.task
+    const run = (who: string): void => {
+      const mine = ++request.current
       setBusy(true)
       setNotice(t('detail.saving'))
-      void api.change(repo.key, loaded.task.id, who, loaded.task.revision, change).then(async (result) => {
+      void api.change(repo.key, target.id, who, target.revision, change).then(async (result) => {
+        if (mine !== request.current) return
         setBusy(false)
         if (result.ok) {
           setLoaded(result.value)
@@ -92,14 +97,17 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
         }
         setNotice(result.message)
         // 别处改过：重读，页面上换成最新的内容。
-        if (result.code === 'conflict') await load(loaded.task.id)
+        if (result.code === 'conflict') await load(target.id)
       })
-    })
+    }
+    if (actorOverride !== undefined && !actorProblem(actorOverride)) run(actorOverride.trim())
+    else withActor(run)
   }
 
   const handOff = (): void => {
     if (loaded === undefined) return
-    const outcome = handToAgent(repo, agentPrompt(loaded.task, repo.title, t('lang') === 'en' ? 'en' : 'zh'))
+    const fullPath = repo.isWorkspace === false ? loaded.path : undefined
+    const outcome = handToAgent(repo, agentPrompt(loaded.task, repo.title, t('lang') === 'en' ? 'en' : 'zh', undefined, fullPath))
     setNotice(outcome === 'workspace' ? t('notice.agentStarted') : outcome === 'default' ? t('notice.agentDefault') : t('notice.agentUnavailable'))
   }
 
@@ -121,7 +129,9 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
 
   const task = loaded?.task
   const dialect = repo.dialect === undefined ? undefined : dialectByName(repo.dialect)
-  const areaName = task === undefined ? '' : dialect?.areas[task.area] ?? task.area
+  const areaName = task === undefined ? '' : lookup(dialect?.areas, task.area) ?? task.area
+  const stageName = task === undefined ? undefined : lookup(dialect?.stages, task.stage)
+  const waveName = task === undefined || typeof task.wave !== 'number' ? undefined : lookup(dialect?.waves, task.wave)
   const statusItems = STATUSES.map(status => ({ value: status, label: t(`status.${status}`) }))
   const claimed = task !== undefined && task.owner !== '' && task.owner === actor
 
@@ -180,15 +190,15 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
                   {statusItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Tag tone={PRIORITY_TONE[task.priority] ?? 'outline'}>{task.priority}</Tag>
+              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'}>{task.priority}</Tag>
               <Tag tone="neutral">{areaName}</Tag>
               <Tag tone="neutral">{task.type}</Tag>
             </div>
             <dl className={css.kv}>
               <dt>{t('detail.owner')}</dt><dd>{task.owner === '' ? t('card.unclaimed') : task.owner}</dd>
               <dt>{t('detail.estimate')}</dt><dd>{task.estimate}</dd>
-              <dt>{t('detail.stage')}</dt><dd>{dialect?.stages[task.stage] === undefined || dialect.stages[task.stage] === task.stage ? task.stage : `${task.stage} ${dialect.stages[task.stage]}`}</dd>
-              <dt>{t('detail.wave')}</dt><dd>{typeof task.wave === 'number' && dialect?.waves[task.wave] !== undefined && dialect.waves[task.wave] !== String(task.wave) ? `${task.wave} ${dialect.waves[task.wave]}` : String(task.wave)}</dd>
+              <dt>{t('detail.stage')}</dt><dd>{stageName === undefined || stageName === task.stage ? task.stage : `${task.stage} ${stageName}`}</dd>
+              <dt>{t('detail.wave')}</dt><dd>{waveName === undefined || waveName === String(task.wave) ? String(task.wave) : `${task.wave} ${waveName}`}</dd>
               <dt>{t('detail.depends')}</dt><dd className={css.mono}>{task.depends.length === 0 ? t('detail.none') : task.depends.join('、')}</dd>
               <dt>{t('detail.refs')}</dt>
               <dd>{task.refs.length === 0 ? t('detail.none') : <ul className={css.refList}>{task.refs.map(ref => <li key={ref} className={css.mono}>{ref}</li>)}</ul>}</dd>
@@ -245,9 +255,9 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
         actor={actor}
         onActorChange={onActorChange}
         onClose={() => { setLogOpen(false) }}
-        onSubmit={(note) => {
+        onSubmit={(note, who) => {
           setLogOpen(false)
-          apply({ kind: 'log', note })
+          apply({ kind: 'log', note }, who)
         }}
       />
       <ActorDialog
@@ -275,10 +285,13 @@ function inlineCode(text: string): ReactNode[] {
   ))
 }
 
-/** 署名合不合 pm.py 的规矩：不空、不是 someone、没有空白和全角冒号、没有引号。 */
+/** 控制字符与看不见的格式字符，和 core/taskfile.ts 的 checkActor 保持一致。 */
+const ACTOR_BAD_CHAR = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufffe\uffff]/
+
+/** 署名合不合 pm.py 的规矩：不空、不是 someone、没有空白和全角冒号、没有引号或控制/不可见字符。 */
 export function actorProblem(value: string): boolean {
   const v = value.trim()
-  return v === '' || v === 'someone' || /\s/.test(v) || v.includes('：') || /["\\]/.test(v) || v.length > 64
+  return v === '' || v === 'someone' || /\s/.test(v) || v.includes('：') || /["\\]/.test(v) || ACTOR_BAD_CHAR.test(v) || v.length > 64
 }
 
 /** 署名输入框：标签、说明、校验。 */
@@ -295,7 +308,7 @@ export function ActorField({ t, id, value, onChange, invalid }: { t: Translate; 
 
 /** 写一条进度：一行字，外加署名。 */
 function LogDialog({ t, open, actor, onActorChange, onClose, onSubmit }: {
-  t: Translate; open: boolean; actor: string; onActorChange: (actor: string) => void; onClose: () => void; onSubmit: (note: string) => void
+  t: Translate; open: boolean; actor: string; onActorChange: (actor: string) => void; onClose: () => void; onSubmit: (note: string, who: string) => void
 }): ReactNode {
   const [note, setNote] = useState('')
   const [who, setWho] = useState(actor)
@@ -308,8 +321,9 @@ function LogDialog({ t, open, actor, onActorChange, onClose, onSubmit }: {
   const invalid = note.trim() === '' || actorProblem(who)
   const submit = (): void => {
     if (invalid) return
-    if (who.trim() !== actor) onActorChange(who.trim())
-    onSubmit(note.trim())
+    const nextActor = who.trim()
+    if (nextActor !== actor) onActorChange(nextActor)
+    onSubmit(note.trim(), nextActor)
   }
   return (
     <Modal

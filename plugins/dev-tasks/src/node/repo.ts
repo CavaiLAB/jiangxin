@@ -5,7 +5,12 @@
  * - 只碰 `<仓库>/pm/tasks/<编号>.md`。编号先按格式校验（只有大写字母、数字、短横线），再拼路径。
  * - 仓库目录和任务目录都取真实路径，任务目录必须还在仓库目录里面（`pm` 或 `pm/tasks` 是指向别处的符号链接就不认）。
  * - 任务文件本身是符号链接的不读不写；读用 O_NOFOLLOW 打开，防止查完以后被换成链接。
+ * - 只读普通文件：打开时带 O_NONBLOCK（命名管道不会卡住 open），打开后 fstat，不是普通文件就拒。列目录也只认普通文件。
  * - 写入先写同目录下的临时文件（O_EXCL 新建），再改名替换；新建用硬链接落位，目标已存在就失败，不会盖掉别人刚建的同号任务。
+ *   改写沿用原文件的权限。
+ * - 打开仓库时记下仓库目录、`pm`、`pm/tasks` 的设备号与 inode；每次读写前后逐级 lstat、再取一次真实路径复核，
+ *   对不上（目录被挪走、换成了符号链接）就不用这次的结果，刚写的文件按 inode 认出来删掉，报错。
+ *   Node 没有 openat 这类按目录句柄的调用，这只能把「查过以后被换掉」的窗口缩小，不能完全关上（见 README 的安全一节）。
  * - 抛出去的错误只有 TaskFileError，message 是写好的短句，不带系统错误原文和路径。
  */
 import { createHash, randomBytes } from 'node:crypto'
@@ -19,6 +24,12 @@ export const MAX_TASK_BYTES = 256 * 1024
 /** 一个目录里最多认多少个任务文件。 */
 export const MAX_TASK_FILES = 5000
 
+/** 一个文件或目录是哪一个：设备号加 inode。 */
+interface FileIdentity {
+  dev: bigint
+  ino: bigint
+}
+
 /** 打开的一个仓库：真实路径、任务目录、方言。 */
 export interface RepoHandle {
   /** 仓库目录的真实路径。 */
@@ -26,6 +37,34 @@ export interface RepoHandle {
   /** 任务目录的真实路径。 */
   tasksDir: string
   dialect: Dialect
+  /** 打开时记下的仓库目录、pm、pm/tasks 是哪一个，读写前后拿来复核。 */
+  readonly guard: { root: FileIdentity; pm: FileIdentity; tasks: FileIdentity }
+}
+
+const MOVED = '任务目录刚被挪动或替换过，这次没有读写，请刷新后再试'
+
+/** lstat 一个目录，返回它是哪一个；不是目录（包括符号链接）返回 undefined。 */
+async function dirIdentity(path: string): Promise<FileIdentity | undefined> {
+  try {
+    const stat = await fs.lstat(path, { bigint: true })
+    return stat.isDirectory() ? { dev: stat.dev, ino: stat.ino } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const sameFile = (a: FileIdentity | undefined, b: FileIdentity): boolean => a !== undefined && a.dev === b.dev && a.ino === b.ino
+
+/**
+ * 复核仓库目录、pm、pm/tasks 还是打开时的那几个，任务目录的真实路径也没变。
+ * @throws TaskFileError 对不上时（code 为 conflict）。
+ */
+async function verifyDirs(repo: RepoHandle): Promise<void> {
+  const ok = sameFile(await dirIdentity(repo.root), repo.guard.root)
+    && sameFile(await dirIdentity(join(repo.root, 'pm')), repo.guard.pm)
+    && sameFile(await dirIdentity(repo.tasksDir), repo.guard.tasks)
+    && await fs.realpath(repo.tasksDir).then(real => real === repo.tasksDir, () => false)
+  if (!ok) throw new TaskFileError('conflict', MOVED)
 }
 
 /** 文件内容的版本：sha256 的前 16 个十六进制字符。页面带着它来改，对不上说明别处改过。 */
@@ -49,13 +88,29 @@ function ioError(error: unknown, notFound: string): TaskFileError {
 }
 
 /**
+ * 打开一个普通文件来读：不跟符号链接；带 O_NONBLOCK，命名管道之类不会卡住 open；打开后 fstat，不是普通文件就关掉、报错。
+ * @throws TaskFileError 不是普通文件时（code 为 unsupported）；系统错误原样抛，调用方再换成短句。
+ */
+async function openRegular(path: string): Promise<fs.FileHandle> {
+  const handle = await fs.open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile()) throw new TaskFileError('unsupported', '这不是普通文件')
+  } catch (error) {
+    await handle.close()
+    throw error
+  }
+  return handle
+}
+
+/**
  * 看仓库用的是哪一边的看板：有匠心的 tools/pm.py 是匠心，有 scripts/pm.py 是 Kun，都没有就按编号猜，猜不出是 generic。
  * 只读脚本开头的一小段，不执行。
  */
 async function detectDialect(root: string, tasksDir: string): Promise<Dialect> {
   const head = async (path: string): Promise<string | undefined> => {
     try {
-      const handle = await fs.open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+      const handle = await openRegular(path)
       try {
         const buffer = Buffer.alloc(16 * 1024)
         const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
@@ -107,9 +162,16 @@ export async function openRepo(dir: string): Promise<RepoHandle | undefined> {
   if (tasksDir !== nominal || !isInside(root, tasksDir)) {
     throw new TaskFileError('unsupported', '任务目录是指向别处的符号链接，不读也不改')
   }
-  const stat = await fs.stat(tasksDir).catch(() => undefined)
-  if (stat === undefined || !stat.isDirectory()) return undefined
-  return { root, tasksDir, dialect: await detectDialect(root, tasksDir) }
+  const guard = { root: await dirIdentity(root), pm: await dirIdentity(join(root, 'pm')), tasks: await dirIdentity(tasksDir) }
+  if (guard.root === undefined || guard.pm === undefined || guard.tasks === undefined) {
+    // 刚取完真实路径就变了：不是目录了，或者换成了符号链接。
+    if (await fs.stat(tasksDir).then(stat => !stat.isDirectory(), () => true)) return undefined
+    throw new TaskFileError('unsupported', '任务目录是指向别处的符号链接，不读也不改')
+  }
+  const repo: RepoHandle = { root, tasksDir, dialect: GENERIC, guard: { root: guard.root, pm: guard.pm, tasks: guard.tasks } }
+  await verifyDirs(repo)
+  repo.dialect = await detectDialect(root, tasksDir)
+  return repo
 }
 
 /** 一个任务文件的路径；编号先校验。 */
@@ -121,21 +183,36 @@ function taskPath(repo: RepoHandle, id: string): string {
   return path
 }
 
-/** 读一个文件：不跟符号链接，限大小，按 UTF-8 解码（坏字节按坏文件算）。 */
-async function readNoFollow(path: string, notFound: string): Promise<string> {
+/** 读出来的文件：原文和权限位。 */
+interface ReadResult {
+  text: string
+  mode: number
+}
+
+/** 读一个文件：只读普通文件，不跟符号链接，分块边读边限大小，按 UTF-8 解码（坏字节按坏文件算）。 */
+async function readNoFollow(path: string, notFound: string): Promise<ReadResult> {
   let handle: fs.FileHandle
   try {
-    handle = await fs.open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+    handle = await openRegular(path)
   } catch (error) {
     throw ioError(error, notFound)
   }
   try {
     const stat = await handle.stat()
-    if (!stat.isFile()) throw new TaskFileError('unsupported', '这不是普通文件')
     if (stat.size > MAX_TASK_BYTES) throw new TaskFileError('malformed', '任务文件太大了')
-    const buffer = await handle.readFile()
+    const chunks: Buffer[] = []
+    let total = 0
+    const scratch = Buffer.allocUnsafe(32 * 1024)
+    for (;;) {
+      const { bytesRead } = await handle.read(scratch, 0, scratch.length, null)
+      if (bytesRead === 0) break
+      total += bytesRead
+      if (total > MAX_TASK_BYTES) throw new TaskFileError('malformed', '任务文件太大了')
+      chunks.push(Buffer.from(scratch.subarray(0, bytesRead)))
+    }
+    const buffer = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total)
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer)
-    return text
+    return { text, mode: stat.mode & 0o7777 }
   } catch (error) {
     if (error instanceof TypeError) throw new TaskFileError('malformed', '任务文件不是 UTF-8 文本')
     throw ioError(error, notFound)
@@ -151,6 +228,8 @@ export interface TaskText {
   revision: string
   /** 文件的绝对路径（给「打开任务文件」用）。 */
   path: string
+  /** 文件的权限位，写回时沿用。 */
+  mode: number
 }
 
 /**
@@ -160,8 +239,11 @@ export interface TaskText {
  */
 export async function readTaskText(repo: RepoHandle, id: string): Promise<TaskText> {
   const path = taskPath(repo, id)
-  const text = await readNoFollow(path, '没有这个任务')
-  return { id, text, revision: revisionOf(text), path }
+  await verifyDirs(repo)
+  const { text, mode } = await readNoFollow(path, '没有这个任务')
+  // 读完再核一次：读的过程中目录被换过，读到的可能是别处的文件，不用。
+  await verifyDirs(repo)
+  return { id, text, revision: revisionOf(text), path, mode }
 }
 
 /** 列目录的结果：读得了的任务文件，和读不了的文件名与原因。 */
@@ -183,7 +265,7 @@ export async function readAllTaskTexts(repo: RepoHandle): Promise<TaskTexts> {
   }
   const items: TaskText[] = []
   const problems: TaskTexts['problems'] = []
-  const names = entries.filter(entry => entry.name.endsWith('.md')).map(entry => entry).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  const names = entries.filter(entry => entry.name.endsWith('.md')).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   for (const entry of names.slice(0, MAX_TASK_FILES)) {
     const id = entry.name.slice(0, -3)
     if (!isSafeTaskId(id)) {
@@ -192,6 +274,11 @@ export async function readAllTaskTexts(repo: RepoHandle): Promise<TaskTexts> {
     }
     if (entry.isSymbolicLink()) {
       problems.push({ file: entry.name, message: '是符号链接，不读' })
+      continue
+    }
+    if (!entry.isFile()) {
+      // 目录、命名管道、套接字等：不打开。
+      problems.push({ file: entry.name, message: '不是普通文件，不读' })
       continue
     }
     try {
@@ -204,17 +291,71 @@ export async function readAllTaskTexts(repo: RepoHandle): Promise<TaskTexts> {
   return { items, problems }
 }
 
-/** 在任务目录里写一个临时文件，返回它的路径。 */
-async function writeTemp(repo: RepoHandle, id: string, text: string): Promise<string> {
-  const temp = join(repo.tasksDir, `.${id}.md.${randomBytes(6).toString('hex')}.tmp`)
-  const handle = await fs.open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o644)
+/**
+ * 只列任务目录里已占用的 `<编号>.md` 文件名（不读文件内容），给新建任务取号与检查依赖用。
+ * @param repo 打开的仓库。
+ */
+export async function listTaskIds(repo: RepoHandle): Promise<{ all: string[]; readable: string[] }> {
+  await verifyDirs(repo)
+  let entries: import('node:fs').Dirent[]
   try {
+    entries = await fs.readdir(repo.tasksDir, { withFileTypes: true })
+  } catch (error) {
+    throw ioError(error, '没有任务目录')
+  }
+  await verifyDirs(repo)
+  const all: string[] = []
+  const readable: string[] = []
+  for (const entry of entries) {
+    if (!entry.name.endsWith('.md')) continue
+    const id = entry.name.slice(0, -3)
+    if (!isSafeTaskId(id)) continue
+    all.push(id)
+    if (!entry.isSymbolicLink() && entry.isFile()) readable.push(id)
+  }
+  return { all, readable }
+}
+
+/** 写好的临时文件：路径和它是哪一个（按 inode 认，路径可能被换到别处）。 */
+interface TempFile {
+  path: string
+  id: FileIdentity
+}
+
+/**
+ * 在任务目录里写一个临时文件。
+ * @param mode 给了就设成这个权限（改写时沿用原文件的）；不给按 0o666 减去 umask，和 pm.py 新建文件一样。
+ */
+async function writeTemp(repo: RepoHandle, id: string, text: string, mode?: number): Promise<TempFile> {
+  const path = join(repo.tasksDir, `.${id}.md.${randomBytes(6).toString('hex')}.tmp`)
+  const handle = await fs.open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o666)
+  try {
+    if (mode !== undefined) await handle.chmod(mode)
     await handle.writeFile(text, 'utf8')
     await handle.sync()
+    const stat = await handle.stat({ bigint: true })
+    return { path, id: { dev: stat.dev, ino: stat.ino } }
+  } catch (error) {
+    await fs.unlink(path).catch(() => undefined)
+    throw error
   } finally {
     await handle.close()
   }
-  return temp
+}
+
+/** 路径上现在的文件是不是 temp 这一个（不跟符号链接）。 */
+async function isOurFile(path: string, temp: TempFile): Promise<boolean> {
+  try {
+    const stat = await fs.lstat(path, { bigint: true })
+    return stat.isFile() && stat.dev === temp.id.dev && stat.ino === temp.id.ino
+  } catch {
+    return false
+  }
+}
+
+/** 删掉路径上的文件，但只在它确实是我们写的那一个时（目录被换过时，按路径删可能删到别人的文件）。 */
+async function removeIfOurs(path: string, temp: TempFile): Promise<void> {
+  if (await isOurFile(path, temp)) await fs.unlink(path).catch(() => undefined)
 }
 
 /**
@@ -235,22 +376,31 @@ export async function updateTaskText(
   const next = edit(current.text)
   if (Buffer.byteLength(next, 'utf8') > MAX_TASK_BYTES) throw new TaskFileError('invalid-input', '改完的任务文件太大了')
   if (next === current.text) return current
-  let temp: string | undefined
+  let temp: TempFile | undefined
+  let renamed = false
   try {
-    temp = await writeTemp(repo, id, next)
+    temp = await writeTemp(repo, id, next, current.mode)
+    await verifyDirs(repo)
+    if (!await isOurFile(temp.path, temp)) throw new TaskFileError('conflict', MOVED)
     // 改名以前再看一眼：目标还得是普通文件，并且没被别处改过。
     const stat = await fs.lstat(current.path)
     if (!stat.isFile()) throw new TaskFileError('unsupported', '这不是普通文件')
     const again = await readNoFollow(current.path, '没有这个任务')
-    if (again !== current.text) throw new TaskFileError('conflict', '任务文件刚被别处改过，请刷新后再试')
-    await fs.rename(temp, current.path)
-    temp = undefined
+    if (again.text !== current.text) throw new TaskFileError('conflict', '任务文件刚被别处改过，请刷新后再试')
+    await verifyDirs(repo)
+    await fs.rename(temp.path, current.path)
+    renamed = true
+    // 改完再核：目录还是原来的，路径上的文件也是刚写的那一个。对不上说明这次写到了别处。
+    await verifyDirs(repo)
+    if (!await isOurFile(current.path, temp)) throw new TaskFileError('conflict', MOVED)
   } catch (error) {
+    if (temp !== undefined) {
+      // 没改名：删临时文件；改了名：只在路径上的确实是我们写的那一个时删（写到了别处的那份）。
+      await removeIfOurs(renamed ? current.path : temp.path, temp)
+    }
     throw ioError(error, '没有这个任务')
-  } finally {
-    if (temp !== undefined) await fs.unlink(temp).catch(() => undefined)
   }
-  return { id, text: next, revision: revisionOf(next), path: current.path }
+  return { id, text: next, revision: revisionOf(next), path: current.path, mode: current.mode }
 }
 
 /**
@@ -261,18 +411,27 @@ export async function updateTaskText(
  */
 export async function createTaskText(repo: RepoHandle, id: string, text: string): Promise<TaskText> {
   const path = taskPath(repo, id)
-  let temp: string | undefined
+  let temp: TempFile | undefined
+  let linked = false
   try {
+    await verifyDirs(repo)
     temp = await writeTemp(repo, id, text)
+    await verifyDirs(repo)
+    if (!await isOurFile(temp.path, temp)) throw new TaskFileError('conflict', MOVED)
     // link 在目标已存在时失败，不会覆盖。
-    await fs.link(temp, path)
+    await fs.link(temp.path, path)
+    linked = true
+    await verifyDirs(repo)
+    if (!await isOurFile(path, temp)) throw new TaskFileError('conflict', MOVED)
   } catch (error) {
+    if (temp !== undefined && linked) await removeIfOurs(path, temp)
     if ((error as NodeJS.ErrnoException | null)?.code === 'EEXIST') throw new TaskFileError('exists', '这个编号已经有任务了')
     throw ioError(error, '没有任务目录')
   } finally {
-    if (temp !== undefined) await fs.unlink(temp).catch(() => undefined)
+    if (temp !== undefined) await removeIfOurs(temp.path, temp)
   }
-  return { id, text, revision: revisionOf(text), path }
+  const mode = (await fs.lstat(path).catch(() => undefined))?.mode
+  return { id, text, revision: revisionOf(text), path, mode: (mode ?? 0o644) & 0o7777 }
 }
 
 /**

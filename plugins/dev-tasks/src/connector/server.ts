@@ -13,13 +13,14 @@
  */
 import { existsSync, realpathSync } from 'node:fs'
 import { basename, delimiter, isAbsolute, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { handleMessage } from './mcp.ts'
 import { ToolRunner, type ConfiguredRepo } from './tools.ts'
 
 /** 单条消息最长多少字节。 */
 const MAX_LINE = 1024 * 1024
+/** 批处理一次最多多少条消息。 */
+const MAX_BATCH = 50
 
 /**
  * 从环境变量和当前目录算出要管的仓库。
@@ -64,25 +65,22 @@ export function configuredRepos(env: NodeJS.ProcessEnv, cwd: string): { repos: C
   return { repos, skipped }
 }
 
-/** 起服务：读标准输入的每一行，回到标准输出。 */
+/** 起服务：按字节限额逐行读标准输入，串行处理并回到标准输出。 */
 function main(): void {
   const { repos, skipped } = configuredRepos(process.env, process.cwd())
-  if (skipped > 0) process.stderr.write(`jx-dev-tasks: 跳过了 ${skipped} 个不是绝对路径的仓库目录\n`)
+  if (skipped > 0) process.stderr.write(`jx-dev-tasks: 跳过了 ${skipped} 条不合法的仓库目录配置\n`)
   if (repos.length === 0) process.stderr.write('jx-dev-tasks: 没有配置仓库（JX_DEV_TASKS_REPOS），当前目录下也没有 pm/tasks/\n')
   const runner = new ToolRunner(repos, (error) => {
     process.stderr.write(`jx-dev-tasks: 意外的错误：${error instanceof Error ? error.name : 'unknown'}\n`)
   })
   const write = (reply: unknown): void => { process.stdout.write(`${JSON.stringify(reply)}\n`) }
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
-  // 一条一条按顺序处理：写文件的工具不并发，免得同一个任务文件被两次改动交错。
-  let queue = Promise.resolve()
-  rl.on('line', (line) => {
-    queue = queue.then(async () => {
-      if (line.trim() === '') return
-      if (Buffer.byteLength(line, 'utf8') > MAX_LINE) {
+  const processLine = async (line: string | null): Promise<void> => {
+    try {
+      if (line === null) {
         write({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large' } })
         return
       }
+      if (line.trim() === '') return
       let message: unknown
       try {
         message = JSON.parse(line)
@@ -91,8 +89,12 @@ function main(): void {
         return
       }
       if (Array.isArray(message)) {
+        if (message.length === 0 || message.length > MAX_BATCH) {
+          write({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } })
+          return
+        }
         const replies = []
-        for (const item of message.slice(0, 50)) {
+        for (const item of message) {
           const reply = await handleMessage(item, runner)
           if (reply !== undefined) replies.push(reply)
         }
@@ -101,9 +103,77 @@ function main(): void {
       }
       const reply = await handleMessage(message, runner)
       if (reply !== undefined) write(reply)
+    } catch (error) {
+      process.stderr.write(`jx-dev-tasks: 意外的错误：${error instanceof Error ? error.name : 'unknown'}\n`)
+      write({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } })
+    }
+  }
+  // 边读边限字节并施加背压：未见到换行时超过 MAX_LINE 立即丢弃缓冲，不把超长行攒进内存。
+  const chunks: Buffer[] = []
+  let buffered = 0
+  let oversized = false
+  let ended = false
+  let queue = Promise.resolve()
+  const pending: (string | null)[] = []
+  let draining = false
+  const drain = (): void => {
+    if (draining) return
+    draining = true
+    process.stdin.pause()
+    queue = queue.then(async () => {
+      while (pending.length > 0) {
+        const next = pending.shift()!
+        await processLine(next)
+      }
+      draining = false
+      if (ended) process.exit(0)
+      else process.stdin.resume()
     })
+  }
+  const pushLine = (slice: Buffer): void => {
+    if (oversized) {
+      pending.push(null)
+    } else if (buffered + slice.length > MAX_LINE) {
+      pending.push(null)
+    } else {
+      const full = chunks.length === 0 ? slice : Buffer.concat([...chunks, slice])
+      const text = full.toString('utf8')
+      pending.push(text.endsWith('\r') ? text.slice(0, -1) : text)
+    }
+    chunks.length = 0
+    buffered = 0
+    oversized = false
+  }
+  process.stdin.on('data', (raw: Buffer | string) => {
+    const buf = typeof raw === 'string' ? Buffer.from(raw, 'utf8') : raw
+    let start = 0
+    while (start < buf.length) {
+      const nl = buf.indexOf(0x0a, start)
+      if (nl === -1) {
+        const rest = buf.subarray(start)
+        if (!oversized) {
+          if (buffered + rest.length > MAX_LINE) {
+            chunks.length = 0
+            buffered = 0
+            oversized = true
+          } else {
+            chunks.push(Buffer.from(rest))
+            buffered += rest.length
+          }
+        }
+        break
+      }
+      pushLine(buf.subarray(start, nl))
+      start = nl + 1
+    }
+    if (pending.length > 0) drain()
   })
-  rl.on('close', () => { void queue.then(() => { process.exit(0) }) })
+  process.stdin.on('end', () => {
+    ended = true
+    if (oversized || buffered > 0) pushLine(Buffer.alloc(0))
+    if (pending.length > 0) drain()
+    else if (!draining) void queue.then(() => { process.exit(0) })
+  })
 }
 
 // 被测试 import 时不起服务；直接跑这个文件时才起。

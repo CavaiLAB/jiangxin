@@ -7,12 +7,13 @@ import { toDetail, toSummary, type RepoInfo, type TaskDetail, type TaskList } fr
 import {
   TaskFileError, applyAcceptance, applySet, checkActor, checkNewTask, checkStatus, parseTask, renderNewTask, taskProblem,
 } from '../core/taskfile.ts'
-import { createTaskText, readAllTaskTexts, readTaskText, refExists, updateTaskText, type RepoHandle } from './repo.ts'
+import { createTaskText, listTaskIds, readAllTaskTexts, readTaskText, refExists, updateTaskText, type RepoHandle } from './repo.ts'
 
 /** 仓库的描述。 */
-export function describeRepo(key: string, title: string, repo: RepoHandle | undefined): RepoInfo {
-  if (repo === undefined) return { key, title, hasTasks: false }
-  return { key, title, hasTasks: true, dialect: repo.dialect.name, canCreate: repo.dialect.canCreate }
+export function describeRepo(key: string, title: string, repo: RepoHandle | undefined, isWorkspace?: boolean): RepoInfo {
+  const ws = isWorkspace === undefined ? {} : { isWorkspace }
+  if (repo === undefined) return { key, title, hasTasks: false, ...ws }
+  return { key, title, hasTasks: true, dialect: repo.dialect.name, canCreate: repo.dialect.canCreate, ...ws }
 }
 
 /**
@@ -118,7 +119,11 @@ export async function changeTask(
     default:
       throw new TaskFileError('invalid-input', '不认识的改动')
   }
-  const written = await updateTaskText(repo, taskId, edit, expected)
+  const written = await updateTaskText(repo, taskId, (text) => {
+    const problem = taskProblem(parseTask(text), taskId, repo.dialect)
+    if (problem !== undefined) throw new TaskFileError('malformed', problem)
+    return edit(text)
+  }, expected)
   const parsed = parseTask(written.text)
   return { ...toDetail(parsed, written.revision), path: written.path }
 }
@@ -135,17 +140,19 @@ export async function createTask(
   repo: RepoHandle, input: unknown, by: unknown, now?: Date,
 ): Promise<TaskDetail & { path: string }> {
   const actor = checkActor(by)
+  const badActor = repo.dialect.forbidden(actor)
+  if (badActor !== undefined) throw new TaskFileError('invalid-input', `署名里不能有${badActor}`)
   const task = checkNewTask(input, repo.dialect)
-  const { items } = await readAllTaskTexts(repo)
-  const existing = items.map(item => item.id)
+  const { all, readable } = await listTaskIds(repo)
+  const existing = new Set(readable)
   for (const dep of task.depends) {
-    if (!existing.includes(dep)) throw new TaskFileError('invalid-input', `依赖的任务不存在：${dep}`)
+    if (!existing.has(dep)) throw new TaskFileError('invalid-input', `依赖的任务不存在：${dep}`)
   }
   for (const ref of task.refs) {
     if (repo.dialect.pinnedRef?.test(ref) === true) continue
     if (/^[a-z]+:/i.test(ref) || !(await refExists(repo, ref))) throw new TaskFileError('invalid-input', `对应文档在仓库里找不到：${ref.split('#')[0] ?? ref}`)
   }
-  const taken = [...existing]
+  const taken = [...all]
   for (let attempt = 0; attempt < 5; attempt++) {
     const id = repo.dialect.nextId(taken, task.stage, task.area)
     try {

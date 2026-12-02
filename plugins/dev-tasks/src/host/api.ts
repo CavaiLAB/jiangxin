@@ -15,6 +15,8 @@ export interface RepoCandidate {
   key: string
   title: string
   dir: string
+  /** 是不是 DSH 登记的工作区（false 表示来自插件配置 extraRepos）。 */
+  isWorkspace?: boolean
 }
 
 /** 当前有哪些候选仓库。 */
@@ -54,12 +56,41 @@ function fail(error: unknown, deps: ApiDeps, where: string): Response {
   return json(body, 500)
 }
 
+/**
+ * 边读边数字节，超过上限马上停、不再往下读（不先把整个请求体读进内存）。
+ * @param request 请求。
+ * @param limit 最多多少字节。
+ */
+async function readLimited(request: Request, limit: number): Promise<string> {
+  const declared = Number(request.headers.get('content-length') ?? '')
+  if (Number.isFinite(declared) && declared > limit) throw new TaskFileError('invalid-input', '请求体太大了')
+  if (request.body === null) return ''
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > limit) {
+      await reader.cancel().catch(() => undefined)
+      throw new TaskFileError('invalid-input', '请求体太大了')
+    }
+    chunks.push(value)
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+  } catch {
+    throw new TaskFileError('invalid-input', '请求体不是合法的 JSON')
+  }
+}
+
 /** 读请求体：限大小，必须是 JSON 对象。 */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type') ?? ''
-  if (!/^application\/json\b/i.test(type)) throw new TaskFileError('invalid-input', '请求体要是 JSON')
-  const text = await request.text()
-  if (Buffer.byteLength(text, 'utf8') > MAX_REQUEST_BYTES) throw new TaskFileError('invalid-input', '请求体太大了')
+  const media = (type.split(';', 1)[0] ?? '').trim().toLowerCase()
+  if (media !== 'application/json') throw new TaskFileError('invalid-input', '请求体要是 JSON')
+  const text = await readLimited(request, MAX_REQUEST_BYTES)
   let payload: unknown
   try {
     payload = JSON.parse(text)
@@ -114,7 +145,7 @@ export function createApi(deps: ApiDeps): {
             // 任务目录是指向别处的链接等：当作没有任务目录。
             repo = undefined
           }
-          repos.push(describeRepo(candidate.key, candidate.title, repo))
+          repos.push(describeRepo(candidate.key, candidate.title, repo, candidate.isWorkspace))
         }
         const body: ReposResponse = { repos, defaultActor: deps.defaultActor }
         return json(body)
@@ -126,7 +157,7 @@ export function createApi(deps: ApiDeps): {
       try {
         const body = await readBody(request)
         const { candidate, repo } = await resolveRepo(deps, body.repo)
-        return json(await listTasks(describeRepo(candidate.key, candidate.title, repo), repo))
+        return json(await listTasks(describeRepo(candidate.key, candidate.title, repo, candidate.isWorkspace), repo))
       } catch (error) {
         return fail(error, deps, 'list')
       }
