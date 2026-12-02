@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在本机跑通「技能加远程连接器」这一圈：导入两个样板插件和本机假连接器，起 DSH Web 端，驱动几轮对话并检查。
-# 再跑一段 mcp-app：服务改由 @jx/mcp-apps 登记，在对话里显示服务带的界面，用无头 Chromium 进到界面框里检查。
+# 再跑一段 mcp-app：服务改由 @jx/mcp-apps 登记，在对话里（和右栏的「界面」页签里）显示服务带的界面，用无头 Chromium 进到界面框里检查。
 # 前提和每一步在做什么，见同目录的 README.md。
 #
 # 用法：examples/plugins/run-local.sh
@@ -289,6 +289,25 @@ prepare_mcp_apps() {
   mcp_prepared=ok
 }
 
+# 导入器生成的补丁里给 @jx/mcp-apps 那一行加上右栏页签的设置（导入器不管这一项）。
+# 查对话里那一条的几步都关掉自动打开：右栏再起一个实例的话，夹具调工具的次数、取字体的次数都会翻倍，和这几步记的数对不上。
+# 右栏另有 panel 那一步，用缺省配置（自动打开）。
+set_panel_auto_open() { # set_panel_auto_open <补丁> <true|false>
+  JX_PATCH_FILE="$1" JX_AUTO_OPEN="$2" node -e '
+const fs = require("node:fs")
+const file = process.env.JX_PATCH_FILE
+const lines = fs.readFileSync(file, "utf8").split("\n")
+const row = lines.indexOf("    - id: imported-mcp-apps")
+const config = row < 0 ? -1 : lines.indexOf("      config:", row)
+if (config < 0) {
+  console.error("run-local: 补丁里找不到 imported-mcp-apps 那一行的 config：" + file)
+  process.exit(1)
+}
+lines.splice(config + 1, 0, "        panel:", "          autoOpen: " + process.env.JX_AUTO_OPEN)
+fs.writeFileSync(file, lines.join("\n"))
+'
+}
+
 run_mcp_app_phase() {
   import_mcp_apps() { # import_mcp_apps <输出目录> [额外参数...]
     local out="$1"
@@ -306,8 +325,9 @@ run_mcp_app_phase() {
 
   prepare_mcp_apps || return 0
 
-  # 3. 导入：服务写进 @jx/mcp-apps 那一行，只放开 esm.sh，两个禁止名单，点名放行假连接器没声明 visibility 的 echo。
-  if ! import_mcp_apps "$mcp_state/import" --allow-domain https://esm.sh; then
+  # 3. 导入：服务写进 @jx/mcp-apps 那一行，只放开 esm.sh，两个禁止名单，点名放行假连接器没声明 visibility 的 echo；
+  #    关掉右栏页签的自动打开（main 顺带查「关掉时不自动开」）。
+  if ! import_mcp_apps "$mcp_state/import" --allow-domain https://esm.sh || ! set_panel_auto_open "$mcp_state/import/plugin-import.patch.yml" false; then
     statuses+=("mcp-app=没跑（导入失败）")
     return 0
   fi
@@ -334,13 +354,27 @@ run_mcp_app_phase() {
   stop_dsh
 
   # 6. 允许名单为空：重新导入（不带 --allow-domain），重启 DSH。
-  if ! import_mcp_apps "$mcp_state/import-empty-allowlist"; then
+  if ! import_mcp_apps "$mcp_state/import-empty-allowlist" || ! set_panel_auto_open "$mcp_state/import-empty-allowlist/plugin-import.patch.yml" false; then
     statuses+=("mcp-app-empty-allowlist=没跑（导入失败）")
     return 0
   fi
   patch="$mcp_state/import-empty-allowlist/plugin-import.patch.yml"
   start_dsh mcp-app-empty-allowlist
   run_mcp_check empty-allowlist JX_DSH_URL="$dsh_url"
+  stop_dsh
+
+  # 7. 右栏的「界面」页签：重新导入（缺省配置，自动打开），新的状态目录，起 DSH。
+  if ! import_mcp_apps "$mcp_state/import-panel" --allow-domain https://esm.sh; then
+    statuses+=("mcp-app-panel=没跑（导入失败）")
+    return 0
+  fi
+  patch="$mcp_state/import-panel/plugin-import.patch.yml"
+  dsh_home="$mcp_state/panel-home"
+  agents_home="$mcp_state/panel-agents-home"
+  workspace="$mcp_state/panel-workspace"
+  put_credential "$connector_token"
+  start_dsh mcp-app-panel
+  run_mcp_check panel JX_DSH_URL="$dsh_url" DSH_LOG="$logs/dsh-mcp-app-panel.log"
   stop_dsh
 }
 
@@ -387,11 +421,12 @@ run_offline_phase() {
   # 编辑器（全屏）：@jx/mcp-apps 只有行内显示，用不经过 DSH 的最小宿主看编辑器挂不挂得上、中文手写体怎么取。
   run_mcp_check offline-editor "${offline_env[@]}"
 
-  import_offline() { # import_offline <输出目录> [额外参数...]：只导入 Excalidraw 的样板插件，不写禁止名单
+  import_offline() { # import_offline <输出目录> [额外参数...]：只导入 Excalidraw 的样板插件，不写禁止名单，关掉右栏页签的自动打开
     local out="$1"
     shift
     node "$root/tools/plugin-import/import.mjs" --out "$out" --url "excalidraw=${public_url}/mcp" --mcp-apps "$mount" \
-      "$@" "$root/examples/plugins/excalidraw" >"$logs/offline-import-$(basename "$out").log" 2>&1
+      "$@" "$root/examples/plugins/excalidraw" >"$logs/offline-import-$(basename "$out").log" 2>&1 \
+      && set_panel_auto_open "$out/plugin-import.patch.yml" false
   }
   dsh_home="$offline_state/home"
   agents_home="$offline_state/agents-home"

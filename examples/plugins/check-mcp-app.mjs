@@ -12,6 +12,9 @@
 //   credentials-restored  令牌放回去以后：不用重启，夹具的界面又显示出来
 //   empty-allowlist       允许名单为空时：显示「没有放开」的提示，浏览器没有向外发出请求，界面起不来时关掉
 //   timing                量从挂框到握手、到图画出来各要多久（当场两次、刷新后回放一次），只记数字，和不出网的构建对比用
+//   panel                 右栏的「界面」页签（缺省配置）：当场自动打开、折叠以后图还在、和对话里那一条同一套把关（往外导航和
+//                         往外发请求那组在右栏里再跑一遍）、「在右侧打开」、切页签和收起展开不重新加载、刷新、空状态、窄窗口不自动开
+//                         （main 那一次导入关掉了自动打开，main 顺带查「关掉时不自动开」）
 //
 // 不出网的构建（examples/plugins/excalidraw/offline/，连接器换成那一份）：
 //   offline-artifact             界面文件里没有会被加载的外部地址（原版的文件拿来当反例，必须查得出来）；
@@ -25,7 +28,7 @@
 //   JX_DSH_URL        DSH 打印的带令牌的地址（只用来登录，不写进结果）
 //   MODEL_LOG         假模型的请求日志（要 MOCK_MODEL_LOG_BODY=1）
 //   CONNECTOR_LOG     假连接器的请求日志
-//   DSH_LOG           main 步骤用：这一次 DSH 的输出（@jx/mcp-apps 的日志抄在里面）
+//   DSH_LOG           main、panel 步骤用：这一次 DSH 的输出（@jx/mcp-apps 的日志抄在里面）
 //   RESULTS_DIR       结果目录
 //   STATE_FILE        步骤之间传东西的文件（会话的标记）
 //   EXAMPLE_ELEMENTS  create_view 要画的元素（JSON 文件）
@@ -264,10 +267,11 @@ const isFontUrl = (url) => fontFamilyOf(url) !== null
 
 /**
  * 起无头 Chromium、登录 DSH。
- * @param {{ blockExternal?: boolean, timingLabels?: string[], failFonts?: boolean }} options
+ * @param {{ blockExternal?: boolean, timingLabels?: string[], failFonts?: boolean, viewport?: { width: number, height: number } }} options
  *   blockExternal：走到网络层的往外请求一律掐掉并记下来（检查「没有向外发请求」时用）；
  *   timingLabels：给了就注入计时脚本（见 timingProbe），这些标签全出现算「图画出来了」；
- *   failFonts：往连接器 /fonts/ 的请求一律掐掉（模拟字体取不到）
+ *   failFonts：往连接器 /fonts/ 的请求一律掐掉（模拟字体取不到）；
+ *   viewport：窗口大小，缺省 1280×1000
  */
 async function openBrowser(options = {}) {
   const session = await newBrowserSession(options)
@@ -279,9 +283,9 @@ async function openBrowser(options = {}) {
 }
 
 /** 起无头 Chromium，挂好各种记录（不打开任何页面）。参数同 openBrowser。 */
-async function newBrowserSession({ blockExternal = false, timingLabels, failFonts = false } = {}) {
+async function newBrowserSession({ blockExternal = false, timingLabels, failFonts = false, viewport = { width: 1280, height: 1000 } } = {}) {
   const browser = await launchBrowser()
-  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: 'zh-CN' })
+  const context = await browser.newContext({ viewport, locale: 'zh-CN' })
   const session = {
     browser, context, page: undefined, contacted: new Set(), reachedNetwork: [], failed: [], views: [], errors: [],
     /** 浏览器打算发出去的往外请求（不管后来是被 CSP 拦下、被掐掉还是发出去了）。 */
@@ -535,6 +539,96 @@ function postFromFrame(frame, message) {
 }
 
 // ---------------------------------------------------------------------------
+// 右栏的「界面」页签
+
+/**
+ * 右栏里看得见的那个「界面」页签的内容。切走的页签、切走的会话的页签内容留在页面里（看不见），所以要挑看得见的。
+ * proxyOf、frameOf 拿它当「一行」用：里面的界面框和行里的是同一个组件。
+ */
+const visiblePanel = (page) => page.locator('[data-jx-mcp-app-panel]').filter({ visible: true }).first()
+
+/** 右栏现在显示的是哪一次调用；没打开（或看不见）时为 null。 */
+async function panelState(page) {
+  const panel = visiblePanel(page)
+  if ((await panel.count()) === 0) return null
+  return panel.evaluate((node) => ({
+    tool: node.getAttribute('data-jx-mcp-app-panel'),
+    callId: node.getAttribute('data-call-id'),
+    phase: node.getAttribute('data-phase'),
+    frame: node.querySelector('iframe[data-jx-mcp-app-frame]') !== null,
+    text: node.innerText.slice(0, 300),
+  }), null, { timeout: 2000 }).catch(() => null)
+}
+
+/** 右栏展开着没有（看得见的那一栏）。 */
+const sidebarOpen = async (page) => (await page.locator('[data-sidebar-right-open]').filter({ visible: true }).count()) > 0
+
+/** 外框 iframe 的属性：两个实例要一模一样。 */
+const frameAttrsIn = (container) => container.locator('iframe[data-jx-mcp-app-frame]').first()
+  .evaluate((node) => ({ sandbox: node.getAttribute('sandbox'), allow: node.getAttribute('allow'), referrerpolicy: node.getAttribute('referrerpolicy'), src: node.getAttribute('src') }))
+  .catch(() => null)
+
+/** 代理页的源、代理页里内框的属性。 */
+async function proxyFacts(proxy) {
+  if (proxy === undefined) return null
+  return proxy.evaluate(() => {
+    const node = document.querySelector('iframe')
+    return { origin: window.origin, inner: node === null ? null : { sandbox: node.getAttribute('sandbox'), allow: node.getAttribute('allow'), srcdoc: node.hasAttribute('srcdoc'), src: node.getAttribute('src') } }
+  }).catch(() => null)
+}
+
+/** 等右栏换到某一次调用（按调用编号），最多 timeoutMs；返回最后看到的状态。 */
+async function waitPanelCall(page, callId, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs
+  let state = null
+  while (Date.now() < deadline) {
+    state = await panelState(page)
+    if (state?.callId === callId) return state
+    await sleep(200)
+  }
+  return state
+}
+
+/** 点一行标题上的「在右侧打开」，等右栏换到这一次。返回右栏的状态。 */
+async function openInPanel(page, row) {
+  const callId = await row.getAttribute('data-call-id')
+  await row.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => undefined)
+  await row.locator('[data-jx-mcp-app-open-panel]').first().click({ timeout: 5000 })
+  return { callId, state: await waitPanelCall(page, callId) }
+}
+
+/**
+ * 切走再切回来以后，右栏的界面框还是不是原来那个（没有重新加载）。
+ * @returns 藏起来时框还在不在页面里、回来以后是不是同一个框且看得见、这期间又取了几次代理页、图还在不在
+ */
+async function panelSurvives(page, session, hide, show) {
+  const handle = await visiblePanel(page).locator('iframe[data-jx-mcp-app-frame]').first().elementHandle({ timeout: 10_000 })
+  const before = session.views.length
+  await hide()
+  await page.waitForTimeout(1500)
+  const keptWhileHidden = await handle.evaluate((node) => node.isConnected).catch(() => false)
+  await show()
+  await page.waitForTimeout(2500)
+  const sameFrame = await handle.evaluate((node) => node.isConnected && node.offsetParent !== null).catch(() => false)
+  const drawn = await excalidrawDrawn(await frameOf(visiblePanel(page)), 15_000)
+  return { keptWhileHidden, sameFrame, viewRequests: session.views.length - before, drawn: drawn.svg > 0 && drawn.order }
+}
+
+/** 浏览器里存的右栏布局里，「界面」页签的地址和登记的标题（只读页签记录，不读别的）。 */
+const storedPanelTabs = (page) => page.evaluate(() => {
+  const out = []
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith('dsh.sidebar-right.v1.')) continue
+    for (const surface of Object.values(JSON.parse(localStorage.getItem(key) ?? '{}').bySession ?? {})) {
+      for (const tab of Object.values(surface?.layout?.tabs ?? {})) {
+        if (tab.kind === 'jx-mcp-apps') out.push({ contentId: tab.contentId, title: tab.title })
+      }
+    }
+  }
+  return out
+})
+
+// ---------------------------------------------------------------------------
 // 期望
 
 const EXCALIDRAW_VIEW = 'mcp__excalidraw__create_view'
@@ -649,6 +743,7 @@ function stepConfig() {
     const want = ['excalidraw:', 'mock-connector:', 'appToolDeny:', '- export_to_excalidraw', '- fixture_denied', 'appToolAllow:', '- echo',
       'allowedDomains:', '- https://esm.sh', 'Authorization: Bearer ${credential:JX_MOCK_CONNECTOR_TOKEN}']
     check('imported-mcp-apps 这一行带着两个服务、凭据模板、放行和禁止名单、允许名单', want.every((line) => lines.has(line)), want.filter((line) => !lines.has(line)))
+    check('run-local.sh 给这一行加的右栏页签设置（panel.autoOpen: false）进了合成配置', lines.has('panel:') && lines.has('autoOpen: false'))
     check('没有放开 frame 和 base-uri 域名（两个键都没写）', !row.includes('allowedFrameDomains') && !row.includes('allowedBaseUriDomains'))
     facts.mcpAppsRow = row.split('\n').filter((line) => !line.includes('file://'))
     check('补丁里只有凭据模板，没有令牌', readFileSync(patch, 'utf8').includes('${credential:JX_MOCK_CONNECTOR_TOKEN}'))
@@ -699,6 +794,11 @@ async function stepMain() {
     const excalidraw = await frameOf(rowsOf(page, EXCALIDRAW_VIEW).first())
     const drawn = await excalidrawDrawn(excalidraw)
     check('Excalidraw 的图画出来了：有 svg、有「订单服务」', drawn.svg > 0 && drawn.order, drawn)
+    // 这一次导入关掉了自动打开（run-local.sh 给这一行加了 panel.autoOpen: false）：右栏的「界面」页签没有自己打开
+    const panelSetting = (await api('/api/jx-mcp-apps/catalog')).body?.panel
+    const panelCount = await page.locator('[data-jx-mcp-app-panel]').count()
+    check('配置关掉自动打开（panel.autoOpen 为 false）：当场的调用没有打开右栏的「界面」页签', panelSetting?.autoOpen === false && panelCount === 0 && !(await sidebarOpen(page)), { panelSetting, panelCount })
+    check('关掉自动打开时，行的标题上照样有「在右侧打开」', (await rowsOf(page, EXCALIDRAW_VIEW).first().locator('[data-jx-mcp-app-open-panel]').count()) === 1)
     const origin = excalidraw === undefined ? '没有框' : await excalidraw.evaluate(() => window.origin).catch((error) => `出错：${error.message}`)
     check('界面框里文档的源是 null（不透明的源）', origin === 'null', origin)
     const proxy = await proxyOf(rowsOf(page, EXCALIDRAW_VIEW).first())
@@ -977,6 +1077,257 @@ async function stepTiming() {
   }
 }
 
+/**
+ * 右栏的「界面」页签（这一次导入用缺省配置：自动打开）。同一个浏览器里依次：
+ * 当场自动打开、画出来；这一轮折叠以后图还在；和对话里那一条比外框属性、代理页的 CSP 和源、握手、消息表、「有结果以前不放行」；
+ * 往外导航和往外发请求那组用「在右侧打开」放到右栏逐个再跑一遍；历史里的调用能放到右栏；切页签、收起展开、换会话不重新加载；
+ * 刷新以后显示最近的一次；没有带界面的调用时是一句空状态。最后换一个 700px 宽的浏览器：不自动打开。
+ * 截图存在结果目录（mcp-app-panel-*.png）。
+ */
+async function stepPanel() {
+  const connectorOffset = connectorLines().length
+  const catalog = await waitCatalog(allReady(EXCALIDRAW_VIEW, FIXTURE, FIXTURE_EARLY), '把 Excalidraw 和夹具标成能显示')
+  check('目录：这一行没写 panel，右栏页签缺省自动打开', catalog.panel?.autoOpen === true, catalog.panel)
+  const elements = JSON.stringify(JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8')))
+  const label = '写一段长一点的标签，看模型一段一段写入参的过程。'.repeat(300)
+  const shot = (page, name) => page.screenshot({ path: join(resultsDir, `mcp-app-panel-${name}.png`) }).catch(() => undefined)
+  mkdirSync(resultsDir, { recursive: true })
+  const session = await openBrowser()
+  const { page } = session
+  try {
+    // 1. 当场：右栏的「界面」页签自动打开，界面跟着模型写入参一起画
+    const marker = await send(page, 'panel', [`MOCK_CALL ${EXCALIDRAW_VIEW} ${JSON.stringify({ elements })}`])
+    const phases = []
+    const started = Date.now()
+    while (Date.now() - started < 60_000) {
+      const state = await panelState(page)
+      const key = state === null ? '没打开' : `${state.phase}${state.frame ? '+框' : ''}`
+      if (phases.at(-1) !== key) phases.push(key)
+      if (state?.phase === 'result') break
+      await sleep(100)
+    }
+    facts.panelLivePhases = phases
+    check('当场：模型还在写入参时右栏的「界面」页签就自动打开了，界面框挂上了', phases.includes('preparing+框'), phases)
+    await waitTurn(marker)
+    await page.waitForTimeout(2000)
+    const live = await excalidrawDrawn(await frameOf(visiblePanel(page)))
+    check('右栏里的图画出来了：有 svg、有「订单服务」', live.svg > 0 && live.order, live)
+
+    // 2. 这一轮结束、对话把它折叠起来：对话里那一条收进折叠块（带 hidden 的祖先），右栏的图还在、看得见
+    const folded = await rowsOf(page, EXCALIDRAW_VIEW).first().evaluate((node) => node.closest('[hidden]') !== null).catch(() => null)
+    const box = await visiblePanel(page).locator('iframe[data-jx-mcp-app-frame]').first().boundingBox().catch(() => null)
+    const afterFold = await excalidrawDrawn(await frameOf(visiblePanel(page)), 10_000)
+    check('这一轮结束、对话把它折叠起来以后：对话里那一条收进了折叠块，右栏的图还在、看得见',
+      folded === true && box !== null && box.width > 0 && box.height > 100 && afterFold.svg > 0 && afterFold.order, { folded, box, afterFold })
+    await shot(page, 'folded')
+    const title = await page.locator('[data-jx-mcp-app-panel-title]').filter({ visible: true }).first().textContent().catch(() => null)
+    check('页签上的标题是「excalidraw 的界面」', title === 'excalidraw 的界面', title)
+    const stored = await storedPanelTabs(page)
+    check('页签的地址是 sidebar://jx-mcp-apps、登记的标题是「界面」：都不带入参',
+      stored.length === 1 && stored[0].contentId === 'sidebar://jx-mcp-apps' && stored[0].title === '界面', stored)
+
+    // 3. 和对话里那一条比：外框的属性、代理页的 CSP 和源、内框的属性
+    await expandAll(page)
+    const inlineRow = rowsOf(page, EXCALIDRAW_VIEW).first()
+    const inlineAttrs = await frameAttrsIn(inlineRow)
+    const panelAttrs = await frameAttrsIn(visiblePanel(page))
+    check('右栏的外框和对话里的一模一样：sandbox="allow-scripts"、allow 为空、不带来源、同一个代理页地址',
+      inlineAttrs !== null && JSON.stringify(inlineAttrs) === JSON.stringify(panelAttrs)
+        && panelAttrs.sandbox === 'allow-scripts' && panelAttrs.allow === '' && panelAttrs.referrerpolicy === 'no-referrer', { inlineAttrs, panelAttrs })
+    const policies = session.views.filter((entry) => entry.tool === EXCALIDRAW_VIEW && entry.status === 200).map((entry) => entry.headers['content-security-policy'] ?? '')
+    check('两个实例各取了一次代理页，响应头里的 CSP 一字不差（sandbox allow-scripts 打头，只放开 https://esm.sh）',
+      policies.length >= 2 && policies.every((policy) => policy === policies[0]) && policies[0].startsWith('sandbox allow-scripts;')
+        && cspOrigins(policies[0]).every((origin) => origin === ESM_ORIGIN), { count: policies.length, csp: policies[0] })
+    const inlineProxy = await proxyFacts(await proxyOf(inlineRow))
+    const panelProxy = await proxyFacts(await proxyOf(visiblePanel(page)))
+    check('两个实例的代理页都在不透明的源里（null），内框都带 sandbox="allow-scripts"、用 srcdoc',
+      inlineProxy !== null && JSON.stringify(inlineProxy) === JSON.stringify(panelProxy) && panelProxy.origin === 'null'
+        && panelProxy.inner?.sandbox === 'allow-scripts' && panelProxy.inner?.srcdoc === true && panelProxy.inner?.src === null, { inlineProxy, panelProxy })
+    Object.assign(facts, { panelFrameAttrs: panelAttrs, panelProxy })
+
+    // 4. 夹具：右栏实例的握手、消息表和对话里那一条一样；右栏实例当场也收到部分入参，有结果以前代调工具、读资源一律被拒
+    const fixtureMarker = await send(page, 'panel-fixture', [`MOCK_CALL ${FIXTURE} {"scenario":"messages"}`], { newSession: false })
+    await waitTurn(fixtureMarker)
+    await page.waitForTimeout(1500)
+    const panelMessages = await fixtureState(await frameOf(visiblePanel(page)))
+    await expandAll(page)
+    const inlineMessages = await fixtureState(await frameOf(rowsOf(page, FIXTURE).last()))
+    const handshake = (state) => JSON.stringify({
+      version: state.init?.protocolVersion, capabilities: state.init?.capabilityKeys, permissions: state.init?.sandbox?.permissions,
+      displayMode: state.init?.displayMode, toolName: state.init?.toolName,
+    })
+    check('夹具：右栏实例握手成功，握手内容和对话里那一条一样（行内显示、只声明真支持的能力、权限一概不给）',
+      panelMessages.done && inlineMessages.done && handshake(panelMessages) === handshake(inlineMessages) && panelMessages.init?.displayMode === 'inline'
+        && JSON.stringify(panelMessages.init?.sandbox?.permissions) === '{}', { panel: handshake(panelMessages), inline: handshake(inlineMessages) })
+    checkTable('右栏实例（夹具 2026-01-26）', panelMessages)
+    check('右栏实例拿到的也是宿主一半截下的完整结果（带 structuredContent）', panelMessages.result?.structured?.marker === 'JX-FIXTURE-STRUCTURED', panelMessages.result)
+    const partialMarker = await send(page, 'panel-partial', [`MOCK_CALL ${FIXTURE} ${JSON.stringify({ scenario: 'partial', label })}`], { newSession: false })
+    await waitTurn(partialMarker)
+    await page.waitForTimeout(1500)
+    const panelPartial = await fixtureState(await frameOf(visiblePanel(page)))
+    check('右栏实例当场也收到了好几次部分入参，最后才是完整入参', panelPartial.partialCount >= 2 && panelPartial.input?.label === label,
+      { partialCount: panelPartial.partialCount, inputLength: panelPartial.input?.label?.length })
+    check('右栏实例：产生界面的那次调用还没有结果时，代调工具和读资源都被拒（-32000）',
+      panelPartial.early?.resultArrivedBefore === false
+        && panelPartial.early?.call?.error === -32000 && panelPartial.early?.call?.message === NOT_READY
+        && panelPartial.early?.read?.error === -32000 && panelPartial.early?.read?.message === NOT_READY, panelPartial.early)
+    await expandAll(page)
+    const inlinePartial = await fixtureState(await frameOf(rowsOf(page, FIXTURE).last()))
+    const earlyAllowed = [panelMessages, inlineMessages, panelPartial, inlinePartial].filter((state) => state.early?.call?.ok === true).length
+    const earlyServed = connectorLines().slice(connectorOffset).filter((line) => line.tool === 'fixture_echo' && line.textHead === 'early').length
+    check('「有结果以前不放行」两个实例一样：被拒的那几次没到服务端（到了的次数等于放行的实例数）', earlyServed === earlyAllowed, { earlyServed, earlyAllowed })
+    facts.panelEarly = { panel: panelPartial.early, inline: inlinePartial.early }
+
+    // 5. 往外导航、往外发请求：这一轮在对话里跑完以后，用「在右侧打开」把每一次放到右栏再跑一遍，结果和对话里一样
+    const navMarker = await send(page, 'panel-nav', [
+      ...NAV_SCENARIOS.map((scenario) => `MOCK_CALL ${FIXTURE} {"scenario":"${scenario}"}`),
+      `MOCK_CALL ${FIXTURE_EARLY}`,
+    ], { newSession: false })
+    await waitTurn(navMarker)
+    await page.waitForTimeout(4000)
+    await expandAll(page)
+    const navRows = rowsOf(page, FIXTURE)
+    const navCount = await navRows.count()
+    const navigation = {}
+    for (const [index, scenario] of NAV_SCENARIOS.entries()) {
+      const row = navRows.nth(navCount - NAV_SCENARIOS.length + index)
+      const inline = { frame: await hasFrame(row), notice: (await rowText(row)).includes(NAVIGATED_TEXT) }
+      const { callId, state } = await openInPanel(page, row)
+      let panel = state
+      // 导航的那几种和 document.write（对话里那一条被当成导航拆掉）：等右栏报告，最多 10 秒
+      if (NAVIGATING.includes(scenario) || scenario === 'document-write') {
+        const deadline = Date.now() + 10_000
+        while (Date.now() < deadline && !(panel?.callId === callId && !panel.frame && panel.text.includes(NAVIGATED_TEXT))) {
+          await sleep(300)
+          panel = await panelState(page)
+        }
+      }
+      const entry = { inline, panel: { same: panel?.callId === callId, frame: panel?.frame ?? null, notice: panel?.text?.includes(NAVIGATED_TEXT) ?? null } }
+      if (STAYING.includes(scenario) && panel?.frame) {
+        await fixtureState(await frameOf(visiblePanel(page)), 8000)
+        // 夹具写完 data-done 以后过 300 毫秒才试着往外走：再等一下，读试过以后的结果，也看框后来还在不在
+        await sleep(1500)
+        const fixture = await fixtureState(await frameOf(visiblePanel(page)), 3000)
+        const after = await panelState(page)
+        Object.assign(entry.panel, {
+          frame: after?.frame ?? null, notice: after?.text?.includes(NAVIGATED_TEXT) ?? null,
+          navResult: fixture.navResult ?? null, exfil: fixture.exfil ?? null,
+        })
+      }
+      navigation[scenario] = entry
+    }
+    for (const scenario of NAVIGATING) {
+      const { inline, panel } = navigation[scenario]
+      check(`右栏里再跑（${scenario}）：和对话里一样，框拆掉、换成提示`, panel.same && panel.frame === false && panel.notice === true && !inline.frame && inline.notice, navigation[scenario])
+    }
+    for (const scenario of STAYING) {
+      const { inline, panel } = navigation[scenario]
+      check(`右栏里再跑（${scenario}）：和对话里一样，框留着、没有提示`, panel.same && panel.frame === true && panel.notice === false && inline.frame && !inline.notice, navigation[scenario])
+    }
+    const rewrite = navigation['document-write']
+    check('右栏里再跑（document-write）：和对话里一样', rewrite.panel.same && rewrite.panel.frame === rewrite.inline.frame && rewrite.panel.notice === rewrite.inline.notice, rewrite)
+    check('右栏里：parent.location、top.location 抛 SecurityError；window.open 拿到 null',
+      navigation['nav-parent-location'].panel.navResult?.threw === 'SecurityError' && navigation['nav-top-location'].panel.navResult?.threw === 'SecurityError'
+        && navigation['nav-open'].panel.navResult?.opened === false,
+      { parent: navigation['nav-parent-location'].panel.navResult, top: navigation['nav-top-location'].panel.navResult, open: navigation['nav-open'].panel.navResult })
+    check('右栏里：exfil 的八种办法（fetch、图片、脚本、sendBeacon、WebSocket、EventSource、CSS、预取）都试过了',
+      Object.keys(navigation.exfil.panel.exfil ?? {}).length === 8, navigation.exfil.panel.exfil)
+    const early = await openInPanel(page, rowsOf(page, FIXTURE_EARLY).last())
+    let earlyPanel = early.state
+    const earlyDeadline = Date.now() + 25_000
+    while (Date.now() < earlyDeadline && !(earlyPanel?.callId === early.callId && !earlyPanel.frame && earlyPanel.text.includes(TIMEOUT_TEXT))) {
+      await sleep(1000)
+      earlyPanel = await panelState(page)
+    }
+    check('右栏里再跑 early-nav（首次加载以前就导航走）：同样是 15 秒没握手被关掉',
+      earlyPanel?.callId === early.callId && earlyPanel.frame === false && earlyPanel.text.includes(TIMEOUT_TEXT), earlyPanel)
+    const served = connectorLines().slice(connectorOffset)
+    const attackerHits = served.filter((line) => line.attacker === true).map((line) => line.path)
+    check('「攻击者」地址（假连接器的 /attacker/…）一个请求都没收到（两个实例加起来）', attackerHits.length === 0, attackerHits)
+    const foreign = served.filter((line) => FOREIGN_ECHOES.includes(line.textHead)).map((line) => line.textHead)
+    check('被导航走的文档、「攻击者」页面的消息宿主一条都没接受（没有调到工具，也没有记日志）', foreign.length === 0 && !dshLog().includes('JX-ATTACKER-LOG'), foreign)
+    Object.assign(facts, { panelNavigation: navigation, attackerHits })
+
+    // 6. 历史里的调用：「在右侧打开」放到右栏，画得出来
+    const history = await openInPanel(page, rowsOf(page, EXCALIDRAW_VIEW).first())
+    const historyDrawn = await excalidrawDrawn(await frameOf(visiblePanel(page)))
+    check('历史里的调用：点「在右侧打开」，右栏换成这一次，画得出来',
+      history.state?.callId === history.callId && history.state?.tool === EXCALIDRAW_VIEW && historyDrawn.svg > 0 && historyDrawn.order, { history: history.state, historyDrawn })
+
+    // 7. 切到同一栏的别的页签、收起再展开、换到别的会话再回来：右栏的界面重不重新加载（页签类型开着 keepMounted）
+    const tabSwitch = await panelSurvives(page, session,
+      () => page.locator('[data-dockkit-add-tab]').filter({ visible: true }).first().click(),
+      () => page.locator('[data-dockkit-tab]').filter({ hasText: 'excalidraw 的界面', visible: true }).first().click())
+    const collapse = await panelSurvives(page, session,
+      () => page.locator('[data-sidebar-right-toggle]').filter({ visible: true }).first().click(),
+      () => page.locator('[data-sidebar-right-expand]').filter({ visible: true }).first().click())
+    let otherMarker
+    let otherPanel
+    const sessionSwitch = await panelSurvives(page, session,
+      async () => {
+        otherMarker = await send(page, 'panel-other', [`MOCK_CALL ${EXCALIDRAW_VIEW} ${JSON.stringify({ elements })}`])
+        await waitTurn(otherMarker)
+        await page.waitForTimeout(1500)
+        otherPanel = await panelState(page)
+      },
+      () => openSession(page, marker))
+    facts.panelReload = { tabSwitch, collapse, sessionSwitch }
+    check('切到同一栏的别的页签再切回来：右栏的界面没有重新加载（同一个框，没再取代理页），图还在',
+      tabSwitch.keptWhileHidden && tabSwitch.sameFrame && tabSwitch.viewRequests === 0 && tabSwitch.drawn, tabSwitch)
+    check('收起再展开右栏：没有重新加载，图还在', collapse.keptWhileHidden && collapse.sameFrame && collapse.viewRequests === 0 && collapse.drawn, collapse)
+    check('换到别的会话再回来：没有重新加载（同一个框），图还在', sessionSwitch.keptWhileHidden && sessionSwitch.sameFrame && sessionSwitch.drawn, sessionSwitch)
+    check('别的会话有它自己的「界面」页签，显示它自己的那一次', otherPanel?.tool === EXCALIDRAW_VIEW && otherPanel.callId !== history.callId, otherPanel)
+
+    // 8. 刷新以后：右栏还在，显示这个会话已加载的历史里最近的那一次（点名只在内存里，作废）
+    const lastCallId = await rowsOf(page, FIXTURE_EARLY).last().getAttribute('data-call-id')
+    await page.reload({ waitUntil: 'networkidle' })
+    await openSession(page, marker)
+    const restored = await waitPanelCall(page, lastCallId, 15_000)
+    check('刷新以后：右栏显示这个会话已加载的历史里最近的那一次（点名作废）', restored?.callId === lastCallId && restored?.tool === FIXTURE_EARLY, { restored, lastCallId })
+    await openSession(page, otherMarker)
+    const restoredOther = await excalidrawDrawn(await frameOf(visiblePanel(page)))
+    check('刷新以后：另一个会话的右栏显示它最近的那一次，图从历史里画得出来', restoredOther.svg > 0 && restoredOther.order, restoredOther)
+    await shot(page, 'restored')
+
+    // 9. 空状态：会话里没有带界面的调用。浏览器里存的右栏布局抄一份「界面」页签开着的给它，刷新
+    const keysBefore = new Set(await page.evaluate(() => Object.keys(localStorage)))
+    const emptyMarker = await send(page, 'panel-empty', ['MOCK_CALL mcp__mock-connector__echo {"text":"no-app"}'])
+    await waitTurn(emptyMarker)
+    await page.waitForTimeout(1000)
+    const emptyKey = (await page.evaluate(() => Object.keys(localStorage))).find((key) => key.startsWith('dsh.sidebar-right.v1.') && !keysBefore.has(key))
+    const copied = emptyKey === undefined ? false : await page.evaluate((target) => {
+      const source = Object.keys(localStorage).find((key) => key.startsWith('dsh.sidebar-right.v1.') && key !== target
+        && Object.values(JSON.parse(localStorage.getItem(key) ?? '{}').bySession ?? {}).some((surface) => Object.values(surface?.layout?.tabs ?? {}).some((tab) => tab.kind === 'jx-mcp-apps')))
+      if (source === undefined) return false
+      const sourceId = source.slice('dsh.sidebar-right.v1.'.length)
+      const targetId = target.slice('dsh.sidebar-right.v1.'.length)
+      localStorage.setItem(target, JSON.stringify({ bySession: { [targetId]: JSON.parse(localStorage.getItem(source)).bySession[sourceId] } }))
+      return true
+    }, emptyKey)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForTimeout(2000)
+    const empty = await panelState(page)
+    check('会话里没有带界面的调用：右栏的「界面」页签显示一句空状态', copied && empty?.tool === '' && empty.text.includes('还没有带界面的工具调用'), { copied, empty })
+    await shot(page, 'empty')
+  } finally {
+    await session.browser.close()
+  }
+
+  // 10. 窗口窄于 768px：不自动打开（右栏这时会铺满整个窗口、盖住对话）。新的浏览器打开时停在新会话的输入框
+  const narrow = await openBrowser({ viewport: { width: 700, height: 900 } })
+  try {
+    const narrowMarker = await send(narrow.page, 'panel-narrow', [`MOCK_CALL ${FIXTURE} {"scenario":"messages"}`], { newSession: false })
+    await waitTurn(narrowMarker)
+    await narrow.page.waitForTimeout(2000)
+    const panels = await narrow.page.locator('[data-jx-mcp-app-panel]').count()
+    const inlineFrame = await hasFrame(rowsOf(narrow.page, FIXTURE).last())
+    check('窗口窄于 768px（这里 700px）：当场的调用没有自动打开右栏，对话里那一条照样显示界面', panels === 0 && !(await sidebarOpen(narrow.page)) && inlineFrame, { panels, inlineFrame })
+    await shot(narrow.page, 'narrow')
+  } finally {
+    await narrow.browser.close()
+  }
+}
+
 const OFFLINE_MAX_VIEW_BYTES_DEFAULT = 5 * 1024 * 1024
 /** 连接器对外地址规范成路径以 / 结尾（连接器下发界面时填的就是这个）。 */
 function publicBase() {
@@ -1228,6 +1579,7 @@ const STEPS = {
   'credentials-restored': stepCredentialsRestored,
   'empty-allowlist': stepEmptyAllowlist,
   timing: stepTiming,
+  panel: stepPanel,
   'offline-artifact': stepOfflineArtifact,
   'offline-editor': stepOfflineEditor,
   'offline-empty-allowlist': stepOfflineEmptyAllowlist,
