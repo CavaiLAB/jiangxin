@@ -41,6 +41,7 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
   const name = session.displayName || session.subject
   const workspace = session.tenantId ? '租户 ' + session.tenantId : '平台管理'
   const initial = Array.from(name)[0]?.toUpperCase()
+  const identityLabel = session.tenantId ? '租户身份' : '平台身份'
   const workspaceHref = signInPath(true)
 
   const accountItems: readonly MenuEntry[] = [
@@ -76,18 +77,18 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
             variant="ghost"
             size={sidebar ? 'md' : 'sm'}
             className={sidebar ? 'console-account' : 'toolbar-account'}
-            aria-label={'账号菜单，' + name}
+            aria-label={'账号菜单，' + name + (sidebar ? ' ' + identityLabel : '')}
             aria-haspopup="menu"
             aria-expanded={open}
             title={name}
             onClick={() => setOpen(v => !v)}
           >
-            <span className="console-avatar">{initial}</span>
+            <span className="console-avatar" aria-hidden="true" data-initial={initial} />
             {sidebar && (
               <>
                 <span className="sidebar-copy">
                   <strong>{name}</strong>
-                  <small>{session.tenantId ? '租户身份' : '平台身份'}</small>
+                  <small>{identityLabel}</small>
                 </span>
                 <ChevronsUpDown className="sidebar-trailing" />
               </>
@@ -113,7 +114,7 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
   return <div className="console-shell" data-variant={appearance.variant} data-collapsed={appearance.collapsed}>
     <a className="console-skip" href="#console-main">跳至页面内容</a>
     <aside className="console-sidebar" aria-label="管理端侧栏">
-      <a className="console-brand" aria-label="匠心管理端首页" href={routePath(homeRoute)} onClick={e => navigate(homeRoute, e)}>
+      <a className="console-brand" aria-label="匠心 工业智能体平台 · 管理端首页" href={routePath(homeRoute)} onClick={e => navigate(homeRoute, e)}>
         <img src={brand} alt="" /><span className="sidebar-copy"><strong>匠心</strong><small>工业智能体平台</small></span>
       </a>
       <nav aria-label="管理端导航" className="console-navigation">
