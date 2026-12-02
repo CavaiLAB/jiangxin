@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { createIdentityApi } from '../src/lib/api.ts'
 import { ACCOUNT_CONNECTIONS_PATH as path, validateConnectionUrl, type UpstreamUrl } from '../src/lib/entry.ts'
@@ -26,7 +26,7 @@ it('账号工作台显示本人连接和计数，连接经核准的地址离开'
   await user.tab()
   await user.keyboard('{Enter}')
   expect(nav.assign).toHaveBeenCalledWith('https://example.test/authorize')
-  expect(api.beginConnection).toHaveBeenCalledWith(connector.id, expect.any(AbortSignal))
+  expect(api.beginConnection).toHaveBeenCalledWith(connector.id, expect.objectContaining({ verify: expect.any(Function) }), expect.any(AbortSignal))
 })
 
 it('授权返回后读一次结果，断开前可取消，对方未撤销时提示去其设置撤销', async () => {
@@ -46,7 +46,7 @@ it('授权返回后读一次结果，断开前可取消，对方未撤销时提�
   await user.click(trigger)
   await user.click(screen.getByRole('button', { name: '确认断开' }))
   await screen.findByText(/请到对方服务的授权设置里撤销访问/)
-  expect(api.disconnectConnection).toHaveBeenCalledWith(connector.id, expect.any(AbortSignal))
+  expect(api.disconnectConnection).toHaveBeenCalledWith(connector.id, expect.objectContaining({ verify: expect.any(Function) }), expect.any(AbortSignal))
 })
 
 it('拒绝、范围不足分别给行动指引，不显示服务端说明、地址查询串或额外的属性', async () => {
@@ -76,9 +76,11 @@ it('本人和管理员都不用在用户提供的地址上重放账号请求', a
   expect(validateConnectionUrl('http://oauth.example.test/authorize')).toBeNull()
   expect(validateConnectionUrl('https://oauth.example.test/#private')).toBeNull()
   expect(validateConnectionUrl('https://oauth.example.test/?access_token=')).toBeNull()
+  for (const key of ['code', 'client_secret', 'code_verifier', 'client_assertion']) expect(validateConnectionUrl('https://oauth.example.test/?' + key + '=')).toBeNull()
+  expect(validateConnectionUrl('https://oauth.example.test/?state=sample&code_challenge=sample')).toBeTruthy()
   const send = vi.fn<typeof fetch>(async () => Response.json({}))
   const api = createIdentityApi({ fetch: send })
-  await expect(api.beginConnection('..', signal)).rejects.toThrow()
+  await expect(api.beginConnection('..', { signal, verify: async () => {} }, signal)).rejects.toThrow()
   expect(() => api.connectionFlow('../', signal)).toThrow()
   expect(send).not.toHaveBeenCalled()
 })
@@ -89,22 +91,24 @@ it('账号读写按契约使用同源会话，请求体和防伪头只给对应�
   const api = createIdentityApi({ fetch: async (input, init) => {
     const name = String(input)
     calls.push({ path: name, init: init ?? {} })
+    if (name.endsWith('/me')) return Response.json({ person_id: 'person', tenant_id: 'workspace', membership_id: 'member', identity_revision: 1 })
     if (name.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: csrf })
     if (name.endsWith('/begin')) return Response.json({ redirect_uri: 'https://oauth.example.test/authorize' })
     if (name.endsWith(':disconnect')) return Response.json({ upstream_revocation: 'revoked' })
     return Response.json({ items: [] })
   } })
+  const view = await api.openAccountView(signal)
   await api.myConnections(signal)
   await api.myConnectionUsage(signal)
   await api.connectionFlow('flow-1', signal)
-  await api.beginConnection(connector.id, signal)
-  await api.disconnectConnection(connector.id, signal)
-  expect(calls.map(c => c.path)).toEqual(['/api/identity/connections', '/api/identity/connections/usage', '/api/identity/connection-flows/flow-1', '/api/identity/csrf',
-    '/api/identity/connections/work-orders/begin', '/api/identity/csrf', '/api/identity/connections/work-orders:disconnect'])
-  for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal })
-  for (const i of [4, 6]) expect(new Headers(calls[i]!.init.headers).get('X-CSRF') === csrf).toBe(true)
-  expect(JSON.parse(String(calls[4]!.init.body))).toEqual({ return_url: path })
-  expect(calls[6]!.init.body).toBeUndefined()
+  await api.beginConnection(connector.id, view, signal)
+  await api.disconnectConnection(connector.id, view, signal)
+  expect(calls.map(c => c.path)).toEqual(['/api/identity/me', '/api/identity/csrf', '/api/identity/me', '/api/identity/connections', '/api/identity/connections/usage',
+    '/api/identity/connection-flows/flow-1', '/api/identity/me', '/api/identity/connections/work-orders/begin', '/api/identity/me', '/api/identity/me', '/api/identity/connections/work-orders:disconnect'])
+  for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal: expect.any(AbortSignal) })
+  for (const i of [7, 10]) expect(new Headers(calls[i]!.init.headers).get('X-CSRF') === csrf).toBe(true)
+  expect(JSON.parse(String(calls[7]!.init.body))).toEqual({ return_url: path })
+  expect(calls[10]!.init.body).toBeUndefined()
 })
 
 it('等待的流程在卸载时停止，服务暂时不可用时给出重试', async () => {
@@ -115,4 +119,73 @@ it('等待的流程在卸载时停止，服务暂时不可用时给出重试', a
   await waitFor(() => expect(api.myConnectionUsage).toHaveBeenCalledTimes(2))
   unmount()
   expect(api.connectionFlow.mock.calls[0]![1].aborted).toBe(true)
+})
+
+function switchingAccount() {
+  let member = 'A'
+  let pendingBegin: (() => Promise<Response>) | undefined
+  const writes: string[] = []
+  const api = createIdentityApi({ fetch: async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/me')) return Response.json({ person_id: 'person', membership_id: member, tenant_id: member, identity_revision: 1 })
+    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: crypto.randomUUID() })
+    if (url.endsWith('/usage')) return Response.json(usage)
+    if (url.endsWith('/connections')) return Response.json({ items: [{ connector: { ...connector, display_name: '服务 ' + member }, status: 'connected', scopes: ['read'] }] })
+    if (init?.method === 'POST') { writes.push(url); if (pendingBegin) return pendingBegin() }
+    return Response.json({ upstream_revocation: 'revoked' })
+  } })
+  return { api, writes, switch: () => { member = 'B' }, delay: (fn: () => Promise<Response>) => { pendingBegin = fn } }
+}
+
+it.each(['begin', 'disconnect'])('账号切换后旧页面的 %s 操作取消并重新读取当前成员', async action => {
+  const host = switchingAccount(), nav = spyNavigation()
+  const { user } = renderAt(path, host.api)
+  const command = await screen.findByRole('button', { name: (action === 'begin' ? '重新授权' : '断开') + ' · 服务 A' })
+  if (action === 'disconnect') await user.click(command)
+  host.switch()
+  await user.click(action === 'disconnect' ? screen.getByRole('button', { name: '确认断开' }) : command)
+  await screen.findByRole('heading', { name: '服务 B' })
+  expect(host.writes).toEqual([])
+  expect(screen.queryByRole('button', { name: '确认断开' })).toBeNull()
+  expect(nav.assign).not.toHaveBeenCalled()
+})
+
+it('挂起时清除旧视图，迟到的授权发起响应不能跳转', async () => {
+  const host = switchingAccount(), nav = spyNavigation()
+  let resolve!: (reply: Response) => void
+  host.delay(() => new Promise(res => { resolve = res }))
+  const { user } = renderAt(path, host.api)
+  await user.click(await screen.findByRole('button', { name: '重新授权 · 服务 A' }))
+  await waitFor(() => expect(host.writes).toHaveLength(1))
+  act(() => window.dispatchEvent(new Event('pagehide')))
+  expect(screen.queryByRole('heading', { name: '服务 A' })).toBeNull()
+  host.switch()
+  act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await screen.findByRole('heading', { name: '服务 B' })
+  await act(async () => resolve(Response.json({ redirect_uri: 'https://example.test/authorize' })))
+  expect(nav.assign).not.toHaveBeenCalled()
+})
+
+it('服务端核身份与处理写之间切换工作空间时，写仍携带当前视图原有的防伪头', async () => {
+  const workspace = { tenant: 'A' }
+  const tokenA = crypto.randomUUID(), tokenB = crypto.randomUUID()
+  let armChange = false, usedOriginal = false, changed = false
+  const api = createIdentityApi({ fetch: async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/me')) {
+      const tenant = workspace.tenant
+      if (armChange) workspace.tenant = 'B'
+      return Response.json({ person_id: 'p', tenant_id: tenant, membership_id: tenant })
+    }
+    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: workspace.tenant === 'A' ? tokenA : tokenB })
+    const header = new Headers(init?.headers).get('X-CSRF')
+    usedOriginal = header === tokenA
+    changed = header === (workspace.tenant === 'A' ? tokenA : tokenB)
+    return changed ? Response.json({ upstream_revocation: 'revoked' }) : Response.json({ status: 400, code: 'INPUT_INVALID' }, { status: 400 })
+  } })
+  const view = await api.openAccountView(signal)
+  armChange = true
+  await expect(api.disconnectConnection(connector.id, view, signal)).rejects.toMatchObject({ status: 400 })
+  expect(usedOriginal).toBe(true)
+  expect(changed).toBe(false)
 })

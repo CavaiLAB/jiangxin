@@ -34,7 +34,7 @@
 
 照身份服务的要求和 Kun 的认证页规格（草案）：
 
-- **调接口。** 账号接口在同源的 `/api/identity/*`，确认登录的两个接口在同源的 `/connect/consent`。每个 POST 前先 `GET /api/identity/csrf` 取防伪令牌，请求头的名字取响应里给的；请求体是 JSON，只放接口规定的字段；`fetch` 用同源凭据、不跟随重定向、不缓存。接口的封装在 `src/lib/api.ts`，类型是照身份服务的说明手写的，账号接口进了 Kun 的公开契约以后改从契约生成。
+- **调接口。** 账号接口在同源的 `/api/identity/*`，确认登录的两个接口在同源的 `/connect/consent`。登录渠道的每个 POST 前先 `GET /api/identity/csrf` 取防伪令牌，请求头的名字取响应里给的；请求体是 JSON，只放接口规定的字段；`fetch` 用同源凭据、不跟随重定向、不缓存。接口的封装在 `src/lib/api.ts`，类型是照身份服务的说明手写的，账号接口进了 Kun 的公开契约以后改从契约生成。
 - **票据只在内存里。** 选择工作空间和强制改密用的一次性票据装在 `LoginTicket` 里，序列化和打印都只出现 `[ticket]`，不进本机存储、Cookie 和地址。页面不碰令牌：账号 Cookie 由身份服务写、HttpOnly。
 - **只跳校验过的地址。** 顶层跳转只有 `src/lib/navigation.ts` 一个出口，类型上只收校验函数给出的地址（`src/lib/entry.ts`）：
   - `ReturnUrl`、`return_url` 要恰好一个（登录页、切换工作空间与确认登录都是这一条），同源、路径是 `/connect/authorize`，带恰好一个合法的 `client_id`，不带片段、账号口令和令牌参数；

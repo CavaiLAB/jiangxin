@@ -1,5 +1,5 @@
 const zh = {
-  status: '连接状态', connected: '已连接', reauth_required: '需要重新授权', not_connected: '未连接', unavailable: '暂时无法连接',
+  identityChanged: '账号或工作空间已切换。请核对当前连接后再操作。', status: '连接状态', connected: '已连接', reauth_required: '需要重新授权', not_connected: '未连接', unavailable: '暂时无法连接',
   connect: '连接', reconnect: '重新授权', disconnect: '断开', confirm: '确认断开', cancel: '取消',
   accountEmpty: '这个工作空间尚未开放连接器。', noUsage: '这段时间没有调用记录。',
   usage: '我的用量', service: '连接器', requests: '调用次数', refused: '平台拒绝', upstream: '服务错误',
@@ -11,10 +11,10 @@ const zh = {
   session: '账号会话已过期。请先在原应用重新登录，再打开「我的连接」。',
   disconnected: '已断开连接。', revokeAtService: '已在本地断开。请到对方服务的授权设置里撤销访问。',
   confirmText: '断开后，这个工作空间中的调用将停止。', date: '连接时间', scopes: '授权范围',
-  refreshing: '刷新', loadFailed: '暂时无法读取连接，请稍后重试。',
+  loadFailed: '暂时无法读取连接，请稍后重试。',
 }
 const en: Record<keyof typeof zh, string> = {
-  status: 'Connection status', connected: 'Connected', reauth_required: 'Authorization required', not_connected: 'Not connected', unavailable: 'Temporarily unavailable',
+  identityChanged: 'Your account or workspace changed. Review the current connections before continuing.', status: 'Connection status', connected: 'Connected', reauth_required: 'Authorization required', not_connected: 'Not connected', unavailable: 'Temporarily unavailable',
   connect: 'Connect', reconnect: 'Authorize again', disconnect: 'Disconnect', confirm: 'Confirm disconnect', cancel: 'Cancel',
   accountEmpty: 'No connectors are enabled for this workspace.', noUsage: 'No calls during this period.',
   usage: 'My usage', service: 'Connector', requests: 'Requests', refused: 'Refused', upstream: 'Service errors',
@@ -26,7 +26,7 @@ const en: Record<keyof typeof zh, string> = {
   session: 'Your session has expired. Sign in to the original application, then open My connections again.',
   disconnected: 'Disconnected.', revokeAtService: 'Disconnected locally. Revoke access in the other service’s authorization settings.',
   confirmText: 'Disconnecting will stop calls from this workspace.', date: 'Connected on', scopes: 'Permissions',
-  refreshing: 'Refresh', loadFailed: 'Connections could not be loaded. Try again later.',
+  loadFailed: 'Connections could not be loaded. Try again later.',
 }
 export const accountMessages = { 'zh-CN': zh, 'en-US': en }
 export type AccountMessage = keyof typeof zh

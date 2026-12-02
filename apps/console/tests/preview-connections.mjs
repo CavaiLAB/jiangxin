@@ -20,8 +20,12 @@ const clientSecret = randomBytes(32).toString('base64url')
 const resourceSecret = randomBytes(32).toString('base64url')
 const connector = { id: 'work-orders', display_name: '工单服务' }
 const grantId = randomUUID()
+const tenantId = randomUUID()
+const memberId = randomUUID()
+const today = new Date().toISOString().slice(0, 10)
+const from = new Date(Date.parse(today) - 29 * 86400000).toISOString().slice(0, 10)
 const pagePath = '/login/account/connections'
-const usage = { from: '2026-12-01', to: '2026-12-02', items: [{ connector_id: connector.id, date: '2026-12-02', requests: 7, refused: 1, upstream_errors: 0 }] }
+const usage = { from, to: today, items: [{ connector_id: connector.id, date: today, requests: 7, refused: 1, upstream_errors: 0 }] }
 const flows = new Map()
 let enabled = false, connected = false, revision = 0, connectedAt
 let identity, gateway, oauth, resource, client
@@ -48,13 +52,19 @@ async function serve(kind, req, res) {
   }
   if (method !== 'GET' && (req.headers.origin !== origin || req.headers['x-fixture-csrf'] !== csrf)) return response(res, 400, {})
   if (kind === 'admin') {
-    if (method === 'GET' && path === '/auth/session') return response(res, 200, { subject: 'demo', kind: 'user', tenantId: 'demo-space', membershipId: 'demo-member', displayName: '演示管理员' })
+    if (method === 'GET' && path === '/auth/session') return response(res, 200, { subject: 'demo', kind: 'user', tenantId, membershipId: memberId, displayName: '演示管理员' })
     if (method === 'GET' && path === '/auth/csrf') return response(res, 200, { headerName: 'X-Fixture-Csrf', token: csrf })
     if (method === 'GET' && path === '/api/connections/admin/connectors') return response(res, 200, { items: [{ connector, enabled, revision, status: 'available', connected_members: Number(connected) }] })
     if (method === 'GET' && path === '/api/connections/admin/usage') return response(res, 200, usage)
-    if (method === 'GET' && path === '/api/connections/admin/grants') return response(res, 200, { total: Number(connected), items: connected ? [{ id: grantId, connector_id: connector.id, member: { membership_id: 'demo-member', display_name: '示例成员' }, status: 'connected', connected_at: connectedAt }] : [] })
+    if (method === 'GET' && path === '/api/connections/admin/grants') return response(res, 200, { total: Number(connected), items: connected ? [{ id: grantId, connector_id: connector.id, member: { membership_id: memberId, display_name: '示例成员' }, status: 'connected', connected_at: connectedAt }] : [] })
     if (method === 'PUT' && path === '/api/connections/admin/connectors/' + connector.id) {
-      const chunks = []; for await (const chunk of req) chunks.push(chunk)
+      const chunks = []
+      let length = 0
+      for await (const chunk of req) {
+        length += chunk.length
+        if (length > 16384) return response(res, 413, {})
+        chunks.push(chunk)
+      }
       const edit = JSON.parse(Buffer.concat(chunks))
       if (edit.expected_revision !== revision) return response(res, 409, { code: 'CONFLICT' })
       if (typeof edit.enabled !== 'boolean') return response(res, 400, {})
@@ -68,6 +78,7 @@ async function serve(kind, req, res) {
       connected = false; return response(res, 200, { upstream_revocation: 'revoked' })
     }
   } else {
+    if (method === 'GET' && path === '/api/identity/me') return response(res, 200, { person_id: 'demo', tenant_id: tenantId, membership_id: memberId, identity_revision: 1 })
     if (method === 'GET' && path === '/api/identity/csrf') return response(res, 200, { header: 'X-Fixture-Csrf', token: csrf })
     if (method === 'GET' && path === '/api/identity/connections') return response(res, 200, { items: !enabled ? [] : [connected ? { connector, status: 'connected', connected_at: connectedAt, scopes: ['read'] } : { connector, status: 'not_connected' }] })
     if (method === 'GET' && path === '/api/identity/connections/usage') return response(res, 200, usage)
@@ -83,12 +94,16 @@ async function serve(kind, req, res) {
       const reply = client.readCallback(result.pending, url.href)
       const ok = !!reply.code && enabled
       result.status = ok ? 'completed' : 'failed'
+      if (!ok) {
+        const code = enabled ? 'CONNECTION_DENIED' : 'CONNECTION_NOT_ENABLED'
+        result.error = { type: 'about:blank', title: '连接未完成', status: enabled ? 422 : 409, code, message: enabled ? '对方拒绝了授权。' : '工作空间已停用连接器。', trace_id: randomBytes(16).toString('hex') }
+      }
       if (ok) { connected = true; connectedAt = new Date().toISOString() }
       res.writeHead(302, { location: pagePath + '?flow=' + flow, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end()
     }
     if (method === 'GET' && path.startsWith('/api/identity/connection-flows/')) {
       const flow = flows.get(path.slice('/api/identity/connection-flows/'.length))
-      return flow ? response(res, 200, { connector, status: flow.status, ...(flow.status === 'failed' ? { error: { code: 'CONNECTION_DENIED' } } : {}) }) : response(res, 404, {})
+      return flow ? response(res, 200, { connector, status: flow.status, ...(flow.status === 'failed' ? { error: flow.error } : {}) }) : response(res, 404, {})
     }
     if (method === 'POST' && path === '/api/identity/connections/work-orders:disconnect') {
       connected = false; return response(res, 200, { upstream_revocation: 'revoked' })

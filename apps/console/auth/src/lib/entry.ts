@@ -96,13 +96,15 @@ export function validateUpstreamUrl(raw: unknown): UpstreamUrl | null {
   return url.href as UpstreamUrl
 }
 
-/** 第三方授权地址必须是 HTTPS。本机开发允许当前可信 HTTP 源上同主机、不同端口的假授权服务。 */
+/** 第三方授权地址必须是 HTTPS。本机开发允许在本机可信 HTTP 源与明确的回环假授权服务之间跳转。 */
 export function validateConnectionUrl(raw: unknown): UpstreamUrl | null {
   const accepted = validateUpstreamUrl(raw)
   if (!accepted || accepted.includes('#')) return null
   const url = new URL(accepted)
+  if ([...url.searchParams.keys()].some(key => /^(?:code|client_secret|client_assertion|code_verifier|assertion|password)$/i.test(key))) return null
   if (url.protocol === 'https:') return accepted
-  return window.isSecureContext && location.protocol === 'http:' && url.hostname === location.hostname ? accepted : null
+  const loopback = /^(?:localhost\.?|127(?:\.\d{1,3}){3}|\[::1\])$/i
+  return window.isSecureContext && location.protocol === 'http:' && loopback.test(location.hostname) && loopback.test(url.hostname) ? accepted : null
 }
 
 /** 页面的几个落点。别的路径都是无效入口。 */

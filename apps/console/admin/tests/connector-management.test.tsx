@@ -14,6 +14,7 @@ const usage = { from: '2026-12-01', to: '2026-12-02', items: [
 function apiFor(tenantId: string | null = 'demo') {
   return {
     ...createApi(), session: vi.fn(async () => ({ subject: 'operator', tenantId, kind: 'user', membershipId: tenantId ? 'sample-member' : null })), catalog: vi.fn(async () => ({ upstreams: [], models: [] })),
+    openAdminView: vi.fn(async (_expected: unknown, signal: AbortSignal) => ({ signal, verify: async () => {} })),
     tenantConnectors: vi.fn(async () => ({ items: [{ connector, enabled: true, revision: 7, connected_members: 1, status: 'available' as const }] })),
     tenantConnectionUsage: vi.fn(async () => usage),
     memberGrants: vi.fn(async () => ({ items: [{ id, connector_id: connector.id, member: { display_name: '示例成员', membership_id: 'private-id' }, status: 'connected' as const,
@@ -55,14 +56,14 @@ it('本工作空间按连接器合计；停用先确认；修订冲突重新读�
   await user.click(screen.getByRole('button', { name: '停用 · 工单服务' }))
   await user.click(screen.getByRole('button', { name: '确认停用' }))
   await screen.findByRole('alert')
-  expect(api.setConnectorEnabled).toHaveBeenCalledWith(connector.id, false, 7, expect.any(AbortSignal))
+  expect(api.setConnectorEnabled).toHaveBeenCalledWith(connector.id, false, 7, expect.objectContaining({ verify: expect.any(Function) }), expect.any(AbortSignal))
   await waitFor(() => expect(api.tenantConnectors).toHaveBeenCalledTimes(2))
   await user.click(await screen.findByRole('button', { name: '下一页' }))
   await waitFor(() => expect(api.memberGrants).toHaveBeenCalledWith(25, 25, expect.any(AbortSignal)))
   await user.click(await screen.findByRole('button', { name: /收回 ·/ }))
   await user.click(screen.getByRole('button', { name: '确认收回' }))
   await screen.findByText('已收回成员的连接。')
-  expect(api.revokeConnection).toHaveBeenCalledWith(id, expect.any(AbortSignal))
+  expect(api.revokeConnection).toHaveBeenCalledWith(id, expect.objectContaining({ verify: expect.any(Function) }), expect.any(AbortSignal))
   host.dispose()
 })
 
@@ -85,16 +86,41 @@ it('网关写入同源、修订号随开关提交、收回没有请求体；读�
   const csrf = crypto.randomUUID(), calls: { path: string; init: RequestInit }[] = []
   const api = createApi(async (input, init) => {
     const path = String(input); calls.push({ path, init: init ?? {} })
+    if (path.endsWith('/session')) return Response.json({ subject: 'person', kind: 'user', tenantId: 'workspace', membershipId: 'member' })
     return Response.json(path.endsWith('/csrf') ? { headerName: 'X-CSRF', token: csrf } : {})
   })
   const signal = new AbortController().signal
+  const view = await api.openAdminView({ subject: 'person', tenantId: 'workspace', membershipId: 'member' }, signal)
   await api.tenantConnectors(signal); await api.tenantConnectionUsage(signal); await api.memberGrants(25, 25, signal)
-  await api.setConnectorEnabled(connector.id, true, 0, signal); await api.revokeConnection(id, signal)
-  expect(calls.map(c => c.path)).toEqual(['/api/connections/admin/connectors', '/api/connections/admin/usage', '/api/connections/admin/grants?offset=25&limit=25',
-    '/auth/csrf', '/api/connections/admin/connectors/work-orders', '/auth/csrf', '/api/connections/admin/grants/' + id + ':revoke'])
-  expect(JSON.parse(String(calls[4]!.init.body))).toEqual({ enabled: true, expected_revision: 0 })
-  expect(calls[6]!.init.body).toBeUndefined()
-  for (const i of [4, 6]) expect(new Headers(calls[i]!.init.headers).get('X-CSRF') === csrf).toBe(true)
-  for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal })
-  expect(() => api.revokeConnection('bad-id', signal)).toThrow()
+  await api.setConnectorEnabled(connector.id, true, 0, view, signal); await api.revokeConnection(id, view, signal)
+  expect(calls.map(c => c.path)).toEqual(['/auth/session', '/auth/csrf', '/auth/session', '/api/connections/admin/connectors', '/api/connections/admin/usage',
+    '/api/connections/admin/grants?offset=25&limit=25', '/auth/session', '/api/connections/admin/connectors/work-orders', '/auth/session', '/api/connections/admin/grants/' + id + ':revoke'])
+  expect(JSON.parse(String(calls[7]!.init.body))).toEqual({ enabled: true, expected_revision: 0 })
+  expect(calls[9]!.init.body).toBeUndefined()
+  for (const i of [7, 9]) expect(new Headers(calls[i]!.init.headers).get('X-CSRF') === csrf).toBe(true)
+  for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: expect.any(AbortSignal) })
+  await expect(api.revokeConnection('bad-id', view, signal)).rejects.toThrow()
+})
+
+it.each(['停用', '收回'])('另一个标签切换同人工作空间后，%s 的旧确认框不能写入新工作空间', async action => {
+  let member = 'A'
+  const user = userEvent.setup(), writes: string[] = []
+  const api = createApi(async (input, init) => {
+    const url = String(input)
+    if (url === '/auth/session') return Response.json({ kind: 'user', subject: 'person', membershipId: member, tenantId: member })
+    if (url === '/auth/csrf') return Response.json({ headerName: 'X-CSRF', token: crypto.randomUUID() })
+    if (init?.method && init.method !== 'GET') writes.push(url)
+    if (url.endsWith('/connectors')) return Response.json({ items: [{ connector: { ...connector, display_name: '服务 ' + member }, enabled: true, revision: 0, connected_members: 1, status: 'available' }] })
+    if (url.includes('/grants?')) return Response.json({ total: 1, items: [{ id, member: { display_name: '成员 ' + member }, status: 'connected', connector_id: connector.id, connected_at: '2026-12-02T00:00:00Z' }] })
+    return Response.json(usage)
+  })
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} />)
+  await user.click(await screen.findByRole('button', { name: action === '停用' ? '停用 · 服务 A' : '收回 · 成员 A · 服务 A' }))
+  member = 'B'
+  await user.click(screen.getByRole('button', { name: '确认' + action }))
+  await screen.findByRole('button', { name: '停用 · 服务 B' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(writes).toEqual([])
+  host.dispose()
 })

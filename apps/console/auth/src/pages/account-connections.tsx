@@ -23,8 +23,8 @@ export function AccountConnectionsPage() {
     <section className="jx-stack-lg" aria-labelledby="connections-heading">
       <ViewHeading id="connections-heading">{t('connections.title')}</ViewHeading>
       <Panel api={api} locale={locale} flow={flow} errorInfo={errorInfo} insufficientScope={query.get('reason') === 'insufficient_scope'}
-        begin={async (id, signal) => {
-          const url = await api.beginConnection(id, signal)
+        begin={async (id, view, signal) => {
+          const url = await api.beginConnection(id, view, signal)
           if (!signal.aborted) navigation.assign(url)
         }} />
     </section>

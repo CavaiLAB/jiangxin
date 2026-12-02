@@ -2,8 +2,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Plug, RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { usageByConnector, type ConnectorAdminApi, type Grants, type MemberGrant, type TenantConnector, type UsageReport } from './types.ts'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { SessionPage } from './session-page.tsx'
+import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type ConnectorAdminApi, type Grants, type MemberGrant, type TenantConnector, type UsageReport, type WorkspaceSession } from './types.ts'
 
 const pageSize = 25
 const grantStates = { connected: '已连接', reauth_required: '需要重新授权', disconnecting: '正在收回' }
@@ -19,7 +20,23 @@ function failure(error: unknown) {
   }
   return '连接器服务暂时不可用，请稍后重试。'
 }
-function ConnectorManagement({ api, onAccessError }: { api: ConnectorAdminApi; onAccessError: JxPageProps['onAccessError'] }) {
+export const ConnectorWorkspace = createContext<WorkspaceSession | null>(null)
+
+type AdminProps = { api: ConnectorAdminApi; onAccessError: JxPageProps['onAccessError'] }
+function ConnectorManagement(props: AdminProps) {
+  const { api, onAccessError } = props
+  const session = useContext(ConnectorWorkspace)
+  const open = useCallback((signal: AbortSignal) => {
+    if (!session) return Promise.reject(new RequestError(403))
+    return api.openAdminView(session, signal)
+  }, [api, session])
+  const reloadShell = useCallback(() => onAccessError(new ConnectionSessionChanged()), [onAccessError])
+  return <SessionPage open={open} onChange={reloadShell} loading={<p role="status">正在核对工作空间。</p>} changed="请核对当前工作空间后再操作。"
+    error={(reason, retry) => <div><p role="alert">{failure(reason)}</p><Button onClick={retry}>刷新</Button></div>}>
+    {(view, invalidate) => <ManagementDetails {...props} view={view} invalidate={invalidate} />}
+  </SessionPage>
+}
+function ManagementDetails({ api, onAccessError, view, invalidate }: AdminProps & { view: ConnectionView; invalidate(): void }) {
   const [data, setData] = useState<Data>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState<Notice>()
@@ -31,21 +48,23 @@ function ConnectorManagement({ api, onAccessError }: { api: ConnectorAdminApi; o
   useEffect(() => () => write.current?.abort(), [])
   useEffect(() => {
     const controller = new AbortController()
-    const { signal } = controller
+    const signal = AbortSignal.any([controller.signal, view.signal])
     setError('')
     setData(undefined)
     Promise.all([api.tenantConnectors(signal), api.memberGrants(offset, pageSize, signal), api.tenantConnectionUsage(signal)]).then(
-      ([connectors, grants, usage]) => {
+      async ([connectors, grants, usage]) => {
+        await view.verify(signal)
         if (signal.aborted) return
         if (offset > 0 && offset >= grants.total) { setOffset(Math.max(0, Math.floor((grants.total - 1) / pageSize) * pageSize)); return }
         setData({ connectors: connectors.items, grants, usage })
-      }, (reason: unknown) => {
+      }).catch((reason: unknown) => {
         if (signal.aborted) return
+        if (reason instanceof ConnectionSessionChanged) { invalidate(); return }
         onAccessError(reason)
         setError(failure(reason))
       })
     return () => controller.abort()
-  }, [api, offset, attempt, onAccessError])
+  }, [api, offset, attempt, onAccessError, view, invalidate])
   const names = new Map(data?.connectors.map(item => [item.connector.id, item.connector.display_name]))
   async function change(action: Selection | { kind: 'enable'; item: TenantConnector }) {
     if (write.current) return
@@ -54,18 +73,21 @@ function ConnectorManagement({ api, onAccessError }: { api: ConnectorAdminApi; o
     setBusy(true)
     setNotice(undefined)
     try {
+      const signal = AbortSignal.any([controller.signal, view.signal])
       let message: string
       if (action.kind === 'revoke') {
-        const result = await api.revokeConnection(action.grant.id, controller.signal)
+        const result = await api.revokeConnection(action.grant.id, view, signal)
         message = result.upstream_revocation === 'revoked' ? '已收回成员的连接。' : '已在本地收回连接。请通知成员到对方服务的授权设置里撤销访问。'
       } else {
         const enabled = action.kind === 'enable'
-        const result = await api.setConnectorEnabled(action.item.connector.id, enabled, action.item.revision, controller.signal)
+        const result = await api.setConnectorEnabled(action.item.connector.id, enabled, action.item.revision, view, signal)
         message = enabled ? '已启用。成员现在可以自行连接。' : '已停用，正在收回的连接数为 ' + result.revoking + '。'
       }
-      if (!controller.signal.aborted) { setSelection(undefined); setNotice({ text: message }); refresh(n => n + 1) }
+      await view.verify(signal)
+      if (!signal.aborted) { setSelection(undefined); setNotice({ text: message }); refresh(n => n + 1) }
     } catch (reason) {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || view.signal.aborted) return
+      if (reason instanceof ConnectionSessionChanged) { invalidate(); return }
       onAccessError(reason)
       setSelection(undefined)
       if (reason instanceof RequestError && (reason.status === 401 || reason.status === 403)) {

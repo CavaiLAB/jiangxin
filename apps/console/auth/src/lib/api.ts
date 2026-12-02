@@ -1,6 +1,7 @@
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
-import { connectorSegment, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
+import { connectionSessions } from '../../../shared/connection-session.ts'
+import { connectorSegment, type ConnectionView, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
 import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
 /**
@@ -177,7 +178,7 @@ export class IdentityNetworkError extends Error {
 }
 
 export interface IdentityApi extends AccountConnectionsApi {
-  beginConnection(id: string, signal: AbortSignal): Promise<UpstreamUrl>
+  beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
   loginMethods(signal?: AbortSignal): Promise<LoginMethods>
@@ -412,9 +413,14 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     return [data.header, data.token]
   }
 
+  const views = connectionSessions(async signal => {
+    const me = await getJson<{ person_id: string; tenant_id?: string; membership_id?: string; identity_revision?: number }>(API_BASE + '/me', signal)
+    return { subject: me.person_id, tenant: me.tenant_id, member: me.membership_id, revision: me.identity_revision }
+  }, antiforgery)
+
   /** 先取防伪令牌，再 POST。body 由调用方按接口逐个字段写出来。 */
-  async function post(path: string, body: Record<string, unknown> | undefined, signal?: AbortSignal): Promise<Response> {
-    const [header, token] = await antiforgery(signal)
+  async function post(path: string, body: Record<string, unknown> | undefined, signal?: AbortSignal, bound?: readonly [string, string]): Promise<Response> {
+    const [header, token] = bound ?? await antiforgery(signal)
     const response = await send(path, {
       method: 'POST',
       headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), [header]: token },
@@ -430,21 +436,27 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }
 
   return {
+    openAccountView: views.open,
     myConnections: signal => getJson<Items<MemberConnection>>(API_BASE + '/connections', signal),
     myConnectionUsage: signal => getJson<UsageReport>(API_BASE + '/connections/usage', signal),
     connectionFlow: (flow, signal) => {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(flow)) throw new IdentityNetworkError('连接流程编号无效')
       return getJson<ConnectionFlow>(API_BASE + '/connection-flows/' + flow, signal)
     },
-    async beginConnection(id, signal) {
-      const res = await post(API_BASE + '/connections/' + connectorSegment(id) + '/begin', { return_url: ACCOUNT_CONNECTIONS_PATH }, signal)
+    async beginConnection(id, view, operation) {
+      const path = API_BASE + '/connections/' + connectorSegment(id) + '/begin'
+      const signal = AbortSignal.any([view.signal, operation])
+      const res = await post(path, { return_url: ACCOUNT_CONNECTIONS_PATH }, signal, await views.authorize(view, signal))
       const data = await readBody(res)
       const destination = validateConnectionUrl(isRecord(data) ? data.redirect_uri : undefined)
       if (!destination) throw new IdentityNetworkError('授权地址无效')
+      await view.verify(signal)
       return destination
     },
-    async disconnectConnection(id, signal) {
-      const res = await post(API_BASE + '/connections/' + connectorSegment(id) + ':disconnect', undefined, signal)
+    async disconnectConnection(id, view, operation) {
+      const path = API_BASE + '/connections/' + connectorSegment(id) + ':disconnect'
+      const signal = AbortSignal.any([view.signal, operation])
+      const res = await post(path, undefined, signal, await views.authorize(view, signal))
       return await res.json() as Revocation
     },
     async firstRun(signal) {

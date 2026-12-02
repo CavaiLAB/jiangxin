@@ -2,20 +2,28 @@ import type { Context } from '@deepseek-ai/cordis'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useRef, useState } from 'react'
 import { accountMessages, connectionMessage, type AccountMessage } from './account-messages.ts'
-import { usageByConnector, type AccountConnectionsApi, type MemberConnection, type UsageReport } from './types.ts'
+import { SessionPage } from './session-page.tsx'
+import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type AccountConnectionsApi, type MemberConnection, type UsageReport } from './types.ts'
 
 export interface AccountPanelProps {
   api: AccountConnectionsApi
   locale: keyof typeof accountMessages
   flow: string | null
   insufficientScope: boolean
-  begin(id: string, signal: AbortSignal): Promise<void>
+  begin(id: string, view: ConnectionView, signal: AbortSignal): Promise<void>
   errorInfo(error: unknown): { code: string | null; status?: number }
 }
 interface Feedback { message: AccountMessage; error?: boolean; name?: string }
 interface AccountData { items: MemberConnection[]; usage: UsageReport }
 
-function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }: AccountPanelProps) {
+function AccountPanel(props: AccountPanelProps) {
+  const t = accountMessages[props.locale]
+  return <SessionPage open={props.api.openAccountView} loading={<p role="status">{t.loading}</p>} changed={t.identityChanged}
+    error={(reason, retry) => <div><p role="alert">{t[props.errorInfo(reason).status === 401 ? 'session' : 'loadFailed']}</p><Button onClick={retry}>{t.retry}</Button></div>}>
+    {(view, invalidate) => <AccountDetails {...props} view={view} invalidate={invalidate} />}
+  </SessionPage>
+}
+function AccountDetails({ api, locale, flow, insufficientScope, begin, errorInfo, view, invalidate }: AccountPanelProps & { view: ConnectionView; invalidate(): void }) {
   const t = accountMessages[locale]
   const [data, setData] = useState<AccountData>()
   const [loadError, setLoadError] = useState<AccountMessage>()
@@ -29,6 +37,7 @@ function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }
   const confirmTrigger = useRef<HTMLButtonElement | null>(null)
   function expire() {
     denied.current = true
+    write.current?.abort()
     setData(undefined)
     setConfirmId(undefined)
     setNotice(undefined)
@@ -37,28 +46,31 @@ function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }
   }
   useEffect(() => {
     const controller = new AbortController()
-    const { signal } = controller
+    const signal = AbortSignal.any([controller.signal, view.signal])
     denied.current = false
     setLoadError(undefined)
     setData(undefined)
-    Promise.all([api.myConnections(signal), api.myConnectionUsage(signal)]).then(([connections, usage]) => {
+    Promise.all([api.myConnections(signal), api.myConnectionUsage(signal)]).then(async ([connections, usage]) => {
+      await view.verify(signal)
       if (!signal.aborted && !denied.current) setData({ items: connections.items, usage })
-    }, (error: unknown) => {
+    }).catch((error: unknown) => {
       if (signal.aborted || denied.current) return
+      if (error instanceof ConnectionSessionChanged) { invalidate(); return }
       const { code, status } = errorInfo(error)
       if (status === 401) expire()
       else setLoadError(code ? connectionMessage(code, status) : 'loadFailed')
     })
     return () => controller.abort()
-  }, [api, errorInfo, attempt])
+  }, [api, errorInfo, attempt, view, invalidate])
   useEffect(() => {
     if (!flow) return
     const controller = new AbortController()
-    const { signal } = controller
+    const signal = AbortSignal.any([controller.signal, view.signal])
     let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async () => {
       try {
         const result = await api.connectionFlow(flow, signal)
+        await view.verify(signal)
         if (signal.aborted || denied.current) return
         if (result.status === 'pending') { timer = setTimeout(poll, 1500); return }
         setPendingFlow(false)
@@ -67,6 +79,7 @@ function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }
         if (completed) refresh(n => n + 1)
       } catch (error) {
         if (signal.aborted || denied.current) return
+        if (error instanceof ConnectionSessionChanged) { invalidate(); return }
         const { code, status } = errorInfo(error)
         setPendingFlow(false)
         if (status === 401) expire()
@@ -75,14 +88,8 @@ function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }
     }
     void poll()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [api, errorInfo, flow])
-  useEffect(() => {
-    function restore(event: PageTransitionEvent) {
-      if (event.persisted) window.location.reload()
-    }
-    window.addEventListener('pageshow', restore)
-    return () => { write.current?.abort(); window.removeEventListener('pageshow', restore) }
-  }, [])
+  }, [api, errorInfo, flow, view, invalidate])
+  useEffect(() => () => write.current?.abort(), [])
   async function act(id: string, disconnect: boolean) {
     if (write.current) return
     const controller = new AbortController()
@@ -90,15 +97,18 @@ function AccountPanel({ api, locale, flow, insufficientScope, begin, errorInfo }
     setBusy(true)
     setNotice(undefined)
     try {
+      const signal = AbortSignal.any([view.signal, controller.signal])
       if (disconnect) {
-        const result = await api.disconnectConnection(id, controller.signal)
-        if (controller.signal.aborted || denied.current) return
+        const result = await api.disconnectConnection(id, view, signal)
+        await view.verify(signal)
+        if (controller.signal.aborted || view.signal.aborted || denied.current) return
         setConfirmId(undefined)
         setNotice({ message: result.upstream_revocation === 'revoked' ? 'disconnected' : 'revokeAtService' })
         refresh(n => n + 1)
-      } else await begin(id, controller.signal)
+      } else await begin(id, view, signal)
     } catch (error) {
-      if (controller.signal.aborted || denied.current) return
+      if (controller.signal.aborted || view.signal.aborted || denied.current) return
+      if (error instanceof ConnectionSessionChanged) { invalidate(); return }
       const { code, status } = errorInfo(error)
       if (status === 401) expire()
       else setNotice({ message: connectionMessage(code, status), error: true })

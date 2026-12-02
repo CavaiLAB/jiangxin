@@ -21,11 +21,17 @@ export interface ConnectionFlow {
 }
 export interface Revocation { upstream_revocation: 'revoked' | 'failed' | 'unsupported' }
 export interface Items<T> { items: T[] }
+export class ConnectionSessionChanged extends Error {}
+export interface ConnectionView {
+  readonly signal: AbortSignal
+  verify(signal: AbortSignal): Promise<void>
+}
 export interface AccountConnectionsApi {
+  openAccountView(signal: AbortSignal): Promise<ConnectionView>
   myConnections(signal: AbortSignal): Promise<Items<MemberConnection>>
   myConnectionUsage(signal: AbortSignal): Promise<UsageReport>
   connectionFlow(flow: string, signal: AbortSignal): Promise<ConnectionFlow>
-  disconnectConnection(id: string, signal: AbortSignal): Promise<Revocation>
+  disconnectConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<Revocation>
 }
 export interface TenantConnector {
   connector: ConnectorRef
@@ -42,12 +48,14 @@ export interface MemberGrant {
   status: 'connected' | 'reauth_required' | 'disconnecting'
 }
 export interface Grants { items: MemberGrant[]; total: number }
+export interface WorkspaceSession { subject: string; tenantId?: string | null; membershipId?: string | null; identityRevision?: number | null }
 export interface ConnectorAdminApi {
+  openAdminView(expected: WorkspaceSession, signal: AbortSignal): Promise<ConnectionView>
   tenantConnectors(signal: AbortSignal): Promise<Items<TenantConnector>>
   tenantConnectionUsage(signal: AbortSignal): Promise<UsageReport>
   memberGrants(offset: number, limit: number, signal: AbortSignal): Promise<Grants>
-  setConnectorEnabled(id: string, enabled: boolean, revision: number, signal: AbortSignal): Promise<{ enabled: boolean; revision: number; revoking: number }>
-  revokeConnection(grantId: string, signal: AbortSignal): Promise<Revocation>
+  setConnectorEnabled(id: string, enabled: boolean, revision: number, view: ConnectionView, signal: AbortSignal): Promise<{ enabled: boolean; revision: number; revoking: number }>
+  revokeConnection(grantId: string, view: ConnectionView, signal: AbortSignal): Promise<Revocation>
 }
 
 export function connectorSegment(id: string): string {
