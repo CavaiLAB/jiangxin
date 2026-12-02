@@ -12,17 +12,28 @@
 //   - 普通问题：回一段固定文字。
 //   - 问题里带约定关键词（见 TOOL_KEYWORDS）：回一次工具调用（优先用 DSH 的 read 工具读文件，
 //     没有 read 时退到 bash 的 cat）；拿到工具结果后再回一段文字，里面引用读到的内容开头。
+//   - 问题里有以 MOCK_CALL 开头的行（`MOCK_CALL <工具名> <JSON 参数>`，参数写到行尾，可以省略）：
+//     按行的顺序逐个调用指定的工具，一个工具结果回来再调下一个；都调完以后回一段文字，引用每个结果的开头。
+//     工具名不在这一次请求的工具列表里、参数不是 JSON 对象时，不调用，回一段文字说明原因。
+//     两种变体：
+//       `MOCK_CALL !<工具名> ...`  工具名前加 !：不管工具列表里有没有都照调（检查宿主拦不拦得住模型直接调用）
+//       `MOCK_CALL <工具名> @<名字>` 参数从 MOCK_MODEL_ARGS_DIR 下的 <名字>.json 读（参数很长、不便手打时用）
 //   - DSH 生成会话标题的辅助请求：回一个短标题。
 //
 // 环境变量：
-//   MOCK_MODEL_HOST（默认 127.0.0.1）、MOCK_MODEL_PORT（默认 3190）
+//   MOCK_MODEL_HOST（默认 127.0.0.1）、MOCK_MODEL_PORT（默认 3190；0 表示挑一个空闲端口）
 //   MOCK_MODEL_LOG（默认 <本目录>/.dev/requests.jsonl，每个请求一行；密钥只记有没有、多长）
+//   MOCK_MODEL_LOG_BODY（设成 1：每行日志再带上完整的请求体，看工具定义和工具结果的全文时用；默认不带）
 //   MOCK_MODEL_DEFAULT_FILE（关键词后面没写文件名时读哪个文件，默认 jiangxin-demo.txt）
 //   MOCK_MODEL_CHUNK_DELAY_MS（流式每块之间停多久，默认 15）
+//   MOCK_MODEL_ARG_CHUNK_SIZE（流式工具调用时入参每块多少个字符，默认 8）
+//   MOCK_MODEL_ARG_CHUNK_DELAY_MS（流式工具调用时入参每块之间停多久，默认同 MOCK_MODEL_CHUNK_DELAY_MS）
+//     这两个放大一些，界面就能看到模型一段一段写入参的过程（部分入参）
+//   MOCK_MODEL_ARGS_DIR（`@<名字>` 写法的参数文件放在哪个目录；不设时 `@<名字>` 回文字说明）
 //   MOCK_MODEL_EXIT_WITH_PARENT（设成 1：标准输入读到结尾就退出。被别的进程带起来时用，父进程没了它跟着退）
 
 import { createServer } from 'node:http'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -33,6 +44,10 @@ const PORT = Number(process.env.MOCK_MODEL_PORT || 3190)
 const LOG_PATH = process.env.MOCK_MODEL_LOG || join(HERE, '.dev', 'requests.jsonl')
 const DEFAULT_FILE = process.env.MOCK_MODEL_DEFAULT_FILE || 'jiangxin-demo.txt'
 const CHUNK_DELAY_MS = Number(process.env.MOCK_MODEL_CHUNK_DELAY_MS ?? 15)
+const LOG_BODY = process.env.MOCK_MODEL_LOG_BODY === '1'
+const ARG_CHUNK_SIZE = Math.max(1, Math.floor(Number(process.env.MOCK_MODEL_ARG_CHUNK_SIZE ?? 8)) || 8)
+const ARG_CHUNK_DELAY_MS = Number(process.env.MOCK_MODEL_ARG_CHUNK_DELAY_MS ?? CHUNK_DELAY_MS)
+const ARGS_DIR = process.env.MOCK_MODEL_ARGS_DIR || ''
 
 const MODELS = [
   { id: 'jx-mock-1', name: '匠心假模型 1（本机测试）' },
@@ -42,6 +57,7 @@ const MODELS = [
 ]
 
 const TOOL_KEYWORDS = ['读文件', '读取文件', 'read file', 'MOCK_TOOL']
+const CALL_KEYWORD = 'MOCK_CALL'
 const PLAIN_REPLY =
   '你好，我是匠心工业智能体平台演示用的本机假模型。这段回复是固定的，只用来验证对话链路走得通。' +
   '如果想看工具调用，请在问题里写「读文件」加文件名，例如：读文件 jiangxin-demo.txt。'
@@ -89,27 +105,126 @@ function textOfContent(content) {
     .join('')
 }
 
-/** 把两种协议的消息统一成 { role, text, toolResult } 的列表。 */
+/** 把两种协议的消息统一成 { role, text, toolCalls } 的列表；toolCalls 是这条 assistant 消息里工具调用的个数。 */
 function normalizeMessages(protocol, body) {
   const out = []
   if (protocol === 'anthropic') {
     const system = typeof body.system === 'string' ? body.system : textOfContent(body.system)
-    if (system) out.push({ role: 'system', text: system })
+    if (system) out.push({ role: 'system', text: system, toolCalls: 0 })
     for (const message of body.messages ?? []) {
       const blocks = Array.isArray(message.content) ? message.content : [{ type: 'text', text: message.content }]
       const toolResults = blocks.filter((block) => block?.type === 'tool_result')
       if (message.role === 'user' && toolResults.length > 0) {
-        out.push({ role: 'tool', text: toolResults.map((block) => textOfContent(block.content)).join('\n') })
+        out.push({ role: 'tool', text: toolResults.map((block) => textOfContent(block.content)).join('\n'), toolCalls: 0 })
       } else {
-        out.push({ role: message.role, text: textOfContent(message.content) })
+        const toolCalls = blocks.filter((block) => block?.type === 'tool_use').length
+        out.push({ role: message.role, text: textOfContent(message.content), toolCalls })
       }
     }
     return out
   }
   for (const message of body.messages ?? []) {
-    out.push({ role: message.role, text: textOfContent(message.content) })
+    const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls.length : 0
+    out.push({ role: message.role, text: textOfContent(message.content), toolCalls })
   }
   return out
+}
+
+/** `@<名字>` 写法：从 MOCK_MODEL_ARGS_DIR 读 <名字>.json。名字只许字母、数字、下划线和短横线。 */
+function argsFromFile(ref) {
+  if (ARGS_DIR === '') throw new Error('没有设 MOCK_MODEL_ARGS_DIR，不能用 @<名字> 写参数')
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(ref)) throw new Error(`参数文件名 ${ref} 不合格`)
+  return JSON.parse(readFileSync(join(ARGS_DIR, `${ref}.json`), 'utf8'))
+}
+
+/**
+ * 从用户的话里取出 MOCK_CALL 行：`MOCK_CALL [!]<工具名> <JSON 参数 | @名字>`，参数写到行尾，可以省略（等于 {}）。
+ * 每行一个，按出现的顺序。写错的行也留下来（带 error），轮到它时回文字说明，不去调用。
+ */
+function parseMockCalls(text) {
+  const calls = []
+  for (const line of text.split('\n')) {
+    const index = line.indexOf(CALL_KEYWORD)
+    if (index === -1) continue
+    const match = /^\s+(!?)([A-Za-z0-9_.:-]+)(?:\s+(.*))?$/.exec(line.slice(index + CALL_KEYWORD.length))
+    if (match === null) {
+      calls.push({ error: `${CALL_KEYWORD} 后面要跟工具名` })
+      continue
+    }
+    const [, bang, name, rest = ''] = match
+    const force = bang === '!'
+    if (rest.trim() === '') {
+      calls.push({ name, input: {}, force })
+      continue
+    }
+    try {
+      const trimmed = rest.trim()
+      const input = trimmed.startsWith('@') ? argsFromFile(trimmed.slice(1)) : JSON.parse(trimmed)
+      if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('要的是 JSON 对象')
+      calls.push({ name, input, force })
+    } catch (error) {
+      calls.push({ name, error: `${name} 的参数不是合法的 JSON 对象（${error.message}）` })
+    }
+  }
+  return calls
+}
+
+/** 工具结果的摘要：去掉标签、路径和行号，最多 120 字。 */
+function previewOf(text) {
+  return text
+    .replace(/<path>[\s\S]*?<\/path>/g, ' ')
+    .replace(/<\/?[A-Za-z_][\w-]*(\s[^>]*)?>/g, ' ')
+    .replace(/^\s*\d+[\t│|:]\s?/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+}
+
+/**
+ * MOCK_CALL 的处理。「这一轮」从上一条不带工具调用的 assistant 消息（上一轮的最后回答）之后算起：
+ * 这一段里用户的话给出要调的工具，这一段里已经回来几个工具结果，就该调第几个。没有 MOCK_CALL 时返回 undefined。
+ */
+function decideMockCall(messages, toolNames) {
+  let start = messages.length
+  while (start > 0 && !(messages[start - 1].role === 'assistant' && messages[start - 1].toolCalls === 0)) start -= 1
+  const segment = messages.slice(start)
+  const calls = parseMockCalls(segment.filter((m) => m.role === 'user').map((m) => m.text).join('\n'))
+  if (calls.length === 0) return undefined
+  const results = segment.filter((m) => m.role === 'tool')
+  if (results.length < calls.length) {
+    const call = calls[results.length]
+    if (call.error !== undefined) {
+      return { kind: 'text', text: `没有调用工具：${call.error}。`, reason: 'mock-call-bad-args' }
+    }
+    if (!call.force && !toolNames.includes(call.name)) {
+      return {
+        kind: 'text',
+        text: `请求里没有工具 ${call.name}，所以没有调用。收到的工具：${toolNames.join('、') || '无'}。`,
+        reason: 'mock-call-unknown-tool',
+      }
+    }
+    const reason = call.force ? 'mock-call-forced' : results.length === 0 ? 'mock-call' : 'mock-call-next'
+    return { kind: 'tool', name: call.name, input: call.input, reason }
+  }
+  const lines = results.map((m, i) => `${i + 1}. ${calls[i]?.name ?? '工具'}：「${previewOf(m.text) || '（空）'}」`)
+  return {
+    kind: 'text',
+    text: `工具调用已完成，共 ${results.length} 次，下面是各个结果的开头。\n${lines.join('\n')}\n以上来自本机假模型，不代表真实模型的能力。`,
+    reason: 'mock-call-done',
+  }
+}
+
+/** DSH 的技能目录（`<available_skills>` 里一行一个 `- \`名字\`: 描述`）里列出的技能名。没有目录时返回 undefined。 */
+function skillCatalogOf(messages) {
+  let names
+  for (const message of messages) {
+    if (message.role !== 'user') continue
+    const block = /<available_skills>([\s\S]*?)<\/available_skills>/.exec(message.text)
+    if (block === null) continue
+    // 后来的目录（技能有增减时 DSH 追加的替换目录）以最后一次为准。
+    names = [...block[1].matchAll(/^- `([^`]+)`/gm)].map((match) => match[1])
+  }
+  return names
 }
 
 function toolNamesOf(protocol, body) {
@@ -141,6 +256,12 @@ function decide(protocol, body) {
   let turnStart = messages.length
   while (turnStart > 0 && messages[turnStart - 1].role !== 'assistant') turnStart -= 1
   const turnUserText = messages.slice(turnStart).filter((m) => m.role === 'user').map((m) => m.text).join('\n')
+
+  // MOCK_CALL 只看带工具的请求：不带工具的辅助请求（会话标题等）照下面原来的规则回。
+  if (toolNames.length > 0) {
+    const mock = decideMockCall(messages, toolNames)
+    if (mock !== undefined) return mock
+  }
 
   if (last?.role === 'tool') {
     // DSH 的 read 工具结果形如「<path>…</path>」加带行号的正文；摘要时去掉标签、路径和行号。
@@ -267,8 +388,8 @@ async function respondOpenAI(res, body, decision, inputTokens) {
         finish_reason: null,
       },
     ])
-    for (const piece of chunksOf(JSON.stringify(decision.input), 8)) {
-      await sleep(CHUNK_DELAY_MS)
+    for (const piece of chunksOf(JSON.stringify(decision.input), ARG_CHUNK_SIZE)) {
+      await sleep(ARG_CHUNK_DELAY_MS)
       write([{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: piece } }] }, finish_reason: null }])
     }
     write([{ index: 0, delta: {}, finish_reason: 'tool_calls' }])
@@ -327,8 +448,8 @@ async function respondAnthropic(res, body, decision, inputTokens) {
     }
   } else {
     send('content_block_start', { index: 0, content_block: { type: 'tool_use', id: toolId, name: decision.name, input: {} } })
-    for (const piece of chunksOf(JSON.stringify(decision.input), 8)) {
-      await sleep(CHUNK_DELAY_MS)
+    for (const piece of chunksOf(JSON.stringify(decision.input), ARG_CHUNK_SIZE)) {
+      await sleep(ARG_CHUNK_DELAY_MS)
       send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: piece } })
     }
   }
@@ -411,9 +532,11 @@ const server = createServer(async (req, res) => {
       lastUserText: (lastUser?.text ?? '').slice(0, 200),
       lastToolText: messages[messages.length - 1]?.role === 'tool' ? messages[messages.length - 1].text.slice(0, 300) : undefined,
       tools: toolNamesOf(protocol, body),
+      skillCatalog: skillCatalogOf(messages),
       extraBodyKeys: Object.keys(body).filter((key) => !KNOWN_BODY_KEYS.has(key)),
       bodyBytes: raw.length,
       decision: { kind: decision.kind, reason: decision.reason, tool: decision.name ?? null },
+      ...(LOG_BODY ? { body } : {}),
     })
 
     if (protocol === 'openai') await respondOpenAI(res, body, decision, inputTokens)
@@ -426,7 +549,9 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, HOST, () => {
-  console.log(`[mock-model] 在 http://${HOST}:${PORT} 上监听（OpenAI: /v1/chat/completions，Anthropic: /v1/messages），日志：${LOG_PATH}`)
+  // 打印实际端口：MOCK_MODEL_PORT=0 时由系统挑一个空闲端口。
+  const { port } = server.address()
+  console.log(`[mock-model] 在 http://${HOST}:${port} 上监听（OpenAI: /v1/chat/completions，Anthropic: /v1/messages），日志：${LOG_PATH}`)
 })
 
 const stop = () => server.close(() => process.exit(0))

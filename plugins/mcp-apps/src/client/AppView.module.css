@@ -1,0 +1,106 @@
+/* 一条带界面的工具调用。
+   标题行用 DSH 的 DisclosureRow，字号、行高、分隔点照抄 DSH 通用工具行（ToolRow.module.css）的写法，两者看起来是同一种行。
+   下面的界面框和 DSH 工具行展开以后的卡片一个样子：缩进 4px、0.5px 的 l1 边、大圆角。颜色只用 --dsw-* 变量。 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.leading {
+  flex-shrink: 0;
+}
+
+.title {
+  font-weight: 400;
+}
+
+.sep {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  border-radius: 1px;
+  margin: 0 8px;
+  background: var(--dsw-alias-label-caption);
+}
+
+.summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+}
+
+/* 收起时只藏起来、不卸载：界面里的状态（比如用户在图上改过的东西）不会因为收起再展开而丢掉。 */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 4px 4px;
+}
+
+.body[hidden] {
+  display: none;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-base);
+}
+
+/* 界面声明了 prefersBorder: false 时不画边。 */
+.card[data-border='false'] {
+  border-color: transparent;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+/* 握手完成以前框的高度是 0，这一行占位。 */
+.loading {
+  padding: 8px 12px;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* 退路提示下面的文字结果：和 DSH 工具行展开后的输出卡片同一个样子。 */
+.resultText {
+  margin: 0;
+  padding: 12px 16px;
+  max-height: 150px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-markdown-code-block);
+  font: var(--dsw-font-markdown-code-block-small);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.resultText[data-error] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

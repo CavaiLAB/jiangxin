@@ -47,5 +47,6 @@ pnpm --filter @jx/hello-plugin check
 - **后端接口。** 用的是 DSH 的精确路径 HTTP 路由，自带登录校验，只有实例的主人能访问。另外两种写法现在为什么不行，见企业插件样板的说明的「宿主接口的三条路」。
 - **组件拿不到插件上下文。** 页面要调接口，函数在注册插槽时通过 `inject` 交进去（`src/client/index.tsx`）。
 - **界面。** DSH 自带的控件先用 DSH 的，没有的用 `@jx/ui-kit`；页面根元素带 `jx-surface` 类名。规矩见[界面包的说明](../../packages/ui-kit/README.md)与[设计规范](../../docs/16-design.md)。
+- **社区通行布局的插件。** 只有技能、MCP 服务声明这类不带代码的插件，不用照这个示例写，导入办法见 [`examples/plugins/`](../../examples/plugins/README.md)。
 - **给 Agent 用的工具。** 现有的企业插件样板里没有这种做法，这个示例也没有加。DSH 的插件还能挂在哪些接缝上，见[核对过的 DSH 事实](../../distribution/docs/dsh-facts.md)的「可以挂东西的接缝」。
 - **版本。** 对着发行目录里钉死的 DSH（`0.2.2-rc.5`）写；DSH 的包都是开发依赖，只为类型。
