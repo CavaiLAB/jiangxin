@@ -4,8 +4,8 @@
  * （类型擦除，要 Node 22.18 以上；本仓库要求 Node 24）。
  *
  * 管哪些仓库：
- *   - 环境变量 JX_DEV_TASKS_REPOS：仓库目录的清单，用系统的路径分隔符隔开（macOS、Linux 是冒号，Windows 是分号），
- *     每个都要是绝对路径。导入器用 --env 写进补丁。
+ *   - 环境变量 JX_DEV_TASKS_REPOS：仓库目录的清单，用系统的路径分隔符隔开（macOS、Linux 是冒号，Windows 是分号）；
+ *     目录里本身有分隔符时写成 JSON 数组（`["/a","/b"]`）。每个都要是绝对路径。导入器用 --env 写进补丁。
  *   - 没设时用当前目录（运行时起子进程时的工作目录），前提是它下面有 pm/tasks/。
  * 只动这些仓库里的 pm/tasks/<编号>.md；别的路径一概不碰。
  *
@@ -25,15 +25,30 @@ const MAX_LINE = 1024 * 1024
  * 从环境变量和当前目录算出要管的仓库。
  * @param env 环境变量。
  * @param cwd 当前目录。
- * @returns 仓库清单和被跳过的条目数。
+ * @returns 仓库清单和被跳过的条目数（不是绝对路径的、JSON 写错的）。
  */
 export function configuredRepos(env: NodeJS.ProcessEnv, cwd: string): { repos: ConfiguredRepo[]; skipped: number } {
   const raw = env.JX_DEV_TASKS_REPOS
-  const dirs = raw === undefined || raw.trim() === ''
-    ? (existsSync(join(cwd, 'pm', 'tasks')) ? [cwd] : [])
-    : raw.split(delimiter).map(item => item.trim()).filter(item => item !== '')
-  const repos: ConfiguredRepo[] = []
   let skipped = 0
+  let dirs: string[]
+  if (raw === undefined || raw.trim() === '') dirs = existsSync(join(cwd, 'pm', 'tasks')) ? [cwd] : []
+  else if (raw.trim().startsWith('[')) {
+    // JSON 数组：目录里有路径分隔符（冒号）时用这种写法。
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = undefined
+    }
+    if (Array.isArray(parsed)) {
+      dirs = parsed.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+      skipped += parsed.length - dirs.length
+    } else {
+      dirs = []
+      skipped += 1
+    }
+  } else dirs = raw.split(delimiter).map(item => item.trim()).filter(item => item !== '')
+  const repos: ConfiguredRepo[] = []
   const used = new Set<string>()
   for (const dir of dirs) {
     if (!isAbsolute(dir)) {

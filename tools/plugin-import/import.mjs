@@ -6,12 +6,14 @@
 //   node tools/plugin-import/import.mjs --out <输出目录> [--url <服务名>=<地址>]... \
 //     [--credential <服务名>=<凭据引用名>]... \
 //     [--mcp-apps <@jx/mcp-apps 的包目录> [--allow-domain <源>]... [--allow-frame-domain <源>]... \
-//       [--allow-base-uri-domain <源>]... [--allow-app-tool <服务名>=<工具名>]... [--deny-app-tool <服务名>=<工具名>]...] <插件目录>...
+//       [--allow-base-uri-domain <源>]... [--allow-app-tool <服务名>=<工具名>]... [--deny-app-tool <服务名>=<工具名>]...] \
+//     [--stdio <服务名>]... [--env <服务名>=<变量名>=<值>]... <插件目录>...
 //
 // 输出目录里写三样：
 //   skills/<技能名>/              技能原样复制（含参考文件，符号链接除外）
 //   plugin-import.patch.yml      配置补丁：交给 JX_EXTRA_PATCHES，只插入新行，不改 DSH 原有的行
 //   import-report.json           导入报告：导入了什么、跳过了什么、为什么
+//   plugins/<插件名>/             用 --stdio 放行了本机服务的插件的拷贝（本机服务从这里起）
 // 校验没过时什么都不导入：输出目录里只留报告，不留补丁，免得 DSH 拿到一半的东西。
 // 补丁渲染好以后用 DSH 的 YAML 解析器读回来，和计划逐项比，对不上也算校验没过。
 //
@@ -20,8 +22,8 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import {
-  PATCH_FILE, REPORT_FILE, SKILLS_DIR, buildReport, commentText, copySkills, planImport, readMcpAppsPackage, readPlugin, renderPatch,
-  verifyPatch,
+  PATCH_FILE, PLUGINS_DIR, REPORT_FILE, SKILLS_DIR, buildReport, commentText, copyPlugins, copySkills, planImport, readMcpAppsPackage,
+  readPlugin, renderPatch, verifyPatch,
 } from './lib.mjs'
 
 const USAGE = `用法：node tools/plugin-import/import.mjs --out <输出目录> [选项] <插件目录>...
@@ -41,6 +43,10 @@ const USAGE = `用法：node tools/plugin-import/import.mjs --out <输出目录>
   --allow-app-tool <服务名>=<工具名> （配合 --mcp-apps）同时给模型和界面的、没声明 visibility 的工具，点名让界面调用。
                                    可以写多次；声明成只给界面的不用点名，声明了却不含 app 的点名也没用
   --deny-app-tool <服务名>=<工具名> （配合 --mcp-apps）界面一律调不动的工具（服务自己的工具名）。可以写多次
+  --stdio <服务名>                 放行 .mcp.json 里这个用命令启动的本机服务（stdio）。不点名的本机服务一律跳过。
+                                   插件目录会复制到输出目录的 plugins/<插件名>/ 下，\${CLAUDE_PLUGIN_ROOT} 指那份拷贝
+  --env <服务名>=<变量名>=<值>      （配合 --stdio）给这个本机服务设环境变量，盖过 .mcp.json 里的同名变量。可以写多次；
+                                   值不能带换行，名字像凭据的（含 KEY、TOKEN、SECRET、PASSWORD）不收
   -h, --help                       显示本说明`
 
 function fail(message) {
@@ -52,6 +58,7 @@ function parseArgs(argv) {
   const options = {
     out: undefined, urls: new Map(), credentials: new Map(), dirs: [], mcpApps: undefined,
     allowDomains: [], allowFrameDomains: [], allowBaseUriDomains: [], allowAppTools: new Map(), denyAppTools: new Map(),
+    stdio: new Set(), env: new Map(),
   }
   const toolPair = (flag, value, target) => {
     const index = value?.indexOf('=') ?? -1
@@ -88,6 +95,23 @@ function parseArgs(argv) {
     else if (arg === '--allow-base-uri-domain') origin(arg, argv[++i], options.allowBaseUriDomains)
     else if (arg === '--allow-app-tool') toolPair(arg, argv[++i], options.allowAppTools)
     else if (arg === '--deny-app-tool') toolPair(arg, argv[++i], options.denyAppTools)
+    else if (arg === '--stdio') {
+      const value = argv[++i]
+      if (value === undefined || value === '' || value.startsWith('-')) fail('--stdio 后面要跟服务名')
+      options.stdio.add(value)
+    } else if (arg === '--env') {
+      // <服务名>=<变量名>=<值>：值里可以再有等号（按前两个等号切）。
+      const value = argv[++i]
+      const first = value?.indexOf('=') ?? -1
+      const second = first < 0 ? -1 : value.indexOf('=', first + 1)
+      if (first <= 0 || second <= first + 1) fail(`--env 要写成 <服务名>=<变量名>=<值>，现在是：${value === undefined ? '（空）' : JSON.stringify(value)}`)
+      const server = value.slice(0, first)
+      const name = value.slice(first + 1, second)
+      const vars = options.env.get(server) ?? new Map()
+      if (vars.has(name)) fail(`--env 对服务 ${server} 的变量 ${name} 写了两次`)
+      vars.set(name, value.slice(second + 1))
+      options.env.set(server, vars)
+    }
     else if (arg.startsWith('-')) fail(`不认识的参数 ${JSON.stringify(arg)}`)
     else options.dirs.push(arg)
   }
@@ -109,7 +133,7 @@ function entryRelativeTo(dir, entry) {
 
 const options = parseArgs(process.argv.slice(2))
 const outDir = resolve(options.out)
-const artifacts = [SKILLS_DIR, PATCH_FILE, REPORT_FILE]
+const artifacts = [SKILLS_DIR, PATCH_FILE, REPORT_FILE, PLUGINS_DIR]
 if (existsSync(outDir)) {
   if (!statSync(outDir).isDirectory()) fail(`--out 不是目录：${outDir}`)
   const foreign = readdirSync(outDir).filter((name) => !artifacts.includes(name))
@@ -121,6 +145,8 @@ const mcpAppsPackage = options.mcpApps === undefined ? undefined : readMcpAppsPa
 const plan = planImport(plugins, {
   urls: options.urls,
   credentials: options.credentials,
+  stdio: options.stdio,
+  env: options.env,
   ...(options.mcpApps === undefined ? {} : {
     mcpApps: {
       allowedDomains: options.allowDomains,
@@ -133,8 +159,10 @@ const plan = planImport(plugins, {
 })
 if (mcpAppsPackage !== undefined) plan.errors.push(...mcpAppsPackage.errors)
 const skillsDir = join(outDir, SKILLS_DIR)
+const pluginsDir = join(outDir, PLUGINS_DIR)
 const context = {
   skillsDir,
+  pluginsDir,
   plugins: plugins.map((plugin) => ({ name: plugin.name, version: plugin.manifest?.version, dir: plugin.dir })),
   ...(mcpAppsPackage === undefined ? {} : { mcpAppsEntry: entryRelativeTo(outDir, mcpAppsPackage.entry) }),
 }
@@ -156,6 +184,7 @@ for (const name of artifacts) rmSync(join(outDir, name), { recursive: true, forc
 const report = buildReport(plugins, plan, { outDir, ok, ...(mcpAppsPackage === undefined ? {} : { mcpAppsPackage: mcpAppsPackage.dir }) })
 if (ok) {
   if (plan.skills.length > 0) copySkills(plan, skillsDir)
+  if (plan.copies.length > 0) copyPlugins(plan, pluginsDir)
   writeFileSync(join(outDir, PATCH_FILE), patchText)
 }
 writeFileSync(join(outDir, REPORT_FILE), `${JSON.stringify(report, null, 2)}\n`)
@@ -172,6 +201,7 @@ const lines = [
 if (ok) {
   lines.push(
     `  技能 ${plan.skills.length} 个：${commentText(plan.skills.map((skill) => skill.name).join('、'), 1000) || '无'}`,
+    `  本机服务 ${plan.stdio.length} 个：${commentText(plan.stdio.map((row) => `${row.serverName}（${row.command}${Object.keys(row.env).length > 0 ? `，环境变量 ${Object.keys(row.env).join('、')}` : ''}）`).join('、'), 1000) || '无'}`,
     `  远程服务 ${plan.servers.length} 个：${commentText(plan.servers.map((row) => `${row.serverName}（${row.url}${row.credentialRef ? `，凭据引用 ${row.credentialRef}` : ''}）`).join('、'), 2000) || '无'}`,
     plan.mcpApps == null
       ? '  写法：每个服务一行 dsh-mcp-client'

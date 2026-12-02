@@ -156,6 +156,11 @@ test('仓库清单：系统路径分隔符隔开，只认绝对路径，重名�
   assert.equal(skipped, 1)
   assert.deepEqual(repos.map(r => r.key), ['jiangxin', 'jiangxin-2'])
   assert.deepEqual(configuredRepos({}, a).repos.map(r => r.dir), [a])
+  // 目录里带冒号时用 JSON 数组
+  const colon = join(tempDir(t), 'a:b')
+  assert.deepEqual(configuredRepos({ JX_DEV_TASKS_REPOS: JSON.stringify([colon, a, 1]) }, '/').repos.map(r => r.dir), [colon, a])
+  assert.equal(configuredRepos({ JX_DEV_TASKS_REPOS: JSON.stringify([colon, a, 1]) }, '/').skipped, 1)
+  assert.deepEqual(configuredRepos({ JX_DEV_TASKS_REPOS: '[not json' }, '/'), { repos: [], skipped: 1 })
   assert.deepEqual(configuredRepos({}, tempDir(t)).repos, [])
 })
 
