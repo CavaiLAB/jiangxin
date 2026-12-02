@@ -23,7 +23,7 @@
 
 ### Web 端与工作区服务
 
-- 托管工作区的过渡实现里，会话预设也带上和发行目录一样的压缩参数，镜像的冒烟核对生成的预设和运行中实例实际登记的预设。
+- 托管工作区的过渡实现里，会话预设也带上和发行目录一样的压缩参数，镜像的冒烟核对生成的预设和运行中实例实际登记的预设。（[#141](https://github.com/CavaiLAB/jiangxin/pull/141)）
 - 托管工作区的过渡实现里，实例只能使用平台开放的模型，别的路由的调用会被拒绝并提示；实例的设置恢复可以读写，语言等偏好重启以后还在；托管实例不提供 MCP 服务器的管理，权限的默认值由平台固定。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 本机预览可以连认证页一起换成本机构建的产物。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
 - 本机连单机版时默认打开 Web 管理端；联调托管工作区的过渡实现，要另外配它的主机名。（[#91](https://github.com/CavaiLAB/jiangxin/pull/91)）
@@ -70,7 +70,7 @@
 
 ### 发行目录
 
-- 自动压缩在上下文短的模型和中文会话上也能正常工作：四个会话预设都改成留给摘要 4096 个 token、用到 75% 开始压缩、原样保留 5%，Web 端和桌面端一起生效，上下文 32000 的模型上中文会话在 75% 上下开始压缩、压完降到一半左右；这三个数只写在 `distribution/scripts/preset-rows.mjs`，整行抄来的预设补丁和钉住的 DSH 对不上、或者压缩的效果变了，CI 的 `distribution` 工作流会失败。
+- 自动压缩在上下文短的模型和中文会话上也能正常工作：四个会话预设都改成留给摘要 4096 个 token、用到 75% 开始压缩、原样保留 5%，Web 端和桌面端一起生效，上下文 32000 的模型上中文会话在 75% 上下开始压缩、压完降到一半左右；这三个数只写在 `distribution/scripts/preset-rows.mjs`，整行抄来的预设补丁和钉住的 DSH 对不上、或者压缩的效果变了，CI 的 `distribution` 工作流会失败。（[#141](https://github.com/CavaiLAB/jiangxin/pull/141)）
 - 升级 DSH 前后要对照的几样有了入库的基线：合成配置、设置锁定、外联检查、反向代理验证、品牌回归，各一条命令重新生成并比较，不一致就失败；换 DSH 版本时要跟着改的地方有了清单和核对脚本 `distribution/scripts/check-dsh-version.mjs`；设置锁定验证在现在的发行补丁下 profile 层结果不对的问题修好了。（[#128](https://github.com/CavaiLAB/jiangxin/pull/128)）
 - 在同一台机器上用同一份源码重跑 `scripts/vendor-packages.sh`，打出的 tarball 和锁文件里的校验值逐字节相同。（[#123](https://github.com/CavaiLAB/jiangxin/pull/123)）
 - 启动器在 macOS 的 UTF-8 语言环境下不再报变量未定义。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）

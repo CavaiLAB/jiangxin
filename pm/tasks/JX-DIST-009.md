@@ -14,7 +14,7 @@ refs:
   - docs/19-memory.md#4.2
   - docs/10-dsh-upgrade.md#5
   - distribution/README.md
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 ## 背景
@@ -37,3 +37,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：开始
 - 2026-12-02 claude：补丁与生成脚本、一致性检查、托管实例的预设与冒烟、行为检查、文档在分支上，本地提交，没有推送；本机 macOS 与 Linux 容器里跑过
+- 2026-12-03 claude：开 PR #141
