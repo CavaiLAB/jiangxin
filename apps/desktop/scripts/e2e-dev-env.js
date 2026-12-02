@@ -11,10 +11,10 @@
  *   3. 没登录：DSH 的模型目录是空的；
  *   4. 登录：登录状态机打开「系统浏览器」的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
  *      在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
- *      平台的会话列表里桌面端单独一行；
+ *      平台的会话列表里桌面端自己单独一行（按身份令牌里的 sid 认，共用的环境里别人的会话不算）；
  *   5. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
  *   6. 建会话、发一句话，等假模型的答复出现在会话里；假模型收到的请求是平台转过来的（模型名是上游的名字，不带任何凭据）；
- *   7. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端那一行没了；目录又是空的；
+ *   7. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端自己那一行没了、这次浏览器的登录还在；目录又是空的；
  *      在用过模型的会话里再发一句，会话里出现「现在没有可用的模型……」，对话请求没有发到中转；
  *   8. 日志里没有票据、令牌、授权码和口令；停掉以后票据文件删掉、DSH 的端口释放；
  *      经网关的请求没有一个答 502（网关见到非 ASCII 的请求头就答 502；同一段时间网关日志里新增的这类报错数记作旁证）。
@@ -142,6 +142,21 @@ const errorMessage = (error) => (error instanceof Error ? error.message : String
  * @param {string} value
  */
 const isAscii = (value) => [...value].every((char) => /** @type {number} */ (char.codePointAt(0)) < 0x80);
+
+/**
+ * 身份令牌里的 sid。平台给公开客户端（桌面端）签的令牌里，sid 是它自己那份会话的标识，和平台会话列表里那一行的 id 是同一个。
+ * 只在内存里拿来比，不打印。
+ * @param {string} idToken
+ * @returns {string | undefined}
+ */
+function sessionIdOf(idToken) {
+  try {
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8'));
+    return typeof payload?.sid === 'string' && payload.sid !== '' ? payload.sid : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * 按 latin1 解出来的请求头还原成 UTF-8 的文字，给人看。
@@ -336,6 +351,9 @@ async function run({ app, platformFetch, prepared, root, control }) {
   /** 刷新令牌按先后记下，退出登录以后拿最后一个去试续期。 */
   /** @type {string[]} */
   const refreshTokens = [];
+  /** 这次桌面端自己那份会话的标识（身份令牌里的 sid），拿来在平台的会话列表里认出自己那一行。不打印。 */
+  /** @type {string | undefined} */
+  let desktopSession;
   const gatewayOrigin = new URL(endpoints.gateway).origin;
   /** 经网关的请求答了什么（只记方法、路径和状态码）。 */
   /** @type {Array<{ method: string, path: string, status: number }>} */
@@ -353,6 +371,7 @@ async function run({ app, platformFetch, prepared, root, control }) {
       const body = await response.clone().json().catch(() => undefined);
       for (const name of ['access_token', 'refresh_token', 'id_token']) if (typeof body?.[name] === 'string') secrets.add(body[name]);
       if (typeof body?.refresh_token === 'string') refreshTokens.push(body.refresh_token);
+      if (typeof body?.id_token === 'string') desktopSession ??= sessionIdOf(body.id_token);
     }
     return response;
   };
@@ -576,11 +595,21 @@ async function run({ app, platformFetch, prepared, root, control }) {
         .map((group) => ({ group: group.id, name: group.name, models: group.models.map((model) => model.id) }));
     };
     const brokerChats = () => shellLogs.filter((line) => line.startsWith('模型中转：POST v1/chat/completions')).length;
+    /**
+     * 平台的会话列表：演示管理员名下的全部会话，共用的环境里可能还有别人的（别的桌面端、浏览器）。
+     * 这次自己的两行这样认：桌面端那一行的 id 是身份令牌里的 sid（mine），浏览器那一行带 current。结果里不放会话的 id。
+     */
     const sessionsInPlatform = async () => {
       const res = await browserContext.request.get(new URL('api/identity/sessions', endpoints.issuer).href);
       const body = await res.json().catch(() => undefined);
       const items = Array.isArray(body?.sessions) ? body.sessions : [];
-      return { status: res.status(), rows: items.map((item) => ({ client: item.client_id ?? null, kind: item.kind ?? null, device: item.device_type ?? null })) };
+      return {
+        status: res.status(),
+        rows: items.map((item) => ({
+          client: item.client_id ?? null, kind: item.kind ?? null, device: item.device_type ?? null, created: item.created_at ?? null,
+          mine: desktopSession !== undefined && item.id === desktopSession, current: item.current === true,
+        })),
+      };
     };
 
     // 3. 没登录：目录是空的。
@@ -606,9 +635,12 @@ async function run({ app, platformFetch, prepared, root, control }) {
     step('consent-page', '确认页上写着桌面端的名字、登录的人和工作空间', facts['应用'] === endpoints.clients.desktopName && facts['工作空间'] === endpoints.tenant.name, facts);
     step('account-view', '壳里看到的是演示管理员和演示工作空间', signedIn.name !== null && signedIn.workspace === endpoints.tenant.name, { name: signedIn.name, workspace: signedIn.workspace, persisted: signedIn.persisted });
     const platformSessions = await sessionsInPlatform();
-    // 列表里是这个人的全部会话：浏览器那份（由桌面端发起的登录，端类型取桌面端登记的）和桌面端自己那份（kind 是 client）。
-    const desktopRows = platformSessions.rows.filter((row) => row.client === endpoints.clients.desktop && row.kind === 'client');
-    step('platform-session', '平台的会话列表里桌面端自己单独一行', desktopRows.length === 1, platformSessions);
+    // 这次登录在列表里有两行：浏览器那份（由桌面端发起的登录，端类型取桌面端登记的）和桌面端自己那份（kind 是 client）。
+    // 只看桌面端自己那一行（按 sid 认），别人的会话不算。
+    const mine = platformSessions.rows.filter((row) => row.mine);
+    step('platform-session', '平台的会话列表里桌面端自己单独一行（按身份令牌里的 sid 认，别人的会话不算）',
+      mine.length === 1 && mine[0].client === endpoints.clients.desktop && mine[0].kind === 'client',
+      { ...platformSessions, sidFromIdToken: desktopSession !== undefined });
 
     // 5. 登录以后不重启 DSH，目录里就是平台开放的模型。
     const signedInCatalog = await catalogModels();
@@ -655,8 +687,9 @@ async function run({ app, platformFetch, prepared, root, control }) {
     const retryBody = await retry.json().catch(() => undefined);
     step('refresh-after-sign-out', '退出以后再拿那个刷新令牌续期，平台拒绝', retry.status === 400 && retryBody?.error === 'invalid_grant', { status: retry.status, error: retryBody?.error });
     const afterSessions = await sessionsInPlatform();
-    step('platform-session-gone', '退出以后平台的会话列表里桌面端自己那一行没了，浏览器的登录还在',
-      afterSessions.status === 200 && !afterSessions.rows.some((row) => row.client === endpoints.clients.desktop && row.kind === 'client') && afterSessions.rows.some((row) => row.kind === 'browser'),
+    step('platform-session-gone', '退出以后平台的会话列表里桌面端自己那一行没了，这次浏览器的登录还在（别人的会话不算）',
+      afterSessions.status === 200 && desktopSession !== undefined && !afterSessions.rows.some((row) => row.mine)
+        && afterSessions.rows.some((row) => row.current && row.kind === 'browser'),
       afterSessions);
     const signedOutAgain = await catalogModels();
     step('catalog-after-sign-out', '退出登录以后目录又是空的', signedOutAgain.length === 0, signedOutAgain);
