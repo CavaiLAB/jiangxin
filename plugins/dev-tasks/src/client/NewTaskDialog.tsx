@@ -32,20 +32,23 @@ export interface NewTaskDialogProps {
 }
 
 /** 一个下拉字段。 */
-function SelectField({ id, label, value, items, onChange }: {
-  id: string; label: string; value: string; items: { value: string; label: string }[]; onChange: (value: string) => void
+function SelectField({ id, label, value, items, onChange, placeholder, error }: {
+  id: string; label: string; value: string | null; items: { value: string; label: string }[]; onChange: (value: string) => void
+  placeholder?: string; error?: string
 }): ReactNode {
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select items={items} value={value} onValueChange={(next) => { if (typeof next === 'string') onChange(next) }}>
-        <SelectTrigger id={id} aria-label={label} className="jx:w-full">
-          <SelectValue />
+        <SelectTrigger id={id} aria-label={label} className="jx:w-full" aria-required={placeholder ? true : undefined}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined}>
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
         </SelectContent>
       </Select>
+      {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
     </Field>
   )
 }
@@ -63,11 +66,13 @@ export function NewTaskDialog({ t, api, repo, dialect, tasks, actor, onActorChan
   const [area, setArea] = useState(() => {
     // 缺省取仓库里任务最多的那个领域。
     const counts = new Map<string, number>()
-    for (const task of tasks) counts.set(task.area, (counts.get(task.area) ?? 0) + 1)
+    for (const task of tasks) {
+      if (Object.hasOwn(dialect.areas, task.area)) counts.set(task.area, (counts.get(task.area) ?? 0) + 1)
+    }
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? areas[0] ?? ''
   })
   const [stage, setStage] = useState(stages.includes('MX') ? 'MX' : stages[0] ?? '')
-  const [wave, setWave] = useState(String(dialect.defaultWave ?? waves[0] ?? '0'))
+  const [wave, setWave] = useState<string | null>(dialect.defaultWave === undefined ? null : String(dialect.defaultWave))
   const [priority, setPriority] = useState('P1')
   const [type, setType] = useState(dialect.types.includes('feature') ? 'feature' : dialect.types[0] ?? '')
   const [estimate, setEstimate] = useState('1d')
@@ -81,7 +86,7 @@ export function NewTaskDialog({ t, api, repo, dialect, tasks, actor, onActorChan
   const [touched, setTouched] = useState(false)
 
   const titleMissing = title.trim() === ''
-  const invalid = titleMissing || actorProblem(who)
+  const invalid = titleMissing || wave === null || actorProblem(who)
 
   const submit = (): void => {
     setTouched(true)
@@ -133,7 +138,9 @@ export function NewTaskDialog({ t, api, repo, dialect, tasks, actor, onActorChan
             <div className={css.formGrid}>
               <SelectField id={`${id}-area`} label={t('new.area')} value={area} items={areaItems} onChange={setArea} />
               <SelectField id={`${id}-stage`} label={t('new.stage')} value={stage} items={stageItems} onChange={setStage} />
-              <SelectField id={`${id}-wave`} label={t('new.wave')} value={wave} items={waveItems} onChange={setWave} />
+              <SelectField id={`${id}-wave`} label={t('new.wave')} value={wave} items={waveItems} onChange={setWave}
+                placeholder={dialect.defaultWave === undefined ? t('new.chooseWave') : undefined}
+                error={touched && wave === null ? t('new.chooseWave') : undefined} />
               <SelectField id={`${id}-priority`} label={t('new.priority')} value={priority} items={PRIORITIES.map(p => ({ value: p, label: p }))} onChange={setPriority} />
               <SelectField id={`${id}-type`} label={t('new.type')} value={type} items={dialect.types.map(item => ({ value: item, label: item }))} onChange={setType} />
               <Field>

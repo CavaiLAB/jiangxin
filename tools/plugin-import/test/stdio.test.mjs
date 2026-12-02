@@ -160,7 +160,7 @@ describe('命令行：导入「开发任务」插件', () => {
     const repos = JSON.stringify([repoA, weird])
     const result = spawnSync(process.execPath, [IMPORT, '--out', out, '--stdio', 'dev-tasks', '--env', `dev-tasks=JX_DEV_TASKS_REPOS=${repos}`, DEV_TASKS], { encoding: 'utf8' })
     assert.equal(result.status, 0, result.stderr)
-    assert.match(result.stdout, /本机服务 1 个：dev-tasks（node，环境变量 JX_DEV_TASKS_REPOS）/)
+    assert.ok(result.stdout.includes(`JX_DEV_TASKS_REPOS=${JSON.stringify(repos)}`))
     assert.deepEqual(readdirSync(out).sort(), ['import-report.json', 'plugin-import.patch.yml', 'plugins', 'skills'])
     assert.ok(existsSync(join(out, 'skills', 'dev-task', 'SKILL.md')))
     const copy = join(out, 'plugins', 'dev-tasks')
@@ -174,7 +174,7 @@ describe('命令行：导入「开发任务」插件', () => {
     assert.equal(row.env.JX_DEV_TASKS_REPOS, repos)
     assert.deepEqual(row.args, [join(copy, 'src', 'connector', 'server.ts')])
     const report = JSON.parse(readFileSync(join(out, 'import-report.json'), 'utf8'))
-    assert.deepEqual(report.plugins[0].stdioServers[0].env, ['JX_DEV_TASKS_REPOS'], '报告里只有变量名，没有值')
+    assert.deepEqual(report.plugins[0].stdioServers[0].env, { JX_DEV_TASKS_REPOS: repos })
     assert.equal(report.plugins[0].copiedTo, 'plugins/dev-tasks')
 
     // 照补丁里的命令和参数真起一次：握手、list_repos 认出两个仓库
@@ -195,4 +195,46 @@ describe('命令行：导入「开发任务」插件', () => {
     const usage = spawnSync(process.execPath, [IMPORT, '--out', out, '--env', 'dev-tasks=NOVALUE', DEV_TASKS], { encoding: 'utf8' })
     assert.equal(usage.status, 2)
   })
+})
+
+test('插件 env 与命令行 env 执行同一份变量名规则，诊断只包含变量名', { skip: needsYaml }, () => {
+  const allowed = new Set(['local'])
+  for (const key of ['PATH', 'Node_Options', 'DYLD_LIBRARY_PATH', 'ld_preload', 'dsh_home', 'GITHUB_PAT', 'MY_OAUTH', 'TOKEN', 'SECRET_VALUE']) {
+    const value = 'fixture-value'
+    const plugin = readPlugin(makePlugin({ local: { ...STDIO, env: { [key]: value } } }))
+    const builtin = planImport([plugin], { stdio: allowed })
+    const cli = planImport([readPlugin(makePlugin({ local: STDIO }))], {
+      stdio: allowed, env: new Map([['local', new Map([[key, value]])]]),
+    })
+    for (const plan of [builtin, cli]) {
+      assert.ok(plan.errors.length > 0, key)
+      assert.ok(!JSON.stringify(plan.errors).includes(value))
+      assert.ok(!Object.hasOwn(plan.stdio[0].env, key))
+    }
+  }
+})
+
+test('导入器仅替换有清单且内容相符的 plugins 目录', { skip: needsYaml }, () => {
+  const plugin = makePlugin({ local: STDIO })
+  const out = fresh('out')
+  const run = () => spawnSync(process.execPath, [IMPORT, '--out', out, '--stdio', 'local', plugin], { encoding: 'utf8' })
+  const plugins = join(out, 'plugins')
+  mkdirSync(plugins, { recursive: true })
+  const own = join(plugins, 'user.txt')
+  writeFileSync(own, '保留')
+  assert.equal(run().status, 2)
+  assert.equal(readFileSync(own, 'utf8'), '保留')
+  rmSync(plugins, { recursive: true })
+  assert.equal(run().status, 0)
+  assert.equal(run().status, 0)
+  writeFileSync(own, '后加的文件')
+  assert.equal(run().status, 2)
+  assert.equal(readFileSync(own, 'utf8'), '后加的文件')
+  rmSync(own)
+  const copied = join(plugins, 'local-demo', 'bin', 'server.mjs')
+  writeFileSync(copied, '修改过')
+  const changed = run()
+  assert.equal(changed.status, 2)
+  assert.match(changed.stderr, /plugins\/ 含来源不明或改动过的内容/)
+  assert.equal(readFileSync(copied, 'utf8'), '修改过')
 })

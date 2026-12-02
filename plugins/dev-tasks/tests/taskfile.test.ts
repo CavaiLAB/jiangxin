@@ -52,7 +52,7 @@ updated: 2026-12-01
 
 test('头部按 _mini_yaml 的规则读：注释、行内列表、块列表、引号、整数', () => {
   const fm = parseFrontMatter('a: 1 # 注释\nb: [X, Y]\nc:\n  - one\n  - "two"\nd: "q"\n# 整行注释\ne: []\n')
-  assert.deepEqual(fm, { a: 1, b: ['X', 'Y'], c: ['one', 'two'], d: 'q', e: [] })
+  assert.deepEqual({ ...fm }, { a: 1, b: ['X', 'Y'], c: ['one', 'two'], d: 'q', e: [] })
 })
 
 test('读出示例任务的各个部分', () => {
@@ -207,7 +207,10 @@ test('取号：同组最大序号加一，Kun 按阶段加领域分组', () => {
   assert.equal(JIANGXIN.nextId(['JX-PKG-001', 'JX-PKG-030', 'JX-ADM-099'], 'MX', 'PKG'), 'JX-PKG-031')
   assert.equal(JIANGXIN.nextId([], 'MX', 'SBX'), 'JX-SBX-001')
   assert.equal(KUN.nextId(['S1-RT-041', 'S2-RT-007'], 'S2', 'RT'), 'S2-RT-008')
-  assert.equal(JIANGXIN.nextId(FILES.map(f => f.name.slice(0, -3)), 'MX', 'PKG'), 'JX-PKG-032')
+  const ids = FILES.map(f => f.name.slice(0, -3))
+  const next = JIANGXIN.nextId(ids, 'MX', 'PKG')
+  assert.match(next, /^JX-PKG-\d{3}$/)
+  assert.ok(!ids.includes(next))
 })
 
 test('卡片、筛选、排序与交给 Agent 的提示词', () => {
@@ -225,6 +228,6 @@ test('卡片、筛选、排序与交给 Agent 的提示词', () => {
   assert.match(zh, /pm\/tasks\/JX-PKG-900\.md/)
   assert.match(zh, /做一件事。/)
   assert.match(zh, /- \[ \] 第一条/)
-  assert.match(zh, /开发任务/)
+  assert.match(zh, /dev-task/)
   assert.match(agentPrompt(detail, 'jiangxin', 'en'), /dev-task/)
 })

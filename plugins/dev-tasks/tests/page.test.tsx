@@ -110,6 +110,17 @@ describe('「开发任务」页', () => {
     expect(screen.getByRole('status').textContent).toContain('共 5 个任务')
   })
 
+  it('原型同名字段在卡片和抽屉中显示原文', async () => {
+    const task = summary('JX-PKG-001', 'todo', { area: 'constructor', stage: 'toString', priority: 'valueOf' })
+    renderPage({ api: fakeApi({ tasks: [task] }) })
+    const card = await screen.findByRole('button', { name: /JX-PKG-001 标题/ })
+    expect(card.textContent).toContain('valueOf')
+    await userEvent.setup().click(card)
+    const drawer = await screen.findByRole('dialog', { name: task.id })
+    for (const literal of ['constructor', 'toString', 'valueOf']) expect(drawer.textContent).toContain(literal)
+    expect(drawer.textContent).not.toContain('[native code]')
+  })
+
   it('搜索框筛卡片，清除筛选回到全部', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -208,7 +219,7 @@ describe('「开发任务」页', () => {
     expect(memory.data['jx.dev-tasks.actor']).toBe('alice')
   })
 
-  it('新建任务：填标题提交，新任务出现在看板上并打开详情', async () => {
+  it('匠心新建任务必须选择工作线，显式选择 0 后可以提交并打开详情', async () => {
     const user = userEvent.setup()
     const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'alice' }) })
     await screen.findByRole('region', { name: '待办' })
@@ -216,6 +227,13 @@ describe('「开发任务」页', () => {
     const dialog = await screen.findByRole('dialog', { name: '新建任务' })
     await user.type(within(dialog).getByRole('textbox', { name: '标题' }), '一个新任务')
     await user.type(within(dialog).getByRole('textbox', { name: '验收' }), '甲{enter}乙')
+    const wave = within(dialog).getByRole('combobox', { name: '工作线' })
+    expect(wave.textContent).toContain('请选择工作线')
+    await user.click(within(dialog).getByRole('button', { name: '新建' }))
+    expect(injected.api.create).not.toHaveBeenCalled()
+    expect(wave.getAttribute('aria-invalid')).toBe('true')
+    await user.click(wave)
+    await user.click(await screen.findByRole('option', { name: '0 收拢' }))
     await user.click(within(dialog).getByRole('button', { name: '新建' }))
     await waitFor(() => { expect(injected.api.create).toHaveBeenCalledTimes(1) })
     const [, by, input] = vi.mocked(injected.api.create).mock.calls[0] as [string, string, Record<string, unknown>]

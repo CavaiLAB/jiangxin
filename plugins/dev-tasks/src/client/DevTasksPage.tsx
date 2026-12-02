@@ -10,7 +10,7 @@ import {
   Button, IconPlusOutlineRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, Input, Tag,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, NoticeDescription, NoticeTitle, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '@jx/ui-kit'
-import { PRIORITIES, dialectByName } from '../core/dialect.ts'
+import { PRIORITIES, dialectByName, lookup } from '../core/dialect.ts'
 import type { RepoInfo, TaskList, TaskSummary } from '../core/model.ts'
 import { MEMORY, PRIORITY_TONE, SURFACE, type DevTasksPageProps, type Translate } from './common.ts'
 import { UNCLAIMED, buildBoard, filterOptions, hasFilters, type BoardFilters } from './board.ts'
@@ -114,7 +114,7 @@ export function DevTasksPage(props: DevTasksPageProps): ReactNode {
 
   const allLabel = t('filter.all')
   const areaLabel = (code: string): string => {
-    const name = dialect?.areas[code]
+    const name = lookup(dialect?.areas, code)
     return name === undefined || name === code ? code : `${code} ${name}`
   }
 
@@ -298,7 +298,7 @@ function TaskCard({ t, task, selected, onOpen }: { t: Translate; task: TaskSumma
     >
       <span className={css.cardTop}>
         <span className={css.cardId}>{task.id}</span>
-        <Tag tone={PRIORITY_TONE[task.priority] ?? 'outline'}>{task.priority}</Tag>
+        <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'}>{task.priority}</Tag>
       </span>
       <span className={css.cardTitle}>{task.title}</span>
       <span className={css.cardMeta}>

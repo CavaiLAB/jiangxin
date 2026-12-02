@@ -39,7 +39,7 @@ export function json(body: unknown, status = 200): Response {
   })
 }
 
-const STATUS_OF: Record<string, number> = {
+const STATUS_OF: Record<TaskFileError['code'], number> = {
   'invalid-input': 400, malformed: 422, 'not-found': 404, conflict: 409, exists: 409, unsupported: 422, io: 500,
 }
 
@@ -47,19 +47,54 @@ const STATUS_OF: Record<string, number> = {
 function fail(error: unknown, deps: ApiDeps, where: string): Response {
   if (error instanceof TaskFileError) {
     const body: ApiError = { error: { code: error.code, message: error.message } }
-    return json(body, STATUS_OF[error.code] ?? 400)
+    return json(body, Object.hasOwn(STATUS_OF, error.code) ? STATUS_OF[error.code] : 400)
   }
   deps.onUnexpected(where, error)
   const body: ApiError = { error: { code: 'internal', message: '出了点问题，请稍后再试' } }
   return json(body, 500)
 }
 
+/**
+ * 边读边数字节，超过上限马上停、不再往下读（不先把整个请求体读进内存）。
+ * @param request 请求。
+ * @param limit 最多多少字节。
+ */
+async function readLimited(request: Request, limit: number): Promise<string> {
+  const declared = Number(request.headers.get('content-length') ?? '')
+  if (declared > limit) {
+    void request.body?.cancel().catch(() => undefined)
+    throw new TaskFileError('invalid-input', '请求体太大了')
+  }
+  if (request.body === null) return ''
+  const reader = request.body.getReader()
+  const buffer = new Uint8Array(limit)
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value.byteLength > limit - total) {
+        void reader.cancel().catch(() => undefined)
+        throw new TaskFileError('invalid-input', '请求体太大了')
+      }
+      buffer.set(value, total)
+      total += value.byteLength
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, total))
+  } catch {
+    throw new TaskFileError('invalid-input', '请求体不是合法的 JSON')
+  }
+}
+
 /** 读请求体：限大小，必须是 JSON 对象。 */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type') ?? ''
   if (!/^application\/json\b/i.test(type)) throw new TaskFileError('invalid-input', '请求体要是 JSON')
-  const text = await request.text()
-  if (Buffer.byteLength(text, 'utf8') > MAX_REQUEST_BYTES) throw new TaskFileError('invalid-input', '请求体太大了')
+  const text = await readLimited(request, MAX_REQUEST_BYTES)
   let payload: unknown
   try {
     payload = JSON.parse(text)

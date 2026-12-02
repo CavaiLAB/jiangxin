@@ -109,6 +109,32 @@ function layout(text: string): Layout {
   return { fmStart: 4, fmEnd: close, bodyStart }
 }
 
+// ---------------------------------------------------------------- 去两头的空白
+// 这几处的文字可能来自别人（任务文件、页面、模型），一律不用 `\s+$` 这类会回溯的正则，
+// 免得一长串空白卡住事件循环；都是一遍扫完的写法。
+
+/** 去掉末尾的换行（只去 `\n`），同 Python 的 `rstrip("\n")`。 */
+function stripTrailingNewlines(s: string): string {
+  let end = s.length
+  while (end > 0 && s.charCodeAt(end - 1) === 10) end--
+  return s.slice(0, end)
+}
+
+/** 去掉开头的换行（只去 `\n`）。 */
+function stripLeadingNewlines(s: string): string {
+  let start = 0
+  while (start < s.length && s.charCodeAt(start) === 10) start++
+  return s.slice(start)
+}
+
+/** 去掉开头的空行：开头那段空白里最后一个换行之前的都去掉（等同 `/^\s*\n/`）。 */
+function stripLeadingBlankLines(s: string): string {
+  const lead = s.length - s.trimStart().length
+  if (lead === 0) return s
+  const nl = s.lastIndexOf('\n', lead - 1)
+  return nl < 0 ? s : s.slice(nl + 1)
+}
+
 /** _scalar：去掉成对的引号；整数读成数。 */
 function scalar(raw: string): FieldValue {
   const v = raw.trim()
@@ -119,15 +145,16 @@ function scalar(raw: string): FieldValue {
 
 /** _mini_yaml：足够读两个仓库的头部。 */
 export function parseFrontMatter(fm: string): Record<string, FieldValue> {
-  const data: Record<string, FieldValue> = {}
+  const data: Record<string, FieldValue> = Object.create(null)
   let key: string | undefined
   for (const raw of fm.split('\n')) {
     const line = raw.trim().startsWith('#') ? '' : (raw.split(' #')[0] ?? '').trimEnd()
     if (line.trim() === '') continue
-    const m = /^(\w[\w-]*):\s*(.*)$/.exec(line)
+    // pm.py 是 `^(\w[\w-]*):\s*(.*)$` 再去两头空白；这里只用正则认键名，值直接截出来，结果一样、不回溯。
+    const m = /^(\w[\w-]*):/.exec(line)
     if (m !== null) {
       key = m[1] as string
-      const val = (m[2] as string).trim()
+      const val = line.slice(m[0].length).trim()
       if (val === '') data[key] = []
       else if (val.startsWith('[') && val.endsWith(']')) {
         const inner = val.slice(1, -1).trim()
@@ -177,7 +204,8 @@ function findSection(spans: readonly SectionSpan[], title: string): SectionSpan 
   return spans.find(span => span.title === title)
 }
 
-const CHECKBOX = /^(\s*)-\s+\[( |x|X)\]\s+(.*)$/
+/** 勾选框的开头；后面的文字直接截出来再去两头空白（不用 `\s+(.*)$`，那样遇到长空白会回溯）。 */
+const CHECKBOX = /^(\s*)-\s+\[( |x|X)\]\s/
 
 /** 「验收」一节里的勾选框：每条在全文里方括号中那个字符的下标。 */
 function acceptanceMarks(text: string, span: SectionSpan | undefined): { item: AcceptanceItem; mark: number }[] {
@@ -193,7 +221,7 @@ function acceptanceMarks(text: string, span: SectionSpan | undefined): { item: A
       const indent = (m[1] as string).length
       const mark = pos + line.indexOf('[') + 1
       out.push({
-        item: { index: out.length, text: (m[3] as string).trim(), checked: m[2] !== ' ', depth: Math.floor(indent / 2) },
+        item: { index: out.length, text: line.slice(m[0].length).trim(), checked: m[2] !== ' ', depth: Math.floor(indent / 2) },
         mark,
       })
     }
@@ -203,7 +231,7 @@ function acceptanceMarks(text: string, span: SectionSpan | undefined): { item: A
 }
 
 function trimBlankLines(s: string): string {
-  return s.replace(/^\s*\n/, '').replace(/\s+$/, '')
+  return stripLeadingBlankLines(s).trimEnd()
 }
 
 function asString(value: FieldValue | undefined): string {
@@ -264,6 +292,23 @@ export function parseTask(text: string): ParsedTask {
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 
 /**
+ * PyYAML 不认的字符（它的可打印字符集以外的，含 U+FFFE、U+FFFF 和落单的代理项）。
+ * pm.py 装了 PyYAML 就用它读头部，这类字符会让 validate、build 直接报错；正文里也一并拦掉。
+ */
+const NON_PRINTABLE = /[^\t\n\r\x20-\x7e\x85\xa0-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u
+
+/** 看不见的格式字符：零宽字符、双向控制符、BOM 等。署名里拦掉，免得两个看起来一样的名字其实不同。 */
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u
+
+/** 可能被 YAML 或 pm.py 的简易解析器转成其他类型的标量，用引号保留文字。
+ * 两种解析器都认识外层双引号，但简易解析器不处理转义。含双引号或反斜杠的普通标量本身就是文字。
+ */
+function yamlText(value: string): string {
+  const ambiguous = /^(?:[-+.~<=\p{Nd}]|(?:yes|no|true|false|on|off|null)$)/iu.test(value)
+  return ambiguous && !/["\\]/.test(value) ? `"${value}"` : value
+}
+
+/**
  * 署名，照 pm.py 的 require_actor：不空、不是 someone、没有空白和全角冒号。
  * 另外拦引号、反斜杠和控制字符：owner 写在双引号里，pm.py 不转义。
  * @param value 署名。
@@ -274,9 +319,10 @@ export function checkActor(value: unknown): string {
   const actor = value.trim()
   if (actor === '' || actor === 'someone') throw new TaskFileError('invalid-input', '署名要写实际的人名或代理名，不能空着或写 someone')
   if (actor.length > 64) throw new TaskFileError('invalid-input', '署名太长了，最多 64 个字')
-  if (/\s/.test(actor) || actor.includes('：') || /["\\]/.test(actor) || CONTROL.test(actor)) {
+  if (/\s/.test(actor) || actor.includes('：') || /["\\]/.test(actor) || CONTROL.test(value)) {
     throw new TaskFileError('invalid-input', '署名里不能有空白、全角冒号、引号或反斜杠')
   }
+  if (NON_PRINTABLE.test(value) || INVISIBLE.test(value)) throw new TaskFileError('invalid-input', '署名里不能有看不见的字符或特殊字符')
   return actor
 }
 
@@ -291,7 +337,8 @@ export function checkLine(value: unknown, label: string, max: number): string {
   const line = value.trim()
   if (line === '') throw new TaskFileError('invalid-input', `${label}不能是空的`)
   if (line.length > max) throw new TaskFileError('invalid-input', `${label}太长了，最多 ${max} 个字`)
-  if (CONTROL.test(line)) throw new TaskFileError('invalid-input', `${label}只能是一行，不能带换行或控制字符`)
+  if (CONTROL.test(value)) throw new TaskFileError('invalid-input', `${label}只能是一行，不能带换行或控制字符`)
+  if (NON_PRINTABLE.test(value)) throw new TaskFileError('invalid-input', `${label}里有不能写进任务文件的特殊字符`)
   return line
 }
 
@@ -336,11 +383,12 @@ function appendLogLine(text: string, line: string): string {
   const log = findSection(spans, SECTION_LOG)
   if (log === undefined || log === spans[spans.length - 1]) {
     // 和 pm.py 一样：去掉末尾的换行，接一行。
-    return `${text.replace(/\n+$/, '')}\n${line}\n`
+    return `${stripTrailingNewlines(text)}\n${line}\n`
   }
   // 进度日志后面还有别的节：接在这一节最后一行非空内容的后面。
-  const head = text.slice(0, log.end).replace(/\n+$/, '')
-  return `${head}\n${line}\n${text.slice(head.length).replace(/^\n/, '')}`
+  const head = stripTrailingNewlines(text.slice(0, log.end))
+  const rest = text.slice(head.length)
+  return `${head}\n${line}\n${rest.startsWith('\n') ? rest.slice(1) : rest}`
 }
 
 /** 一次改动的公共部分：署名、日志内容。 */
@@ -473,11 +521,11 @@ export function checkNewTask(input: unknown, dialect: Dialect): CheckedNewTask {
   const title = checkTitle(raw.title)
   checkForbidden(dialect, title, '标题')
   const stage = raw.stage
-  if (typeof stage !== 'string' || !(stage in dialect.stages)) {
+  if (typeof stage !== 'string' || !Object.hasOwn(dialect.stages, stage)) {
     throw new TaskFileError('invalid-input', `阶段只能是 ${Object.keys(dialect.stages).join('、')} 之一`)
   }
   const area = raw.area
-  if (typeof area !== 'string' || !(area in dialect.areas)) {
+  if (typeof area !== 'string' || !Object.hasOwn(dialect.areas, area)) {
     throw new TaskFileError('invalid-input', `领域只能是 ${Object.keys(dialect.areas).join('、')} 之一`)
   }
   let wave = raw.wave
@@ -485,7 +533,7 @@ export function checkNewTask(input: unknown, dialect: Dialect): CheckedNewTask {
     if (dialect.defaultWave === undefined) throw new TaskFileError('invalid-input', '这个仓库新建任务要给工作线（wave）')
     wave = dialect.defaultWave
   }
-  if (typeof wave !== 'number' || !Number.isInteger(wave) || !(wave in dialect.waves)) {
+  if (typeof wave !== 'number' || !Number.isInteger(wave) || !Object.hasOwn(dialect.waves, wave)) {
     throw new TaskFileError('invalid-input', `工作线只能是 ${Object.keys(dialect.waves).join('、')} 之一`)
   }
   const priority = raw.priority ?? 'P1'
@@ -504,15 +552,17 @@ export function checkNewTask(input: unknown, dialect: Dialect): CheckedNewTask {
     })
   }
   const depends = list(raw.depends, '依赖', item => dialect.idPattern.test(item), 50)
-  // refs 写相对仓库根的路径（可带 #小节）或钉住提交的地址；路径不能往上跳、不能是绝对路径，也不能有空白和 YAML 的特殊写法。
+  // refs 写相对仓库根的路径（可带 #小节）或钉住提交的地址；路径不能往上跳、不能是绝对路径，也不能有空白和 YAML 的特殊写法
+  // （结尾的冒号会让 PyYAML 把这一项读成映射）。
   const refs = list(raw.refs, '对应文档', item => !/\s/.test(item) && !/^[\/\\]/.test(item) && !/(^|[\/\\])\.\.([\/\\#]|$)/.test(item)
-    && /^[A-Za-z0-9_.\/#:%-]+$/.test(item) && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(item), 50)
+    && /^[A-Za-z0-9_.\/#:%-]+$/.test(item) && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(item) && !item.endsWith(':'), 50)
   let background = '（待补充）'
   if (raw.background !== undefined && raw.background !== '') {
     if (typeof raw.background !== 'string') throw new TaskFileError('invalid-input', '背景要是文字')
-    const text = raw.background.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
-    if (text.length > 4000) throw new TaskFileError('invalid-input', '背景太长了，最多 4000 个字')
-    if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/.test(text)) throw new TaskFileError('invalid-input', '背景里不能有控制字符')
+    // 先查长度再整理：整理是一遍扫完的，但也没必要对超长的输入做。
+    if (raw.background.length > 4000) throw new TaskFileError('invalid-input', '背景太长了，最多 4000 个字')
+    const text = stripLeadingNewlines(raw.background.replace(/\r\n?/g, '\n')).trimEnd()
+    if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/.test(text) || NON_PRINTABLE.test(text)) throw new TaskFileError('invalid-input', '背景里不能有控制字符或特殊字符')
     if (/^(## |---\s*$)/m.test(text)) throw new TaskFileError('invalid-input', '背景里不要有以「## 」开头的行或单独的「---」行')
     if (text !== '') background = text
   }
@@ -534,11 +584,11 @@ export function renderNewTask(id: string, task: CheckedNewTask, by: string, now?
   if (!isSafeTaskId(id)) throw new TaskFileError('invalid-input', '编号格式不对')
   const date = today(now)
   const lines = [
-    '---', `id: ${id}`, `title: ${task.title}`, 'status: todo', `stage: ${task.stage}`, `area: ${task.area}`,
+    '---', `id: ${id}`, `title: ${yamlText(task.title)}`, 'status: todo', `stage: ${task.stage}`, `area: ${task.area}`,
     `wave: ${task.wave}`, `priority: ${task.priority}`, `type: ${task.type}`, 'owner: ""', `estimate: ${task.estimate}`,
     `depends: [${task.depends.join(', ')}]`,
     task.refs.length > 0 ? 'refs:' : 'refs: []',
-    ...task.refs.map(ref => `  - ${ref}`),
+    ...task.refs.map(ref => `  - ${yamlText(ref)}`),
     `updated: ${date}`, '---', '', '## 背景', '', task.background, '', '## 验收', '',
     ...task.acceptance.map(item => `- [ ] ${item}`), '', '## 进度日志', '', `- ${date} ${checkActor(by)}：创建任务`, '',
   ]
@@ -555,7 +605,7 @@ export function renderNewTask(id: string, task: CheckedNewTask, by: string, now?
 export function taskProblem(task: ParsedTask, fileId: string, dialect: Dialect): string | undefined {
   if (task.id !== fileId) return '文件名和头部的 id 不一致'
   if (!dialect.idPattern.test(task.id)) return '编号格式不对'
-  for (const key of REQUIRED_FIELDS) if (!(key in task.fields)) return `缺字段 ${key}`
+  for (const key of REQUIRED_FIELDS) if (!Object.hasOwn(task.fields, key)) return `缺字段 ${key}`
   if (!STATUSES.includes(task.status as TaskStatus)) return '状态的取值不对'
   return undefined
 }

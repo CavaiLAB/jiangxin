@@ -12,11 +12,12 @@ import {
   Drawer, Field, FieldDescription, FieldGroup, FieldLabel, PortalContainerProvider,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner,
 } from '@jx/ui-kit'
-import { STATUSES, dialectByName } from '../core/dialect.ts'
+import { STATUSES, dialectByName, lookup } from '../core/dialect.ts'
 import { agentPrompt, toSummaryFromDetail, type RepoInfo, type TaskDetail, type TaskSummary } from '../core/model.ts'
 import type { ChangeAction } from '../shared/protocol.ts'
 import { isStatus } from './board.ts'
 import { PRIORITY_TONE, SURFACE, type DevTasksPageProps, type Translate } from './common.ts'
+import { checkActor } from '../core/taskfile.ts'
 import css from './DevTasksPage.module.css'
 
 /** 抽屉的属性。 */
@@ -121,7 +122,9 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
 
   const task = loaded?.task
   const dialect = repo.dialect === undefined ? undefined : dialectByName(repo.dialect)
-  const areaName = task === undefined ? '' : dialect?.areas[task.area] ?? task.area
+  const areaName = task === undefined ? '' : lookup(dialect?.areas, task.area) ?? task.area
+  const stageName = task === undefined ? undefined : lookup(dialect?.stages, task.stage)
+  const waveName = task === undefined || typeof task.wave !== 'number' ? undefined : lookup(dialect?.waves, task.wave)
   const statusItems = STATUSES.map(status => ({ value: status, label: t(`status.${status}`) }))
   const claimed = task !== undefined && task.owner !== '' && task.owner === actor
 
@@ -180,15 +183,15 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
                   {statusItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Tag tone={PRIORITY_TONE[task.priority] ?? 'outline'}>{task.priority}</Tag>
+              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'}>{task.priority}</Tag>
               <Tag tone="neutral">{areaName}</Tag>
               <Tag tone="neutral">{task.type}</Tag>
             </div>
             <dl className={css.kv}>
               <dt>{t('detail.owner')}</dt><dd>{task.owner === '' ? t('card.unclaimed') : task.owner}</dd>
               <dt>{t('detail.estimate')}</dt><dd>{task.estimate}</dd>
-              <dt>{t('detail.stage')}</dt><dd>{dialect?.stages[task.stage] === undefined || dialect.stages[task.stage] === task.stage ? task.stage : `${task.stage} ${dialect.stages[task.stage]}`}</dd>
-              <dt>{t('detail.wave')}</dt><dd>{typeof task.wave === 'number' && dialect?.waves[task.wave] !== undefined && dialect.waves[task.wave] !== String(task.wave) ? `${task.wave} ${dialect.waves[task.wave]}` : String(task.wave)}</dd>
+              <dt>{t('detail.stage')}</dt><dd>{stageName === undefined || stageName === task.stage ? task.stage : `${task.stage} ${stageName}`}</dd>
+              <dt>{t('detail.wave')}</dt><dd>{waveName === undefined || waveName === String(task.wave) ? String(task.wave) : `${task.wave} ${waveName}`}</dd>
               <dt>{t('detail.depends')}</dt><dd className={css.mono}>{task.depends.length === 0 ? t('detail.none') : task.depends.join('、')}</dd>
               <dt>{t('detail.refs')}</dt>
               <dd>{task.refs.length === 0 ? t('detail.none') : <ul className={css.refList}>{task.refs.map(ref => <li key={ref} className={css.mono}>{ref}</li>)}</ul>}</dd>
@@ -277,8 +280,12 @@ function inlineCode(text: string): ReactNode[] {
 
 /** 署名合不合 pm.py 的规矩：不空、不是 someone、没有空白和全角冒号、没有引号。 */
 export function actorProblem(value: string): boolean {
-  const v = value.trim()
-  return v === '' || v === 'someone' || /\s/.test(v) || v.includes('：') || /["\\]/.test(v) || v.length > 64
+  try {
+    checkActor(value)
+    return false
+  } catch {
+    return true
+  }
 }
 
 /** 署名输入框：标签、说明、校验。 */

@@ -146,6 +146,16 @@ export const GENERIC: Dialect = {
   forbidden: () => undefined,
 }
 
+/**
+ * 按键查表，只认表自己的键：任务文件里的值可能是 constructor、toString 这类原型上的名字，
+ * 直接 `table[key]` 会取到函数。
+ * @param table 查的表。
+ * @param key 键，来自任务文件或请求。
+ */
+export function lookup<T>(table: Readonly<Record<string | number, T>> | undefined, key: string | number): T | undefined {
+  return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined
+}
+
 /** 按名字取方言。 */
 export function dialectByName(name: DialectName): Dialect {
   return name === 'jiangxin' ? JIANGXIN : name === 'kun' ? KUN : GENERIC
