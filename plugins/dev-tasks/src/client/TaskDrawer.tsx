@@ -183,7 +183,7 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
                   {statusItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'}>{task.priority}</Tag>
+              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'} className={css.priorityTag}>{task.priority}</Tag>
               <Tag tone="neutral">{areaName}</Tag>
               <Tag tone="neutral">{task.type}</Tag>
             </div>
