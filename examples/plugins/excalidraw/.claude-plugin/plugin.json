@@ -1,0 +1,10 @@
+{
+  "name": "excalidraw",
+  "displayName": "Excalidraw 画图",
+  "version": "0.1.0",
+  "description": "接自托管的开源 Excalidraw MCP 服务（不要登录），带一个画架构图和流程图的技能。样板：演示不要登录、地址因部署而异的连接器怎么接。",
+  "author": {
+    "name": "匠心工业智能体平台"
+  },
+  "license": "MIT"
+}

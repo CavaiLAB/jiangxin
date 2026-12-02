@@ -1,0 +1,10 @@
+{
+  "name": "github",
+  "displayName": "GitHub",
+  "version": "0.1.0",
+  "description": "接 GitHub 的远程 MCP 服务（要登录），带一个把问题整理成 issue 的技能。样板：演示带登录的连接器怎么接。",
+  "author": {
+    "name": "匠心工业智能体平台"
+  },
+  "license": "MIT"
+}

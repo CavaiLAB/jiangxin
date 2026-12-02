@@ -1,0 +1,25 @@
+[
+  {"type": "cameraUpdate", "width": 800, "height": 600, "x": 0, "y": 0},
+  {"type": "text", "id": "title", "x": 328, "y": 16, "text": "订单系统架构", "fontSize": 24, "strokeColor": "#1e1e1e"},
+
+  {"type": "rectangle", "id": "zone-ui", "x": 20, "y": 60, "width": 760, "height": 140, "backgroundColor": "#dbe4ff", "fillStyle": "solid", "roundness": {"type": 3}, "strokeColor": "#4a9eed", "strokeWidth": 1, "opacity": 35},
+  {"type": "text", "id": "zone-ui-label", "x": 36, "y": 68, "text": "界面层", "fontSize": 16, "strokeColor": "#2563eb"},
+  {"type": "rectangle", "id": "zone-svc", "x": 20, "y": 230, "width": 760, "height": 140, "backgroundColor": "#e5dbff", "fillStyle": "solid", "roundness": {"type": 3}, "strokeColor": "#8b5cf6", "strokeWidth": 1, "opacity": 35},
+  {"type": "text", "id": "zone-svc-label", "x": 36, "y": 238, "text": "服务层", "fontSize": 16, "strokeColor": "#6d28d9"},
+  {"type": "rectangle", "id": "zone-data", "x": 20, "y": 400, "width": 760, "height": 140, "backgroundColor": "#d3f9d8", "fillStyle": "solid", "roundness": {"type": 3}, "strokeColor": "#22c55e", "strokeWidth": 1, "opacity": 35},
+  {"type": "text", "id": "zone-data-label", "x": 36, "y": 408, "text": "数据层", "fontSize": 16, "strokeColor": "#15803d"},
+
+  {"type": "rectangle", "id": "web", "x": 140, "y": 100, "width": 200, "height": 80, "backgroundColor": "#a5d8ff", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "Web 管理端", "fontSize": 18}},
+  {"type": "rectangle", "id": "mobile", "x": 460, "y": 100, "width": 200, "height": 80, "backgroundColor": "#a5d8ff", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "移动端", "fontSize": 18}},
+
+  {"type": "rectangle", "id": "gateway", "x": 140, "y": 270, "width": 200, "height": 80, "backgroundColor": "#d0bfff", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "API 网关", "fontSize": 18}},
+  {"type": "arrow", "id": "a-web-gw", "x": 240, "y": 180, "width": 0, "height": 90, "points": [[0, 0], [0, 90]], "endArrowhead": "arrow", "startBinding": {"elementId": "web", "fixedPoint": [0.5, 1]}, "endBinding": {"elementId": "gateway", "fixedPoint": [0.5, 0]}},
+  {"type": "arrow", "id": "a-mobile-gw", "x": 560, "y": 180, "width": 260, "height": 90, "points": [[0, 0], [-260, 90]], "endArrowhead": "arrow", "startBinding": {"elementId": "mobile", "fixedPoint": [0.5, 1]}, "endBinding": {"elementId": "gateway", "fixedPoint": [0.8, 0]}},
+  {"type": "rectangle", "id": "orders", "x": 460, "y": 270, "width": 200, "height": 80, "backgroundColor": "#d0bfff", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "订单服务", "fontSize": 18}},
+  {"type": "arrow", "id": "a-gw-orders", "x": 340, "y": 310, "width": 120, "height": 0, "points": [[0, 0], [120, 0]], "endArrowhead": "arrow", "startBinding": {"elementId": "gateway", "fixedPoint": [1, 0.5]}, "endBinding": {"elementId": "orders", "fixedPoint": [0, 0.5]}, "label": {"text": "转发", "fontSize": 16}},
+
+  {"type": "rectangle", "id": "pg", "x": 140, "y": 440, "width": 200, "height": 80, "backgroundColor": "#c3fae8", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "PostgreSQL", "fontSize": 18}},
+  {"type": "arrow", "id": "a-orders-pg", "x": 520, "y": 350, "width": 220, "height": 90, "points": [[0, 0], [-220, 90]], "endArrowhead": "arrow", "startBinding": {"elementId": "orders", "fixedPoint": [0.3, 1]}, "endBinding": {"elementId": "pg", "fixedPoint": [0.8, 0]}, "label": {"text": "读写", "fontSize": 16}},
+  {"type": "rectangle", "id": "cache", "x": 460, "y": 440, "width": 200, "height": 80, "backgroundColor": "#c3fae8", "fillStyle": "solid", "roundness": {"type": 3}, "label": {"text": "Redis 缓存", "fontSize": 18}},
+  {"type": "arrow", "id": "a-orders-cache", "x": 600, "y": 350, "width": 0, "height": 90, "points": [[0, 0], [0, 90]], "endArrowhead": "arrow", "startBinding": {"elementId": "orders", "fixedPoint": [0.7, 1]}, "endBinding": {"elementId": "cache", "fixedPoint": [0.7, 0]}, "label": {"text": "缓存", "fontSize": 16}}
+]
