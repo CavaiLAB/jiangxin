@@ -23,6 +23,7 @@
 
 ### Web 端与工作区服务
 
+- 托管工作区的过渡实现里，会话预设也带上和发行目录一样的压缩参数，镜像的冒烟核对生成的预设和运行中实例实际登记的预设。（[#141](https://github.com/CavaiLAB/jiangxin/pull/141)）
 - 托管工作区的过渡实现里，实例只能使用平台开放的模型，别的路由的调用会被拒绝并提示；实例的设置恢复可以读写，语言等偏好重启以后还在；托管实例不提供 MCP 服务器的管理，权限的默认值由平台固定。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 本机预览可以连认证页一起换成本机构建的产物。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
 - 本机连单机版时默认打开 Web 管理端；联调托管工作区的过渡实现，要另外配它的主机名。（[#91](https://github.com/CavaiLAB/jiangxin/pull/91)）
@@ -34,6 +35,7 @@
 ### 管理端与认证页
 
 - 管理端「添加供应商」的弹窗不再超出窗口：标题一直看得见，供应商列表在弹窗里滚动；集成中心添加云供应商配置的弹窗在矮窗口里也收进窗口，表单在里面滚动。（[#143](https://github.com/CavaiLAB/jiangxin/pull/143)）
+- 管理端侧栏底部的账号菜单贴着按钮往上弹出，不再跑到页面上方；侧栏顶部的工作空间卡片去掉，切换工作空间从账号菜单进；悬浮和标准两种侧栏样式在浅色下改用白色页面底；菜单、弹窗等浮层补上了描边与投影。（[#142](https://github.com/CavaiLAB/jiangxin/pull/142)）
 - 缺省主色换成蓝色，匠心红留作管理端可选的主题色；管理端和认证页用浅灰底加白卡片，以前存过主题设置的浏览器回到新的缺省一次。（[#116](https://github.com/CavaiLAB/jiangxin/pull/116)）
 - 管理端点「退出登录」时，连身份服务里的那次登录一起结束；身份服务连不上时提示退出没完成，不显示成已退出。（[#111](https://github.com/CavaiLAB/jiangxin/pull/111)）
 - 认证页新增确认登录页：桌面端这类客户端登录时，在浏览器里看清是哪个应用、登录的是谁、进哪个工作空间，再选「允许」或「拒绝」。（[#107](https://github.com/CavaiLAB/jiangxin/pull/107)）
@@ -70,6 +72,7 @@
 
 ### 发行目录
 
+- 自动压缩在上下文短的模型和中文会话上也能正常工作：四个会话预设都改成留给摘要 4096 个 token、用到 75% 开始压缩、原样保留 5%，Web 端和桌面端一起生效，上下文 32000 的模型上中文会话在 75% 上下开始压缩、压完降到一半左右；这三个数只写在 `distribution/scripts/preset-rows.mjs`，整行抄来的预设补丁和钉住的 DSH 对不上、或者压缩的效果变了，CI 的 `distribution` 工作流会失败。（[#141](https://github.com/CavaiLAB/jiangxin/pull/141)）
 - 升级 DSH 前后要对照的几样有了入库的基线：合成配置、设置锁定、外联检查、反向代理验证、品牌回归，各一条命令重新生成并比较，不一致就失败；换 DSH 版本时要跟着改的地方有了清单和核对脚本 `distribution/scripts/check-dsh-version.mjs`；设置锁定验证在现在的发行补丁下 profile 层结果不对的问题修好了。（[#128](https://github.com/CavaiLAB/jiangxin/pull/128)）
 - 在同一台机器上用同一份源码重跑 `scripts/vendor-packages.sh`，打出的 tarball 和锁文件里的校验值逐字节相同。（[#123](https://github.com/CavaiLAB/jiangxin/pull/123)）
 - 启动器在 macOS 的 UTF-8 语言环境下不再报变量未定义。（[#68](https://github.com/CavaiLAB/jiangxin/pull/68)）
@@ -82,6 +85,7 @@
 
 ### 文档与工程
 
+- 《记忆》写上了在本机试出来的结果：缺省的压缩参数下，中文的会话在上下文 12.8 万及以下的模型上不正常；提议要改的数从两个变成三个，并对模型入口提了两条要求；都还没有实现。（[#140](https://github.com/CavaiLAB/jiangxin/pull/140)）
 - 新增本机的假授权服务器 `tools/mock-oauth`（预登记客户端的授权码流程，带允许/拒绝页和故障注入），假连接器多了 OAuth 方式（`MOCK_CONNECTOR_AUTH=oauth`，原来的固定令牌方式不变）：两者连起来当连接器登录的端到端替身，不用真的令牌和账号。（[#139](https://github.com/CavaiLAB/jiangxin/pull/139)）
 - `examples/plugins/run-local.sh` 的 mcp-app 阶段多了 `panel` 一步，在无头浏览器里核对右栏的「界面」页签：自动打开、折叠以后图还在、和对话里那一条同一套把关、收起或关掉以后不再自动开和怎么恢复、切到别的页签时不抢、刷新与空状态、窄窗口不自动开；原有的各步关掉了自动打开。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增《记忆》一篇：一次会话之内的事由 DSH 管，跨会话的记忆做成平台上的能力；写明已定的七件、提议的做法和待定的事项，都还没有实现。（[#137](https://github.com/CavaiLAB/jiangxin/pull/137)）
