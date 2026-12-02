@@ -748,6 +748,8 @@ function startLayerSignIn({ replace, notice }) {
     (signedIn) => {
       if (seq !== attemptSeq) return;
       shellLog(`登录层：${replace ? '切换工作空间' : '登录'}成功，回到 DSH 的界面`);
+      // 认证页里点了「在浏览器中登录」、在系统浏览器里先完成的：把应用拉回前台。
+      focusApp();
       void goToDsh();
       if (!signedIn.persisted && selftestDir === undefined) {
         // 系统钥匙串用不了：这次登录只在本次运行里记着，要说一声。

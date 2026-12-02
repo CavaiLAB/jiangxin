@@ -10,6 +10,8 @@
  *     权限请求一律拒绝；不下载。
  *   - User-Agent 只含 ASCII（缺省的里面有中文的应用名，平台网关转发时会整个拒掉），和发往平台的后台请求用同一个。
  *   - 主框架跳到这次登录的本机回调时先把视图藏起来，由主进程在启动页上显示「正在登录…」；回调照常落到本机端口。
+ *   - 每次打开都等这一页载完（did-finish-load）再显示：认证页的脚本给 html 加上 jx-compact（紧凑卡片、透明底）以前，
+ *     整页是网页登录页的底色，直接显示会闪一下。载得慢时过 REVEAL_FALLBACK_MS 照样显示，免得登录层一直是空的。
  */
 
 const { Menu, WebContentsView, session } = require('electron');
@@ -19,6 +21,9 @@ const { viewBounds, classifyNavigation, opensInBrowser } = require('./login-laye
 
 /** 登录层的会话分区。persist：本地存储落在用户数据目录下（Cookie 每次打开前清掉）。 */
 const LOGIN_PARTITION = 'persist:jx-login';
+
+/** 打开以后最多等这么久就显示，哪怕页面还没载完。 */
+const REVEAL_FALLBACK_MS = 3000;
 
 /** 已经配过的会话（每个进程配一次）。 */
 const prepared = new WeakSet();
@@ -62,6 +67,10 @@ class LoginView {
   #view;
   /** @type {string | undefined} */
   #redirectUri;
+  /** 主框架已经跳到这次的本机回调：之后不再显示。 */
+  #atCallback = false;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  #revealTimer;
   #onResize = () => { this.#layout(); };
 
   /**
@@ -116,12 +125,24 @@ class LoginView {
     // 每次都是干净的登录：清 Cookie，留本地存储。
     await ses.clearStorageData({ storages: ['cookies'] });
     this.#redirectUri = redirectUri;
+    this.#atCallback = false;
     const view = this.#view ?? this.#create(ses);
-    view.setVisible(true);
+    // 先不显示，等这一页载完（见文件开头）。
+    view.setVisible(false);
+    clearTimeout(this.#revealTimer);
+    this.#revealTimer = setTimeout(() => { this.#reveal(); }, REVEAL_FALLBACK_MS);
     this.#layout();
     // 载入失败由 did-fail-load 报上去；这里不等它，免得卡住登录状态机。
     view.webContents.loadURL(url).catch(() => {});
-    view.webContents.focus();
+  }
+
+  /** 显示视图并把键盘焦点给它。已经跳到回调、或者收掉了，就不显示。 */
+  #reveal() {
+    clearTimeout(this.#revealTimer);
+    this.#revealTimer = undefined;
+    if (this.#view === undefined || this.#atCallback) return;
+    this.#view.setVisible(true);
+    this.#view.webContents.focus();
   }
 
   /**
@@ -161,6 +182,8 @@ class LoginView {
       }
       if (decision.kind === 'callback' && this.#view !== undefined) {
         // 先藏起来：回调页是给系统浏览器看的，窗口里由启动页说「正在登录…」。
+        this.#atCallback = true;
+        clearTimeout(this.#revealTimer);
         this.#view.setVisible(false);
         this.#hooks.onCallback();
       }
@@ -172,6 +195,8 @@ class LoginView {
       if (decision.kind === 'platform') this.#hooks.onPage({ kind: 'card' });
       else if (decision.kind === 'sso') this.#hooks.onPage({ kind: 'sso', host: decision.host });
     });
+    // 每一页载完都显示（第一页之后本来就显示着，只是把焦点再给它一次）。
+    contents.on('did-finish-load', () => { this.#reveal(); });
     contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
       // -3 是被取消（跳转被拦、换了地址），不算失败。
       if (!isMainFrame || code === -3) return;
@@ -209,6 +234,8 @@ class LoginView {
     if (view === undefined) return;
     this.#view = undefined;
     this.#redirectUri = undefined;
+    clearTimeout(this.#revealTimer);
+    this.#revealTimer = undefined;
     if (!this.#window.isDestroyed()) {
       this.#window.off('resize', this.#onResize);
       this.#window.contentView.removeChildView(view);
