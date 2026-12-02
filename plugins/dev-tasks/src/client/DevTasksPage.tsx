@@ -49,9 +49,11 @@ export function DevTasksPage(props: DevTasksPageProps): ReactNode {
         setRepos({ state: 'error', message: result.message })
         return
       }
-      setRepos({ state: 'ready', value: result.value })
+      // DSH 自己建的默认工作区，标题是固定的 default-workspace，照 DSH 的做法按界面语言显示成「默认工作区」。
+      const repos = result.value.repos.map(repo => (repo.title === 'default-workspace' ? { ...repo, title: t('repo.default') } : repo))
+      setRepos({ state: 'ready', value: { ...result.value, repos } })
       setRepoKey((current) => {
-        const usable = result.value.repos
+        const usable = repos
         if (current !== undefined && usable.some(repo => repo.key === current)) return current
         const remembered = memory.get(MEMORY.repo)
         if (remembered !== undefined && usable.some(repo => repo.key === remembered)) return remembered
@@ -59,7 +61,7 @@ export function DevTasksPage(props: DevTasksPageProps): ReactNode {
       })
     })
     return () => { abort.abort() }
-  }, [api, memory, reloadToken])
+  }, [api, memory, reloadToken, t])
 
   const repoInfo = repos.state === 'ready' ? repos.value.repos.find(repo => repo.key === repoKey) : undefined
 

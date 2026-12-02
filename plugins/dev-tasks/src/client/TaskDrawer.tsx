@@ -196,7 +196,7 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
             </dl>
             <section aria-labelledby="jx-dev-tasks-bg">
               <h4 id="jx-dev-tasks-bg" className={css.sectionTitle}>{t('detail.background')}</h4>
-              <p className={css.prose}>{task.background}</p>
+              <p className={css.prose}>{inlineCode(task.background)}</p>
             </section>
             <section aria-labelledby="jx-dev-tasks-acc">
               <h4 id="jx-dev-tasks-acc" className={css.sectionTitle}>
@@ -233,7 +233,7 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
             {task.otherSections.map(section => (
               <section key={section.title}>
                 <h4 className={css.sectionTitle}>{section.title}</h4>
-                <p className={css.prose}>{section.text}</p>
+                <p className={css.prose}>{inlineCode(section.text)}</p>
               </section>
             ))}
           </div>
@@ -263,6 +263,16 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
       />
     </>
   )
+}
+
+/**
+ * 一段文字里的 `代码` 画成 code，其余原样（不解析别的 Markdown）。
+ * @param text 任务文件里的一段原文。
+ */
+function inlineCode(text: string): ReactNode[] {
+  return text.split(/(`[^`\n]+`)/).map((part, index) => (
+    part.length > 2 && part.startsWith('`') && part.endsWith('`') ? <code key={index}>{part.slice(1, -1)}</code> : part
+  ))
 }
 
 /** 署名合不合 pm.py 的规矩：不空、不是 someone、没有空白和全角冒号、没有引号。 */

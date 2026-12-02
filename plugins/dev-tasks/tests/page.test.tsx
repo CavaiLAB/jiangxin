@@ -152,7 +152,7 @@ describe('「开发任务」页', () => {
 
   it('详情抽屉：字段、背景、验收、日志；勾验收、认领带着版本和署名去改', async () => {
     const user = userEvent.setup()
-    const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'dawn' }) })
+    const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'alice' }) })
     await user.click(await screen.findByRole('button', { name: /JX-PKG-001/ }))
     const dialog = await screen.findByRole('dialog', { name: 'JX-PKG-001' })
     expect(dialog.closest('.jx-surface') ?? dialog.querySelector('.jx-surface')).toBeTruthy()
@@ -160,10 +160,10 @@ describe('「开发任务」页', () => {
     expect(within(dialog).getByText('pm/tasks/JX-PKG-001.md')).toBeTruthy()
     expect(within(dialog).getByText('claude：创建任务')).toBeTruthy()
     await user.click(within(dialog).getByRole('checkbox', { name: '第一条' }))
-    await waitFor(() => { expect(injected.api.change).toHaveBeenCalledWith('ws-1', 'JX-PKG-001', 'dawn', '0123456789abcdef', { kind: 'acceptance', index: 0, checked: true }) })
+    await waitFor(() => { expect(injected.api.change).toHaveBeenCalledWith('ws-1', 'JX-PKG-001', 'alice', '0123456789abcdef', { kind: 'acceptance', index: 0, checked: true }) })
     await waitFor(() => { expect((within(dialog).getByRole('checkbox', { name: '第一条' }) as HTMLInputElement).checked).toBe(true) })
     await user.click(within(dialog).getByRole('button', { name: '认领' }))
-    await waitFor(() => { expect(injected.api.change).toHaveBeenLastCalledWith('ws-1', 'JX-PKG-001', 'dawn', 'fedcba9876543210', { kind: 'claim' }) })
+    await waitFor(() => { expect(injected.api.change).toHaveBeenLastCalledWith('ws-1', 'JX-PKG-001', 'alice', 'fedcba9876543210', { kind: 'claim' }) })
     expect(await within(dialog).findByRole('button', { name: '放弃认领' })).toBeTruthy()
   })
 
@@ -202,15 +202,15 @@ describe('「开发任务」页', () => {
     await user.type(field, 'a b')
     expect((within(ask).getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(true)
     await user.clear(field)
-    await user.type(field, 'dawn')
+    await user.type(field, 'alice')
     await user.click(within(ask).getByRole('button', { name: '确定' }))
-    await waitFor(() => { expect(injected.api.change).toHaveBeenCalledWith('ws-1', 'JX-PKG-001', 'dawn', '0123456789abcdef', { kind: 'claim' }) })
-    expect(memory.data['jx.dev-tasks.actor']).toBe('dawn')
+    await waitFor(() => { expect(injected.api.change).toHaveBeenCalledWith('ws-1', 'JX-PKG-001', 'alice', '0123456789abcdef', { kind: 'claim' }) })
+    expect(memory.data['jx.dev-tasks.actor']).toBe('alice')
   })
 
   it('新建任务：填标题提交，新任务出现在看板上并打开详情', async () => {
     const user = userEvent.setup()
-    const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'dawn' }) })
+    const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'alice' }) })
     await screen.findByRole('region', { name: '待办' })
     await user.click(screen.getByRole('button', { name: '新建任务' }))
     const dialog = await screen.findByRole('dialog', { name: '新建任务' })
@@ -219,7 +219,7 @@ describe('「开发任务」页', () => {
     await user.click(within(dialog).getByRole('button', { name: '新建' }))
     await waitFor(() => { expect(injected.api.create).toHaveBeenCalledTimes(1) })
     const [, by, input] = vi.mocked(injected.api.create).mock.calls[0] as [string, string, Record<string, unknown>]
-    expect(by).toBe('dawn')
+    expect(by).toBe('alice')
     expect(input).toMatchObject({ title: '一个新任务', stage: 'MX', area: 'PKG', wave: 0, priority: 'P1', type: 'feature', estimate: '1d', acceptance: ['甲', '乙'] })
     expect(await screen.findByRole('dialog', { name: 'JX-PKG-004' })).toBeTruthy()
   })

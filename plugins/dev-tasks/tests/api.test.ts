@@ -91,14 +91,14 @@ test('list、task、change、create 走通一遍', async (t) => {
   const got = await read<TaskResponse>(await api.task(post(API.task, { repo: 'ws-1', id: 'JX-PKG-001' })))
   assert.equal(got.task.title, '任务 JX-PKG-001')
   assert.ok(got.path.endsWith(join('pm', 'tasks', 'JX-PKG-001.md')))
-  const changed = await api.change(post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'dawn', revision: got.task.revision, change: { kind: 'claim' } }))
+  const changed = await api.change(post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'alice', revision: got.task.revision, change: { kind: 'claim' } }))
   assert.equal(changed.status, 200)
-  assert.equal((await read<TaskResponse>(changed)).task.owner, 'dawn')
+  assert.equal((await read<TaskResponse>(changed)).task.owner, 'alice')
   // 旧版本再改：409
-  const stale = await api.change(post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'dawn', revision: got.task.revision, change: { kind: 'status', status: 'doing' } }))
+  const stale = await api.change(post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'alice', revision: got.task.revision, change: { kind: 'status', status: 'doing' } }))
   assert.equal(stale.status, 409)
   assert.equal((await read<ApiError>(stale)).error.code, 'conflict')
-  const created = await api.create(post(API.create, { repo: 'ws-1', by: 'dawn', task: { title: '新任务', stage: 'MX', area: 'PKG', wave: 10 } }))
+  const created = await api.create(post(API.create, { repo: 'ws-1', by: 'alice', task: { title: '新任务', stage: 'MX', area: 'PKG', wave: 10 } }))
   assert.equal(created.status, 201)
   assert.equal((await read<TaskResponse>(created)).task.id, 'JX-PKG-002')
   assert.match(readFileSync(join(repoDir, 'pm', 'tasks', 'JX-PKG-002.md'), 'utf8'), /^title: 新任务$/m)
@@ -116,7 +116,7 @@ test('路径安全：越界的编号、坏编号、符号链接、不认识的�
     [post(API.task, { repo: 'ws-1', id: 42 }), 400, 'invalid-input'],
     [post(API.task, { repo: 'ws-1', id: 'JX-PKG-404' }), 404, 'not-found'],
     [post(API.task, { repo: 'ws-1', id: 'JX-PKG-009' }), 422, 'unsupported'],
-    [post(API.change, { repo: 'ws-1', id: 'JX-PKG-009', by: 'dawn', change: { kind: 'log', note: 'x' } }), 422, 'unsupported'],
+    [post(API.change, { repo: 'ws-1', id: 'JX-PKG-009', by: 'alice', change: { kind: 'log', note: 'x' } }), 422, 'unsupported'],
     [post(API.task, { repo: 'ws-9', id: 'JX-PKG-001' }), 404, 'not-found'],
     [post(API.task, { repo: 'ws-2', id: 'JX-PKG-001' }), 404, 'not-found'],
     [post(API.task, { repo: { $ne: 1 }, id: 'JX-PKG-001' }), 400, 'invalid-input'],
@@ -124,9 +124,9 @@ test('路径安全：越界的编号、坏编号、符号链接、不认识的�
     [post(API.list, '[1]'), 400, 'invalid-input'],
     [post(API.list, { repo: 'ws-1' }, 'text/plain'), 400, 'invalid-input'],
     [post(API.list, { repo: 'ws-1', pad: 'x'.repeat(70 * 1024) }), 400, 'invalid-input'],
-    [post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'dawn', change: { kind: 'rm' } }), 400, 'invalid-input'],
+    [post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'alice', change: { kind: 'rm' } }), 400, 'invalid-input'],
     [post(API.change, { repo: 'ws-1', id: 'JX-PKG-001', by: 'some one', change: { kind: 'log', note: 'x' } }), 400, 'invalid-input'],
-    [post(API.create, { repo: 'ws-1', by: 'dawn', task: { title: 't', stage: 'MX', area: 'PKG', wave: 10, refs: ['../../etc/passwd'] } }), 400, 'invalid-input'],
+    [post(API.create, { repo: 'ws-1', by: 'alice', task: { title: 't', stage: 'MX', area: 'PKG', wave: 10, refs: ['../../etc/passwd'] } }), 400, 'invalid-input'],
   ]
   for (const [request, status, code] of cases) {
     const handler = request.url.endsWith(API.task) ? api.task : request.url.endsWith(API.change) ? api.change : request.url.endsWith(API.create) ? api.create : api.list
