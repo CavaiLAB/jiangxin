@@ -1,7 +1,7 @@
 ---
 id: JX-QA-001
 title: 全仓库的密钥扫描进 CI
-status: review
+status: done
 stage: MX
 area: QA
 wave: 10
@@ -32,3 +32,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：gitleaks 接进 checks 工作流：每个 PR 扫当前提交可达的全部历史，命中就失败；主干现有内容扫过，两处误报写进 .gitleaks.toml 并注明理由；文档跟着改。还没在 GitHub 上跑过
 - 2026-12-02 claude：开 PR #130
+- 2026-12-02 claude：已合入 PR #130

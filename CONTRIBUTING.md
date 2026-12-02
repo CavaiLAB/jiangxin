@@ -39,6 +39,7 @@
 | 发行目录（`distribution/`） | 在 `distribution/` 下 `npm ci --ignore-scripts`，然后 `node bin/jx-preflight.mjs`；改了 `patches/` 或换了 DSH 版本，再跑 `node distribution/tests/dump-config-baseline.mjs` 和 `node distribution/tests/settings-lock.mjs --check`，基线和其余几项见[发行目录的说明](distribution/README.md)的「基线」。这两项连同 `node distribution/scripts/check-dsh-version.mjs`，CI 的 `distribution` 工作流也跑 |
 | 任何钉住的版本（Kun、DSH、Node、pnpm、Electron、.NET），或收进来的 Kun 契约 | `pnpm run versions:check`；版本矩阵 `versions.json` 和[说明](docs/17-versions.md)一起改。换 Kun 的契约照 [contracts 的说明](contracts/README.md)同步，`pnpm --filter @jx/contracts test` 核对生成的类型。这两项都在 `pnpm run check` 里。换 DSH 时再跑 `node distribution/scripts/check-dsh-version.mjs`，它核矩阵以外跟着版本走的地方 |
 | 有单测的包 | `node tools/check-coverage.mjs --group frontend`（桌面壳是 `--group desktop`）。低于阈值就补测试；确实要降的，改 `tools/coverage-thresholds.json`，在 PR 里写明原因 |
+| 依赖：根 pnpm 工作区、`distribution/` 或 `apps/desktop/` 的 `package.json` 与锁文件，或根上的 `pnpm-workspace.yaml` | 在仓库根 `pnpm install --frozen-lockfile` 以后跑 `node tools/check-licenses.mjs`：进产品的包许可不在白名单里、也不在哪一族例外里就失败，开发用的只提示。不通过就换掉这个依赖；确实要用的，在 `tools/license-allowlist.json` 的 `exceptions` 里按包名族加一条，写明理由。CI 的 `licenses` 工作流也跑它 |
 | 发行目录的启动器、补丁或依赖，或者 `tests/egress/` | 外联检查：`tests/egress/build-images.sh`，`tests/egress/run.sh`，再 `node tests/egress/baseline.mjs` 和基线比（要 Docker），见[外联检查的说明](tests/egress/README.md) |
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |

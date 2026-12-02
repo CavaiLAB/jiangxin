@@ -1,7 +1,7 @@
 ---
 id: JX-QA-005
 title: 外联检查改成自动判定并进 CI
-status: review
+status: done
 stage: MX
 area: QA
 wave: 10
@@ -31,3 +31,4 @@ updated: 2026-12-02
 
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：egress 工作流：构建镜像、跑两遍，再用 tests/egress/baseline.mjs 和入库的基线比；改到发行目录里影响运行的部分（bin、patches、依赖、.npmrc、vendor）或 tests/egress/、假模型时跑，可以手动触发；说明跟着改。只在 Docker Desktop（arm64）上跑过，还没在 GitHub 的运行器上跑过
+- 2026-12-02 claude：已合入 PR #130

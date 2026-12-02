@@ -98,6 +98,7 @@ pnpm --filter @jx/console dev:auth
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的两个脚本：一条命令起装好插件的本机工作区，从示例复制出新插件 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有；CI 的 `checks` 工作流每个 PR 都跑 |
 | [`tools/check-coverage.mjs`](tools/check-coverage.mjs) 与 [`tools/coverage-thresholds.json`](tools/coverage-thresholds.json) | 各包单测的覆盖率阈值与它的核对脚本 | 已有；CI 的 `frontend`、`desktop` 工作流跑 |
+| [`tools/check-licenses.mjs`](tools/check-licenses.mjs) 与 [`tools/license-allowlist.json`](tools/license-allowlist.json) | 许可白名单与它的核对脚本：查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里第三方包的许可 | 已有；CI 的 `licenses` 工作流在依赖有变动时跑。工作区服务的 NuGet 依赖还没查 |
 | [`pm/`](pm/README.md) | 任务看板：一个任务一个 Markdown 文件，看板由 [`tools/pm.py`](tools/pm.py) 生成 | 已有 |
 | [`patches/`](patches/README.md) | 对 DSH 源码的补丁，一处一个文件 | 占位：只有两个样例，没有用于任何构建 |
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 已有：收了 Kun 登录渠道的契约，按 Kun 的标签钉住，认证页对着生成的类型在编译期核对；账号接口还没有进 Kun 的公开契约 |
@@ -105,7 +106,7 @@ pnpm --filter @jx/console dev:auth
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
 | [`website/`](website/README.md) | 文档站，只放本仓库的文档 | 已有 |
-| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`checks`、`codeql` 十一个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
+| `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 十二个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
 
 同一批目录也列在 [AGENTS.md](AGENTS.md) 的「产品的代码」和[包与应用的去向](docs/15-packages.md)第 2 节，三处各管一面：有哪些目录、各放什么，以这张表为准；怎么装依赖、跑哪些检查，以 AGENTS.md 为准；到了哪一步、以后往哪去，以包与应用的去向为准。
