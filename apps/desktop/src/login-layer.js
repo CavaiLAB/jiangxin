@@ -45,13 +45,25 @@ function platformOrigins({ issuer, gateway }) {
  */
 
 /**
+ * 是不是平台自己的 http / https 源。必须先核协议，不然 blob:https://id.example.com/... 的
+ * WHATWG origin 也是平台源、会绕过协议限制；这里也不用数组 includes，避免静态扫描误判网址子串比较。
+ * @param {URL} target
+ * @param {string[]} origins
+ * @returns {boolean}
+ */
+function isPlatformOrigin(target, origins) {
+  return (target.protocol === 'https:' || target.protocol === 'http:')
+    && origins.some((origin) => origin === target.origin);
+}
+
+/**
  * 登录层里的一次跳转怎么处理。
  *
  * 主框架：
  *   - 这次登录的本机回调（源和路径都对上）→ callback：视图先藏起来，回调照常落到本机端口；
  *   - 平台自己的源 → platform；
  *   - 别的 https 源 → sso：放行，顶部条显示「企业登录 · 主机名」和「在浏览器中登录」；
- *   - 别的一律拦：不是 https 的（insecure），file:、javascript:、data:、自定义协议（scheme），解析不了的（invalid）。
+ *   - 别的一律拦：不是 https 的（insecure），file:、javascript:、data:、blob:、自定义协议（scheme），解析不了的（invalid）。
  * 子框架（比如认证页里嵌的第三方扫码框）：https、平台自己的源、about:blank 与 about:srcdoc 放行，别的拦。
  * @param {object} input
  * @param {string} input.url
@@ -68,13 +80,13 @@ function classifyNavigation({ url, origins, redirectUri, mainFrame = true }) {
     return { kind: 'block', reason: 'invalid' };
   }
   if (!mainFrame) {
-    if (target.protocol === 'https:' || origins.includes(target.origin) || target.href === 'about:blank' || target.href === 'about:srcdoc') {
+    if (target.protocol === 'https:' || isPlatformOrigin(target, origins) || target.href === 'about:blank' || target.href === 'about:srcdoc') {
       return { kind: 'frame' };
     }
     return { kind: 'block', reason: target.protocol === 'http:' ? 'insecure' : 'scheme' };
   }
   if (redirectUri !== undefined && isCallback(target, redirectUri)) return { kind: 'callback' };
-  if (origins.includes(target.origin)) return { kind: 'platform' };
+  if (isPlatformOrigin(target, origins)) return { kind: 'platform' };
   if (target.protocol === 'https:' && target.hostname !== '') return { kind: 'sso', host: target.hostname };
   return { kind: 'block', reason: target.protocol === 'http:' ? 'insecure' : 'scheme' };
 }
@@ -91,7 +103,7 @@ function isCallback(target, redirectUri) {
   } catch {
     return false;
   }
-  return target.origin === expected.origin && target.pathname === expected.pathname;
+  return target.protocol === expected.protocol && target.origin === expected.origin && target.pathname === expected.pathname;
 }
 
 /**

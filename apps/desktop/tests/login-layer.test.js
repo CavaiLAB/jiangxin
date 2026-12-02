@@ -47,11 +47,14 @@ test('主框架：回调地址要源和路径都对上；端口、路径、协�
   assert.equal(classifyNavigation({ url: redirectUri, origins, redirectUri: 'not a url' }).kind, 'block');
 });
 
-test('主框架：别的协议一律拦（不是 https 的、file:、javascript:、data:、自定义协议、解析不了的）', () => {
+test('主框架：别的协议一律拦（不是 https 的、file:、javascript:、data:、blob:、自定义协议、解析不了的）', () => {
   assert.deepEqual(nav('http://sso.corp.example/login'), { kind: 'block', reason: 'insecure' });
   assert.deepEqual(nav('file:///etc/passwd'), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('javascript:alert(1)'), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('data:text/html,<p>x</p>'), { kind: 'block', reason: 'scheme' });
+  // blob:<平台源>/... 的 WHATWG origin 也是平台源，不能绕过协议限制。
+  assert.deepEqual(nav('blob:https://id.example.com/11111111-2222-3333-4444-555555555555'), { kind: 'block', reason: 'scheme' });
+  assert.deepEqual(nav('blob:http://127.0.0.1:51731/callback'), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('dsh://open'), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('about:blank'), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('not a url'), { kind: 'block', reason: 'invalid' });
@@ -62,6 +65,7 @@ test('子框架：https、平台的源、about:blank 与 about:srcdoc 放行，�
   assert.deepEqual(classifyNavigation({ url: 'http://127.0.0.1:47910/x', origins: ['http://127.0.0.1:47910'], redirectUri, mainFrame: false }), { kind: 'frame' });
   assert.deepEqual(nav('about:blank', false), { kind: 'frame' });
   assert.deepEqual(nav('about:srcdoc', false), { kind: 'frame' });
+  assert.deepEqual(nav('blob:https://id.example.com/11111111-2222-3333-4444-555555555555', false), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('http://tracker.example/pixel', false), { kind: 'block', reason: 'insecure' });
   assert.deepEqual(nav('file:///tmp/x', false), { kind: 'block', reason: 'scheme' });
   assert.deepEqual(nav('javascript:void(0)', false), { kind: 'block', reason: 'scheme' });

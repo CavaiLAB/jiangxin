@@ -56,7 +56,8 @@ function bridgeView(view) {
 function fromDshPage({ fromMainWindow, fromMainFrame, frameUrl, dshOrigin }) {
   if (!fromMainWindow || !fromMainFrame || frameUrl === undefined || dshOrigin === undefined) return false;
   try {
-    return new URL(frameUrl).origin === dshOrigin;
+    const parsed = new URL(frameUrl);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === dshOrigin;
   } catch {
     return false;
   }

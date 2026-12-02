@@ -393,9 +393,14 @@ function createMainWindow() {
     openExternal(url);
     return { action: 'deny' };
   });
-  // 页面内的跳转只允许留在本机 DSH 上。
+  // 页面内的跳转只允许留在本机 DSH 上（核协议和源，不放行 blob: 等包装协议）。
   window.webContents.on('will-navigate', (event, url) => {
-    if (host !== undefined && new URL(url).origin === host.origin) return;
+    try {
+      const parsed = new URL(url);
+      if (host !== undefined && (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === host.origin) return;
+    } catch {
+      // 解析不了：下面拦下。
+    }
     event.preventDefault();
     openExternal(url);
   });
@@ -419,10 +424,15 @@ function createMainWindow() {
 /**
  * 外部链接用系统浏览器打开。只放行 http 和 https；自检时不打开。
  * @param {string} url
+ * @param {{ blockDsh?: boolean }} [options]
  */
-function openExternal(url) {
+function openExternal(url, options = {}) {
   try {
-    if (selftestDir === undefined && ['http:', 'https:'].includes(new URL(url).protocol)) void shell.openExternal(url);
+    const parsed = new URL(url);
+    if (selftestDir !== undefined) return;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+    if (options.blockDsh && dshOrigin !== undefined && parsed.origin === dshOrigin) return;
+    void shell.openExternal(url);
   } catch {
     // 不是合法地址，忽略。
   }
@@ -523,7 +533,7 @@ function createAccount() {
  * @returns {boolean}
  */
 function fromShellPage(event) {
-  if (mainWindow === undefined || event.sender !== mainWindow.webContents || event.senderFrame === null) return false;
+  if (mainWindow === undefined || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || event.senderFrame === null) return false;
   if (event.senderFrame !== mainWindow.webContents.mainFrame) return false;
   try {
     const url = new URL(event.senderFrame.url);
@@ -539,9 +549,10 @@ function fromShellPage(event) {
  * @returns {boolean}
  */
 function fromDsh(event) {
+  if (mainWindow === undefined || mainWindow.isDestroyed()) return false;
   return fromDshPage({
-    fromMainWindow: mainWindow !== undefined && event.sender === mainWindow.webContents,
-    fromMainFrame: mainWindow !== undefined && event.senderFrame !== null && event.senderFrame === mainWindow.webContents.mainFrame,
+    fromMainWindow: event.sender === mainWindow.webContents,
+    fromMainFrame: event.senderFrame !== null && event.senderFrame === mainWindow.webContents.mainFrame,
     frameUrl: event.senderFrame?.url,
     dshOrigin,
   });
@@ -567,9 +578,9 @@ function refreshMenu() {
       items: /** @type {Electron.MenuItemConstructorOptions[]} */ (accountMenuTemplate({
         view: account.view,
         lang,
-        signIn: () => { void showLoginLayer(); },
+        signIn: () => { runUi(showLoginLayer(), '打开登录层'); },
         cancelSignIn: () => { cancelSignIn(); },
-        signOut: () => { void signOutAndShowLogin(); },
+        signOut: () => { runUi(signOutAndShowLogin(), '退出登录'); },
       })),
     },
   }));
@@ -590,14 +601,30 @@ function showingShellPage() {
 function showingDshPage() {
   if (mainWindow === undefined || mainWindow.isDestroyed() || host === undefined) return false;
   try {
-    return new URL(mainWindow.webContents.getURL()).origin === host.origin;
+    const parsed = new URL(mainWindow.webContents.getURL());
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === host.origin;
   } catch {
     return false;
   }
 }
 
 /**
- * 登录状态变了：菜单跟着变；启动页开着就告诉它；DSH 的界面开着就告诉侧栏的账号行；登录成了就离开登录入口。
+ * 兜住界面动作里没被接住的异步错误，记进日志，不让 Electron 报未处理的拒绝。
+ * @param {Promise<unknown>} promise
+ * @param {string} label
+ */
+function runUi(promise, label) {
+  promise.catch((error) => {
+    shellLog(`${label}失败：${error instanceof Error ? error.message : String(error)}`);
+  });
+}
+
+/** 正在切换回欢迎页准备打开登录层，避免连点两次并行跑 loadShellPage 和 startLayerSignIn。 */
+let openingLogin = false;
+
+/**
+ * 登录状态变了：菜单跟着变；启动页开着就告诉它；DSH 的界面开着就告诉侧栏的账号行。
+ * 启动时的登录入口由 goToDsh() 在拉回前台和提示钥匙串状态之后离开，不在这里提前放行。
  * 平台模式下 DSH 的界面开着时刚登录上，重新载入一次界面，模型选择里才列得出平台开放的模型（见 reloadAfterSignIn）。
  * @param {import('./account/session').AccountView} view
  */
@@ -607,7 +634,6 @@ function onAccountChange(view) {
   refreshMenu();
   if (showingShellPage()) mainWindow?.webContents.send('jx-shell:account-changed', view);
   if (showingDshPage()) mainWindow?.webContents.send('jx-desktop:account-changed', bridgeView(view));
-  if (view.status === 'signedIn') leaveGate?.();
   if (reloadAfterSignIn({ mode: plan.model.mode, previous, status: view.status, showingDsh: showingDshPage() })) {
     shellLog('平台模式：刚登录上，重新载入 DSH 的界面，列出平台开放的模型');
     mainWindow?.webContents.reload();
@@ -662,9 +688,9 @@ function ensureLoginView() {
         setLayer(page.kind === 'sso' ? { phase: 'sso', host: page.host, notice: null } : { phase: 'card', host: null, notice: layer.notice });
       },
       onCallback: () => { setLayer({ phase: 'completing', host: null, notice: null }); },
-      onFailed: () => { void abandonLayer(t(lang, 'errorUnavailable')); },
-      onEscape: () => { void closeLoginLayer(); },
-      openExternal: (url) => { openExternal(url); },
+      onFailed: () => { runUi(abandonLayer(t(lang, 'errorUnavailable')), '收起登录层'); },
+      onEscape: () => { runUi(closeLoginLayer(), '关闭登录层'); },
+      openExternal: (url) => { openExternal(url, { blockDsh: true }); },
       log: shellLog,
     },
   });
@@ -697,7 +723,8 @@ async function goToDsh() {
  * 已经登录了就只回到 DSH 的界面：要换工作空间是先退出，再登录时选。
  */
 async function showLoginLayer() {
-  if (account === undefined || platformConfig === null || mainWindow === undefined) return;
+  if (account === undefined || platformConfig === null || mainWindow === undefined || mainWindow.isDestroyed()) return;
+  if (openingLogin) return;
   if (account.view.status === 'signingIn') {
     // 已经在登录了（比如在系统浏览器里）：不另开一次，把窗口拉到前面。
     focusApp();
@@ -707,9 +734,20 @@ async function showLoginLayer() {
     if (!showingDshPage()) await goToDsh();
     return;
   }
-  if (!showingShellPage()) await loadShellPage('login');
-  showMainWindow();
-  startLayerSignIn({ notice: null });
+  openingLogin = true;
+  try {
+    if (!showingShellPage()) await loadShellPage('login');
+    if (mainWindow === undefined || mainWindow.isDestroyed()) return;
+    if (account.view.status === 'signedIn') {
+      if (!showingDshPage()) await goToDsh();
+      return;
+    }
+    if (account.view.status === 'signingIn') return;
+    showMainWindow();
+    startLayerSignIn({ notice: null });
+  } finally {
+    openingLogin = false;
+  }
 }
 
 /**
@@ -726,9 +764,10 @@ function startLayerSignIn({ notice }) {
   const attempt = account.signIn({
     display: 'popup',
     open: async (url, { redirectUri, signal }) => {
+      if (signal.aborted || seq !== attemptSeq) return;
       // 这次登录被取消（关掉登录层、改在系统浏览器里登录）时把视图收掉。
       signal.addEventListener('abort', () => { if (seq === attemptSeq) loginView?.close(); }, { once: true });
-      await view.open(url, redirectUri);
+      await view.open(url, redirectUri, { signal });
     },
   });
   layerAttempt = attempt.catch(() => {});
@@ -738,11 +777,11 @@ function startLayerSignIn({ notice }) {
       shellLog('登录层：登录成功，回到 DSH 的界面');
       // 认证页里点了「在浏览器中登录」、在系统浏览器里先完成的：把应用拉回前台。
       focusApp();
-      void goToDsh();
       if (!signedIn.persisted && selftestDir === undefined) {
         // 系统钥匙串用不了：这次登录只在本次运行里记着，要说一声。
         void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
       }
+      runUi(goToDsh(), '回到 DSH 界面');
     },
     (error) => {
       if (seq !== attemptSeq) return;
@@ -754,17 +793,19 @@ function startLayerSignIn({ notice }) {
         startLayerSignIn({ notice: message });
         return;
       }
-      void abandonLayer(message);
+      runUi(abandonLayer(message), '收起登录层');
     },
   );
 }
 
 /**
  * 登录层这次走不下去了（连不上平台、页面载不进来、超时）：收掉登录层，原因写在欢迎页上。
+ * 只在登录层正开着时生效，避免关闭视图后迟到的错误事件打断浏览器登录或重载 DSH。
  * 这一刻刚好已经登录上了（回调先到了）就回到 DSH 的界面。
  * @param {string} message
  */
 async function abandonLayer(message) {
+  if (layer.phase !== 'card' && layer.phase !== 'sso' && layer.phase !== 'completing') return;
   attemptSeq += 1;
   account?.cancelSignIn();
   loginView?.close();
@@ -827,16 +868,18 @@ function cancelSignIn() {
     account?.cancelSignIn();
     return;
   }
-  void closeLoginLayer();
+  runUi(closeLoginLayer(), '关闭登录层');
 }
 
 /** 退出登录：清本机、让平台吊销，主窗口回到欢迎页并打开登录层。 */
 async function signOutAndShowLogin() {
   if (account === undefined) return;
-  attemptSeq += 1;
+  const seq = ++attemptSeq;
   loginView?.close();
   setLayer(CLOSED);
   await account.signOut();
+  // 吊销刷新令牌可能耗时数秒；期间如果用户又发起了新的登录或回到了 DSH，就不要再强拉回登录层。
+  if (seq !== attemptSeq) return;
   await showLoginLayer();
 }
 
@@ -848,10 +891,10 @@ function runAccountAction(action) {
   shellLog(`侧栏账号行：${action}`);
   switch (action) {
     case 'signIn':
-      void showLoginLayer();
+      runUi(showLoginLayer(), '打开登录层');
       break;
     case 'signOut':
-      void signOutAndShowLogin();
+      runUi(signOutAndShowLogin(), '退出登录');
       break;
   }
 }
@@ -861,13 +904,13 @@ function registerAccountIpc() {
     ? { lang, text: gateText(), view: account.view, layer: layerPayload() }
     : null));
   ipcMain.handle('jx-shell:open-login', (event) => {
-    if (fromShellPage(event) && layer.phase === 'closed') void showLoginLayer();
+    if (fromShellPage(event) && layer.phase === 'closed') runUi(showLoginLayer(), '打开登录层');
   });
   ipcMain.handle('jx-shell:close-login', (event) => {
-    if (fromShellPage(event)) void closeLoginLayer();
+    if (fromShellPage(event)) runUi(closeLoginLayer(), '关闭登录层');
   });
   ipcMain.handle('jx-shell:login-in-browser', (event) => {
-    if (fromShellPage(event)) void loginInBrowser();
+    if (fromShellPage(event)) runUi(loginInBrowser(), '浏览器登录');
   });
   ipcMain.handle('jx-shell:cancel-sign-in', (event) => {
     if (fromShellPage(event)) cancelSignIn();
@@ -876,7 +919,7 @@ function registerAccountIpc() {
     if (!fromShellPage(event) || layer.phase !== 'closed') return;
     setGateNote(null);
     // 启动时停在登录入口：往下走；运行中从侧栏回来的：回到 DSH 的界面。
-    void goToDsh();
+    runUi(goToDsh(), '回到 DSH 界面');
   });
 
   // DSH 界面里的账号行：读展示用的信息、发两个动作。只认主窗口主框架里本机 DSH 的界面。
@@ -983,7 +1026,13 @@ async function startHost() {
     authCookie = undefined;
     shellLog(`DSH 意外退出：code=${String(info.code)} signal=${String(info.signal)}`);
     if (quitting) return;
-    void loadShellPage('failed', `DSH 意外停止了（code=${String(info.code)}）。日志在 ${plan.hostOptions.logFile}`);
+    if (layer.phase !== 'closed') {
+      attemptSeq += 1;
+      account?.cancelSignIn();
+      loginView?.close();
+      setLayer(CLOSED);
+    }
+    runUi(loadShellPage('failed', `DSH 意外停止了（code=${String(info.code)}）。日志在 ${plan.hostOptions.logFile}`), '显示失败页');
     if (selftestDir !== undefined) void quitApp(1);
   });
   const { origin, launchUrl } = await host.start();
@@ -1075,9 +1124,12 @@ async function main() {
     return;
   }
 
-  // 装载的是不带令牌的干净地址。
-  await mainWindow.loadURL(`${origin}/`);
-  mainWindow.setTitle(PRODUCT_NAME);
+  // 启动期间如果用户从菜单又打开了登录层，不要在登录层底下把欢迎页换成 DSH；登录完或关掉时会由 goToDsh() 载入。
+  if (layer.phase === 'closed' && !openingLogin) {
+    // 装载的是不带令牌的干净地址。
+    await mainWindow.loadURL(`${origin}/`);
+    mainWindow.setTitle(PRODUCT_NAME);
+  }
 
   if (selftestDir !== undefined) {
     // 界面操作脚本会在主进程里执行，所以只在开发启动和本机构建里认。

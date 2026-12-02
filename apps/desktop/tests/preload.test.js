@@ -76,6 +76,10 @@ test('DSH 的界面：只读信息照旧；配了平台地址才有 account，�
   assert.equal(page.exposed.jxShell, undefined);
   // 没配平台地址（壳没给 --jx-account=1）：没有账号行可用。
   assert.equal(load({ protocol: 'http:', account: false }).exposed.jiangxinDesktop.account, undefined);
+  // blob:、data:、about: 等非 http/https 协议不暴露 account。
+  for (const protocol of ['blob:', 'data:', 'about:']) {
+    assert.equal(load({ protocol }).exposed.jiangxinDesktop.account, undefined, protocol);
+  }
 });
 
 test('DSH 的界面：两个动作只在用户刚有过操作时才发给主进程', async () => {
@@ -165,6 +169,7 @@ test('主进程只认主窗口主框架里本机 DSH 的界面发来的调用', 
   assert.equal(fromDshPage({ ...ok, fromMainWindow: false }), false);
   assert.equal(fromDshPage({ ...ok, fromMainFrame: false }), false);
   assert.equal(fromDshPage({ ...ok, frameUrl: 'http://127.0.0.1:3183/' }), false);
+  assert.equal(fromDshPage({ ...ok, frameUrl: 'blob:http://127.0.0.1:3182/11111111-2222-3333-4444-555555555555' }), false);
   assert.equal(fromDshPage({ ...ok, frameUrl: 'file:///Applications/x/loading.html' }), false);
   assert.equal(fromDshPage({ ...ok, frameUrl: 'https://evil.example/' }), false);
   assert.equal(fromDshPage({ ...ok, frameUrl: undefined }), false);

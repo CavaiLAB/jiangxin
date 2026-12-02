@@ -53,7 +53,7 @@ const desktop = {
   dshVersion: readArg('--jx-dsh-version='),
 };
 
-if (location.protocol !== 'file:' && readArg('--jx-account=') === '1') {
+if ((location.protocol === 'http:' || location.protocol === 'https:') && readArg('--jx-account=') === '1') {
   /**
    * 一个动作：用户刚有过操作才发，不然直接答没发。
    * @param {string} name

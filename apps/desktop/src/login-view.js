@@ -25,6 +25,10 @@ const LOGIN_PARTITION = 'persist:jx-login';
 /** 打开以后最多等这么久就显示，哪怕页面还没载完。 */
 const REVEAL_FALLBACK_MS = 3000;
 
+/** 外部链接打开限流：10 秒内最多 5 次，防止第三方企业 SSO 页循环 window.open 刷爆系统浏览器。 */
+const EXTERNAL_OPEN_WINDOW_MS = 10_000;
+const EXTERNAL_OPEN_MAX = 5;
+
 /** 已经配过的会话（每个进程配一次）。 */
 const prepared = new WeakSet();
 
@@ -69,6 +73,11 @@ class LoginView {
   #redirectUri;
   /** 主框架已经跳到这次的本机回调：之后不再显示。 */
   #atCallback = false;
+  /** 每次打开与关闭都递增：跨异步清理存储时，旧的打开请求不会再挂载或覆盖新的视图。 */
+  #openSeq = 0;
+  /** 最近打开外部链接的时间戳，用来做简单限流。 */
+  /** @type {number[]} */
+  #externalOpens = [];
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   #revealTimer;
   #onResize = () => { this.#layout(); };
@@ -115,22 +124,31 @@ class LoginView {
   }
 
   /**
-   * 打开授权页。已经开着就换成新的地址（上一次登录没成、回到卡片时）。
+   * 打开授权页。每次打开都建新视图（重试时也不留上一页的 sessionStorage、历史记录或迟到的 load 事件）。
    * @param {string} url 授权地址（带 display=popup）
    * @param {string} redirectUri 这次登录的本机回调地址
+   * @param {{ signal?: AbortSignal }} [options]
    * @returns {Promise<void>}
    */
-  async open(url, redirectUri) {
+  async open(url, redirectUri, options = {}) {
+    const seq = ++this.#openSeq;
+    const { signal } = options;
+    this.#destroyView();
     const ses = this.#session();
-    // 每次都是干净的登录：清 Cookie，留本地存储。
-    await ses.clearStorageData({ storages: ['cookies'] });
+    // 每次都是干净的登录：清 Cookie、HTTP 认证缓存与临时存储，只留本地存储（认证页靠它记「上次登录」）。
+    await ses.clearStorageData({ storages: ['cookies', 'serviceworkers', 'cachestorage', 'indexdb'] });
+    await ses.clearAuthCache();
+    // 清理期间如果视图已被关闭、本次登录被取消、或有新的 open 顶替进来，直接退出，不再挂载视图。
+    if (seq !== this.#openSeq || signal?.aborted || this.#window.isDestroyed()) return;
     this.#redirectUri = redirectUri;
     this.#atCallback = false;
-    const view = this.#view ?? this.#create(ses);
+    const view = this.#create(ses);
     // 先不显示，等这一页载完（见文件开头）。
     view.setVisible(false);
     clearTimeout(this.#revealTimer);
-    this.#revealTimer = setTimeout(() => { this.#reveal(); }, REVEAL_FALLBACK_MS);
+    this.#revealTimer = setTimeout(() => {
+      if (this.#view === view) this.#reveal();
+    }, REVEAL_FALLBACK_MS);
     this.#layout();
     // 载入失败由 did-fail-load 报上去；这里不等它，免得卡住登录状态机。
     view.webContents.loadURL(url).catch(() => {});
@@ -140,9 +158,18 @@ class LoginView {
   #reveal() {
     clearTimeout(this.#revealTimer);
     this.#revealTimer = undefined;
-    if (this.#view === undefined || this.#atCallback) return;
+    if (this.#view === undefined || this.#atCallback || this.#view.webContents.isDestroyed()) return;
     this.#view.setVisible(true);
     this.#view.webContents.focus();
+  }
+
+  /** 简单滑动窗口限流，防止第三方页面循环 window.open 刷爆系统浏览器。 */
+  #allowExternalOpen() {
+    const now = Date.now();
+    this.#externalOpens = this.#externalOpens.filter((ts) => now - ts < EXTERNAL_OPEN_WINDOW_MS);
+    if (this.#externalOpens.length >= EXTERNAL_OPEN_MAX) return false;
+    this.#externalOpens.push(now);
+    return true;
   }
 
   /**
@@ -169,48 +196,68 @@ class LoginView {
     contents.setUserAgent(this.#userAgent);
 
     contents.setWindowOpenHandler(({ url }) => {
-      if (opensInBrowser(url)) this.#hooks.openExternal(url);
-      else this.#hooks.log(`登录层：拦下了一个新窗口（${where(url)}）`);
+      if (this.#view !== view) return { action: 'deny' };
+      if (!opensInBrowser(url)) {
+        this.#hooks.log(`登录层：拦下了一个新窗口（${where(url)}）`);
+      } else if (!this.#allowExternalOpen()) {
+        this.#hooks.log(`登录层：打开外部链接过于频繁，已忽略（${where(url)}）`);
+      } else {
+        this.#hooks.openExternal(url);
+      }
       return { action: 'deny' };
     });
     const guard = (/** @type {{ url: string, isMainFrame: boolean, preventDefault: () => void }} */ details) => {
+      if (this.#view !== view) {
+        details.preventDefault();
+        return;
+      }
       const decision = classifyNavigation({ url: details.url, origins: this.#origins, redirectUri: this.#redirectUri, mainFrame: details.isMainFrame });
       if (decision.kind === 'block') {
         details.preventDefault();
         this.#hooks.log(`登录层：拦下了一次跳转（${decision.reason}，${where(details.url)}）`);
         return;
       }
-      if (decision.kind === 'callback' && this.#view !== undefined) {
+      if (decision.kind === 'callback') {
         // 先藏起来：回调页是给系统浏览器看的，窗口里由启动页说「正在登录…」。
         this.#atCallback = true;
         clearTimeout(this.#revealTimer);
-        this.#view.setVisible(false);
+        this.#revealTimer = undefined;
+        view.setVisible(false);
         this.#hooks.onCallback();
       }
     };
     contents.on('will-frame-navigate', guard);
     contents.on('will-redirect', guard);
     contents.on('did-navigate', (_event, url) => {
+      if (this.#view !== view) return;
       const decision = classifyNavigation({ url, origins: this.#origins, redirectUri: this.#redirectUri });
       if (decision.kind === 'platform') this.#hooks.onPage({ kind: 'card' });
       else if (decision.kind === 'sso') this.#hooks.onPage({ kind: 'sso', host: decision.host });
     });
     // 每一页载完都显示（第一页之后本来就显示着，只是把焦点再给它一次）。
-    contents.on('did-finish-load', () => { this.#reveal(); });
+    contents.on('did-finish-load', () => {
+      if (this.#view !== view) return;
+      this.#reveal();
+    });
     contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
-      // -3 是被取消（跳转被拦、换了地址），不算失败。
-      if (!isMainFrame || code === -3) return;
+      // -3 是被取消（跳转被拦、换了地址），不算失败；已经跳到本机回调之后也不再按载入失败处理。
+      if (this.#view !== view || this.#atCallback || !isMainFrame || code === -3) return;
       this.#hooks.log(`登录层：页面没载入（${String(code)} ${description}，${where(url)}）`);
       this.#hooks.onFailed(description);
     });
     contents.on('render-process-gone', (_event, details) => {
+      if (this.#view !== view || this.#atCallback) return;
       this.#hooks.log(`登录层：渲染进程退出：${details.reason}`);
       this.#hooks.onFailed(details.reason);
     });
     contents.on('before-input-event', (_event, input) => {
-      if (input.type === 'keyDown' && input.key === 'Escape') this.#hooks.onEscape();
+      if (this.#view !== view) return;
+      if (input.type === 'keyDown' && input.key === 'Escape' && !input.isAutoRepeat && !input.control && !input.meta && !input.alt) {
+        this.#hooks.onEscape();
+      }
     });
     contents.on('context-menu', (_event, params) => {
+      if (this.#view !== view || this.#window.isDestroyed()) return;
       const template = contextMenuTemplate(params);
       if (template.length === 0 || !this.#popupMenus) return;
       Menu.buildFromTemplate(/** @type {Electron.MenuItemConstructorOptions[]} */ (template)).popup({ window: this.#window });
@@ -228,19 +275,25 @@ class LoginView {
     this.#view.setBounds(viewBounds({ width, height }));
   }
 
-  /** 把视图收掉。没开着时什么都不做。 */
-  close() {
+  #destroyView() {
     const view = this.#view;
-    if (view === undefined) return;
     this.#view = undefined;
     this.#redirectUri = undefined;
+    this.#atCallback = false;
     clearTimeout(this.#revealTimer);
     this.#revealTimer = undefined;
+    if (view === undefined) return;
     if (!this.#window.isDestroyed()) {
       this.#window.off('resize', this.#onResize);
       this.#window.contentView.removeChildView(view);
     }
     if (!view.webContents.isDestroyed()) view.webContents.close();
+  }
+
+  /** 把视图收掉，同时作废正在清理存储的打开请求。没开着时只作废在途打开。 */
+  close() {
+    this.#openSeq += 1;
+    this.#destroyView();
   }
 }
 
