@@ -1,13 +1,13 @@
 ---
 id: JX-PKG-033
 title: 「我的连接」页与管理端的连接器开关
-status: todo
+status: doing
 stage: MX
 area: PKG
 wave: 7
 priority: P1
 type: feature
-owner: ""
+owner: "cody"
 estimate: 3d
 depends: []
 refs:
@@ -33,3 +33,4 @@ updated: 2026-12-03
 ## 进度日志
 
 - 2026-12-03 claude：创建任务
+- 2026-12-03 cody：认领，按照账号页与网关契约完成页面，先用假服务验收。
