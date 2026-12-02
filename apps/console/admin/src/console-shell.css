@@ -1,10 +1,12 @@
 .console-shell, .console-gate {
   --console-tint: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
-  /* 页面底：浅色是浅灰（neutral-bluish-55），侧栏和内容卡片是白的；深色回到 DSH 的 bg-base。 */
-  --console-canvas: var(--dsw-static-neutral-bluish-55);
+  /* 页面底：浅色是白的，侧栏和卡片靠边框分层；内嵌样式另用浅灰（neutral-bluish-55）做外框，衬出侧栏和内容两块面板。
+     深色回到 DSH 的 bg-base，卡片是浮层色。 */
+  --console-canvas: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   background: var(--console-canvas);
 }
+.console-shell[data-variant=inset] { --console-canvas: var(--dsw-static-neutral-bluish-55); }
 body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate { --console-canvas: var(--dsw-alias-bg-base); }
 .console-shell {
   --sidebar-width: 236px;
@@ -15,7 +17,8 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
   font-size: 14px;
 }
 .console-shell[data-collapsed=true] { --sidebar-width: 76px; }
-.console-shell[data-variant=floating] { padding: 10px 12px; gap: 12px; }
+/* 悬浮：侧栏是浮在页面底上的卡片；内容区贴着窗口右边，工具栏的分隔线和滚动条都到边。 */
+.console-shell[data-variant=floating] { padding: 10px 0 10px 12px; gap: 12px; }
 .console-shell[data-variant=inset] { padding: 8px; gap: 8px; }
 .console-sidebar {
   display: flex; flex-direction: column; min-height: 0; padding: 12px;
@@ -23,10 +26,10 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 }
 [data-variant=floating] .console-sidebar {
   border: 1px solid var(--dsw-alias-border-l2); border-radius: 13px;
-  box-shadow: 0 3px 12px rgb(18 28 50 / 5%);
+  box-shadow: 0 1px 2px rgb(18 28 50 / 4%), 0 6px 18px rgb(18 28 50 / 6%);
 }
 [data-variant=inset] .console-sidebar { border: 0; border-radius: 12px; }
-.console-brand, .console-workspace, .console-shell .console-account {
+.console-brand, .console-shell .console-account {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0;
   text-align: start; color: var(--dsw-alias-label-primary); border-radius: 8px; text-decoration: none;
 }
@@ -39,16 +42,13 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .sidebar-copy strong { font-size: 14px; line-height: 21px; font-weight: 600; }
 .console-brand strong { font-size: 22px; line-height: 27px; letter-spacing: .035em; }
 .sidebar-copy small { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.console-workspace { padding: 9px; margin: 16px 0 22px; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); }
-.console-workspace:hover { border-color: var(--dsw-alias-border-l3); }
-.workspace-mark, .console-avatar {
+.console-avatar {
   display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px;
   /* 压在主色淡底上的字和图标用深一档的强调色（主按钮悬停色：调色板或主题设置算出来的），链接色在淡底上不够 4.5。 */
   background: var(--console-tint); color: var(--dsw-alias-button-primary-hover);
 }
-.workspace-mark svg { width: 17px; }
 .console-sidebar .sidebar-trailing { width: 14px; height: 14px; flex: none; margin-inline-start: auto; color: var(--dsw-alias-label-secondary); }
-.console-navigation { min-height: 0; overflow: auto; flex: 1; }
+.console-navigation { min-height: 0; overflow: auto; flex: 1; margin-top: 20px; }
 .sidebar-caption { margin: 0 10px 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .nav-group + .nav-group { margin-top: 12px; }
 .nav-group-label, .console-navigation a { display: flex; align-items: center; gap: 10px; }
@@ -61,13 +61,15 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .console-navigation a[aria-current=page] { background: var(--console-tint); color: var(--dsw-alias-button-primary-hover); font-weight: 600; }
 .console-navigation a[aria-current=page]::before { content: ''; position: absolute; inset-inline-start: 0; width: 3px; height: 17px; border-radius: 2px; background: var(--dsw-alias-link); }
 .sidebar-footer { margin-top: auto; padding-top: 9px; border-top: 1px solid var(--dsw-alias-border-l2); }
+/* 菜单的外层缺省按内容收窄；撑满侧栏，按钮才能占满一行、上下箭头靠右。 */
+.sidebar-footer .console-account-menu { display: flex; width: 100%; }
 .console-shell .console-account { width: 100%; height: 48px; padding: 4px; }
 .console-avatar { font-size: 14px; font-weight: 650; }
 .account-popup { min-width: 196px; }
 .console-frame { min-height: 0; min-width: 0; overflow-y: auto; }
 [data-variant=inset] .console-frame { background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; }
 .console-toolbar { z-index: 10; position: sticky; top: 0; display: flex; align-items: center; gap: 14px; height: 60px; padding-inline: 28px; background: var(--dsw-alias-bg-layer-1); border-bottom: 1px solid var(--dsw-alias-border-l2); }
-[data-variant=floating] .console-toolbar { padding-inline: 20px; background: var(--console-canvas); }
+[data-variant=floating] .console-toolbar { background: var(--console-canvas); }
 .toolbar-divider { width: 1px; height: 16px; background: var(--dsw-alias-border-l2); }
 .console-breadcrumb { min-width: 0; overflow: hidden; }
 .console-breadcrumb ol { list-style: none; margin: 0; padding: 0; }
@@ -102,7 +104,7 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .console-shell a:focus-visible, .color-options button:focus-visible, .appearance-choices label:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 [data-collapsed=true] .console-sidebar { padding-inline: 8px; }
 [data-collapsed=true] .sidebar-copy, [data-collapsed=true] .sidebar-trailing, [data-collapsed=true] .sidebar-caption, [data-collapsed=true] .nav-group-label, [data-collapsed=true] .console-navigation a span { display: none; }
-[data-collapsed=true] .console-brand, [data-collapsed=true] .console-workspace, [data-collapsed=true] .console-account, [data-collapsed=true] .console-navigation a { justify-content: center; }
+[data-collapsed=true] .console-brand, [data-collapsed=true] .console-account, [data-collapsed=true] .console-navigation a { justify-content: center; }
 [data-collapsed=true] .console-navigation ul { padding: 0; margin: 0; border: none; }
 .appearance-options { padding: 4px 0; overflow: auto; flex: 1; }
 .appearance-options fieldset { border: 0; margin: 0; padding: 0; }

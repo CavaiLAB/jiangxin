@@ -1,38 +1,34 @@
 ---
 id: JX-PKG-031
-title: DSH 插件「开发任务」：看板加交给 Agent，带连接器与技能
-status: review
+title: 工具的测试进 CI：假授权服务器、假连接器、假模型与插件导入器的测试现在只在本机跑
+status: todo
 stage: MX
 area: PKG
-wave: 10
-priority: P1
-type: feature
-owner: "claude"
-estimate: 5d
+wave: 7
+priority: P2
+type: test
+owner: ""
+estimate: 0.5d
 depends: []
 refs:
-  - pm/README.md
-  - docs/05-plugin-model.md
+  - tools/mock-oauth/README.md
+  - tools/plugin-import/README.md
 updated: 2026-12-03
 ---
 
 ## 背景
 
-先做一个 DSH 插件来管开发任务。任务来源就是工作区仓库里 `pm/tasks/*.md` 的任务文件，不要后端；人、命令行（`tools/pm.py`）和编码代理用同一份。第一版做到「看板加交给 Agent」：看板和详情，能认领、改状态、写进度、勾验收、新建；任务上有「交给 Agent」，在那个仓库对应的工作区开一个新会话，把任务的背景和验收带进去。
+`tools/` 下几个工具各带一组 `node --test` 的测试：假授权服务器 `tools/mock-oauth/`、假连接器 `tools/mock-connector/`、假模型 `tools/mock-model/`、插件导入器 `tools/plugin-import/`。这些测试现在只在本机跑，CI 的工作流里没有它们（已有）。改这几个工具的 PR 靠提交的人自己跑，漏跑时没有东西拦。
 
-插件自己也照连接器与技能的通行布局：带一个连接器（MCP 服务，给 Agent 查任务、建任务、改状态、写进度）和一个技能（教 Agent 照仓库的规矩做任务），能被插件导入器导入。Kun 的任务文件也要能认（编号与取值照 Kun 的 `scripts/pm.py`）。不进发行目录。
+插件样板的端到端检查 `examples/plugins/run-local.sh` 要起 Agent 运行时，不在这个任务里。
 
 ## 验收
 
-- [x] 核心库：解析与写回任务文件，规则与 `tools/pm.py` 一致，写回只动要改的行；对本仓库全部任务文件读出再写回字节不变；改状态、认领、追加日志、勾验收、新建之后 `python3 tools/pm.py validate` 仍通过；Kun 的任务文件能全部读出
-- [x] 宿主一半：同源路由，仓库取自 DSH 已知的工作区；只读写 `pm/tasks/<编号>.md`，编号校验、越界与符号链接挡住、写入走临时文件加改名，错误只回短句
-- [x] 浏览器一半：侧栏入口与整页看板、筛选、详情抽屉，认领、改状态、写进度、勾验收、新建、打开任务文件、交给 Agent；读取中、空、出错、没有任务目录几种状态；中英文、深浅色、键盘可达
-- [x] 连接器与技能：`.claude-plugin/plugin.json`、`.mcp.json`、`skills/dev-task/SKILL.md`；连接器的工具与核心库的操作一一对应，入参全部校验；导入器导入后 Agent 一侧看得到技能和工具
-- [x] `pnpm --filter @jx/dev-tasks check` 与仓库根的 `pnpm run check` 通过；在真的 DSH 里装上看过（看板、抽屉、浅色深色、交给 Agent）
-- [x] 文档跟着改：插件 README、`plugins/README.md`、`CHANGELOG.md`、`docs/15-packages.md`、`distribution/docs/touchpoints.md`
+- [ ] CI 里有一个作业跑这四组测试，改到 `tools/mock-oauth/`、`tools/mock-connector/`、`tools/mock-model/`、`tools/plugin-import/` 时触发
+- [ ] 作业里测试要的依赖写清楚从哪来（只用 Node 自带模块的不装依赖；要用发行目录里的包的，照现有工作流的装法）
+- [ ] 测试监听的端口都用系统分配的，不和别的作业抢
+- [ ] 各工具的说明里写明测试在 CI 里跑
 
 ## 进度日志
 
 - 2026-12-03 claude：创建任务
-- 2026-12-03 claude：开始
-- 2026-12-03 claude：六条验收都做完：包检查与根检查通过，真的 DSH 里看过看板、抽屉、浅色深色与交给 Agent，导入后 Agent 看得到技能和八个工具；只在本地提交，交主会话评审

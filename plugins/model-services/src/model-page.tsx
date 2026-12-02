@@ -420,6 +420,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
         title={editorTitle}
         closeLabel="关闭"
         className={editor?.type === 'provider' ? 'provider-dialog' : undefined}
+        contentClassName={editor?.type === 'provider' ? 'provider-dialog-content' : undefined}
         footer={editor?.type === 'remove' ? (
           <div className="editor-footer">
             <Button variant="outline" disabled={busy} onClick={close}>取消</Button>
