@@ -5,8 +5,9 @@
  *
  * 做的事：从发行目录启动已发布的 DSH（Web 模式、只听本机），等它就绪，
  * 用它给的一次性令牌换一个认证 Cookie，然后开窗口装载它的 Web 界面。
- * 配了平台地址时，还管登录平台这一步：在系统浏览器里登录，令牌只留在主进程，
- * 不交给 DSH，也不进页面（见 src/account/）。
+ * 配了平台地址时，还管登录平台这一步：在主窗口里的登录层里登录（装平台的认证页，见 src/login-view.js），
+ * 企业登录页在窗口里走不通时可以改在系统浏览器里登录；令牌只留在主进程，不交给 DSH，也不进页面（见 src/account/）。
+ * DSH 侧栏底部的账号行（plugins/desktop-account）经预加载读展示用的账号信息、发四个动作（src/account/bridge.js）。
  * 配了平台地址、又没指定别的模型地址时（打包时预置了平台地址的，指定了也不认），DSH 用平台开放的模型（见 src/model-mode.js）：
  * DSH 调模型走壳里的本机模型中转，由中转在主进程里加上访问令牌转给平台网关；DSH 拿到的
  * 只是一张只在本机、只对这一次运行有效的票据（见 src/model-broker.js）。
@@ -21,9 +22,11 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 
 const { PRODUCT_NAME, ENV } = require('./config');
+const { bridgeView, fromDshPage, isAccountAction } = require('./account/bridge');
 const { keychainCipher, openInBrowser, platformFetch } = require('./account/electron');
 const { accountMenuTemplate } = require('./account/menu');
 const { MESSAGES, accountLine, callbackPageText, errorText, pickLang, t } = require('./account/messages');
+const { platformUserAgent } = require('./account/platform-fetch');
 const { resolvePlatformConfig } = require('./account/platform-config');
 const { AccountSession } = require('./account/session');
 const { createTokenStore } = require('./account/token-store');
@@ -32,6 +35,8 @@ const { contextMenuTemplate } = require('./context-menu');
 const { DshHost, redact } = require('./host');
 const { planLaunch } = require('./launch');
 const { buildMenu } = require('./menu');
+const { CLOSED, TOP_BAR_HEIGHT, adminUrl, afterFailure, platformOrigins, shellLayerModel } = require('./login-layer');
+const { LoginView } = require('./login-view');
 const { decideMockModel, locateMockModel, startMockModel } = require('./mock-model');
 const { startModelBroker } = require('./model-broker');
 const { attachModelBroker, reloadAfterSignIn } = require('./model-mode');
@@ -197,6 +202,23 @@ let lang = 'zh';
 /** 启动页停在登录入口时，调它就往下走（登录成了，或者选了先不登录）。 */
 /** @type {(() => void) | undefined} */
 let leaveGate;
+/** 本机 DSH 的源；起来以前是 undefined。DSH 界面发来的调用只认这个源。 */
+/** @type {string | undefined} */
+let dshOrigin;
+/** 主窗口里的登录层（配了平台地址才有）。 */
+/** @type {LoginView | undefined} */
+let loginView;
+/** 登录层现在的状态：启动页照着画顶部条和欢迎页。 */
+/** @type {import('./login-layer').LayerState} */
+let layer = CLOSED;
+/** 欢迎页上要说的一句（上一次登录为什么没成）；没有是 null。 */
+/** @type {string | null} */
+let gateNote = null;
+/** 每开始一次登录加一：晚到的结果（已经被取消、被换掉的那次）据此认出来，不再动界面。 */
+let attemptSeq = 0;
+/** 登录层里正在进行的那次登录（改在系统浏览器里登录时，等它收完场再开新的）。 */
+/** @type {Promise<unknown> | undefined} */
+let layerAttempt;
 /** 最近一次右键菜单的内容。只给自检看：自检时菜单不真的弹出来（弹出的原生菜单会卡住没人操作的窗口）。 */
 /** @type {{ isEditable: boolean, hasSelection: boolean, labels: string[] } | undefined} */
 let lastContextMenu;
@@ -342,6 +364,8 @@ function createMainWindow() {
         `--jx-app-version=${app.getVersion()}`,
         `--jx-display-version=${facts.version}`,
         `--jx-dsh-version=${facts.dshVersion}`,
+        // 配了平台地址才给 DSH 的界面账号行用的那条路（preload.js 的 jiangxinDesktop.account）。
+        ...(platformConfig === null ? [] : ['--jx-account=1']),
       ],
       nodeIntegration: false,
       contextIsolation: true,
@@ -462,6 +486,13 @@ function showAbout() {
 /** 启动页的文件路径。登录入口的调用只认从这一页发来的。 */
 const SHELL_PAGE = path.join(__dirname, 'loading.html');
 
+/** 自检时交给令牌存取的「钥匙串」：一直用不了，所以不加密、不落盘，也不去动系统钥匙串。 */
+const NO_KEYCHAIN = Object.freeze({
+  available: () => false,
+  encrypt: () => { throw new Error('自检时不用系统钥匙串'); },
+  decrypt: () => { throw new Error('自检时不用系统钥匙串'); },
+});
+
 /**
  * 按配置建登录状态机。没配平台地址，或者配得不合法，登录就不可用，其余照常。
  * @returns {AccountSession}
@@ -477,7 +508,8 @@ function createAccount() {
   }
   return new AccountSession({
     config,
-    store: createTokenStore({ file: path.join(plan.dirs.account, 'session.json'), cipher: keychainCipher(), log: shellLog }),
+    // 自检不碰系统钥匙串：登录照常走，只是不存到本机（和钥匙串用不了时一样）。
+    store: createTokenStore({ file: path.join(plan.dirs.account, 'session.json'), cipher: selftestDir === undefined ? keychainCipher() : NO_KEYCHAIN, log: shellLog }),
     fetch: platformFetch,
     openBrowser: openInBrowser,
     pageText: callbackPageText(PRODUCT_NAME),
@@ -501,6 +533,20 @@ function fromShellPage(event) {
   }
 }
 
+/**
+ * 一次调用是不是主窗口里本机 DSH 的界面发来的（侧栏的账号行）。
+ * @param {Electron.IpcMainInvokeEvent} event
+ * @returns {boolean}
+ */
+function fromDsh(event) {
+  return fromDshPage({
+    fromMainWindow: mainWindow !== undefined && event.sender === mainWindow.webContents,
+    fromMainFrame: mainWindow !== undefined && event.senderFrame !== null && event.senderFrame === mainWindow.webContents.mainFrame,
+    frameUrl: event.senderFrame?.url,
+    dshOrigin,
+  });
+}
+
 /** 登录回来以后把应用拉回前台。能做到多少取决于系统：macOS 上可以直接抢回来。 */
 function focusApp() {
   if (!showWindows) return;
@@ -508,31 +554,17 @@ function focusApp() {
   showMainWindow();
 }
 
-/**
- * 登录（启动页的按钮和菜单共用）。结果只带展示用的内容。
- * @param {'gate' | 'menu'} from
- * @returns {Promise<{ ok: boolean, cancelled?: boolean, message?: string }>}
- */
-async function signIn(from) {
-  if (account === undefined) return { ok: false };
-  try {
-    const view = await account.signIn();
-    focusApp();
-    if (!view.persisted && selftestDir === undefined) {
-      // 系统钥匙串用不了：这次登录只在本次运行里记着，要说一声。
-      void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
-    }
-    return { ok: true };
-  } catch (error) {
-    const cancelled = /** @type {{ code?: unknown }} */ (error)?.code === 'cancelled';
-    const message = errorText(lang, error);
-    if (!cancelled) focusApp();
-    // 启动页自己会把原因显示出来；从菜单点的没有地方显示，弹一个框。
-    if (from === 'menu' && !cancelled && selftestDir === undefined) {
-      void dialog.showMessageBox({ type: 'warning', message: t(lang, 'signInFailedTitle'), detail: message });
-    }
-    return { ok: false, cancelled, message };
-  }
+/** 管理端的地址（从平台配置推出来）；推不出来是 null，菜单里就没有「打开管理端」。 */
+function adminAddress() {
+  return adminUrl(platformConfig);
+}
+
+/** 用系统浏览器打开管理端。 */
+function openAdminConsole() {
+  const url = adminAddress();
+  if (url === null) return;
+  shellLog('打开管理端（系统浏览器）');
+  openExternal(url);
 }
 
 /** 应用菜单。登录状态变了就整个重建（菜单项的文字不能原地改）。 */
@@ -548,9 +580,11 @@ function refreshMenu() {
       items: /** @type {Electron.MenuItemConstructorOptions[]} */ (accountMenuTemplate({
         view: account.view,
         lang,
-        signIn: () => { void signIn('menu'); },
-        cancelSignIn: () => { account?.cancelSignIn(); },
-        signOut: () => { void account?.signOut(); },
+        signIn: () => { void showLoginLayer({ replace: false }); },
+        cancelSignIn: () => { cancelSignIn(); },
+        switchWorkspace: () => { void showLoginLayer({ replace: true }); },
+        ...(adminAddress() === null ? {} : { openAdmin: openAdminConsole }),
+        signOut: () => { void signOutAndShowLogin(); },
       })),
     },
   }));
@@ -578,7 +612,7 @@ function showingDshPage() {
 }
 
 /**
- * 登录状态变了：菜单跟着变；启动页开着就告诉它；登录成了就离开登录入口。
+ * 登录状态变了：菜单跟着变；启动页开着就告诉它；DSH 的界面开着就告诉侧栏的账号行；登录成了就离开登录入口。
  * 平台模式下 DSH 的界面开着时刚登录上，重新载入一次界面，模型选择里才列得出平台开放的模型（见 reloadAfterSignIn）。
  * @param {import('./account/session').AccountView} view
  */
@@ -587,6 +621,7 @@ function onAccountChange(view) {
   lastAccountStatus = view.status;
   refreshMenu();
   if (showingShellPage()) mainWindow?.webContents.send('jx-shell:account-changed', view);
+  if (showingDshPage()) mainWindow?.webContents.send('jx-desktop:account-changed', bridgeView(view, { adminUrl: adminAddress() }));
   if (view.status === 'signedIn') leaveGate?.();
   if (reloadAfterSignIn({ mode: plan.model.mode, previous, status: view.status, showingDsh: showingDshPage() })) {
     shellLog('平台模式：刚登录上，重新载入 DSH 的界面，列出平台开放的模型');
@@ -594,24 +629,289 @@ function onAccountChange(view) {
   }
 }
 
-/** 登录入口上用到的文字。 */
+/** 欢迎页和登录层上用到的文字。 */
 function gateText() {
   /** @type {Record<string, string>} */
   const text = {};
   for (const key of /** @type {Array<keyof typeof MESSAGES.zh>} */ (Object.keys(MESSAGES.zh))) {
-    if (key.startsWith('gate')) text[key] = t(lang, key);
+    if (key.startsWith('gate') || key.startsWith('welcome') || key.startsWith('layer')) text[key] = t(lang, key);
   }
   return text;
 }
 
+/** 启动页现在该画的登录层状态。 */
+function layerPayload() {
+  return { ...shellLayerModel(layer, lang), note: gateNote };
+}
+
+/**
+ * 换登录层的状态，并告诉启动页。
+ * @param {import('./login-layer').LayerState} next
+ */
+function setLayer(next) {
+  layer = next;
+  if (showingShellPage()) mainWindow?.webContents.send('jx-shell:layer', layerPayload());
+}
+
+/**
+ * 欢迎页上说一句（上一次登录为什么没成）；null 清掉。
+ * @param {string | null} note
+ */
+function setGateNote(note) {
+  gateNote = note;
+  if (showingShellPage()) mainWindow?.webContents.send('jx-shell:layer', layerPayload());
+}
+
+/** 主窗口里的登录层，第一次用时建。 */
+function ensureLoginView() {
+  if (loginView !== undefined || mainWindow === undefined || platformConfig === null) return loginView;
+  loginView = new LoginView({
+    window: mainWindow,
+    origins: platformOrigins(platformConfig),
+    // 和发往平台的后台请求用同一个只含 ASCII 的 User-Agent（缺省的里面有中文的应用名，网关转发时会整个拒掉）。
+    userAgent: platformUserAgent({ appVersion: app.getVersion(), electronVersion: process.versions.electron }),
+    popupMenus: selftestDir === undefined,
+    hooks: {
+      onPage: (page) => {
+        if (layer.phase !== 'card' && layer.phase !== 'sso') return;
+        setLayer(page.kind === 'sso' ? { phase: 'sso', host: page.host, notice: null } : { phase: 'card', host: null, notice: layer.notice });
+      },
+      onCallback: () => { setLayer({ phase: 'completing', host: null, notice: null }); },
+      onFailed: () => { void abandonLayer(t(lang, 'errorUnavailable')); },
+      onEscape: () => { void closeLoginLayer(); },
+      openExternal: (url) => { openExternal(url); },
+      log: shellLog,
+    },
+  });
+  return loginView;
+}
+
+/**
+ * 回到 DSH 的界面：启动时停在登录入口的，往下走；运行中从侧栏、菜单来的，重新装载 DSH 的界面
+ * （平台模式下这样模型选择里才列得出新的登录开放的模型）。
+ */
+async function goToDsh() {
+  loginView?.close();
+  setLayer(CLOSED);
+  setGateNote(null);
+  if (leaveGate !== undefined) {
+    leaveGate();
+    return;
+  }
+  if (mainWindow === undefined || mainWindow.isDestroyed()) return;
+  if (dshOrigin === undefined) {
+    await loadShellPage('starting');
+    return;
+  }
+  await mainWindow.loadURL(`${dshOrigin}/`);
+  mainWindow.setTitle(PRODUCT_NAME);
+}
+
+/**
+ * 主窗口回到欢迎页并打开登录层（启动时没登录、侧栏或菜单里点「登录」「切换工作空间」、退出登录以后）。
+ * @param {{ replace: boolean }} options replace：切换工作空间，原来的登录先留着
+ */
+async function showLoginLayer({ replace }) {
+  if (account === undefined || platformConfig === null || mainWindow === undefined) return;
+  if (account.view.status === 'signingIn' || account.switching) {
+    // 已经在登录了（比如在系统浏览器里）：不另开一次，把窗口拉到前面。
+    focusApp();
+    return;
+  }
+  if (!showingShellPage()) await loadShellPage('login');
+  showMainWindow();
+  startLayerSignIn({ replace, notice: null });
+}
+
+/**
+ * 在登录层里开始一次登录。
+ * @param {{ replace: boolean, notice: string | null }} options notice：上一次没成的原因，显示在顶部条中间
+ */
+function startLayerSignIn({ replace, notice }) {
+  if (account === undefined) return;
+  const view = ensureLoginView();
+  if (view === undefined) return;
+  const seq = ++attemptSeq;
+  setGateNote(null);
+  setLayer({ phase: 'card', host: null, notice });
+  const attempt = account.signIn({
+    replace,
+    display: 'popup',
+    open: async (url, { redirectUri, signal }) => {
+      // 这次登录被取消（关掉登录层、改在系统浏览器里登录）时把视图收掉。
+      signal.addEventListener('abort', () => { if (seq === attemptSeq) loginView?.close(); }, { once: true });
+      await view.open(url, redirectUri);
+    },
+  });
+  layerAttempt = attempt.catch(() => {});
+  attempt.then(
+    (signedIn) => {
+      if (seq !== attemptSeq) return;
+      shellLog(`登录层：${replace ? '切换工作空间' : '登录'}成功，回到 DSH 的界面`);
+      void goToDsh();
+      if (!signedIn.persisted && selftestDir === undefined) {
+        // 系统钥匙串用不了：这次登录只在本次运行里记着，要说一声。
+        void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+      }
+    },
+    (error) => {
+      if (seq !== attemptSeq) return;
+      const next = afterFailure(error);
+      if (next === 'cancelled') return;
+      const message = errorText(lang, error);
+      if (next === 'retry') {
+        // 在认证页上走过一遍才出的错：回到卡片，原因显示在顶部条中间。
+        startLayerSignIn({ replace: replace && account?.view.status === 'signedIn', notice: message });
+        return;
+      }
+      void abandonLayer(message);
+    },
+  );
+}
+
+/**
+ * 登录层这次走不下去了（连不上平台、页面载不进来、超时）：收掉登录层，原因写在欢迎页上；
+ * 切换工作空间时原来的登录还在，回到 DSH 的界面并弹框说明。
+ * @param {string} message
+ */
+async function abandonLayer(message) {
+  attemptSeq += 1;
+  account?.cancelSignIn();
+  loginView?.close();
+  setLayer(CLOSED);
+  if (account?.view.status === 'signedIn') {
+    await goToDsh();
+    if (selftestDir === undefined) void dialog.showMessageBox({ type: 'warning', message: t(lang, 'signInFailedTitle'), detail: message });
+    return;
+  }
+  setGateNote(message);
+}
+
+/**
+ * 关掉登录层（顶部条的关闭按钮、Esc）：取消这次登录，回到欢迎页；切换工作空间时原来的登录还在，回到 DSH 的界面。
+ */
+async function closeLoginLayer() {
+  if (layer.phase === 'closed' || layer.phase === 'browser') return;
+  attemptSeq += 1;
+  account?.cancelSignIn();
+  loginView?.close();
+  setLayer(CLOSED);
+  if (account?.view.status === 'signedIn') await goToDsh();
+}
+
+/**
+ * 企业登录页在窗口里走不通：取消窗口里的这次登录，改在系统浏览器里登录（原来的授权码加 PKCE 流程）。
+ */
+async function loginInBrowser() {
+  if (account === undefined || (layer.phase !== 'card' && layer.phase !== 'sso')) return;
+  const replace = account.switching;
+  const seq = ++attemptSeq;
+  const previous = layerAttempt;
+  account.cancelSignIn();
+  loginView?.close();
+  // 等被取消的那一次收完场（本机回调端口关掉），再开新的一次。
+  await previous;
+  if (seq !== attemptSeq) return;
+  setLayer({ phase: 'browser', host: null, notice: null });
+  shellLog('登录层：改在系统浏览器里登录');
+  try {
+    const view = await account.signIn({ replace });
+    if (seq !== attemptSeq) return;
+    focusApp();
+    if (!view.persisted && selftestDir === undefined) {
+      void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+    }
+    await goToDsh();
+  } catch (error) {
+    if (seq !== attemptSeq) return;
+    focusApp();
+    setLayer(CLOSED);
+    if (afterFailure(error) === 'cancelled') {
+      if (account.view.status === 'signedIn') await goToDsh();
+      return;
+    }
+    if (account.view.status === 'signedIn') {
+      await goToDsh();
+      if (selftestDir === undefined) void dialog.showMessageBox({ type: 'warning', message: t(lang, 'signInFailedTitle'), detail: errorText(lang, error) });
+      return;
+    }
+    setGateNote(errorText(lang, error));
+  }
+}
+
+/** 取消正在进行的登录（菜单里的「取消登录」、欢迎页上等系统浏览器时的「取消」）。 */
+function cancelSignIn() {
+  if (layer.phase === 'browser') {
+    // 交给 loginInBrowser 里的收场：取消以后回到欢迎页（切换工作空间时回到 DSH 的界面）。
+    account?.cancelSignIn();
+    return;
+  }
+  void closeLoginLayer();
+}
+
+/** 退出登录：清本机、让平台吊销，主窗口回到欢迎页并打开登录层。 */
+async function signOutAndShowLogin() {
+  if (account === undefined) return;
+  attemptSeq += 1;
+  loginView?.close();
+  setLayer(CLOSED);
+  await account.signOut();
+  await showLoginLayer({ replace: false });
+}
+
+/**
+ * 侧栏账号行发来的四个动作。
+ * @param {import('./account/bridge').AccountAction} action
+ */
+function runAccountAction(action) {
+  shellLog(`侧栏账号行：${action}`);
+  switch (action) {
+    case 'signIn':
+      void showLoginLayer({ replace: false });
+      break;
+    case 'switchWorkspace':
+      void showLoginLayer({ replace: true });
+      break;
+    case 'openAdmin':
+      openAdminConsole();
+      break;
+    case 'signOut':
+      void signOutAndShowLogin();
+      break;
+  }
+}
+
 function registerAccountIpc() {
-  ipcMain.handle('jx-shell:gate', (event) => (fromShellPage(event) && account !== undefined ? { lang, text: gateText(), view: account.view } : null));
-  ipcMain.handle('jx-shell:sign-in', (event) => (fromShellPage(event) ? signIn('gate') : { ok: false }));
+  ipcMain.handle('jx-shell:gate', (event) => (fromShellPage(event) && account !== undefined
+    ? { lang, text: gateText(), view: account.view, layer: layerPayload() }
+    : null));
+  ipcMain.handle('jx-shell:open-login', (event) => {
+    if (fromShellPage(event) && layer.phase === 'closed') void showLoginLayer({ replace: account?.view.status === 'signedIn' });
+  });
+  ipcMain.handle('jx-shell:close-login', (event) => {
+    if (fromShellPage(event)) void closeLoginLayer();
+  });
+  ipcMain.handle('jx-shell:login-in-browser', (event) => {
+    if (fromShellPage(event)) void loginInBrowser();
+  });
   ipcMain.handle('jx-shell:cancel-sign-in', (event) => {
-    if (fromShellPage(event)) account?.cancelSignIn();
+    if (fromShellPage(event)) cancelSignIn();
   });
   ipcMain.handle('jx-shell:enter', (event) => {
-    if (fromShellPage(event)) leaveGate?.();
+    if (!fromShellPage(event) || layer.phase !== 'closed') return;
+    setGateNote(null);
+    // 启动时停在登录入口：往下走；运行中从侧栏回来的：回到 DSH 的界面。
+    void goToDsh();
+  });
+
+  // DSH 界面里的账号行：读展示用的信息、发四个动作。只认主窗口主框架里本机 DSH 的界面。
+  ipcMain.handle('jx-desktop:account-get', (event) => (fromDsh(event) && account !== undefined
+    ? bridgeView(account.view, { adminUrl: adminAddress() })
+    : null));
+  ipcMain.handle('jx-desktop:account-action', (event, action) => {
+    if (!fromDsh(event) || !isAccountAction(action) || account === undefined || platformConfig === null) return { ok: false };
+    runAccountAction(action);
+    return { ok: true };
   });
 }
 
@@ -625,7 +925,13 @@ function registerAccountIpc() {
 async function loadShellPage(state, message) {
   if (mainWindow === undefined || mainWindow.isDestroyed()) return;
   await mainWindow.loadFile(path.join(__dirname, 'loading.html'), {
-    query: { state, name: PRODUCT_NAME, ...(message === undefined ? {} : { message: redact(message).slice(0, 2000) }) },
+    query: {
+      state,
+      name: PRODUCT_NAME,
+      // 隐藏标题栏时红绿灯嵌在页面左上角，顶部条要给它让出位置。
+      ...(option(ENV.titlebar) === 'hiddenInset' ? { titlebar: 'inset' } : {}),
+      ...(message === undefined ? {} : { message: redact(message).slice(0, 2000) }),
+    },
   });
 }
 
@@ -763,20 +1069,29 @@ async function main() {
 
   // 本机存着登录状态就静默换一次令牌：成了是已登录，不在启动页停留。
   await account.restore();
-  // 没登录就停在启动页上问一次：登录，还是先不登录直接进入。每次启动都问，不记「先不登录」这个选择。
-  // 窗口不显示的运行（自检、验证）没有人点，不问。
+  // 没登录就停在欢迎页上，并打开登录层：登录，或者关掉登录层以后选「先不登录，直接进入」。
+  // 每次启动都问，不记「先不登录」这个选择。窗口不显示的运行（自检、验证）没有人点，不问。
   if (account.view.status === 'signedOut' && showWindows && selftestDir === undefined) {
     const gate = new Promise((resolve) => { leaveGate = () => resolve(undefined); });
     await loadShellPage('login');
+    startLayerSignIn({ replace: false, notice: null });
     // DSH 要是这时候启动失败了，也不用再等人选，直接往下走去显示失败页。
     await Promise.race([gate, hostStarting.then(() => gate, () => undefined)]);
     leaveGate = undefined;
+    if (layer.phase !== 'closed') {
+      // DSH 起不来：收掉登录层，这次登录一并取消。
+      attemptSeq += 1;
+      account.cancelSignIn();
+      loginView?.close();
+      setLayer(CLOSED);
+    }
     if (showingShellPage()) await loadShellPage('starting');
   }
 
   let origin;
   try {
     origin = await hostStarting;
+    dshOrigin = origin;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     shellLog(`DSH 启动失败：${message}`);
@@ -801,6 +1116,20 @@ async function main() {
         const menu = lastContextMenu;
         lastContextMenu = undefined;
         return menu;
+      },
+      // 给界面操作脚本：把主窗口换成欢迎页、打开或关掉登录层、看登录层和登录状态（只有展示用的信息）。
+      shell: {
+        showWelcome: () => loadShellPage('login'),
+        openLoginLayer: (/** @type {boolean} */ replace = false) => { startLayerSignIn({ replace, notice: null }); },
+        closeLoginLayer: () => closeLoginLayer(),
+        goToDsh: () => goToDsh(),
+        loginContents: () => loginView?.contents,
+        loginBounds: () => ({ x: 0, y: TOP_BAR_HEIGHT }),
+        layer: () => layer,
+        account: () => account?.view,
+        // 中途没过时收尾用：退出登录（让平台吊销），免得在联调环境里留下这次的登录。
+        signOut: () => account?.signOut(),
+        dshOrigin: () => dshOrigin,
       },
       facts: {
         ...appFacts(),

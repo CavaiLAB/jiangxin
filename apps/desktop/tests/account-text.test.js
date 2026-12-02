@@ -39,7 +39,11 @@ test('界面文字：按系统语言挑；错误码各有一句话', () => {
     body: '匠心工业智能体平台没有登录。可以关掉这个页面；要登录，请回到匠心工业智能体平台里重新点「登录」。',
   });
   assert.equal(page('denied', 'en').heading, 'Sign-in denied');
-  assert.equal(errorText('zh', new AccountError('denied', 'x')), '这次登录在浏览器里被拒绝了。要登录，请重新点「登录」，并在浏览器里点「允许」。');
+  assert.equal(errorText('zh', new AccountError('denied', 'x')), '这次登录在确认页上被拒绝了。要登录，请重新登录，并在确认页上点「允许」。');
+  // 登录层的顶部条与欢迎页的文字。
+  assert.equal(t('zh', 'layerSsoTitle', { host: 'sso.example.com' }), '企业登录 · sso.example.com');
+  assert.equal(t('en', 'layerSsoTitle', { host: 'sso.example.com' }), 'Company sign-in · sso.example.com');
+  assert.equal(MESSAGES.zh.welcomeLead, '企业级的 AI 原生平台');
   assert.match(MESSAGES.zh.gateWaiting, /在浏览器里登录并点「允许」/);
   assert.match(MESSAGES.en.gateWaiting, /choose Allow/);
 });
@@ -73,7 +77,7 @@ test('账号菜单：没登录给「登录…」，已登录显示名字、工�
   assert.deepEqual(labels(build({ reason: 'expired' })), ['上次的登录已失效，请重新登录。', '登录…']);
 
   const busy = build({ status: 'signingIn' });
-  assert.deepEqual(labels(busy), ['正在浏览器里登录…', '取消登录']);
+  assert.deepEqual(labels(busy), ['正在登录…', '取消登录']);
   assert.equal(busy[0].enabled, false);
   busy[1].click?.();
 
@@ -89,4 +93,22 @@ test('账号菜单：没登录给「登录…」，已登录显示名字、工�
   );
   assert.deepEqual(labels(build({ status: 'signedIn', name: 'Zhang San', workspace: 'Demo', persisted: true }, 'en')), ['Zhang San', 'Workspace: Demo', 'separator', 'Sign Out']);
   assert.deepEqual(calls, ['signIn', 'cancel', 'signOut']);
+});
+
+test('账号菜单：和侧栏一样有「切换工作空间…」「打开管理端」；推不出管理端的地址就没有那一项', () => {
+  /** @type {string[]} */
+  const calls = [];
+  const view = { ...signedOut, status: /** @type {const} */ ('signedIn'), name: '张三', workspace: '示例工作空间', persisted: true };
+  const common = { signIn: () => calls.push('signIn'), cancelSignIn: () => calls.push('cancel'), signOut: () => calls.push('signOut') };
+  const labels = (/** @type {ReturnType<typeof accountMenuTemplate>} */ items) => items.map((item) => item.type ?? item.label);
+  const full = accountMenuTemplate({ view, lang: 'zh', ...common, switchWorkspace: () => calls.push('switch'), openAdmin: () => calls.push('admin') });
+  assert.deepEqual(labels(full), ['张三', '工作空间：示例工作空间', 'separator', '切换工作空间…', '打开管理端', 'separator', '退出登录']);
+  full[3].click?.();
+  full[4].click?.();
+  full[6].click?.();
+  assert.deepEqual(calls, ['switch', 'admin', 'signOut']);
+  const noAdmin = accountMenuTemplate({ view, lang: 'en', ...common, switchWorkspace: () => {} });
+  assert.deepEqual(labels(noAdmin), ['张三', 'Workspace: 示例工作空间', 'separator', 'Switch Workspace…', 'separator', 'Sign Out']);
+  // 没登录时这两项不出现。
+  assert.deepEqual(labels(accountMenuTemplate({ view: signedOut, lang: 'zh', ...common, switchWorkspace: () => {}, openAdmin: () => {} })), ['登录…']);
 });

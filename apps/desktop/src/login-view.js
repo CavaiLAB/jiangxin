@@ -1,0 +1,220 @@
+'use strict';
+
+/**
+ * 登录层的视图：主窗口上叠的一个透明底的 WebContentsView，装平台的授权页。只是 Electron 这一层的接线，
+ * 放行哪些跳转、视图放在哪都在 login-layer.js（不依赖 Electron，有单测）。
+ *
+ *   - 独立的会话分区 persist:jx-login：和主窗口、和发往平台的后台请求都不相干。每次打开前清掉 Cookie
+ *     （每次都是干净的登录，不沿用上一次、更不沿用浏览器里的登录），本地存储留着（认证页靠它记「上次登录」）。
+ *   - 不加预加载，开沙箱和 contextIsolation，不开 webviewTag；新窗口一律不开，http、https 链接交给系统浏览器；
+ *     权限请求一律拒绝；不下载。
+ *   - User-Agent 只含 ASCII（缺省的里面有中文的应用名，平台网关转发时会整个拒掉），和发往平台的后台请求用同一个。
+ *   - 主框架跳到这次登录的本机回调时先把视图藏起来，由主进程在启动页上显示「正在登录…」；回调照常落到本机端口。
+ */
+
+const { Menu, WebContentsView, session } = require('electron');
+
+const { contextMenuTemplate } = require('./context-menu');
+const { viewBounds, classifyNavigation, opensInBrowser } = require('./login-layer');
+
+/** 登录层的会话分区。persist：本地存储落在用户数据目录下（Cookie 每次打开前清掉）。 */
+const LOGIN_PARTITION = 'persist:jx-login';
+
+/** 已经配过的会话（每个进程配一次）。 */
+const prepared = new WeakSet();
+
+/**
+ * 只记协议和主机，不记路径和查询串（里面有 state、授权码之类）。
+ * @param {string} url
+ * @returns {string}
+ */
+function where(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.host === '' ? parsed.protocol : `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return '（不是合法地址）';
+  }
+}
+
+/**
+ * @typedef {object} LoginViewHooks
+ * @property {(page: { kind: 'card' } | { kind: 'sso', host: string }) => void} onPage 主框架停在了平台的页面或企业 SSO 的页面
+ * @property {() => void} onCallback 主框架开始跳到本机回调（视图已经藏起来了）
+ * @property {(reason: string) => void} onFailed 视图打不开了（载入失败、渲染进程退出）
+ * @property {() => void} onEscape 人在视图里按了 Esc
+ * @property {(url: string) => void} openExternal 交给系统浏览器
+ * @property {(line: string) => void} log
+ */
+
+class LoginView {
+  /** @type {Electron.BrowserWindow} */
+  #window;
+  /** @type {string[]} */
+  #origins;
+  /** @type {string} */
+  #userAgent;
+  /** @type {LoginViewHooks} */
+  #hooks;
+  /** @type {boolean} */
+  #popupMenus;
+  /** @type {WebContentsView | undefined} */
+  #view;
+  /** @type {string | undefined} */
+  #redirectUri;
+  #onResize = () => { this.#layout(); };
+
+  /**
+   * @param {object} input
+   * @param {Electron.BrowserWindow} input.window 主窗口
+   * @param {string[]} input.origins 平台自己的源（login-layer.js 的 platformOrigins）
+   * @param {string} input.userAgent 只含 ASCII 的 User-Agent
+   * @param {LoginViewHooks} input.hooks
+   * @param {boolean} [input.popupMenus] 右键时弹出菜单（自检时不弹，免得原生菜单卡住没人操作的窗口）
+   */
+  constructor({ window, origins, userAgent, hooks, popupMenus = true }) {
+    this.#window = window;
+    this.#origins = origins;
+    this.#userAgent = userAgent;
+    this.#hooks = hooks;
+    this.#popupMenus = popupMenus;
+  }
+
+  /** 视图的 webContents；没开着是 undefined。只给自检看。 */
+  get contents() {
+    return this.#view?.webContents;
+  }
+
+  /** 登录层的会话：权限、下载、User-Agent 每个进程配一次。 */
+  #session() {
+    const ses = session.fromPartition(LOGIN_PARTITION);
+    if (!prepared.has(ses)) {
+      prepared.add(ses);
+      ses.setUserAgent(this.#userAgent);
+      ses.setPermissionRequestHandler((_contents, permission, callback) => {
+        this.#hooks.log(`登录层：拒绝了权限请求：${permission}`);
+        callback(false);
+      });
+      ses.setPermissionCheckHandler(() => false);
+      ses.setDevicePermissionHandler(() => false);
+      ses.on('will-download', (event) => {
+        event.preventDefault();
+        this.#hooks.log('登录层：拦下了一次下载');
+      });
+    }
+    return ses;
+  }
+
+  /**
+   * 打开授权页。已经开着就换成新的地址（上一次登录没成、回到卡片时）。
+   * @param {string} url 授权地址（带 display=popup）
+   * @param {string} redirectUri 这次登录的本机回调地址
+   * @returns {Promise<void>}
+   */
+  async open(url, redirectUri) {
+    const ses = this.#session();
+    // 每次都是干净的登录：清 Cookie，留本地存储。
+    await ses.clearStorageData({ storages: ['cookies'] });
+    this.#redirectUri = redirectUri;
+    const view = this.#view ?? this.#create(ses);
+    view.setVisible(true);
+    this.#layout();
+    // 载入失败由 did-fail-load 报上去；这里不等它，免得卡住登录状态机。
+    view.webContents.loadURL(url).catch(() => {});
+    view.webContents.focus();
+  }
+
+  /**
+   * @param {Electron.Session} ses
+   * @returns {WebContentsView}
+   */
+  #create(ses) {
+    const view = new WebContentsView({
+      webPreferences: {
+        session: ses,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webviewTag: false,
+        webSecurity: true,
+        safeDialogs: true,
+        navigateOnDragDrop: false,
+        spellcheck: false,
+      },
+    });
+    // 透明底：底下启动页的背景透上来，认证页只画卡片。
+    view.setBackgroundColor('#00000000');
+    const contents = view.webContents;
+    contents.setUserAgent(this.#userAgent);
+
+    contents.setWindowOpenHandler(({ url }) => {
+      if (opensInBrowser(url)) this.#hooks.openExternal(url);
+      else this.#hooks.log(`登录层：拦下了一个新窗口（${where(url)}）`);
+      return { action: 'deny' };
+    });
+    const guard = (/** @type {{ url: string, isMainFrame: boolean, preventDefault: () => void }} */ details) => {
+      const decision = classifyNavigation({ url: details.url, origins: this.#origins, redirectUri: this.#redirectUri, mainFrame: details.isMainFrame });
+      if (decision.kind === 'block') {
+        details.preventDefault();
+        this.#hooks.log(`登录层：拦下了一次跳转（${decision.reason}，${where(details.url)}）`);
+        return;
+      }
+      if (decision.kind === 'callback' && this.#view !== undefined) {
+        // 先藏起来：回调页是给系统浏览器看的，窗口里由启动页说「正在登录…」。
+        this.#view.setVisible(false);
+        this.#hooks.onCallback();
+      }
+    };
+    contents.on('will-frame-navigate', guard);
+    contents.on('will-redirect', guard);
+    contents.on('did-navigate', (_event, url) => {
+      const decision = classifyNavigation({ url, origins: this.#origins, redirectUri: this.#redirectUri });
+      if (decision.kind === 'platform') this.#hooks.onPage({ kind: 'card' });
+      else if (decision.kind === 'sso') this.#hooks.onPage({ kind: 'sso', host: decision.host });
+    });
+    contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      // -3 是被取消（跳转被拦、换了地址），不算失败。
+      if (!isMainFrame || code === -3) return;
+      this.#hooks.log(`登录层：页面没载入（${String(code)} ${description}，${where(url)}）`);
+      this.#hooks.onFailed(description);
+    });
+    contents.on('render-process-gone', (_event, details) => {
+      this.#hooks.log(`登录层：渲染进程退出：${details.reason}`);
+      this.#hooks.onFailed(details.reason);
+    });
+    contents.on('before-input-event', (_event, input) => {
+      if (input.type === 'keyDown' && input.key === 'Escape') this.#hooks.onEscape();
+    });
+    contents.on('context-menu', (_event, params) => {
+      const template = contextMenuTemplate(params);
+      if (template.length === 0 || !this.#popupMenus) return;
+      Menu.buildFromTemplate(/** @type {Electron.MenuItemConstructorOptions[]} */ (template)).popup({ window: this.#window });
+    });
+
+    this.#window.contentView.addChildView(view);
+    this.#window.on('resize', this.#onResize);
+    this.#view = view;
+    return view;
+  }
+
+  #layout() {
+    if (this.#view === undefined || this.#window.isDestroyed()) return;
+    const [width, height] = this.#window.getContentSize();
+    this.#view.setBounds(viewBounds({ width, height }));
+  }
+
+  /** 把视图收掉。没开着时什么都不做。 */
+  close() {
+    const view = this.#view;
+    if (view === undefined) return;
+    this.#view = undefined;
+    this.#redirectUri = undefined;
+    if (!this.#window.isDestroyed()) {
+      this.#window.off('resize', this.#onResize);
+      this.#window.contentView.removeChildView(view);
+    }
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  }
+}
+
+module.exports = { LOGIN_PARTITION, LoginView };
