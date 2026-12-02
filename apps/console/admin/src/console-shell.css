@@ -1,10 +1,12 @@
 .console-shell, .console-gate {
   --console-tint: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
-  /* 页面底：浅色是浅灰（neutral-bluish-55），侧栏和内容卡片是白的；深色回到 DSH 的 bg-base。 */
-  --console-canvas: var(--dsw-static-neutral-bluish-55);
+  /* 页面底：浅色是白的，侧栏和卡片靠边框分层；内嵌样式另用浅灰（neutral-bluish-55）做外框，衬出侧栏和内容两块面板。
+     深色回到 DSH 的 bg-base，卡片是浮层色。 */
+  --console-canvas: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   background: var(--console-canvas);
 }
+.console-shell[data-variant=inset] { --console-canvas: var(--dsw-static-neutral-bluish-55); }
 body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate { --console-canvas: var(--dsw-alias-bg-base); }
 .console-shell {
   --sidebar-width: 236px;
@@ -15,7 +17,8 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
   font-size: 14px;
 }
 .console-shell[data-collapsed=true] { --sidebar-width: 76px; }
-.console-shell[data-variant=floating] { padding: 10px 12px; gap: 12px; }
+/* 悬浮：侧栏是浮在页面底上的卡片；内容区贴着窗口右边，工具栏的分隔线和滚动条都到边。 */
+.console-shell[data-variant=floating] { padding: 10px 0 10px 12px; gap: 12px; }
 .console-shell[data-variant=inset] { padding: 8px; gap: 8px; }
 .console-sidebar {
   display: flex; flex-direction: column; min-height: 0; padding: 12px;
@@ -23,7 +26,7 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 }
 [data-variant=floating] .console-sidebar {
   border: 1px solid var(--dsw-alias-border-l2); border-radius: 13px;
-  box-shadow: 0 3px 12px rgb(18 28 50 / 5%);
+  box-shadow: 0 1px 2px rgb(18 28 50 / 4%), 0 6px 18px rgb(18 28 50 / 6%);
 }
 [data-variant=inset] .console-sidebar { border: 0; border-radius: 12px; }
 .console-brand, .console-shell .console-account {
@@ -66,7 +69,7 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .console-frame { min-height: 0; min-width: 0; overflow-y: auto; }
 [data-variant=inset] .console-frame { background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; }
 .console-toolbar { z-index: 10; position: sticky; top: 0; display: flex; align-items: center; gap: 14px; height: 60px; padding-inline: 28px; background: var(--dsw-alias-bg-layer-1); border-bottom: 1px solid var(--dsw-alias-border-l2); }
-[data-variant=floating] .console-toolbar { padding-inline: 20px; background: var(--console-canvas); }
+[data-variant=floating] .console-toolbar { background: var(--console-canvas); }
 .toolbar-divider { width: 1px; height: 16px; background: var(--dsw-alias-border-l2); }
 .console-breadcrumb { min-width: 0; overflow: hidden; }
 .console-breadcrumb ol { list-style: none; margin: 0; padding: 0; }
