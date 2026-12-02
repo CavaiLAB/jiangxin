@@ -5,9 +5,13 @@
  * 端到端验证，不开窗口：真的 Kun（tools/dev-env 起的本机联调环境）加真的 DSH（runtime/）加本机模型中转。
  *   1. 平台模式的补丁与环境变量和壳走同一段代码（planLaunch、attachModelBroker），DSH 用 Electron 自带的 Node 跑；
  *   2. 没登录：DSH 的模型目录是空的；
- *   3. 登录：登录状态机打开「系统浏览器」的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
- *      在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
+ *   3. 登录：缺省照窗口里的登录层走——授权地址带 display=popup，交给无头 Chromium（Playwright）的一个新的浏览器上下文
+ *      （登录层每次打开都清 Cookie），User-Agent 和登录层的一样只含 ASCII，每一跳都按登录层的规则（src/login-layer.js 的
+ *      classifyNavigation）核一遍；--via browser 照原来的「系统浏览器」走（不带 display，一直用同一个浏览器上下文）。
+ *      在平台的登录页上用演示管理员的账号登录，在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
  *      平台的会话列表里桌面端单独一行；
+ *   3b. 切换工作空间（只在缺省的登录层方式下）：已经登录时再登录一次，登录期间原来的登录还在；新的成了才替换，
+ *      原来那份让平台吊销（会话列表里桌面端还是一行，原来的刷新令牌续期被拒）；
  *   4. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
  *   5. 建会话、发一句话，等假模型的答复出现在会话里；假模型收到的请求是平台转过来的（模型名是上游的名字，不带任何凭据）；
  *   6. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端那一行没了；目录又是空的；
@@ -23,6 +27,7 @@
  *   node scripts/e2e-dev-env.js                用 Electron 自带的 Node 跑 DSH（和壳一样）
  *   node scripts/e2e-dev-env.js --system-node  用当前这个 node 跑 DSH
  *   node scripts/e2e-dev-env.js --keep         跑完不删临时目录（看日志用）
+ *   node scripts/e2e-dev-env.js --via browser  登录照「系统浏览器」的方式走（缺省是窗口里的登录层）
  * 输出一份 JSON 结果，里面没有票据、令牌、授权码、Cookie 和口令。
  */
 
@@ -35,12 +40,14 @@ const path = require('node:path');
 
 const { exchangeLaunchUrl } = require('../src/auth');
 const { callbackPageText } = require('../src/account/messages');
+const { platformUserAgent } = require('../src/account/platform-fetch');
 const { resolvePlatformConfig } = require('../src/account/platform-config');
 const { AccountSession } = require('../src/account/session');
 const { createTokenStore } = require('../src/account/token-store');
 const { ENV } = require('../src/config');
 const { DshHost } = require('../src/host');
 const { planLaunch } = require('../src/launch');
+const { classifyNavigation, platformOrigins } = require('../src/login-layer');
 const { startModelBroker } = require('../src/model-broker');
 const { attachModelBroker } = require('../src/model-mode');
 const { fakeCipher } = require('../tests/helpers/local');
@@ -130,6 +137,9 @@ function loadPlaywright() {
 async function main() {
   const keep = process.argv.includes('--keep');
   const systemNode = process.argv.includes('--system-node');
+  const viaIndex = process.argv.indexOf('--via');
+  const via = viaIndex < 0 ? 'window' : process.argv[viaIndex + 1];
+  if (via !== 'window' && via !== 'browser') throw new Error(`--via 只认 window 或 browser：${String(via)}`);
   if (!systemNode && !fs.existsSync(ELECTRON)) throw new Error(`没有 Electron 的可执行文件：${ELECTRON}（先 npm ci、node node_modules/electron/install.js，或加 --system-node）`);
   const endpointsFile = path.join(DEV_ENV_STATE, 'endpoints.json');
   if (!fs.existsSync(endpointsFile)) throw new Error(`没找到本机联调环境（${endpointsFile}）：先 tools/dev-env/dev-env.sh up`);
@@ -168,7 +178,7 @@ async function main() {
   for (const dir of [homeDir, workspace, tmpDir]) fs.mkdirSync(dir, { recursive: true });
 
   /** @type {Record<string, unknown>} */
-  const result = { environment: { issuer: endpoints.issuer, gateway: endpoints.gateway }, stateDir: keep ? stateDir : '（跑完已删）' };
+  const result = { environment: { issuer: endpoints.issuer, gateway: endpoints.gateway }, via, stateDir: keep ? stateDir : '（跑完已删）' };
   /** @type {Array<{ id: string, title: string, ok: boolean, detail?: unknown }>} */
   const steps = [];
   const step = (/** @type {string} */ id, /** @type {string} */ title, /** @type {boolean} */ ok, /** @type {unknown} */ detail) => {
@@ -206,6 +216,9 @@ async function main() {
   let browser;
   /** @type {import('playwright').BrowserContext | undefined} */
   let context;
+  /** 用过的浏览器上下文（登录层的方式下每次登录一个），最后各自结束在平台上的登录。 */
+  /** @type {import('playwright').BrowserContext[]} */
+  const contexts = [];
   /** @type {AccountSession | undefined} */
   let account;
   /** @type {import('../src/model-broker').ModelBroker | undefined} */
@@ -221,35 +234,53 @@ async function main() {
     if (config === null) throw new Error('环境的地址没有解析出来');
 
     browser = await chromium.launch({ headless: true });
+    const launched = browser;
     context = await browser.newContext({ locale: 'zh-CN' });
-    const browserContext = context;
+    // 系统浏览器的方式一直用这一个；登录层的方式每次登录另开一个（见 openWindow）。
+    if (via === 'browser') contexts.push(context);
+    /** 最近一次登录用的浏览器上下文：查平台的会话列表要用它的登录。 */
+    let browserContext = context;
     /** 浏览器这一侧看到了什么（不记口令、授权码，地址不带查询串）。 */
     /** @type {Record<string, unknown>} */
-    const seen = {};
+    let seen = {};
     /** @type {Promise<void> | undefined} */
     let driving;
-    // 2. 登录状态机「打开系统浏览器」：换成无头 Chromium 在后台照人那样走登录页和确认页，这里马上返回，状态机接着等回调。
+    const origins = platformOrigins(config);
+    // 登录层的 User-Agent：只含 ASCII，和发往平台的后台请求同一个（src/account/platform-fetch.js）。
+    const layerUserAgent = platformUserAgent({
+      appVersion: readJson(path.join(APP_DIR, 'package.json')).version,
+      electronVersion: readJson(path.join(APP_DIR, 'node_modules', 'electron', 'package.json')).version,
+    });
+    /**
+     * 照人那样在一个页面上走登录页和确认页，点「允许」以后等它回到本机回调。
+     * @param {import('playwright').Page} page
+     */
+    const drive = async (page) => {
+      const identifier = page.getByLabel('用户名、手机号或邮箱', { exact: true });
+      await identifier.waitFor({ timeout: 30_000 });
+      seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
+      await identifier.fill(admin.username);
+      await page.getByLabel('密码', { exact: true }).fill(admin.password);
+      await page.getByRole('button', { name: '登录', exact: true }).click();
+      const consent = page.getByTestId('identity-consent');
+      await consent.waitFor({ timeout: 30_000 });
+      seen.consentPage = new URL(page.url()).origin + new URL(page.url()).pathname;
+      seen.consentFacts = await consent.locator('dl dt').evaluateAll((terms) => terms.map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]));
+      await page.getByRole('button', { name: '允许', exact: true }).click();
+      await page.waitForURL((target) => target.hostname === '127.0.0.1' && target.pathname === '/callback', { timeout: 30_000 });
+      const back = new URL(page.url());
+      const code = back.searchParams.get('code');
+      if (code !== null) secrets.add(code);
+      seen.callback = { path: back.pathname, params: [...back.searchParams.keys()], heading: await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null) };
+    };
+    // 2. 登录状态机「打开系统浏览器」（--via browser）：换成无头 Chromium 在后台照人那样走登录页和确认页，
+    //    这里马上返回，状态机接着等回调。一直用同一个浏览器上下文（和系统浏览器一样记着平台上的登录）。
     const openBrowser = (/** @type {string} */ url) => {
       driving = (async () => {
         const page = await browserContext.newPage();
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded' });
-          const identifier = page.getByLabel('用户名、手机号或邮箱', { exact: true });
-          await identifier.waitFor({ timeout: 30_000 });
-          seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
-          await identifier.fill(admin.username);
-          await page.getByLabel('密码', { exact: true }).fill(admin.password);
-          await page.getByRole('button', { name: '登录', exact: true }).click();
-          const consent = page.getByTestId('identity-consent');
-          await consent.waitFor({ timeout: 30_000 });
-          seen.consentPage = new URL(page.url()).origin + new URL(page.url()).pathname;
-          seen.consentFacts = await consent.locator('dl dt').evaluateAll((terms) => terms.map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]));
-          await page.getByRole('button', { name: '允许', exact: true }).click();
-          await page.waitForURL((target) => target.hostname === '127.0.0.1' && target.pathname === '/callback', { timeout: 30_000 });
-          const back = new URL(page.url());
-          const code = back.searchParams.get('code');
-          if (code !== null) secrets.add(code);
-          seen.callback = { path: back.pathname, params: [...back.searchParams.keys()], heading: await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null) };
+          await drive(page);
         } catch (error) {
           seen.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
           seen.stoppedAt = new URL(page.url()).origin + new URL(page.url()).pathname;
@@ -258,6 +289,37 @@ async function main() {
         }
       })();
     };
+    // 2'. 窗口里的登录层（缺省）：授权地址带 display=popup；每次一个新的浏览器上下文（登录层每次打开都清 Cookie）；
+    //     User-Agent 和登录层的一样；主框架的每一跳（含重定向）都按登录层的规则核一遍，记下各跳的判断。
+    /** @type {import('../src/account/session').Opener} */
+    const openWindow = (url, { redirectUri }) => {
+      seen.authorizeDisplay = new URL(url).searchParams.get('display');
+      driving = (async () => {
+        const fresh = await launched.newContext({ locale: 'zh-CN', userAgent: layerUserAgent });
+        contexts.push(fresh);
+        browserContext = fresh;
+        const page = await fresh.newPage();
+        /** @type {string[]} */
+        const kinds = [];
+        page.on('request', (request) => {
+          if (!request.isNavigationRequest() || request.frame() !== page.mainFrame()) return;
+          const decision = classifyNavigation({ url: request.url(), origins, redirectUri });
+          kinds.push(decision.kind === 'block' ? `block:${decision.reason}` : decision.kind);
+        });
+        try {
+          await page.goto(url, { waitUntil: 'domcontentloaded' });
+          seen.userAgent = await page.evaluate(() => navigator.userAgent);
+          await drive(page);
+        } catch (error) {
+          seen.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
+          seen.stoppedAt = new URL(page.url()).origin + new URL(page.url()).pathname;
+        } finally {
+          seen.navigations = kinds;
+          await page.close().catch(() => {});
+        }
+      })();
+    };
+    const signInOptions = via === 'window' ? { display: /** @type {'popup'} */ ('popup'), open: openWindow } : {};
 
     const session = new AccountSession({
       config,
@@ -325,7 +387,7 @@ async function main() {
     const signInStarted = Date.now();
     let signedIn;
     try {
-      signedIn = await session.signIn();
+      signedIn = await session.signIn(signInOptions);
     } catch (error) {
       await driving?.catch(() => {});
       step('sign-in', '在平台的登录页、确认页上登录，回到本机回调', false, { error: error instanceof Error ? error.message : String(error), browser: seen, shellLogs: shellLogs.slice(-5) });
@@ -337,11 +399,58 @@ async function main() {
       ms: Date.now() - signInStarted, browser: seen,
     });
     step('consent-page', '确认页上写着桌面端的名字、登录的人和工作空间', facts['应用'] === endpoints.clients.desktopName && facts['工作空间'] === endpoints.tenant.name, facts);
+    if (via === 'window') {
+      const kinds = /** @type {string[]} */ (seen.navigations ?? []);
+      step('layer-navigation', '登录层：授权地址带 display=popup，User-Agent 只含 ASCII，每一跳都是平台自己的页面，最后一跳是本机回调',
+        seen.authorizeDisplay === 'popup' && /^[\x20-\x7e]+$/.test(String(seen.userAgent)) && kinds.length >= 2
+          && kinds.slice(0, -1).every((kind) => kind === 'platform') && kinds[kinds.length - 1] === 'callback',
+        { display: seen.authorizeDisplay, userAgent: seen.userAgent, navigations: kinds });
+    }
     step('account-view', '壳里看到的是演示管理员和演示工作空间', signedIn.name !== null && signedIn.workspace === endpoints.tenant.name, { name: signedIn.name, workspace: signedIn.workspace, persisted: signedIn.persisted });
     const platformSessions = await sessionsInPlatform();
     // 列表里是这个人的全部会话：浏览器那份（由桌面端发起的登录，端类型取桌面端登记的）和桌面端自己那份（kind 是 client）。
     const desktopRows = platformSessions.rows.filter((row) => row.client === endpoints.clients.desktop && row.kind === 'client');
     step('platform-session', '平台的会话列表里桌面端自己单独一行', desktopRows.length === 1, platformSessions);
+
+    // 4b. 切换工作空间（登录层的方式下）：已经登录时再登录一次。登录期间原来的登录还在；新的成了才替换，原来那份让平台吊销。
+    if (via === 'window') {
+      const replaced = refreshTokens[refreshTokens.length - 1];
+      const tokensBefore = refreshTokens.length;
+      seen = {};
+      const switching = session.signIn({ ...signInOptions, replace: true });
+      const during = { status: session.view.status, switching: session.switching };
+      let switched;
+      try {
+        switched = await switching;
+      } catch (error) {
+        await driving?.catch(() => {});
+        step('switch-workspace', '切换工作空间：登录期间原来的登录还在，新的成了才替换', false, { error: error instanceof Error ? error.message : String(error), browser: seen });
+        throw new Error('切换工作空间没有成功，后面的步骤不跑了');
+      }
+      await driving;
+      step('switch-workspace', '切换工作空间：登录期间原来的登录还在，新的成了才替换',
+        during.status === 'signedIn' && during.switching === true && switched.status === 'signedIn' && switched.workspace === endpoints.tenant.name
+          && refreshTokens.length > tokensBefore && refreshTokens[refreshTokens.length - 1] !== replaced,
+        { during, after: { status: switched.status, workspace: switched.workspace, switching: session.switching }, consentPage: seen.consentPage });
+      // 原来那份的吊销是登录成了以后才发的：等会话列表里桌面端回到一行。
+      let rows = [];
+      const until = Date.now() + 10_000;
+      while (Date.now() < until) {
+        rows = (await sessionsInPlatform()).rows.filter((row) => row.client === endpoints.clients.desktop && row.kind === 'client');
+        if (rows.length === 1) break;
+        await delay(300);
+      }
+      const revokeLog = shellLogs.filter((line) => line.startsWith('切换工作空间：')).slice(-1)[0] ?? null;
+      step('switch-old-revoked', '切换以后平台的会话列表里桌面端还是一行（原来那份已吊销）', rows.length === 1 && revokeLog === '切换工作空间：原来的登录已让平台吊销', { desktopRows: rows.length, log: revokeLog });
+      const retryOld = await fetch(new URL('connect/token', endpoints.issuer), {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'refresh_token', client_id: endpoints.clients.desktop, refresh_token: replaced ?? '' }),
+      });
+      const retryOldBody = await retryOld.json().catch(() => undefined);
+      // 万一没吊销，平台会发新令牌：记进秘密，免得漏进结果。
+      for (const name of ['access_token', 'refresh_token', 'id_token']) if (typeof retryOldBody?.[name] === 'string') secrets.add(retryOldBody[name]);
+      step('switch-old-refresh-rejected', '原来那份刷新令牌再拿去续期，平台拒绝', retryOld.status === 400 && retryOldBody?.error === 'invalid_grant', { status: retryOld.status, error: retryOldBody?.error });
+    }
 
     // 5. 登录以后不重启 DSH，目录里就是平台开放的模型。
     const signedInCatalog = await catalogModels();
@@ -431,7 +540,10 @@ async function main() {
     }
     account?.dispose();
     // 浏览器在平台上那份登录会话也结束掉，免得反复跑以后占满这个人的并发名额。
-    if (context !== undefined) result.browserSessionEnded = await endBrowserSession(context, endpoints.issuer).catch(() => false);
+    if (contexts.length > 0) {
+      const ended = await Promise.all(contexts.map((item) => endBrowserSession(item, endpoints.issuer).catch(() => false)));
+      result.browserSessionEnded = ended.every(Boolean);
+    }
     await browser?.close().catch(() => {});
     if (!keep) fs.rmSync(root, { recursive: true, force: true });
   }

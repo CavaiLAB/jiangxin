@@ -7,6 +7,7 @@
  * 截图用 webContents.capturePage()：截的是窗口里的页面内容，不含系统标题栏。
  */
 
+const { nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,7 +15,38 @@ const path = require('node:path');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * 在页面里反复求一个表达式，直到它为真或超时。
+ * 给一个承诺加时限：到时没有结果就当失败。
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {number} ms
+ * @param {string} what 超时的时候说的是什么
+ * @returns {Promise<T>}
+ */
+function withTimeout(promise, ms, what) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what}超过 ${String(ms)} 毫秒没有回音`)), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+/**
+ * 在页面里求值，带时限：页面正在跳转时发出去的求值可能一直不回，不能让整个自检跟着停住。
+ * 只是查询的，userGesture 给 false：给 true 时页面会得到一次「用户刚操作过」（约 5 秒内有效），
+ * 会盖掉预加载按这个判断的那道门。
+ * @param {Electron.WebContents} contents
+ * @param {string} js
+ * @param {{ timeoutMs?: number, userGesture?: boolean }} [options]
+ * @returns {Promise<any>}
+ */
+function evaluate(contents, js, { timeoutMs = 10_000, userGesture = true } = {}) {
+  return withTimeout(contents.executeJavaScript(js, userGesture), timeoutMs, '页面求值');
+}
+
+/**
+ * 在页面里反复求一个表达式，直到它为真或超时。只查询，不算作用户操作。
  * @param {Electron.WebContents} contents
  * @param {string} expression
  * @param {number} timeoutMs
@@ -24,7 +56,7 @@ async function waitFor(contents, expression, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      if (await contents.executeJavaScript(`Boolean(${expression})`, true)) return true;
+      if (await evaluate(contents, `Boolean(${expression})`, { timeoutMs: 5000, userGesture: false })) return true;
     } catch {
       // 页面还在跳转，稍后再试。
     }
@@ -33,18 +65,120 @@ async function waitFor(contents, expression, timeoutMs) {
   return false;
 }
 
+/** 一次截图最多等多久。正常不到一秒。 */
+const CAPTURE_TIMEOUT_MS = 8000;
+
+/** 隐藏窗口的截图没回来、借显示表面重截的次数（写进 selftest.json）。 */
+let captureRetries = 0;
+
 /**
- * @param {Electron.WebContents} contents
+ * 窗口没显示时，临时让它「显示」但完全透明、不接鼠标、不抢焦点，做完再藏起来。
+ * 用在两处：叠在窗口上的视图（登录层）要有显示表面才截得到；窗口借过一次显示表面再藏起来以后，
+ * 隐藏窗口的 capturePage 可能一直不回（实测），只能再借一次。
+ * @template T
+ * @param {Electron.BrowserWindow} window
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+async function withSurface(window, task) {
+  const borrowed = !window.isVisible();
+  if (borrowed) {
+    window.setIgnoreMouseEvents(true);
+    window.setOpacity(0);
+    window.showInactive();
+    await sleep(400);
+  }
+  try {
+    return await task();
+  } finally {
+    if (borrowed && !window.isDestroyed()) {
+      window.hide();
+      window.setOpacity(1);
+      window.setIgnoreMouseEvents(false);
+    }
+  }
+}
+
+/**
+ * 截一个窗口的页面。窗口没显示时也能截，而且不会因为截图把窗口变成可见（stayHidden）；
+ * 截不回来（见 withSurface）就借一次显示表面再截。
+ * @param {Electron.BrowserWindow} window
+ * @returns {Promise<Electron.NativeImage>}
+ */
+async function capturePage(window) {
+  try {
+    return await withTimeout(window.webContents.capturePage(undefined, { stayHidden: true }), CAPTURE_TIMEOUT_MS, '截图');
+  } catch (error) {
+    if (window.isDestroyed() || window.isVisible()) throw error;
+    captureRetries += 1;
+    return withSurface(window, () => withTimeout(window.webContents.capturePage(), CAPTURE_TIMEOUT_MS, '截图'));
+  }
+}
+
+/**
+ * @param {Electron.BrowserWindow} window
  * @param {string} file
  * @returns {Promise<{ file: string, width: number, height: number, bytes: number }>}
  */
-async function capture(contents, file) {
-  // stayHidden：窗口没显示时也能截，而且不会因为截图把窗口变成可见。
-  const image = await contents.capturePage(undefined, { stayHidden: true });
+async function capture(window, file) {
+  const image = await capturePage(window);
   const png = image.toPNG();
   fs.writeFileSync(file, png);
   const size = image.getSize();
   return { file, width: size.width, height: size.height, bytes: png.length };
+}
+
+/**
+ * 截整个窗口：主窗口的页面，再把叠在上面的视图（登录层，透明底）按位置合上去。
+ * 各自用 capturePage 截，按透明度叠起来，和系统合成窗口时的结果一样。
+ * @param {Electron.BrowserWindow} window
+ * @param {Array<{ contents: Electron.WebContents, bounds: { x: number, y: number } }>} overlays
+ * @param {string} file
+ * @returns {Promise<{ file: string, width: number, height: number, bytes: number, overlays: number }>}
+ */
+async function captureWindow(window, overlays, file) {
+  if (overlays.length === 0) return { ...(await capture(window, file)), overlays: 0 };
+  return withSurface(window, () => composeWindow(window, overlays, file));
+}
+
+/**
+ * @param {Electron.BrowserWindow} window
+ * @param {Array<{ contents: Electron.WebContents, bounds: { x: number, y: number } }>} overlays
+ * @param {string} file
+ */
+async function composeWindow(window, overlays, file) {
+  const base = await withTimeout(window.webContents.capturePage(), CAPTURE_TIMEOUT_MS, '截图');
+  const { width, height } = base.getSize();
+  const scale = width / Math.max(1, window.getContentSize()[0]);
+  // 位图是 BGRA、预乘了透明度的：叠加就是「上 + 下 × (1 − 上的透明度)」。
+  const pixels = Buffer.from(base.toBitmap());
+  let used = 0;
+  for (const overlay of overlays) {
+    const image = await withTimeout(overlay.contents.capturePage(), CAPTURE_TIMEOUT_MS, '截图');
+    const size = image.getSize();
+    if (size.width === 0 || size.height === 0) continue;
+    const top = image.toBitmap();
+    const ox = Math.round(overlay.bounds.x * scale);
+    const oy = Math.round(overlay.bounds.y * scale);
+    for (let y = 0; y < size.height; y++) {
+      const ty = y + oy;
+      if (ty < 0 || ty >= height) continue;
+      for (let x = 0; x < size.width; x++) {
+        const tx = x + ox;
+        if (tx < 0 || tx >= width) continue;
+        const s = (y * size.width + x) * 4;
+        const alpha = top[s + 3];
+        if (alpha === 0) continue;
+        const d = (ty * width + tx) * 4;
+        const keep = (255 - alpha) / 255;
+        for (let c = 0; c < 4; c++) pixels[d + c] = Math.min(255, Math.round(top[s + c] + pixels[d + c] * keep));
+      }
+    }
+    used += 1;
+  }
+  const png = nativeImage.createFromBitmap(pixels, { width, height }).toPNG();
+  fs.writeFileSync(file, png);
+  return { file, width, height, bytes: png.length, overlays: used };
 }
 
 /**
@@ -54,12 +188,13 @@ async function capture(contents, file) {
  * @param {() => Electron.BrowserWindow} input.openAbout
  * @param {Record<string, unknown>} input.facts
  * @param {(line: string) => void} input.log
+ * @param {Record<string, unknown>} [input.shell] 交给界面操作脚本的壳的几个控制（欢迎页、登录层），见 main.js
  * @param {string} [input.stepsFile] 额外的界面操作脚本：导出一个 async 函数，返回的对象里 ok 为 false 表示没过
  * @param {() => ({ isEditable: boolean, hasSelection: boolean, labels: string[] } | undefined)} [input.takeContextMenu]
  *   取走壳最近一次算出来的右键菜单内容（自检时菜单不真的弹出）
  * @returns {Promise<boolean>} 全部检查都过了返回 true
  */
-async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFile, takeContextMenu }) {
+async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFile, takeContextMenu, shell }) {
   if (!path.isAbsolute(outDir)) throw new Error(`自检输出目录必须是绝对路径：${outDir}`);
   fs.mkdirSync(outDir, { recursive: true });
   /** @type {Record<string, unknown>} */
@@ -74,7 +209,7 @@ async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFil
     60_000,
   );
   await sleep(4000);
-  result.mainWindow = await capture(contents, path.join(outDir, 'main-window.png'));
+  result.mainWindow = await capture(mainWindow, path.join(outDir, 'main-window.png'));
   result.windowTitle = mainWindow.getTitle();
   result.page = await contents.executeJavaScript(`(() => {
     const entries = performance.getEntriesByType('resource');
@@ -87,7 +222,9 @@ async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFil
       textHead: document.body.innerText.trim().replace(/\\s+/g, ' ').slice(0, 400),
       resourceCount: entries.length,
       resourceOrigins: origins,
-      bridge: window.jiangxinDesktop ?? null,
+      // 只取数据（account 里是函数，带不出页面）。
+      bridge: window.jiangxinDesktop ? JSON.parse(JSON.stringify(window.jiangxinDesktop)) : null,
+      accountBridge: typeof window.jiangxinDesktop?.account?.get === 'function',
       hasUpstreamDesktopBridge: typeof window.dshDesktop !== 'undefined',
     }
   })()`, true);
@@ -122,9 +259,16 @@ async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFil
         mainWindow,
         facts,
         sleep,
-        exec: (/** @type {string} */ js) => contents.executeJavaScript(js, true),
+        log: (/** @type {string} */ line) => log(`自检步骤：${line}`),
+        // 在页面里求值（带时限，见 evaluate）。
+        evaluate,
+        exec: (/** @type {string} */ js) => evaluate(contents, js, { timeoutMs: 30_000 }),
         waitFor: (/** @type {string} */ expression, /** @type {number} */ timeoutMs) => waitFor(contents, expression, timeoutMs),
-        capture: (/** @type {string} */ name) => capture(contents, path.join(outDir, name)),
+        capture: (/** @type {string} */ name) => capture(mainWindow, path.join(outDir, name)),
+        // 截整个窗口（含叠在上面的视图）。
+        captureWindow: (/** @type {string} */ name, /** @type {Array<{ contents: Electron.WebContents, bounds: { x: number, y: number } }>} */ overlays) =>
+          captureWindow(mainWindow, overlays, path.join(outDir, name)),
+        shell,
         cdp: (/** @type {string} */ method, /** @type {object} */ params) => contents.debugger.sendCommand(method, params),
         // 在页面的某个位置点一下右键，返回壳为这次右键准备的菜单内容；壳没收到右键事件时返回 null。
         rightClick: async (/** @type {number} */ x, /** @type {number} */ y) => {
@@ -154,7 +298,7 @@ async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFil
   const about = openAbout();
   checks.aboutRendered = await waitFor(about.webContents, `document.documentElement.dataset.ready === 'true'`, 15_000);
   await sleep(600);
-  result.aboutWindow = await capture(about.webContents, path.join(outDir, 'about-window.png'));
+  result.aboutWindow = await capture(about, path.join(outDir, 'about-window.png'));
   result.about = await about.webContents.executeJavaScript(`({
     title: document.title,
     name: document.getElementById('name').textContent,
@@ -171,6 +315,7 @@ async function runSelftest({ outDir, mainWindow, openAbout, facts, log, stepsFil
   checks.aboutShowsBuiltOnDsh = aboutFacts.builtOn === `基于 DSH ${String(facts.dshVersion)} 构建`;
   checks.aboutShowsMitLicense = aboutFacts.licenseHasCopyright && aboutFacts.licenseHasPermissionNotice;
 
+  result.captureRetries = captureRetries;
   result.finishedAt = new Date().toISOString();
   result.ok = Object.values(checks).every(Boolean);
   fs.writeFileSync(path.join(outDir, 'selftest.json'), JSON.stringify(result, null, 2) + '\n');
