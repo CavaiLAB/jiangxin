@@ -70,7 +70,7 @@
   - 发版要审批，用可信发布换短期凭据，见 [release.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/release.yml)。
   - 权限、令牌、审计、密钥的设计，写在需求文档第 13 章。
 - **已有，匠心。** 外联检查：在不通外网的容器网络里，看实例想连哪些地址，见 [tests/egress](https://github.com/CavaiLAB/jiangxin/blob/main/tests/egress/README.md)。发行目录的启动前检查与设置锁定验证，见[发行目录的说明](https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md)。这几项都进了 CI：外联检查在 `egress` 工作流里和入库的基线比，启动前检查与设置锁定验证在 `distribution` 工作流里。另有每个 PR 的全仓库密钥扫描（gitleaks，`checks` 工作流）与静态安全扫描（CodeQL，`codeql` 工作流）。仓库还开了 GitHub 的密钥扫描与推送保护，和 CI 里扫全部历史的 gitleaks 互补：推送时认得出的密钥直接被拦下，已经进了仓库的由密钥扫描报出来。安全问题怎么私下报告，写在仓库根的 [SECURITY.md](https://github.com/CavaiLAB/jiangxin/blob/main/SECURITY.md) 里：经 GitHub 的私下报告漏洞提交，Kun 的问题指到 Kun 的仓库。
-- **还缺。** Kun 的全仓库密钥扫描与静态安全扫描，先补（已定）。依赖的自动更新。匠心的依赖没有漏洞审计。Kun 还没有写明安全问题怎么报告。
+- **还缺。** Kun 的全仓库密钥扫描与静态安全扫描，先补（已定）。依赖的自动更新。匠心的依赖没有漏洞审计。
 - **单独跟踪。** 等保二级与国密，见第 1 节。
 - **怎么验证。** 已有的几项看 CI 的结果和镜像自检上传的证据。提议：缺的检查补上以后，各自成为 PR 的必需检查。
 
@@ -131,7 +131,7 @@
 | 产品镜像的物料清单、扫描与签名 | Kun | 门禁已有，只在自检镜像上跑通 |
 | 自动的无障碍检查 | 匠心 | 认证页的六个页面在单测里用 axe 扫一遍（jsdom，要求零 serious、零 critical），随 `frontend` 工作流进了 CI。颜色对比度这类要看真实画面的规则在 jsdom 里查不了，和键盘焦点框一起留在认证页的浏览器流程里，在本机跑。认证页以外的界面还没有自动检查。进 CI（已定） |
 | 接口契约的快照 | 两边 | 匠心收进了 Kun 登录渠道契约的一份副本，按 Kun 的标签钉住；CI 核对副本、从它生成的类型与手写的类型（`contracts` 工作流），只覆盖已进 Kun 公开契约的几个接口。Kun 有冻结契约的正例与反例，见第 3.3 节。进 CI（已定） |
-| 安全问题的报告入口 | 两边 | 匠心：仓库根的 [SECURITY.md](https://github.com/CavaiLAB/jiangxin/blob/main/SECURITY.md) 写明怎么私下报告，经 GitHub 的私下报告漏洞提交，Kun 的问题指到 Kun 的仓库。Kun 还没有 |
+| 安全问题的报告入口 | 两边 | 匠心：仓库根的 [SECURITY.md](https://github.com/CavaiLAB/jiangxin/blob/main/SECURITY.md) 写明怎么私下报告，经 GitHub 的私下报告漏洞提交，Kun 的问题指到 Kun 的仓库。Kun：仓库根的 [SECURITY.md](https://github.com/CavaiLAB/kun/blob/main/SECURITY.md)，同样经 GitHub 的私下报告漏洞提交 |
 
 Kun 的需求文档[第 14 章](https://github.com/CavaiLAB/kun/blob/main/docs/prd/14-quality.md)的第 14.4 节，把密钥形态扫描、许可证白名单、单测覆盖率阈值列在门禁清单里；这三项还没有落到 CI。
 
