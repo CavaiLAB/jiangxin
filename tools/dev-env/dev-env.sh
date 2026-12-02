@@ -41,7 +41,8 @@ if [ -n "${instance}" ]; then
     *[!a-z0-9-]*) printf '%s\n' 'JX_DEVENV_INSTANCE 只能用小写字母、数字或短横线' >&2; exit 2 ;;
   esac
   [ -n "${JX_DEVENV_STATE:-}" ] || { printf '%s\n' '独立实例需要指定自己的 JX_DEVENV_STATE' >&2; exit 2; }
-  PREFIX="${PREFIX}-${instance}"
+  state_id="$(printf '%s' "${STATE}" | shasum -a 256 | cut -c1-12)"
+  PREFIX="${PREFIX}-${instance}-${state_id}"
 fi
 PG_CONTAINER="${PREFIX}-pg"
 REDIS_CONTAINER="${PREFIX}-redis"
@@ -403,10 +404,11 @@ build_kun() {
     [ -f "${PLATFORM_DLL}" ] && [ -f "${GATEWAY_DLL}" ] || die "JX_DEVENV_SKIP_BUILD=1，可还没有构建好的宿主：${PLATFORM_DLL}"
     return 0
   fi
+  # 这里通过 dotnet 运行网关 DLL。仅构建托管目标，原生发布使用 Kun 自己的发布流程。
   info "构建 Kun 的平台宿主与网关（Release，第一次要几分钟）"
   (umask "${ORIGINAL_UMASK}" && cd "${KUN_ROOT}" && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     dotnet build hosts/Kun.Platform.Host/Kun.Platform.Host.csproj -c Release -nologo -v quiet >"${LOGS}/build-kun.log" 2>&1 \
-    && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj -c Release -nologo -v quiet >>"${LOGS}/build-kun.log" 2>&1) \
+    && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj -c Release -p:PublishAot=false -nologo -v quiet >>"${LOGS}/build-kun.log" 2>&1) \
     || { tail -n 30 "${LOGS}/build-kun.log" >&2; die "构建 Kun 失败，看 ${LOGS}/build-kun.log"; }
 }
 
@@ -689,13 +691,17 @@ cmd_down() {
     failed=1
   fi
   if load_ports; then
-    local port busy=""
+    local port busy="" released
     for port in "${IDENTITY_PORT}" "${GATEWAY_PORT}" "${GATEWAY_TLS_PORT}" "${MODEL_PORT}" "${PG_PORT}" "${REDIS_PORT}"; do
-      if port_busy "${port}"; then busy="${busy} ${port}"; fi
+      if port_busy "${port}"; then
+        # Docker Desktop 在容器删除之后才异步释放本机映射。
+        for released in 1 2 3 4 5; do sleep 1; port_busy "${port}" || break; done
+        if port_busy "${port}"; then busy="${busy} ${port}"; fi
+      fi
     done
     if [ -n "${busy}" ]; then warn "这些端口还有东西在听：${busy}"; failed=1; else info "端口都已释放"; fi
   fi
-  if [ "${purge}" = 1 ]; then
+  if [ "${purge}" = 1 ] && [ "${failed}" = 0 ]; then
     rm -rf "${STATE}"
     info "已删除状态目录 ${STATE}"
   fi

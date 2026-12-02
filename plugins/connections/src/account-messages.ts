@@ -1,7 +1,7 @@
 const zh = {
   identityChanged: '账号或工作空间已切换。请核对当前连接后再操作。', status: '连接状态', connected: '已连接', reauth_required: '需要重新授权', not_connected: '未连接', unavailable: '暂时无法连接',
   connect: '连接', reconnect: '重新授权', disconnect: '断开', confirm: '确认断开', cancel: '取消',
-  accountEmpty: '这个工作空间尚未开放连接器。', noUsage: '这段时间没有调用记录。',
+  accountEmpty: '这个工作空间尚未开放连接器。', noUsage: '这段时间没有调用记录。', usageUnavailable: '用量暂不可用。',
   usage: '我的用量', service: '连接器', requests: '调用次数', refused: '平台拒绝', upstream: '服务错误',
   retry: '重试', loading: '正在读取连接。', pending: '正在等待授权结果。', done: '连接成功。', failed: '连接未完成，请稍后重试。',
   denied: '对方拒绝或取消了授权。需要连接时可重新发起。',
@@ -16,7 +16,7 @@ const zh = {
 const en: Record<keyof typeof zh, string> = {
   identityChanged: 'Your account or workspace changed. Review the current connections before continuing.', status: 'Connection status', connected: 'Connected', reauth_required: 'Authorization required', not_connected: 'Not connected', unavailable: 'Temporarily unavailable',
   connect: 'Connect', reconnect: 'Authorize again', disconnect: 'Disconnect', confirm: 'Confirm disconnect', cancel: 'Cancel',
-  accountEmpty: 'No connectors are enabled for this workspace.', noUsage: 'No calls during this period.',
+  accountEmpty: 'No connectors are enabled for this workspace.', noUsage: 'No calls during this period.', usageUnavailable: 'Usage is temporarily unavailable.',
   usage: 'My usage', service: 'Connector', requests: 'Requests', refused: 'Refused', upstream: 'Service errors',
   retry: 'Retry', loading: 'Loading connections.', pending: 'Waiting for authorization.', done: 'Connected.', failed: 'Connection failed. Try again later.',
   denied: 'Authorization was declined or cancelled. Start a new connection when you are ready.',

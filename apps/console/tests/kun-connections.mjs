@@ -8,6 +8,7 @@ import pkce from '../../desktop/src/account/pkce.js'
 import loopback from '../../desktop/src/account/loopback.js'
 import messages from '../../desktop/src/account/messages.js'
 
+const managementOnly = process.argv.includes('--management-only')
 const connector = { id: 'work-orders', name: '工单服务' }
 const accountPath = '/login/account/connections'
 const adminPath = '/admin/?section=connectors'
@@ -34,6 +35,38 @@ const command = (page, label) => page.getByRole('button', { name: label, exact: 
 const named = (page, label) => command(page, label + ' · ' + connector.name)
 let stage = '启动本机浏览器'
 let browser
+const httpFailures = new Set()
+const where = async page => page.evaluate(() => {
+  const text = document.body?.textContent ?? ''
+  const known = ['平台尚未登记连接器。', '用量暂不可用。', '连接器或成员连接不存在', '正在核对工作空间。', '需要本工作空间的连接器管理权限。', '连接器服务暂时不可用', '暂时无法加载', '正在读取工作空间的连接器。', '工作空间连接器', '请重新登录', '账号会话已过期', '这个工作空间尚未开放连接器。', '连接状态', '连接未完成', '拒绝或取消了授权', '登录管理端']
+  return known.filter(label => text.includes(label)).join('、')
+}).catch(() => '')
+let adminList = ''
+
+const routes = new Map([
+  ['/auth/login', '网关登录'], ['/auth/callback', '网关回调'], ['/auth/session', '网关会话'], ['/auth/csrf', '网关防伪'],
+  ['/api/identity/me', '账号会话'], ['/api/identity/csrf', '账号防伪'], ['/api/identity/connections', '本人连接'],
+  ['/api/identity/connections/usage', '本人用量'], ['/api/connections/admin/connectors', '管理员连接器'],
+  ['/api/connections/admin/grants', '管理员成员列表'], ['/api/connections/admin/usage', '工作空间用量'],
+  ['/api/identity/connections/work-orders/begin', '开始授权'], ['/api/identity/connections/work-orders:disconnect', '断开'],
+  ['/api/connections/admin/connectors/work-orders', '切换开关'], ['/connect/grant/callback/work-orders', '连接器回调'],
+  ['/authorize', '假授权页'], ['/api/connections/work-orders/mcp', '代发'],
+])
+async function observe(response) {
+  const path = new URL(response.url()).pathname
+  if (path === '/api/connections/admin/connectors' && response.status() === 200) {
+    try {
+      const { items } = await response.json()
+      if (Array.isArray(items)) {
+        const fixture = items.find(item => item?.connector?.id === connector.id)
+        adminList = fixture ? (fixture.connector.display_name === connector.name ? '已登记目标' : '登记名不符') : items.length ? '缺目标' : '空登记表'
+      }
+    } catch {}
+  }
+  if (response.status() < 400) return
+  const label = routes.get(path) ?? (path.startsWith('/api/identity/connection-flows/') ? '流程结果' : undefined)
+  if (label) httpFailures.add(label + ' ' + response.status())
+}
 
 function verify(value, message) { if (!value) throw new Error(message) }
 async function success(response, label) {
@@ -57,8 +90,10 @@ async function login(context, person) {
 }
 async function addMember(context) {
   const csrf = await (await success(await context.request.get(gateway + '/auth/csrf', { maxRedirects: 0 }), '取网关防伪头')).json()
-  await success(await context.request.post(gateway + '/api/directory/members', { headers: { [csrf.headerName]: csrf.token, 'Idempotency-Key': randomUUID() },
-    data: { identifier: member.username, display_name: member.displayName, initial_password: member.initialPassword }, maxRedirects: 0 }), '建立第二位假成员')
+  const idempotencyKey = randomUUID()
+  await success(await context.request.post(gateway + '/api/capabilities/qian.identity.server/directory.member.add/invoke', {
+    headers: { [csrf.headerName]: csrf.token, 'Idempotency-Key': idempotencyKey },
+    data: { idempotencyKey, identifier: member.username, displayName: member.displayName, initialPassword: member.initialPassword }, maxRedirects: 0 }), '建立第二位假成员')
 }
 async function connect(page, subject, allow) {
   await named(page, '连接').click()
@@ -110,30 +145,41 @@ try {
   browser = await chromium.launch()
   const options = { ignoreHTTPSErrors: true, locale: 'zh-CN', serviceWorkers: 'block' }
   const first = await browser.newContext(options), second = await browser.newContext(options)
-  for (const context of [first, second]) await context.route('**/*', route =>
-    browserOrigins.has(new URL(route.request().url()).origin) ? route.continue() : route.abort())
+  for (const context of [first, second]) {
+    context.on('response', observe)
+    await context.route('**/*', route => browserOrigins.has(new URL(route.request().url()).origin) ? route.continue() : route.abort())
+  }
   const management = await first.newPage(), owner = await first.newPage(), colleague = await second.newPage()
-  stage = '管理员登录、登记假成员并启用连接器'
+  stage = '管理员登录'
   await login(first, account)
+  stage = '网关登录和管理员查看默认开关'
   await goAdmin(management)
   await expect(named(management, '启用')).toBeVisible({ timeout: 20000 })
+  stage = '建立并登录第二个假成员'
   await addMember(first)
+  stage = '第二个假成员首登并改密'
   await login(second, member)
+  stage = '成员确认工作空间默认关闭连接器'
   await goAccount(colleague)
   await expect(colleague.getByText('这个工作空间尚未开放连接器。')).toBeVisible()
+  stage = '管理员启用连接器'
   await named(management, '启用').click()
   await expect(named(management, '停用')).toBeVisible()
-  stage = '拒绝授权、两名成员分别连接'
+  stage = '第一名成员拒绝假授权'
   await goAccount(owner); await goAccount(colleague)
   await connect(owner, 'alice', false)
+  stage = '第一名成员允许假授权'
   await connect(owner, 'alice', true)
   await expect(named(colleague, '连接')).toBeVisible()
+  stage = '第二名成员允许假授权'
   await connect(colleague, 'bob', true)
-  stage = '两名成员代发一次和两次，核对本人及租户的结果'
-  await driveUsage(first, 1); await driveUsage(second, 2)
-  await goAccount(owner); await goAccount(colleague); await goAdmin(management)
-  await usage(owner, '我的用量', 1); await usage(colleague, '我的用量', 2)
-  await usage(management, '按连接器合计的用量', 3)
+  if (!managementOnly) {
+    stage = '两名成员代发一次和两次，核对本人及租户的结果'
+    await driveUsage(first, 1); await driveUsage(second, 2)
+    await goAccount(owner); await goAccount(colleague); await goAdmin(management)
+    await usage(owner, '我的用量', 1); await usage(colleague, '我的用量', 2)
+    await usage(management, '按连接器合计的用量', 3)
+  } else await goAdmin(management)
   const grants = management.getByRole('table', { name: '成员连接' })
   await expect(grants.getByRole('columnheader')).toHaveText(['成员', '连接器', '状态', '连接时间', '操作'])
   await expect(grants.getByRole('row')).toHaveCount(3)
@@ -149,10 +195,14 @@ try {
   await goAdmin(management); await expect(management.getByText('当前没有成员连接。')).toBeVisible()
   await named(management, '停用').click(); await command(management, '确认停用').click()
   await expect(named(management, '启用')).toBeVisible()
-  console.log('通过：两个真实 Kun 浏览器会话；假授权允许、拒绝；成员计数 1 和 2，租户合计 3；收回、断开与停用。')
+  console.log(managementOnly
+    ? '通过：两个真实 Kun 浏览器会话，已核验假授权允许、拒绝、两名成员连接、管理员收回、成员断开与停用。'
+    : '通过：两个真实 Kun 浏览器会话，假授权允许与拒绝，成员计数 1 和 2，租户合计 3，收回、断开与停用。')
 } catch (error) {
   // Playwright 异常可能附带回调查询串或请求头，只输出固定阶段和 HTTP 状态。
   const http = /HTTP (\d{3})$/.exec(error?.message ?? '')
-  console.error('真实 Kun 页面验收失败：' + stage + (http ? '，HTTP ' + http[1] : ''))
+  const visible = browser ? await Promise.all(browser.contexts().flatMap(context => context.pages().map(where))) : []
+  console.error('真实 Kun 页面验收失败：' + stage + (http ? '，HTTP ' + http[1] : '') + (httpFailures.size ? '，请求状态 ' + [...httpFailures].join('、') : '') +
+    (adminList ? '，管理员列表 ' + adminList : '') + (visible.some(Boolean) ? '，页面 ' + visible.filter(Boolean).join(' / ') : ''))
   process.exitCode = 1
 } finally { await browser?.close() }

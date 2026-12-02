@@ -67,6 +67,20 @@ it('本工作空间按连接器合计；停用先确认；修订冲突重新读�
   host.dispose()
 })
 
+it.each([404, 405])('用量接口返回 %s 时保留连接与成员，权限不足时清空', async status => {
+  const api = apiFor(), user = userEvent.setup(), host = await createConsoleHost(api)
+  api.tenantConnectionUsage.mockRejectedValueOnce(new RequestError(status))
+  render(<App host={host} api={api} />)
+  await screen.findByText('用量暂不可用。')
+  expect(screen.getByRole('table', { name: '成员连接' })).toBeTruthy()
+  expect(screen.queryByText('这段时间没有调用记录。')).toBeNull()
+  api.tenantConnectionUsage.mockRejectedValueOnce(new RequestError(403))
+  await user.click(screen.getByRole('button', { name: '刷新' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('table')).toBeNull()
+  host.dispose()
+})
+
 it('读权限不足时不展示设置或成员，后续写权限被收回也清空这些内容', async () => {
   const api = apiFor(), user = userEvent.setup(), host = await createConsoleHost(api)
   api.tenantConnectors.mockRejectedValueOnce(new RequestError(403))
