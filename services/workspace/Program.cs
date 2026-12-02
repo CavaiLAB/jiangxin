@@ -17,7 +17,7 @@ var site = builder.Configuration.GetRequiredSection("Workspace").Get<WorkspaceOp
 var origin = new Uri(site.Origin);
 var issuer = new Uri(site.Issuer);
 var gateway = new Uri(site.Gateway);
-if (new[] { origin, issuer, gateway }.Any(uri => uri.Scheme != "https" || uri.UserInfo.Length != 0 || uri.PathAndQuery != "/"))
+if (new[] { origin, issuer, gateway }.Any(uri => uri.Scheme != "https" || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 || uri.PathAndQuery != "/"))
     throw new InvalidOperationException("工作区、发行方与网关需要 HTTPS 源地址");
 const string secret = "secretRef://platform/identity/client-secret";
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -44,7 +44,11 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpForwarder();
 builder.Services.AddHttpClient("kun", c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromMinutes(10); })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
+builder.Services.AddHttpClient("kun-connectors", c => { c.BaseAddress = gateway; c.Timeout = Timeout.InfiniteTimeSpan; })
+    .RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, UseProxy = false, ActivityHeadersPropagator = null });
 builder.Services.AddSingleton(new WorkspaceInstances(site));
+builder.Services.AddSingleton(new WorkspaceConnectors(site.ConnectorIds));
 var app = builder.Build();
 await using var loader = new PluginLoader(app.Services);
 await loader.MountAsync([
@@ -56,7 +60,8 @@ app.UseForwardedHeaders();
 app.Use(async (http, next) =>
 {
     var broker = http.Connection.LocalPort == site.BrokerPort;
-    if (broker != http.Request.Path.StartsWithSegments("/model") || !broker && http.Request.Host.Value != origin.Authority)
+    var internalRoute = http.Request.Path.StartsWithSegments("/model") || http.Request.Path.StartsWithSegments("/connectors");
+    if (broker != internalRoute || !broker && http.Request.Host.Value != origin.Authority)
     { http.Response.StatusCode = 404; return; }
     if (!broker && http.Request.Path.StartsWithSegments("/auth") && !http.Request.IsHttps)
     { http.Response.StatusCode = 400; return; }
@@ -70,6 +75,8 @@ app.UseWebSockets();
 app.MapKunIdentityClient();
 app.MapGet("/healthz", () => Results.Ok());
 app.MapMethods("/model/{**path}", ["GET", "POST"], (HttpContext h, string path, WorkspaceInstances instances) => instances.ModelAsync(h, path));
+app.Map("/connectors/{connectorId}/mcp", (HttpContext h, string connectorId, WorkspaceInstances instances, WorkspaceConnectors connectors)
+    => connectors.ForwardAsync(h, connectorId, instances)).DisableAntiforgery();
 app.MapFallback("/{**path}", async (HttpContext h, WorkspaceInstances instances, IHttpForwarder forwarder) =>
 {
     if (h.User.Identity?.IsAuthenticated != true)
@@ -99,6 +106,7 @@ internal sealed class WorkspaceOptions
     public required string SecretsRoot { get; init; }
     public required string ProtectionKeys { get; init; }
     public int BrokerPort { get; init; } = 8081;
+    public string[] ConnectorIds { get; init; } = [];
     public required InstanceOptions[] Instances { get; init; }
 }
 
