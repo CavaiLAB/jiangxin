@@ -70,7 +70,7 @@ if (AUTH_MODE === 'oauth' && (OAUTH.issuer === '' || OAUTH.clientId === '' || OA
   process.exit(2)
 }
 if (AUTH_MODE === 'oauth' && OAUTH.resource !== '' && !isResourceOverride(OAUTH.resource)) {
-  console.error(`[mock-connector] MOCK_CONNECTOR_RESOURCE 要是 http 或 https 的绝对地址，路径是 /mcp，不带查询和片段：${OAUTH.resource}`)
+  console.error(`[mock-connector] MOCK_CONNECTOR_RESOURCE 要是 http 或 https 的绝对地址，路径是 /mcp，不带查询和片段。`)
   process.exit(2)
 }
 
@@ -368,8 +368,9 @@ server.listen(PORT, HOST, () => {
   const { port } = server.address()
   if (AUTH_MODE === 'oauth') {
     oauth = new OAuthResource({ ...OAUTH, resource: OAUTH.resource !== '' ? OAUTH.resource : `http://${HOST}:${port}/mcp` })
-    console.log(`[mock-connector] 在 http://${HOST}:${port}/mcp 上监听，OAuth 方式：资源标识 ${oauth.resource}，`
-      + `受保护资源元数据 ${oauth.metadataUrl}，授权服务器 ${OAUTH.issuer}，日志：${LOG_PATH}${APP_FIXTURE ? '；挂了 MCP App 夹具' : ''}`)
+    // 资源标识、授权服务器这几个值不打印：去受保护资源元数据里看。
+    console.log(`[mock-connector] 在 http://${HOST}:${port}/mcp 上监听，OAuth 方式（资源标识与授权服务器见受保护资源元数据），`
+      + `日志：${LOG_PATH}${APP_FIXTURE ? '；挂了 MCP App 夹具' : ''}`)
     return
   }
   console.log(`[mock-connector] 在 http://${HOST}:${port}/mcp 上监听，令牌指纹 ${fingerprint(TOKEN)}，日志：${LOG_PATH}${APP_FIXTURE ? '；挂了 MCP App 夹具' : ''}`)

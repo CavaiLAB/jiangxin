@@ -39,7 +39,7 @@ function log(entry) {
 
 const server = await startAuthorizationServer(config, { log })
 console.log(`[mock-oauth] 在 ${server.issuer} 上监听；元数据 ${server.issuer}/.well-known/oauth-authorization-server；`
-  + `客户端 ${config.clients.size} 个、受保护资源 ${config.resourceServers.size} 个、假用户 ${config.users.map((user) => user.id).join('、')}；日志：${LOG_PATH}`)
+  + `客户端 ${config.clients.size} 个、受保护资源 ${config.resourceServers.size} 个、假用户 ${config.users.map((user) => user.id).join('、')}；日志的位置见 README（MOCK_OAUTH_LOG）`)
 
 const stop = () => {
   server.close().then(() => process.exit(0))
