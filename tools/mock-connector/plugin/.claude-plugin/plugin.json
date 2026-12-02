@@ -1,0 +1,10 @@
+{
+  "name": "mock-connector",
+  "displayName": "本机假连接器",
+  "version": "0.1.0",
+  "description": "本机测试用的插件，只有一个远程服务，指向 tools/mock-connector 起的假连接器，顶替要登录的远程服务。不要发布。",
+  "author": {
+    "name": "匠心工业智能体平台"
+  },
+  "license": "MIT"
+}
