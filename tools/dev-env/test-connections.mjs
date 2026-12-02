@@ -142,7 +142,7 @@ try {
   const resourceUrl = 'http://127.0.0.1:' + resourcePort + '/mcp'
   startMock('tools/mock-oauth/server.mjs', { MOCK_OAUTH_HOST: '::1', MOCK_OAUTH_PORT: String(oauthPort), MOCK_OAUTH_LOG: join(state, 'mock-oauth.jsonl'), MOCK_OAUTH_CLIENT_ID: 'jx-pages', MOCK_OAUTH_CLIENT_SECRET: mockClientSecret,
     MOCK_OAUTH_REDIRECT_URIS: 'http://127.0.0.1:' + identityPort + '/connect/grant/callback/work-orders', MOCK_OAUTH_RS_ID: 'mock-resource',
-    MOCK_OAUTH_RS_SECRET: resourceSecret, MOCK_OAUTH_RS_RESOURCE: resourceUrl, MOCK_OAUTH_RESOURCES: resourceUrl, MOCK_OAUTH_SCOPES: 'read' })
+    MOCK_OAUTH_RS_SECRET: resourceSecret, MOCK_OAUTH_RS_RESOURCE: resourceUrl, MOCK_OAUTH_RESOURCES: resourceUrl, MOCK_OAUTH_SCOPES: 'read', MOCK_OAUTH_USERS: 'alice,bob,carol' })
   startMock('tools/mock-connector/server.mjs', { MOCK_CONNECTOR_PORT: String(resourcePort), MOCK_CONNECTOR_AUTH: 'oauth', MOCK_CONNECTOR_OAUTH_ISSUER: issuer,
       MOCK_CONNECTOR_OAUTH_CLIENT_ID: 'mock-resource', MOCK_CONNECTOR_OAUTH_CLIENT_SECRET: resourceSecret, MOCK_CONNECTOR_RESOURCE: resourceUrl, MOCK_CONNECTOR_LOG: join(state, 'mock-requests.jsonl') })
   await Promise.all([waitUntil(() => healthy(issuer, 'jiangxin-mock-oauth'), 10000), waitUntil(() => healthy(resourceUrl, 'jiangxin-mock-connector'), 10000)])

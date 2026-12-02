@@ -106,7 +106,7 @@ async function usage(page, label, count) {
   await expect(row.getByRole('cell')).toHaveText([String(count), '0', '0'])
 }
 
-// 复用桌面客户端的正规授权码、PKCE 和本机回调；只请求本次用的访问令牌。由 Kun 代发实际的 ping 产生可核对的差异计数。
+// 复用桌面客户端的授权码、PKCE 和本机回调。真实代发 whoami 核对授权账号，随后用 ping 补足次数。
 async function driveUsage(context, count, expectedSubject) {
   const clientId = fixture.clientId, metadata = await oidc.discover({ issuer: identity + '/', fetch })
   const receiver = await loopback.startLoopback({ ports: [], path: '/callback', pageText: messages.callbackPageText('连接器验收') })
@@ -205,9 +205,9 @@ try {
     await expect(otherAdmin.getByText('这段时间没有调用记录。')).toBeVisible()
     await named(otherAdmin, '启用').click()
     await expect(named(otherAdmin, '停用')).toBeVisible()
-    await goAccount(otherOwner); await connect(otherOwner, 'bob', true)
+    await goAccount(otherOwner); await connect(otherOwner, 'carol', true)
     stage = '两租户分别代发并核对上游授权主体、每位成员和管理员的用量'
-    await driveUsage(other, 4, 'bob')
+    await driveUsage(other, 4, 'carol')
     await driveUsage(first, 1, 'alice'); await driveUsage(second, 2, 'bob')
     await goAccount(owner); await goAccount(colleague); await goAdmin(management)
     await usage(owner, '我的用量', 1); await usage(colleague, '我的用量', 2)
