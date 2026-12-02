@@ -8,7 +8,7 @@
 |---|---|---|---|
 | [`brand-theme/`](brand-theme/README.md) | `@jx/brand-theme` | DSH 宿主 + 浏览器插件 | 把 DSH 界面里的名称、logo、主题色（缺省蓝色）与文案替换为匠心；导出 `./palette` 供独立宿主构建静态品牌 CSS。装在 `distribution/`（`70-jx-brand-theme.yml`） |
 | [`enterprise-workbench/`](enterprise-workbench/README.md) | `@jx/enterprise-workbench` | DSH 宿主 + 浏览器插件（样板） | 带后端路由与整页面板的设备台账样板（假数据），同时作为独立宿主兼容性验收的样板。作为样板装在 `distribution/`（`80-sample-jx-enterprise-workbench.yml`） |
-| [`mcp-apps/`](mcp-apps/README.md) | `@jx/mcp-apps` | DSH 宿主 + 浏览器插件 | 在对话里显示 MCP 服务带的界面（MCP Apps）：替配置里的服务向 DSH 登记，界面放进不透明源里的沙箱代理页、由代理页的内框承载，宿主一半把关界面能调的工具（声明成只给界面的、或者点名放行的才行，调用有成功的结果以前一律不行，放开了子框地址的界面只能显示），只给界面调用的工具不让模型碰。不进发行目录，本机挂载试用见它的 README |
+| [`mcp-apps/`](mcp-apps/README.md) | `@jx/mcp-apps` | DSH 宿主 + 浏览器插件 | 在对话里显示 MCP 服务带的界面（MCP Apps）：替配置里的服务向 DSH 登记，界面放进不透明源里的沙箱代理页、由代理页的内框承载，宿主一半把关界面能调的工具（声明成只给界面的、或者点名放行的才行，调用有成功的结果以前一律不行，放开了子框地址的界面只能显示），只给界面调用的工具不让模型碰；DSH 的右栏在时另有一个「界面」页签，显示这个会话最近一次带界面的调用（试做）。不进发行目录，本机挂载试用见它的 README |
 | [`model-services/`](model-services/README.md) | `@jx/model-services` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「模型服务」页面：供应商接入、目录同步、模型能力与积分倍率配置、测试调用、开放与下线 |
 | [`integrations/`](integrations/README.md) | `@jx/integrations` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「集成中心」页面：云供应商账号、短信与邮件模板、投递场景绑定 |
 | [`auth-password/`](auth-password/README.md) | `@jx/auth-password` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册账号密码登录页签，同时导出 `PasswordForm` 供单点登录绑定核验复用 |

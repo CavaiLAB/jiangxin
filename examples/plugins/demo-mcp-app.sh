@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# 在浏览器里亲眼看 @jx/mcp-apps 把 Excalidraw 的图画在对话里：
+# 在浏览器里亲眼看 @jx/mcp-apps 把 Excalidraw 的图画在对话里和右栏的「界面」页签里：
 # Excalidraw 和假模型在后台跑，DSH Web 端在前台跑（它打印的带令牌的地址就是入口）。
 #
 # 用法：examples/plugins/demo-mcp-app.sh
 # 打开 DSH 打印的 http://127.0.0.1:<端口>/?token=… ，在输入框里发这一行：
 #   MOCK_CALL mcp__excalidraw__create_view @order-architecture
 # 假模型会把「订单服务」这张分层架构图的入参一段一段写出来（整轮十几秒），对话里那一条工具调用就是 Excalidraw 的界面，
-# 看得到画的过程。这一轮结束后 DSH 会把它折叠起来：点「已完成，用时 N 秒」，再点「已调用工具」就能再看到。
+# 看得到画的过程；右栏的「界面」页签同时自动打开（窗口宽于 768px 时）。这一轮结束后 DSH 会把对话里那一条折叠起来，
+# 图还在右栏；点「已完成，用时 N 秒」，再点「已调用工具」，对话里那一条也能再看到。
 # 要用普通浏览器（Chrome、Edge、Safari 等）打开：有的桌面应用自带的浏览器面板不让页面里的子框加载，
 # 在那里面只会看到「界面没有在 15 秒内启动」的提示。
 # Ctrl+C 停 DSH；脚本退出时按记下的进程号停掉 Excalidraw 和假模型。
@@ -98,7 +99,8 @@ demo-mcp-app: DSH 起来以后用普通浏览器打开它打印的 http://127.0.
 
     MOCK_CALL mcp__excalidraw__create_view @order-architecture
 
-demo-mcp-app: 这一轮结束后点「已完成，用时 N 秒」「已调用工具」展开，刷新页面再从侧栏打开会话也还在。Ctrl+C 退出。
+demo-mcp-app: 右栏的「界面」页签会自动打开（窗口宽于 768px），这一轮折叠以后图还在右栏；点「已完成，用时 N 秒」
+「已调用工具」能展开对话里那一条。刷新页面再从侧栏打开会话也还在。Ctrl+C 退出。
 
 EOF
 
