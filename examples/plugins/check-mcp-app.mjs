@@ -614,11 +614,17 @@ async function panelSurvives(page, session, hide, show) {
   return { keptWhileHidden, sameFrame, viewRequests: session.views.length - before, drawn: drawn.svg > 0 && drawn.order }
 }
 
+/**
+ * DSH 的右栏把每个会话的布局存在浏览器里，键是这个前缀加会话编号（右栏插件的 persistence.ts）。
+ * 只有检查读它：页签的地址、登记的标题，以及给空状态那一步抄一份布局。按前缀切下来比是否相等，不用 startsWith 这类找子串的写法。
+ */
+const SIDEBAR_STORE_PREFIX = 'dsh.sidebar-right.v1.'
+
 /** 浏览器里存的右栏布局里，「界面」页签的地址和登记的标题（只读页签记录，不读别的）。 */
-const storedPanelTabs = (page) => page.evaluate(() => {
+const storedPanelTabs = (page) => page.evaluate((prefix) => {
   const out = []
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith('dsh.sidebar-right.v1.')) continue
+    if (key.slice(0, prefix.length) !== prefix) continue
     for (const surface of Object.values(JSON.parse(localStorage.getItem(key) ?? '{}').bySession ?? {})) {
       for (const tab of Object.values(surface?.layout?.tabs ?? {})) {
         if (tab.kind === 'jx-mcp-apps') out.push({ contentId: tab.contentId, title: tab.title })
@@ -626,7 +632,7 @@ const storedPanelTabs = (page) => page.evaluate(() => {
     }
   }
   return out
-})
+}, SIDEBAR_STORE_PREFIX)
 
 // ---------------------------------------------------------------------------
 // 期望
@@ -1119,6 +1125,8 @@ async function stepPanel() {
     const afterFold = await excalidrawDrawn(await frameOf(visiblePanel(page)), 10_000)
     check('这一轮结束、对话把它折叠起来以后：对话里那一条收进了折叠块，右栏的图还在、看得见',
       folded === true && box !== null && box.width > 0 && box.height > 100 && afterFold.svg > 0 && afterFold.order, { folded, box, afterFold })
+    // 当场画的图拿到结果以后还有一段淡入，等它走完再截图
+    await page.waitForTimeout(4000)
     await shot(page, 'folded')
     const title = await page.locator('[data-jx-mcp-app-panel-title]').filter({ visible: true }).first().textContent().catch(() => null)
     check('页签上的标题是「excalidraw 的界面」', title === 'excalidraw 的界面', title)
@@ -1136,7 +1144,7 @@ async function stepPanel() {
         && panelAttrs.sandbox === 'allow-scripts' && panelAttrs.allow === '' && panelAttrs.referrerpolicy === 'no-referrer', { inlineAttrs, panelAttrs })
     const policies = session.views.filter((entry) => entry.tool === EXCALIDRAW_VIEW && entry.status === 200).map((entry) => entry.headers['content-security-policy'] ?? '')
     check('两个实例各取了一次代理页，响应头里的 CSP 一字不差（sandbox allow-scripts 打头，只放开 https://esm.sh）',
-      policies.length >= 2 && policies.every((policy) => policy === policies[0]) && policies[0].startsWith('sandbox allow-scripts;')
+      policies.length >= 2 && policies.every((policy) => policy === policies[0]) && policies[0].split(';')[0].trim() === 'sandbox allow-scripts'
         && cspOrigins(policies[0]).every((origin) => origin === ESM_ORIGIN), { count: policies.length, csp: policies[0] })
     const inlineProxy = await proxyFacts(await proxyOf(inlineRow))
     const panelProxy = await proxyFacts(await proxyOf(visiblePanel(page)))
@@ -1294,16 +1302,17 @@ async function stepPanel() {
     const emptyMarker = await send(page, 'panel-empty', ['MOCK_CALL mcp__mock-connector__echo {"text":"no-app"}'])
     await waitTurn(emptyMarker)
     await page.waitForTimeout(1000)
-    const emptyKey = (await page.evaluate(() => Object.keys(localStorage))).find((key) => key.startsWith('dsh.sidebar-right.v1.') && !keysBefore.has(key))
-    const copied = emptyKey === undefined ? false : await page.evaluate((target) => {
-      const source = Object.keys(localStorage).find((key) => key.startsWith('dsh.sidebar-right.v1.') && key !== target
+    const isSidebarKey = (key) => key.slice(0, SIDEBAR_STORE_PREFIX.length) === SIDEBAR_STORE_PREFIX
+    const emptyKey = (await page.evaluate(() => Object.keys(localStorage))).find((key) => isSidebarKey(key) && !keysBefore.has(key))
+    const copied = emptyKey === undefined ? false : await page.evaluate(([target, prefix]) => {
+      const source = Object.keys(localStorage).find((key) => key.slice(0, prefix.length) === prefix && key !== target
         && Object.values(JSON.parse(localStorage.getItem(key) ?? '{}').bySession ?? {}).some((surface) => Object.values(surface?.layout?.tabs ?? {}).some((tab) => tab.kind === 'jx-mcp-apps')))
       if (source === undefined) return false
-      const sourceId = source.slice('dsh.sidebar-right.v1.'.length)
-      const targetId = target.slice('dsh.sidebar-right.v1.'.length)
+      const sourceId = source.slice(prefix.length)
+      const targetId = target.slice(prefix.length)
       localStorage.setItem(target, JSON.stringify({ bySession: { [targetId]: JSON.parse(localStorage.getItem(source)).bySession[sourceId] } }))
       return true
-    }, emptyKey)
+    }, [emptyKey, SIDEBAR_STORE_PREFIX])
     await page.reload({ waitUntil: 'networkidle' })
     await page.waitForTimeout(2000)
     const empty = await panelState(page)
