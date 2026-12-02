@@ -187,6 +187,8 @@ function cspSources(header, directive) {
   }
   return out
 }
+/** 样板配置里放开的那一个外部地址。和 CSP 里的来源比的时候逐个词比是否相等，不用 includes 这类找子串的写法。 */
+const ESM_ORIGIN = 'https://esm.sh'
 /** CSP 里放开的外部地址（带协议的来源），去重。 */
 const cspOrigins = (header) => [...new Set(cspSources(header).filter((source) => /^(https?|wss?):\/\//.test(source)))]
 /** 主机名（可以带端口）是不是这个域名或者它的子域名：按整段比，不看结尾的子串。 */
@@ -705,8 +707,8 @@ async function stepMain() {
     const view = session.views.find((entry) => entry.tool === EXCALIDRAW_VIEW)
     const csp = view?.headers['content-security-policy'] ?? ''
     check('代理页的响应头里有 CSP：sandbox allow-scripts 打头，只放开 https://esm.sh，frame-src 是 none，不写 self',
-      csp.startsWith('sandbox allow-scripts;') && cspSources(csp, 'script-src').includes('https://esm.sh')
-        && cspOrigins(csp).every((origin) => origin === 'https://esm.sh')
+      csp.startsWith('sandbox allow-scripts;') && cspSources(csp, 'script-src').some((source) => source === ESM_ORIGIN)
+        && cspOrigins(csp).every((origin) => origin === ESM_ORIGIN)
         && cspSources(csp, 'frame-src').join(' ') === "'none'" && !cspSources(csp).includes("'self'"), csp)
     check('代理页的响应头：nosniff、no-store、no-referrer', view?.headers['x-content-type-options'] === 'nosniff' && view?.headers['cache-control'] === 'no-store' && view?.headers['referrer-policy'] === 'no-referrer', view?.headers)
     const frameAttrs = await rowsOf(page, EXCALIDRAW_VIEW).first().locator('iframe[data-jx-mcp-app-frame]').first()
