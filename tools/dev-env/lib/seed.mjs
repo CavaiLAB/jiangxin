@@ -11,7 +11,7 @@
 // 可以重跑：做过的步骤记在状态目录的 seed.json 里（里面没有口令），模型与上游以平台上现有的为准。
 // 口令在运行时随机生成，写进状态目录的 accounts.json（权限 0600），不打印、不写日志。
 //
-// 用法：node seed.mjs <状态目录>     只用 Node 自带模块。
+// 用法：node seed.mjs <状态目录>。连接器验收在自己的临时实例里加 --connector-isolation，复用测试管理员开通第二个租户。
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -21,6 +21,10 @@ const STATE = process.argv[2]
 if (!STATE) {
   console.error('用法：seed.mjs <状态目录>')
   process.exit(2)
+}
+const isolatedConnector = process.argv[3] === '--connector-isolation'
+if (isolatedConnector && (!existsSync(join(STATE, 'instance')) || !/^connections-[0-9a-f]{16}$/.test(readFileSync(join(STATE, 'instance'), 'utf8').trim()))) {
+  throw new Error('连接器的第二工作空间只能建在本次独立验收实例。')
 }
 const ENDPOINTS = JSON.parse(readFileSync(join(STATE, 'endpoints.json'), 'utf8'))
 const ACCOUNTS_FILE = join(STATE, 'accounts.json')
@@ -267,31 +271,40 @@ async function seedWorkspace(token) {
     }
     saveProgress()
   }
-  if (progress.tenantId === undefined) {
+  await ensureWorkspace(token, TENANT, 'tenantId', 'tenantActive', accounts.demoAdmin.initialPassword)
+  if (isolatedConnector) {
+    // 对未验联系方式的用户名账号，Kun 在指定管理员时要求初始口令。两个租户都在本次临时账号首登前创建。
+    if (!progress.otherTenantId && !accounts.demoAdmin.initialPassword) throw new Error('第二工作空间需要本次环境初建的测试管理员')
+    await ensureWorkspace(token, { code: 'connectorother', name: '连接验收乙' }, 'otherTenantId', 'otherTenantActive', accounts.demoAdmin.initialPassword)
+  }
+}
+
+async function ensureWorkspace(token, workspace, idField, activeField, initialPassword) {
+  if (progress[idField] === undefined) {
     const list = await expectStatus(api(token, 'GET', 'api/tenancy/tenants?take=100'), [200], '列工作空间')
     const items = Array.isArray(list?.items) ? list.items : Array.isArray(list) ? list : []
-    const existing = items.find((item) => item.code === TENANT.code)
+    const existing = items.find((item) => item.code === workspace.code)
     if (existing !== undefined) {
-      progress.tenantId = existing.id
+      progress[idField] = existing.id
     } else {
       const opened = await expectStatus(api(token, 'POST', 'api/tenancy/tenants', {
-        code: TENANT.code,
-        name: TENANT.name,
-        administrator: { membershipId: uuidv7(), subjectId: progress.adminSubjectId, initialPassword: accounts.demoAdmin.initialPassword },
-      }), [201], '开演示工作空间')
-      progress.tenantId = opened.id
+        code: workspace.code,
+        name: workspace.name,
+        administrator: { membershipId: uuidv7(), subjectId: progress.adminSubjectId, initialPassword },
+      }), [201], '开测试工作空间')
+      progress[idField] = opened.id
     }
     saveProgress()
   }
-  if (!progress.tenantActive) {
-    const tenant = await expectStatus(api(token, 'GET', `api/tenancy/tenants/${progress.tenantId}`), [200], '读演示工作空间')
+  if (!progress[activeField]) {
+    const tenant = await expectStatus(api(token, 'GET', `api/tenancy/tenants/${progress[idField]}`), [200], '读测试工作空间')
     if (tenant?.status !== 'active') {
-      const active = await expectStatus(api(token, 'POST', `api/tenancy/tenants/${progress.tenantId}:activate`, {}), [200], '激活演示工作空间')
-      if (active?.status !== 'active') throw new Error(`演示工作空间没有激活（${String(active?.status)}）`)
+      const active = await expectStatus(api(token, 'POST', `api/tenancy/tenants/${progress[idField]}:activate`, {}), [200], '激活测试工作空间')
+      if (active?.status !== 'active') throw new Error(`测试工作空间没有激活（${String(active?.status)}）`)
     }
-    progress.tenantActive = true
+    progress[activeField] = true
     saveProgress()
-    console.log(`  工作空间：「${TENANT.name}」（代码 ${TENANT.code}）已开通并激活，管理员 ${DEMO_ADMIN.username}`)
+    console.log(`  工作空间：「${workspace.name}」（代码 ${workspace.code}）已开通并激活，管理员 ${DEMO_ADMIN.username}`)
   }
 }
 

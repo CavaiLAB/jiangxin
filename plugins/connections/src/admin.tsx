@@ -9,7 +9,7 @@ import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type C
 const pageSize = 25
 const grantStates = { connected: '已连接', reauth_required: '需要重新授权', disconnecting: '正在收回' }
 type Selection = { kind: 'disable'; item: TenantConnector } | { kind: 'revoke'; grant: MemberGrant }
-interface Data { connectors: TenantConnector[]; grants: Grants; usage: UsageReport }
+interface Data { connectors: TenantConnector[]; grants: Grants; usage: UsageReport | null }
 interface Notice { text: string; error?: boolean }
 function failure(error: unknown) {
   if (error instanceof RequestError) {
@@ -51,7 +51,11 @@ function ManagementDetails({ api, onAccessError, view, invalidate }: AdminProps 
     const signal = AbortSignal.any([controller.signal, view.signal])
     setError('')
     setData(undefined)
-    Promise.all([api.tenantConnectors(signal), api.memberGrants(offset, pageSize, signal), api.tenantConnectionUsage(signal)]).then(
+    const usage = api.tenantConnectionUsage(signal).catch((reason: unknown) => {
+      if (reason instanceof RequestError && (reason.status === 404 || reason.status === 405)) return null
+      throw reason
+    })
+    Promise.all([api.tenantConnectors(signal), api.memberGrants(offset, pageSize, signal), usage]).then(
       async ([connectors, grants, usage]) => {
         await view.verify(signal)
         if (signal.aborted) return
@@ -101,7 +105,7 @@ function ManagementDetails({ api, onAccessError, view, invalidate }: AdminProps 
       if (!controller.signal.aborted) setBusy(false)
     }
   }
-  const totals = data && usageByConnector(data.usage)
+  const totals = data?.usage && usageByConnector(data.usage)
   return <div className="model-page">
     <header className="model-heading"><h1>连接器</h1>
       <Button variant="outline" disabled={busy} onClick={() => { setNotice(undefined); refresh(n => n + 1) }} icon={<RefreshCw size={14} />}>刷新</Button></header>
@@ -130,11 +134,11 @@ function ManagementDetails({ api, onAccessError, view, invalidate }: AdminProps 
             <div><Button variant="outline" disabled={busy || offset === 0} onClick={() => setOffset(offset - pageSize)}>上一页</Button>
               <Button variant="outline" disabled={busy || offset + pageSize >= data.grants.total} onClick={() => setOffset(offset + pageSize)}>下一页</Button></div></nav>}</div>}
       </section>
-      <section className="integration-panel"><div className="section-heading"><div><h2>工作空间用量</h2><p>{data.usage.from} – {data.usage.to} (UTC)</p></div></div>
+      <section className="integration-panel"><div className="section-heading"><div><h2>工作空间用量</h2>{data.usage && <p>{data.usage.from} – {data.usage.to} (UTC)</p>}</div></div>
         {totals?.size ? <div className="console-table-wrap"><table className="console-table" aria-label="按连接器合计的用量">
           <thead><tr>{['连接器', '调用次数', '平台拒绝', '服务错误'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{[...totals].map(([id, counts]) => <tr key={id}><th scope="row">{names.get(id) ?? id}</th><td>{counts.requests}</td><td>{counts.refused}</td><td>{counts.upstream_errors}</td></tr>)}</tbody>
-        </table></div> : <p>这段时间没有调用记录。</p>}
+        </table></div> : <p>{data.usage ? '这段时间没有调用记录。' : '用量暂不可用。'}</p>}
       </section>
     </>}
     {selection && <Modal open onClose={() => { if (!busy) setSelection(undefined) }} closeLabel="关闭" tone="warning"
