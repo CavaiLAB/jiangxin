@@ -29,7 +29,7 @@ export function connectionSessions(read: (signal: AbortSignal) => Promise<Identi
     async open(signal: AbortSignal, shell?: IdentitySnapshot): Promise<ConnectionView> {
       const expected = key(await read(signal))
       if (shell && key(shell) !== expected) throw new ConnectionSessionChanged()
-      const proof = await csrf(signal)
+      const { headerName, token, connection_context } = await csrf(signal)
       const view: ConnectionView = {
         signal,
         async verify(operation) {
@@ -40,7 +40,7 @@ export function connectionSessions(read: (signal: AbortSignal) => Promise<Identi
         },
       }
       await view.verify(signal)
-      proofs.set(view, proof)
+      proofs.set(view, { headerName, token, connection_context })
       return view
     },
     async authorize(view: ConnectionView, signal: AbortSignal) {

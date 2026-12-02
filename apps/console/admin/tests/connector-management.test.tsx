@@ -141,7 +141,7 @@ it('同一成员打开的两个视图分别提交签发给各自的防伪令牌�
   await api.setConnectorEnabled(connector.id, true, 0, first, signal)
   await api.revokeConnection(id, second, signal)
   expect(submitted).toEqual([0, 1])
-  expect(issued).toHaveLength(2)
+  expect(issued.length).toBe(2)
 })
 
 it.each(['停用', '收回'])('另一个标签切换同人工作空间后，%s 的旧确认框不能写入新工作空间', async action => {
