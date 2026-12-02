@@ -11,7 +11,7 @@ import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, t
  * 其余接口还没有进 Kun 的公开契约，进了以后同样改从契约生成。
  *
  * 约束（都照身份服务的要求）：
- *   - 每个 POST 前都先 GET /csrf 取防伪令牌，请求头的名字取响应里给的，不写死；
+ *   - 普通 POST 先从 /csrf 取防伪头；连接器写操作复核当前身份后使用打开该视图时取得的防伪头。头名由服务端返回；
  *   - 请求体是 JSON，只放接口规定的字段；
  *   - fetch 用同源凭据、不跟随重定向、不缓存；
  *   - 登录票据（选择工作空间、强制改密用）只在内存里，装在 LoginTicket 里，序列化和打印都只出现 [ticket]；
