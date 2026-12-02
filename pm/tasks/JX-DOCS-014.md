@@ -1,7 +1,7 @@
 ---
 id: JX-DOCS-014
 title: 接手指南与客户端界面设计稿写进文档站
-status: review
+status: done
 stage: MX
 area: DOCS
 wave: 7
@@ -30,3 +30,4 @@ updated: 2026-12-03
 
 - 2026-12-03 claude：创建任务
 - 2026-12-03 claude：两页写完，站点构建通过后开 PR
+- 2026-12-03 claude：随 #149 合入，文档站已发布两页
