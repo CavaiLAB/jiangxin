@@ -154,6 +154,7 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 | [应用互通](docs/06-app-interop.md) | 应用之间怎么往来，在哪里声明，谁来批准 |
 | [历史系统接入](docs/07-legacy-systems.md) | 企业里已有的系统怎么接进来，接到多深，怎么让 Agent 用上 |
 | [Agent 协同](docs/08-agent-collaboration.md) | 每人有一个或多个 Agent 时，Agent 之间怎么沟通，人在哪里审核 |
+| [记忆](docs/19-memory.md) | 一次会话之内和跨会话的记忆各由谁管；Agent 能记什么、记到哪、谁批准；哪些已定、哪些还是提议 |
 | [DSH 与企业级平台的对接](docs/09-dsh-integration.md) | 登录、模型服务、权限、审计这些，谁提供、DSH 怎么用、现在到哪一步 |
 | [DSH 更新之后做什么](docs/10-dsh-upgrade.md) | 上游的 DSH 出了新版，什么时候升、改哪几处、过哪些检查 |
 | [快速上手](docs/18-quickstart.md) | 刚拿到仓库，怎么在本机起工作区、看到示例插件、做出自己的第一个插件 |
