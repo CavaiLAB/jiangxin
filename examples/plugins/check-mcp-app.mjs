@@ -13,7 +13,8 @@
 //   empty-allowlist       允许名单为空时：显示「没有放开」的提示，浏览器没有向外发出请求，界面起不来时关掉
 //   timing                量从挂框到握手、到图画出来各要多久（当场两次、刷新后回放一次），只记数字，和不出网的构建对比用
 //   panel                 右栏的「界面」页签（缺省配置）：当场自动打开、折叠以后图还在、和对话里那一条同一套把关（往外导航和
-//                         往外发请求那组在右栏里再跑一遍）、「在右侧打开」、切页签和收起展开不重新加载、刷新、空状态、窄窗口不自动开
+//                         往外发请求那组在右栏里再跑一遍）、「在右侧打开」、切页签和收起展开不重新加载、用户收起或关掉以后
+//                         不再自动开和怎么恢复、切到别的页签时不抢、刷新、空状态、窄窗口不自动开
 //                         （main 那一次导入关掉了自动打开，main 顺带查「关掉时不自动开」）
 //
 // 不出网的构建（examples/plugins/excalidraw/offline/，连接器换成那一份）：
@@ -547,14 +548,30 @@ function postFromFrame(frame, message) {
  */
 const visiblePanel = (page) => page.locator('[data-jx-mcp-app-panel]').filter({ visible: true }).first()
 
-/** 右栏现在显示的是哪一次调用；没打开（或看不见）时为 null。 */
-async function panelState(page) {
-  const panel = visiblePanel(page)
+/**
+ * 某个会话右栏里的「界面」页签内容，看不看得见都算：右栏收起、切到别的页签以后，内容还留在页面里（页签类型开着 keepMounted）。
+ * 会话编号是右栏外层元素上的 data-sidebar-right-session（右栏插件自己标的）。
+ */
+const panelIn = (page, sessionId) => page.locator(`[data-sidebar-right-session="${sessionId}"] [data-jx-mcp-app-panel]`).first()
+
+/** 某个会话右栏里「界面」页签上的标题，看不看得见都算。 */
+const panelTitleIn = (page, sessionId) => page.locator(`[data-sidebar-right-session="${sessionId}"] [data-jx-mcp-app-panel-title]`).first()
+
+/** 看得见的标签条上「界面」页签的标签（里面有我们的标题），和别的标签。标签上的 aria-selected 是选中没有。 */
+const panelChips = (page) => page.locator('[data-dockkit-tab]').filter({ visible: true }).filter({ has: page.locator('[data-jx-mcp-app-panel-title]') })
+const otherChips = (page) => page.locator('[data-dockkit-tab]').filter({ visible: true }).filter({ hasNot: page.locator('[data-jx-mcp-app-panel-title]') })
+
+/**
+ * 右栏现在显示的是哪一次调用、这个会话的自动打开开着（on）还是暂停（paused）；没打开时为 null。
+ * panel 缺省是看得见的那一个。
+ */
+async function panelState(page, panel = visiblePanel(page)) {
   if ((await panel.count()) === 0) return null
   return panel.evaluate((node) => ({
     tool: node.getAttribute('data-jx-mcp-app-panel'),
     callId: node.getAttribute('data-call-id'),
     phase: node.getAttribute('data-phase'),
+    autoOpen: node.getAttribute('data-auto-open'),
     frame: node.querySelector('iframe[data-jx-mcp-app-frame]') !== null,
     text: node.innerText.slice(0, 300),
   }), null, { timeout: 2000 }).catch(() => null)
@@ -577,12 +594,12 @@ async function proxyFacts(proxy) {
   }).catch(() => null)
 }
 
-/** 等右栏换到某一次调用（按调用编号），最多 timeoutMs；返回最后看到的状态。 */
-async function waitPanelCall(page, callId, timeoutMs = 10_000) {
+/** 等右栏换到某一次调用（按调用编号），最多 timeoutMs；返回最后看到的状态。panel 缺省是看得见的那一个。 */
+async function waitPanelCall(page, callId, timeoutMs = 10_000, panel = visiblePanel(page)) {
   const deadline = Date.now() + timeoutMs
   let state = null
   while (Date.now() < deadline) {
-    state = await panelState(page)
+    state = await panelState(page, panel)
     if (state?.callId === callId) return state
     await sleep(200)
   }
@@ -1087,7 +1104,8 @@ async function stepTiming() {
  * 右栏的「界面」页签（这一次导入用缺省配置：自动打开）。同一个浏览器里依次：
  * 当场自动打开、画出来；这一轮折叠以后图还在；和对话里那一条比外框属性、代理页的 CSP 和源、握手、消息表、「有结果以前不放行」；
  * 往外导航和往外发请求那组用「在右侧打开」放到右栏逐个再跑一遍；历史里的调用能放到右栏；切页签、收起展开、换会话不重新加载；
- * 刷新以后显示最近的一次；没有带界面的调用时是一句空状态。最后换一个 700px 宽的浏览器：不自动打开。
+ * 用户自己收起右栏、关掉页签以后新的调用不再自动开，点按钮、自己展开看到页签以后恢复，切到别的页签时不抢，从没开过的会话照常开；
+ * 刷新以后显示最近的一次、暂停重新开始；没有带界面的调用时是一句空状态。最后换一个 700px 宽的浏览器：不自动打开。
  * 截图存在结果目录（mcp-app-panel-*.png）。
  */
 async function stepPanel() {
@@ -1286,12 +1304,108 @@ async function stepPanel() {
     check('换到别的会话再回来：没有重新加载（同一个框），图还在', sessionSwitch.keptWhileHidden && sessionSwitch.sameFrame && sessionSwitch.drawn, sessionSwitch)
     check('别的会话有它自己的「界面」页签，显示它自己的那一次', otherPanel?.tool === EXCALIDRAW_VIEW && otherPanel.callId !== history.callId, otherPanel)
 
+    // 7b. 自动打开的暂停和恢复（只记在页面内存里，按会话记）：用户自己收起右栏、关掉「界面」页签以后，新的调用不再自动打开；
+    //     点「在右侧打开」、自己展开右栏看到这个页签以后恢复；切到别的页签时不抢；从没开过的会话照常开。
+    //     页签内容上的 data-auto-open 是这个会话现在开着（on）还是暂停（paused）
+    const fixtureTitle = `${viewState(catalog, FIXTURE)?.server} 的界面`
+    const p1 = await visiblePanel(page).evaluate((node) => node.closest('[data-sidebar-right-session]')?.getAttribute('data-sidebar-right-session') ?? null).catch(() => null)
+    const p1Panel = panelIn(page, p1)
+    const p1Title = () => panelTitleIn(page, p1).textContent({ timeout: 2000 }).catch(() => null)
+    /** 在这个会话里发一次当场的夹具调用，等这一轮完；返回调用编号、右栏的「界面」页签（看不看得见都算）和右栏展开没有。 */
+    const liveCall = async (name, { panelExpected = true } = {}) => {
+      const callMarker = await send(page, name, [`MOCK_CALL ${FIXTURE} {"scenario":"partial","label":"${name}"}`], { newSession: false })
+      await waitTurn(callMarker)
+      const callId = await rowsOf(page, FIXTURE).last().getAttribute('data-call-id')
+      const state = panelExpected ? await waitPanelCall(page, callId, 10_000, p1Panel) : null
+      await page.waitForTimeout(1500)
+      return { callId, state, title: panelExpected ? await p1Title() : null, open: await sidebarOpen(page) }
+    }
+    const autoOpen = { before: await panelState(page, p1Panel) }
+    check('开始这一段时：这个会话的右栏开着，自动打开开着', p1 !== null && (await sidebarOpen(page)) && autoOpen.before?.autoOpen === 'on', { p1, before: autoOpen.before })
+
+    await page.locator('[data-sidebar-right-toggle]').filter({ visible: true }).first().click()
+    await page.waitForTimeout(1000)
+    autoOpen.collapsed = await panelState(page, p1Panel)
+    check('用户自己收起右栏：这个会话的自动打开暂停（data-auto-open="paused"）', !(await sidebarOpen(page)) && autoOpen.collapsed?.autoOpen === 'paused', autoOpen.collapsed)
+    autoOpen.paused = await liveCall('panel-paused')
+    check('收起后不再自动开：新的当场调用没有展开右栏，「界面」页签的内容和标题照样换成了这一次',
+      !autoOpen.paused.open && autoOpen.paused.state?.callId === autoOpen.paused.callId && autoOpen.paused.title === fixtureTitle
+        && autoOpen.paused.state?.autoOpen === 'paused', autoOpen.paused)
+
+    const freshMarker = await send(page, 'panel-fresh', [`MOCK_CALL ${FIXTURE} {"scenario":"partial","label":"panel-fresh"}`])
+    await waitTurn(freshMarker)
+    const freshCall = await rowsOf(page, FIXTURE).last().getAttribute('data-call-id')
+    autoOpen.fresh = { callId: freshCall, state: await waitPanelCall(page, freshCall), open: await sidebarOpen(page) }
+    check('从没开过的会话照常开：上一个会话还暂停着，新会话的第一次调用照样自动打开了右栏',
+      autoOpen.fresh.open && autoOpen.fresh.state?.callId === freshCall && autoOpen.fresh.state?.autoOpen === 'on', autoOpen.fresh)
+    await openSession(page, marker)
+    autoOpen.back = await panelState(page, p1Panel)
+    check('回到收起过的那个会话：右栏还收着，自动打开还暂停着', !(await sidebarOpen(page)) && autoOpen.back?.autoOpen === 'paused', autoOpen.back)
+
+    await expandAll(page)
+    autoOpen.button = await openInPanel(page, rowsOf(page, EXCALIDRAW_VIEW).first())
+    check('点「在右侧打开」以后恢复：右栏展开、换成点的那一次，自动打开开着',
+      (await sidebarOpen(page)) && autoOpen.button.state?.callId === autoOpen.button.callId && autoOpen.button.state?.autoOpen === 'on', autoOpen.button)
+    await page.locator('[data-sidebar-right-toggle]').filter({ visible: true }).first().click()
+    await page.waitForTimeout(1000)
+    const pausedAgain = (await panelState(page, p1Panel))?.autoOpen
+    await page.locator('[data-sidebar-right-expand]').filter({ visible: true }).first().click()
+    await page.waitForTimeout(1000)
+    autoOpen.expand = { pausedAgain, state: await panelState(page, p1Panel), open: await sidebarOpen(page) }
+    check('自己展开右栏、看到这个页签以后恢复：收起时暂停，展开（选中的就是它）以后开着',
+      pausedAgain === 'paused' && autoOpen.expand.open && autoOpen.expand.state?.autoOpen === 'on', autoOpen.expand)
+
+    if ((await otherChips(page).count()) > 0) await otherChips(page).first().click()
+    else await page.locator('[data-dockkit-add-tab]').filter({ visible: true }).first().click()
+    await page.waitForTimeout(800)
+    const selectedBefore = await panelChips(page).first().getAttribute('aria-selected').catch(() => null)
+    const titleBefore = await p1Title()
+    const steal = await liveCall('panel-steal')
+    autoOpen.steal = {
+      ...steal, selectedBefore, titleBefore,
+      ours: await panelChips(page).first().getAttribute('aria-selected').catch(() => null),
+      other: await otherChips(page).first().getAttribute('aria-selected').catch(() => null),
+    }
+    check('切到别的页签时不抢：新的当场调用没把页签切回「界面」，右栏开着；「界面」页签的内容和标题换成了这一次',
+      selectedBefore === 'false' && steal.open && autoOpen.steal.ours === 'false' && autoOpen.steal.other === 'true'
+        && steal.state?.callId === steal.callId && titleBefore !== fixtureTitle && steal.title === fixtureTitle && steal.state?.autoOpen === 'on', autoOpen.steal)
+    await shot(page, 'no-steal')
+
+    await panelChips(page).first().click()
+    await page.waitForTimeout(500)
+    await panelChips(page).first().locator('[data-dockkit-tab-close]').click({ timeout: 5000 })
+    await page.waitForTimeout(1000)
+    const chipsAfterClose = await panelChips(page).count()
+    const closed = await liveCall('panel-closed', { panelExpected: false })
+    autoOpen.closed = { ...closed, chipsAfterClose, chipsAfterCall: await panelChips(page).count(), panels: await p1Panel.count() }
+    check('关掉「界面」页签以后：新的当场调用没有把它重新开出来',
+      chipsAfterClose === 0 && autoOpen.closed.chipsAfterCall === 0 && autoOpen.closed.panels === 0, autoOpen.closed)
+    await expandAll(page)
+    autoOpen.reopen = await openInPanel(page, rowsOf(page, EXCALIDRAW_VIEW).first())
+    autoOpen.reopen.chips = await panelChips(page).count()
+    check('关掉以后点「在右侧打开」：页签重新开出来、换成点的那一次，自动打开开着',
+      autoOpen.reopen.state?.callId === autoOpen.reopen.callId && autoOpen.reopen.state?.autoOpen === 'on' && autoOpen.reopen.chips === 1, autoOpen.reopen)
+    facts.panelAutoOpen = autoOpen
+
     // 8. 刷新以后：右栏还在，显示这个会话已加载的历史里最近的那一次（点名只在内存里，作废）
-    const lastCallId = await rowsOf(page, FIXTURE_EARLY).last().getAttribute('data-call-id')
+    const lastCallId = closed.callId
     await page.reload({ waitUntil: 'networkidle' })
     await openSession(page, marker)
     const restored = await waitPanelCall(page, lastCallId, 15_000)
-    check('刷新以后：右栏显示这个会话已加载的历史里最近的那一次（点名作废）', restored?.callId === lastCallId && restored?.tool === FIXTURE_EARLY, { restored, lastCallId })
+    check('刷新以后：右栏显示这个会话已加载的历史里最近的那一次（点名作废）', restored?.callId === lastCallId && restored?.tool === FIXTURE, { restored, lastCallId })
+    // 暂停也只在内存里：收起右栏（暂停）、刷新，再来一次当场的调用照常自动打开。
+    // 刷新以后右栏收着时页签内容还没挂上（第一次显示时才挂），所以看行为，不看 data-auto-open
+    await page.locator('[data-sidebar-right-toggle]').filter({ visible: true }).first().click()
+    await page.waitForTimeout(1000)
+    const pausedBeforeReload = (await panelState(page, p1Panel))?.autoOpen
+    await page.reload({ waitUntil: 'networkidle' })
+    await openSession(page, marker)
+    const collapsedAfterReload = !(await sidebarOpen(page))
+    const afterReload = await liveCall('panel-reload')
+    facts.panelAfterReload = { pausedBeforeReload, collapsedAfterReload, afterReload }
+    check('刷新以后重新开始：刷新以前收起右栏暂停了的会话，刷新以后新的当场调用照常自动打开',
+      pausedBeforeReload === 'paused' && collapsedAfterReload && afterReload.open && afterReload.state?.callId === afterReload.callId
+        && afterReload.state?.autoOpen === 'on', facts.panelAfterReload)
     await openSession(page, otherMarker)
     const restoredOther = await excalidrawDrawn(await frameOf(visiblePanel(page)))
     check('刷新以后：另一个会话的右栏显示它最近的那一次，图从历史里画得出来', restoredOther.svg > 0 && restoredOther.order, restoredOther)
