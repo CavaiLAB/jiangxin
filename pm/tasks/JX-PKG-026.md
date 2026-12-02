@@ -1,7 +1,7 @@
 ---
 id: JX-PKG-026
 title: Excalidraw 样板的不出网构建：界面打成不依赖 CDN 的单文件，字体由连接器提供
-status: review
+status: done
 stage: MX
 area: PKG
 wave: 7
@@ -36,3 +36,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：开始：认领
 - 2026-12-02 claude：合了样板分支的顶；run-local.sh 全部阶段（含不出网的那一段）通过，没有构建、构建不是当前补丁打的两种情况报跳过也核了；三个工具的单测、根上的 check 都过；更新日志的 PR 链接开 PR 以后补
 - 2026-12-02 claude：开 PR #136
+- 2026-12-02 claude：随 PR #136 合入

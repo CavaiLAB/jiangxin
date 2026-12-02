@@ -76,6 +76,7 @@ export function apply(ctx: Context, config: Config): void {
     runtimes,
     allowlist,
     limits: config.limits,
+    panel: config.panel,
     logger,
     registeredToolNames: () => ctx.tools.definitions().map(definition => definition.name),
     knownServerNames: () => ctx.mcpManager.list().map(entry => entry.name),

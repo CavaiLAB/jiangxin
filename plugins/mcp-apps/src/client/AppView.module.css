@@ -93,6 +93,41 @@
   color: var(--dsw-alias-state-error-primary);
 }
 
+/* 标题行右边的「在右侧打开」：和标题行一样高的小图标按钮。图标是 DSH 左栏收起的图标翻过来（DSH 右栏展开按钮的画法）。 */
+.openButton {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.openButton:hover {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.openIcon {
+  transform: scaleX(-1);
+}
+
+/* 右栏「界面」页签的内容：上下滚动，界面框和对话里的一个样子。 */
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+/* 页签标题前的图标（DSH 右栏页签标题图标的写法）。 */
+.titleIcon {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

@@ -55,6 +55,7 @@
 
 ### 插件与共享库
 
+- `@jx/mcp-apps` 试做右栏的「界面」页签：一轮折叠以后，这个会话最近一次带界面的调用仍显示在右栏，当场的调用自动打开它（窗口窄于 768px 或配置 `panel.autoOpen: false` 时不开；用户在这个会话里自己收起右栏或关掉页签以后不再自动开，点「在右侧打开」或自己打开以后恢复；右栏开着时不把用户切走的页签抢回来），标题上的「在右侧打开」能把历史里的调用放过去，右栏里是和对话里那一条同样把关的另一个独立实例。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增 `@jx/mcp-apps`：模型调用带界面的 MCP 工具时，对话里这一条调用显示成服务提供的界面（比如 Excalidraw 的图，模型写入参时就能看到画的过程）；界面放进沙箱，能调的工具由宿主把关。只在本机挂载试用，不进发行目录。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
 - 新增 `@jx/contracts`：按 Kun 的发布标签收进登录渠道的契约，生成 TypeScript 类型；认证页手写的类型和组的请求体，对着它在编译期核对。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 单选选择器的列表默认按整个外框定位、与外框同宽；传了 `anchor` 的以传入的为准。（[#121](https://github.com/CavaiLAB/jiangxin/pull/121)）
@@ -80,6 +81,7 @@
 
 ### 文档与工程
 
+- `examples/plugins/run-local.sh` 的 mcp-app 阶段多了 `panel` 一步，在无头浏览器里核对右栏的「界面」页签：自动打开、折叠以后图还在、和对话里那一条同一套把关、收起或关掉以后不再自动开和怎么恢复、切到别的页签时不抢、刷新与空状态、窄窗口不自动开；原有的各步关掉了自动打开。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增《记忆》一篇：一次会话之内的事由 DSH 管，跨会话的记忆做成平台上的能力；写明已定的七件、提议的做法和待定的事项，都还没有实现。（[#137](https://github.com/CavaiLAB/jiangxin/pull/137)）
 - 开源版 Excalidraw 样板可以在不出网的环境里显示界面：`examples/plugins/excalidraw/offline/build.sh` 给钉住的上游版本打补丁，界面打成不加载外部地址的单文件，字体由连接器自己提供，`run-local.sh` 的最后一段在无头浏览器里核对图画得出来、没有往外的请求。（[#136](https://github.com/CavaiLAB/jiangxin/pull/136)）
 - 新增插件导入器 `tools/plugin-import`、假连接器 `tools/mock-connector` 和两个社区通行布局的样板插件 `examples/plugins/`：在本机把技能和远程 MCP 服务导进 DSH，`examples/plugins/run-local.sh` 用假模型、假连接器一条命令跑通导入、凭据与界面的整条链，不用真的令牌；假模型多了 `MOCK_CALL` 指令和入参分块。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）

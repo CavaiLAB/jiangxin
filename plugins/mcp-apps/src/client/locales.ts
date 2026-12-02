@@ -24,6 +24,10 @@ export const zh = {
   'reason.resource-invalid': '界面资源格式不对',
   'fallback.empty': '（没有文字结果）',
   'frame.title': '{server} 提供的界面（在沙箱里运行）',
+  'panel.title': '界面',
+  'panel.empty': '这个会话里还没有带界面的工具调用。调用了以后，最近那一次的界面显示在这里。',
+  'panel.open': '在右侧打开',
+  'panel.openAria': '在右侧打开 {server} 的界面',
 }
 
 /** 中文词典的键。 */
@@ -48,4 +52,8 @@ export const en: Record<McpAppsKey, string> = {
   'reason.resource-invalid': 'invalid app resource',
   'fallback.empty': '(no text result)',
   'frame.title': 'App provided by {server} (sandboxed)',
+  'panel.title': 'Apps',
+  'panel.empty': 'No tool with an app has been called in this conversation yet. Once one is, the app of the latest call shows here.',
+  'panel.open': 'Open on the right',
+  'panel.openAria': 'Open the app from {server} on the right',
 }

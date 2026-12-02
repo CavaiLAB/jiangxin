@@ -56,6 +56,11 @@ export interface CatalogResponse {
   maxFrameHeight: number
   /** 界面代调工具时入参的字节上限（浏览器一半先挡一道，宿主一半再查一遍）。 */
   maxCallArgumentBytes: number
+  /** 右栏「界面」页签的设置。 */
+  panel: {
+    /** 当场发生的带界面的调用自动打开页签（用户自己收起右栏或关掉页签以后暂停，见 client/panel.ts）。 */
+    autoOpen: boolean
+  }
 }
 
 /** 产生界面的那一次工具调用：宿主据此认出是哪个服务、那次调用走到了哪一步。 */

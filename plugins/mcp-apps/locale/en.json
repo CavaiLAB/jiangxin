@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "MCP Apps",
-    "description": "Shows the apps that MCP servers provide (MCP Apps) inside the conversation. Apps run in a sandbox, can only call tools their own server exposes to apps, and never write into the conversation."
+    "description": "Shows the apps that MCP servers provide (MCP Apps) inside the conversation and in an Apps tab on the right sidebar. Apps run in a sandbox, can only call tools their own server exposes to apps, and never write into the conversation."
   }
 }

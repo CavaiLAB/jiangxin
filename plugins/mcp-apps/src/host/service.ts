@@ -21,7 +21,7 @@ import {
 } from '../shared/protocol.ts'
 import type { ViewTool } from './catalog.ts'
 import type { DshGuardDenial } from './dsh-contracts.ts'
-import { TOOL_NAME, type Limits } from './config.ts'
+import { TOOL_NAME, type Limits, type PanelConfig } from './config.ts'
 import { buildCspHeader, intersectCsp, parseUiResourceMeta, type DomainAllowlist } from './domains.ts'
 import { proxyPageHtml } from './proxy-page.ts'
 import { RateLimiter } from './rate-limit.ts'
@@ -35,6 +35,8 @@ export interface McpAppsServiceOptions {
   runtimes: ReadonlyMap<string, ServerRuntime>
   allowlist: DomainAllowlist
   limits: Limits
+  /** 右栏「界面」页签的设置，原样放进目录给浏览器一半；不给时自动打开。 */
+  panel?: PanelConfig
   logger: Logger
   /** DSH 里现在登记着的工具名（全局视图）。 */
   registeredToolNames(): string[]
@@ -223,6 +225,7 @@ export class McpAppsService {
       views,
       maxFrameHeight: this.options.limits.maxFrameHeight,
       maxCallArgumentBytes: this.options.limits.maxCallArgumentBytes,
+      panel: { autoOpen: this.options.panel?.autoOpen ?? true },
     }
   }
 
