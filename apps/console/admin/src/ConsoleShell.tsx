@@ -101,10 +101,14 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
           </Button>
         )}
         items={accountItems}
-        side={sidebar ? 'right' : 'bottom'}
-        align="end"
+        // 侧栏底部的按钮往上开：贴着按钮、左边对齐，侧栏展开时至少和按钮一样宽。
+        // 往右开时菜单从按钮顶边往下排，按钮在窗口底部，下面放不下，会退到窗口顶上去。
+        side={sidebar ? 'top' : 'bottom'}
+        align={sidebar ? 'start' : 'end'}
+        minWidthFromAnchor={sidebar && !appearance.collapsed}
         portal
         autoFocus
+        className={sidebar ? 'console-account-menu' : undefined}
         listClassName="account-popup"
         onSelect={onAccountSelect}
         onClose={() => setOpen(false)}

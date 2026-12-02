@@ -61,6 +61,8 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .console-navigation a[aria-current=page] { background: var(--console-tint); color: var(--dsw-alias-button-primary-hover); font-weight: 600; }
 .console-navigation a[aria-current=page]::before { content: ''; position: absolute; inset-inline-start: 0; width: 3px; height: 17px; border-radius: 2px; background: var(--dsw-alias-link); }
 .sidebar-footer { margin-top: auto; padding-top: 9px; border-top: 1px solid var(--dsw-alias-border-l2); }
+/* 菜单的外层缺省按内容收窄；撑满侧栏，按钮才能占满一行、上下箭头靠右。 */
+.sidebar-footer .console-account-menu { display: flex; width: 100%; }
 .console-shell .console-account { width: 100%; height: 48px; padding: 4px; }
 .console-avatar { font-size: 14px; font-weight: 650; }
 .account-popup { min-width: 196px; }
