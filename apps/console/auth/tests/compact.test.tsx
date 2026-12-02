@@ -1,0 +1,391 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthWechatChallenge } from '@jx/platform/contracts'
+import { COMPACT_SSO_SESSION_KEY, LAST_METHOD_STORAGE_KEY } from '../src/lib/compact.ts'
+import type { UpstreamUrl } from '../src/lib/entry.ts'
+import { apiError, directory, fakeApi, flow, selection } from './fake-identity.ts'
+import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
+
+// 紧凑排版：授权请求带 display=popup 时，客户端登录窗口里的一张卡片。
+
+const POPUP = AUTHORIZE + '&display=popup'
+const COMPACT_LOGIN = `/login?ReturnUrl=${encodeURIComponent(POPUP)}`
+const WEB_LOGIN = `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE)}`
+const FLOW = 'q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk'
+const TERMS = { serviceUrl: 'https://legal.example.test/terms', privacyUrl: 'https://legal.example.test/privacy' }
+
+let nav: ReturnType<typeof spyNavigation>
+beforeEach(() => {
+  nav = spyNavigation()
+})
+afterEach(() => {
+  window.sessionStorage.clear()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** 「其他登录方式」一排里各个按钮的名字，按顺序。 */
+function otherMethods(): string[] {
+  const list = screen.queryByRole('list', { name: '其他登录方式' })
+  return list ? within(list).getAllByRole('button').map(button => button.textContent ?? '') : []
+}
+
+/** 小程序码的解码与绘制换成替身：jsdom 没有 createImageBitmap，画布也画不了。 */
+function stubQrDrawing() {
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 8, height: 8, close: vi.fn() })))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+}
+
+const QR: AuthWechatChallenge = { id: 'qr-1', image: new Blob([new Uint8Array([1])], { type: 'image/png' }), expiresIn: 120 }
+
+describe('触发：授权请求带 display=popup', () => {
+  it('紧凑卡片：没有页头、品牌栏、语言切换和关闭按钮，整页透明；目录带 client_id 读', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso', 'password'] }) })
+    renderAt(COMPACT_LOGIN, api)
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect(document.documentElement.classList.contains('jx-compact')).toBe(true)
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    expect(document.querySelector('.jx-auth-header, .jx-brand-panel')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'English' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /关闭/ })).toBeNull()
+    expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
+    expect(api.loginMethods).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['不带 display', WEB_LOGIN],
+    ['display 是别的值', `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE + '&display=page')}`],
+    ['display 给了两次', `/login?ReturnUrl=${encodeURIComponent(POPUP + '&display=popup')}`],
+  ])('%s：网页登录页照旧', async (_name, url) => {
+    const api = fakeApi()
+    renderAt(url, api)
+    expect(screen.getByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'English' })).toBeTruthy()
+    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+    await waitFor(() => expect(api.loginMethods).toHaveBeenCalledTimes(1))
+    expect(api.loginDirectory).not.toHaveBeenCalled()
+    expect(document.documentElement.classList.contains('jx-compact')).toBe(false)
+  })
+
+  it('切换工作空间：return_url 里带 display=popup 时用同样的卡片外壳，内容照旧', async () => {
+    renderAt(`/login/select-tenant?return_url=${encodeURIComponent(POPUP)}`, fakeApi())
+    await screen.findByRole('button', { name: '乙方贸易' })
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    expect(document.querySelector('.jx-auth-header')).toBeNull()
+    expect(screen.getByRole('heading', { name: '选择要进入的工作空间' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '取消，回到应用' })).toBeTruthy()
+  })
+
+  it('确认登录：卡片外壳，仍然每次都问，两个按钮都在', async () => {
+    renderAt(`/login/consent?flow=${FLOW}&return_url=${encodeURIComponent(POPUP)}`, fakeApi())
+    await screen.findByTestId('identity-consent')
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    expect(document.querySelector('.jx-auth-header')).toBeNull()
+    expect(screen.getByRole('button', { name: '拒绝' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '允许' })).toBeTruthy()
+    expect(screen.getByText('每次从这个应用登录，都要在这里确认一次。')).toBeTruthy()
+  })
+
+  it('登录以后要选工作空间：同一张卡片里换成选择，选了回到授权请求', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['password'] }), login: async () => selection() })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    await user.click(await screen.findByRole('button', { name: '甲方科技' }))
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
+  })
+
+  it('单点登录的落点：从紧凑排版发起过就接着用卡片，完成时记下企业 SSO', async () => {
+    window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
+    renderAt(`/login/connector/dex?flow=f-1`, fakeApi({ readFlow: async () => flow({ next: 'done', binding: null, returnUrl: POPUP }) }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
+    expect(document.querySelector('.jx-compact-card')).toBeTruthy()
+    expect(window.localStorage.getItem(LAST_METHOD_STORAGE_KEY)).toBe('sso')
+  })
+
+  it('单点登录的落点：没从紧凑排版发起过就是网页的排版，不记方式', async () => {
+    renderAt(`/login/connector/dex?flow=f-1`, fakeApi({ readFlow: async () => flow({ next: 'done', binding: null, returnUrl: AUTHORIZE }) }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
+    expect(document.querySelector('.jx-compact-card')).toBeNull()
+    expect(window.localStorage.getItem(LAST_METHOD_STORAGE_KEY)).toBeNull()
+  })
+})
+
+describe('方式与顺序', () => {
+  it('目录没有 methods：按四个开关推，企业 SSO 与账号密码总是在', async () => {
+    stubQrDrawing()
+    const api = fakeApi({ loginDirectory: async () => directory({ flags: { wechat: true, sms: true, email: true } }), startWechat: async () => QR })
+    renderAt(COMPACT_LOGIN, api)
+    expect(await screen.findByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
+    expect(otherMethods()).toEqual(['手机号', '邮箱', '企业 SSO', '账号密码'])
+  })
+
+  it('目录没有 methods、四个开关都关：企业 SSO 在前，账号密码在「其他登录方式」里', async () => {
+    renderAt(COMPACT_LOGIN, fakeApi())
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect(otherMethods()).toEqual(['账号密码'])
+  })
+
+  it('目录给了 methods：照它的顺序，只显示它列的；账号密码出现不出现全看它', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso', 'sms'], flags: { sms: true, wechat: true } }) })
+    renderAt(COMPACT_LOGIN, api)
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect(otherMethods()).toEqual(['手机号'])
+  })
+
+  it('methods 里列了、开关却关着的方式不显示；methods 是空的回落成账号密码', async () => {
+    const first = renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: ['wechat', 'email'], flags: { email: true } }) }))
+    expect(await screen.findByRole('heading', { name: '邮箱登录' })).toBeTruthy()
+    expect(otherMethods()).toEqual([])
+    first.unmount()
+    renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: [] }) }))
+    expect(await screen.findByRole('heading', { name: '账号密码登录' })).toBeTruthy()
+  })
+
+  it('缺省显示上次登录的那一种并标「上次登录」，没有返回键；换到别的方式可以返回', async () => {
+    window.localStorage.setItem(LAST_METHOD_STORAGE_KEY, 'sms')
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['wechat', 'sms', 'sso'], flags: { wechat: true, sms: true } }) })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    const heading = await screen.findByRole('heading', { name: '手机号登录' })
+    expect(document.activeElement).toBe(heading)
+    expect(screen.getByText('上次登录')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^返回/ })).toBeNull()
+    expect(otherMethods()).toEqual(['微信扫码', '企业 SSO'])
+    expect(api.startWechat).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '企业 SSO' }))
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect(screen.queryByText('上次登录')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '返回手机号' }))
+    expect(await screen.findByRole('heading', { name: '手机号登录' })).toBeTruthy()
+    // 只是换方式，记住的那一种不变。
+    expect(window.localStorage.getItem(LAST_METHOD_STORAGE_KEY)).toBe('sms')
+  })
+
+  it('记住的那一种不可用时显示排在第一的', async () => {
+    window.localStorage.setItem(LAST_METHOD_STORAGE_KEY, 'email')
+    renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: ['sso', 'sms'], flags: { sms: true } }) }))
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect(screen.queryByText('上次登录')).toBeNull()
+  })
+
+  it('登录成功以后记下这一次用的方式；记的只是方式的编号', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sms', 'sso'], flags: { sms: true } }) })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.type(await screen.findByLabelText('手机号'), '13800138000')
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    await user.type(screen.getByLabelText('六位验证码'), '１２３４５６')
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
+    expect(api.requestCode).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: '13800138000', channel: 'sms', purpose: 'login' }, expect.any(AbortSignal))
+    expect(api.loginWithCode).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: '13800138000', channel: 'sms', challengeId: 'challenge', code: '123456' }, expect.any(AbortSignal))
+    expect({ ...window.localStorage }).toEqual({ [LAST_METHOD_STORAGE_KEY]: 'sms' })
+  })
+
+  it('目录读不到：说明并可以重试', async () => {
+    const api = fakeApi({ loginDirectory: async () => { throw apiError(503, 'UNAVAILABLE') } })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.click(await screen.findByRole('button', { name: '重新获取登录方式' }))
+    expect(api.loginDirectory).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('协议勾选', () => {
+  it('配了协议：勾上协议、码也填齐才能点登录；勾选框的名字带着两个协议，链接在新窗口打开', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['email'], flags: { email: true }, terms: TERMS }) })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    const submit = await screen.findByRole('button', { name: '登录' })
+    expect((submit as HTMLButtonElement).disabled).toBe(true)
+    await user.type(screen.getByLabelText('邮箱'), 'one@example.test')
+    // 获取验证码不看协议。
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    expect(screen.getByRole('button', { name: /秒后重发/ })).toHaveProperty('disabled', true)
+    await user.type(screen.getByLabelText('六位验证码'), '012345')
+    expect((submit as HTMLButtonElement).disabled).toBe(true)
+    const box = screen.getByRole('checkbox', { name: '我已阅读并同意 用户服务协议 和 隐私政策' })
+    await user.click(box)
+    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    for (const name of ['用户服务协议', '隐私政策']) {
+      const link = screen.getByRole('link', { name })
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+    expect(screen.getByRole('link', { name: '用户服务协议' }).getAttribute('href')).toBe(TERMS.serviceUrl)
+    // 回车提交也一样拦着：取消勾选以后按回车不提交。
+    await user.click(box)
+    await user.type(screen.getByLabelText('六位验证码'), '{Enter}')
+    expect(api.loginWithCode).not.toHaveBeenCalled()
+  })
+
+  it('配了协议：扫码页底部是一行说明，没有勾选框', async () => {
+    stubQrDrawing()
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['wechat'], flags: { wechat: true }, terms: TERMS }), startWechat: async () => QR })
+    renderAt(COMPACT_LOGIN, api)
+    await screen.findByRole('heading', { name: '微信扫码登录' })
+    expect(screen.getByText(/登录即表示已阅读并同意/).textContent).toBe('登录即表示已阅读并同意 用户服务协议 和 隐私政策')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('没配协议：没有勾选框，填好就能点；只配了一个协议时只显示那一个', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['password'] }) })
+    const first = renderAt(COMPACT_LOGIN, api)
+    const submit = await screen.findByRole('button', { name: '登录' })
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    first.unmount()
+    renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: ['password'], terms: { privacyUrl: TERMS.privacyUrl } }) }))
+    expect(await screen.findByRole('checkbox', { name: '我已阅读并同意 隐私政策' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '用户服务协议' })).toBeNull()
+  })
+})
+
+describe('企业 SSO', () => {
+  it('没开搜索：只有企业域名；预填默认企业域名并说明，改成别的以后说明不显示', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso'], sso: { defaultDomain: 'huachen', domainSuffix: 'jiangxin.example' } }) })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    const field = await screen.findByLabelText('企业域名')
+    expect(field).toHaveProperty('value', 'huachen')
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.getByText('.jiangxin.example')).toBeTruthy()
+    expect(screen.getByText('已按管理员的配置填好，也可以改成别的企业')).toBeTruthy()
+    await user.clear(field)
+    await user.type(field, 'other')
+    expect(screen.queryByText('已按管理员的配置填好，也可以改成别的企业')).toBeNull()
+  })
+
+  it('开了搜索：至少两个字才搜，关键词高亮，选中以后前往；只有一个连接器就直接去', async () => {
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['sso'], sso: { searchEnabled: true, domainSuffix: 'jiangxin.example' }, terms: TERMS }),
+      searchEnterprises: async () => [{ name: '华辰精工科技有限公司', domain: 'huachen' }, { name: '华辰智能装备有限公司', domain: 'hczb' }],
+      listConnectors: async () => [{ id: 'corp', displayName: '华辰统一认证' }],
+      beginConnector: async () => 'https://sso.example.test/auth' as UpstreamUrl,
+    })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.click(await screen.findByRole('tab', { name: '搜索企业域名' }))
+    const query = screen.getByLabelText('企业名称')
+    await user.type(query, '华')
+    await new Promise(resolve => setTimeout(resolve, 350))
+    expect(api.searchEnterprises).not.toHaveBeenCalled()
+    await user.type(query, '辰')
+    const result = await screen.findByRole('button', { name: /华辰精工科技有限公司/ })
+    expect(api.searchEnterprises).toHaveBeenCalledWith('华辰', expect.any(AbortSignal))
+    expect(result.querySelector('mark')?.textContent).toBe('华辰')
+    expect(result.textContent).toContain('huachen.jiangxin.example')
+    const go = screen.getByRole('button', { name: '前往企业登录页面' })
+    expect((go as HTMLButtonElement).disabled).toBe(true)
+    await user.click(result)
+    expect(result.getAttribute('aria-pressed')).toBe('true')
+    expect((go as HTMLButtonElement).disabled).toBe(true)
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
+    await user.click(go)
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith('https://sso.example.test/auth'))
+    expect(api.listConnectors).toHaveBeenCalledWith('huachen', expect.any(AbortSignal))
+    expect(api.beginConnector).toHaveBeenCalledWith({ connectorId: 'corp', clientId: 'jx-shell', tenant: 'huachen', returnUrl: POPUP }, expect.any(AbortSignal))
+    // 落点的地址里没有授权请求：记下一笔，回来接着用紧凑排版。
+    expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBe('popup')
+    expect(screen.getByText('只列开通了企业 SSO、允许被搜到的企业')).toBeTruthy()
+  })
+
+  it('多个连接器让人选，选了再去', async () => {
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['sso'], sso: { defaultDomain: 'huachen' } }),
+      listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '华辰统一认证' }],
+    })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    await user.click(await screen.findByRole('button', { name: '前往企业登录页面' }))
+    expect(api.beginConnector).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: '华辰统一认证' }))
+    await waitFor(() => expect(api.beginConnector).toHaveBeenCalledWith(expect.objectContaining({ connectorId: 'corp', tenant: 'huachen' }), expect.any(AbortSignal)))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith('https://sso.example.test/auth'))
+  })
+
+  it('一个连接器都没有就说明，不跳', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso'] }), listConnectors: async () => [] })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    const go = await screen.findByRole('button', { name: '前往企业登录页面' })
+    expect((go as HTMLButtonElement).disabled).toBe(true)
+    await user.type(screen.getByLabelText('企业域名'), 'empty')
+    await user.click(go)
+    expect((await screen.findByRole('alert')).textContent).toContain('这个企业没有可用的单点登录方式')
+    expect(api.listConnectors).toHaveBeenCalledWith('empty', expect.any(AbortSignal))
+    expect(api.beginConnector).not.toHaveBeenCalled()
+  })
+
+  it('「在浏览器中登录」是同一个授权请求去掉 display，在新窗口打开', async () => {
+    renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: ['sso'] }) }))
+    const link = await screen.findByRole('link', { name: '在浏览器中登录' })
+    expect(link.getAttribute('href')).toBe(AUTHORIZE)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('网页登录页发起单点登录：清掉紧凑排版的那一笔', async () => {
+    window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
+    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const { user } = renderAt(WEB_LOGIN, api)
+    await user.click(screen.getByTestId('identity-sso'))
+    await user.type(screen.getByLabelText('租户代码'), 'acme')
+    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
+    await waitFor(() => expect(nav.assign).toHaveBeenCalled())
+    expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBeNull()
+  })
+})
+
+describe('扫码', () => {
+  it('取到码以后显示扫码框，上次登录的那一种在框上标出来', async () => {
+    stubQrDrawing()
+    window.localStorage.setItem(LAST_METHOD_STORAGE_KEY, 'wechat')
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['wechat', 'sms'], flags: { wechat: true, sms: true } }), startWechat: async () => QR })
+    renderAt(COMPACT_LOGIN, api)
+    expect(await screen.findByRole('img', { name: '使用微信扫描此小程序码' })).toBeTruthy()
+    expect(screen.getByText('上次登录')).toBeTruthy()
+    expect(screen.getByText('打开微信，扫一扫登录')).toBeTruthy()
+    expect(document.querySelector('.jx-cc-scanline')).toBeTruthy()
+    expect(api.startWechat).toHaveBeenCalledTimes(1)
+  })
+
+  it('已扫等手机上确认；「重新扫码」重新取码', async () => {
+    stubQrDrawing()
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['wechat'], flags: { wechat: true } }),
+      startWechat: async () => QR,
+      pollWechat: async () => ({ kind: 'scanned' }),
+    })
+    const { user } = renderAt(COMPACT_LOGIN, api)
+    expect(await screen.findByText('扫码成功', undefined, { timeout: 4000 })).toBeTruthy()
+    expect(screen.getByText('请在手机上点「确认登录」')).toBeTruthy()
+    expect(api.pollWechat).toHaveBeenCalledWith({ clientId: 'jx-shell', challengeId: 'qr-1' }, expect.any(AbortSignal))
+    await user.click(screen.getByRole('button', { name: '重新扫码' }))
+    await waitFor(() => expect(api.startWechat).toHaveBeenCalledTimes(2))
+  })
+
+  it('过期以后说有效期、可以刷新；扫码登录成功记下微信扫码', async () => {
+    vi.useFakeTimers()
+    stubQrDrawing()
+    const api = fakeApi({
+      loginDirectory: async () => directory({ methods: ['wechat'], flags: { wechat: true } }),
+      startWechat: async () => QR,
+    })
+    renderAt(COMPACT_LOGIN, api)
+    // 假时钟下一步一步推：先让目录落定、渲染出扫码页，再让取码的定时器走，最后走过有效期。
+    const step = (ms: number) => act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+    await step(0)
+    await step(10)
+    expect(screen.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeTruthy()
+    await step(120_000)
+    expect(screen.getByText('二维码已过期')).toBeTruthy()
+    expect(screen.getByText('为了安全，二维码 2 分钟内有效')).toBeTruthy()
+    api.pollWechat.mockResolvedValue({ kind: 'authenticated' })
+    await act(async () => {
+      screen.getByRole('button', { name: '点击刷新' }).click()
+    })
+    await step(10)
+    await step(1600)
+    expect(api.startWechat).toHaveBeenCalledTimes(2)
+    expect(nav.assign).toHaveBeenCalledWith(POPUP)
+    expect(window.localStorage.getItem(LAST_METHOD_STORAGE_KEY)).toBe('wechat')
+  })
+})

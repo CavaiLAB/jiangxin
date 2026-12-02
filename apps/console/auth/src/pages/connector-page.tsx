@@ -7,6 +7,7 @@ import type { ConnectorFlow } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
 import { parseFlowId, validateReturnUrl } from '../lib/entry.ts'
 import { describeError, errorAction, isAbort } from '../lib/errors.ts'
+import { isCompactSso, rememberMethod } from '../lib/compact.ts'
 import { navigation } from '../lib/navigation.ts'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
@@ -44,6 +45,8 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
   const { t } = useI18n()
   const api = useApi()
   const flowId = useMemo(() => parseFlowId(window.location.search), [])
+  // 落点的地址里没有授权请求：从紧凑排版发起的单点登录在会话存储里记过一笔，接着用紧凑排版。
+  const [compact] = useState(isCompactSso)
   const [phase, setPhase] = useState<Phase>(flowId ? { name: 'loading' } : { name: 'failed', message: 'connector.failed' })
   const [stepError, setStepError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -59,6 +62,8 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
     if (flow.next === 'done') {
       const back = flow.returnUrl ? validateReturnUrl(flow.returnUrl, window.location.origin) : null
       if (!back) return setPhase({ name: 'failed', message: 'connector.failed' })
+      // 客户端登录窗口里完成的单点登录：记下这一次用的方式，下次打开先显示企业 SSO。
+      if (back.compact) rememberMethod('sso')
       setPhase({ name: 'leaving' })
       navigation.assign(back.returnUrl)
       return
@@ -127,7 +132,7 @@ export function ConnectorPage({ connectorId, pollInterval = 1500 }: { connectorI
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout compact={compact}>
       {phase.name === 'loading' && <Waiting message={t('connector.loading')} />}
       {phase.name === 'leaving' && <Waiting message={t('connector.done')} />}
       {phase.name === 'flow' && phase.flow.next === 'wait' && <Waiting message={t('connector.waiting')} />}

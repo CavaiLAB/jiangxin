@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { AuthChannelApi, AuthChannelErrorInfo, AuthChannelViewProps, AuthSignInOutcome } from '@jx/platform/contracts'
+import type { AuthChannelApi, AuthChannelViewProps, AuthSignInOutcome } from '@jx/platform/contracts'
 import { FieldSeparator } from '@jx/ui-kit'
 import { useAuthHost } from '../host.tsx'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useApi } from '../lib/api-context.tsx'
-import { IdentityApiError, type LoginMethods, type SignInOutcome } from '../lib/api.ts'
+import type { LoginMethods, SignInOutcome } from '../lib/api.ts'
+import { markCompactSso } from '../lib/compact.ts'
 import type { AuthorizeEntry } from '../lib/entry.ts'
-import { describeError, errorAction, isAbort } from '../lib/errors.ts'
+import { describeError, inspectAuthError } from '../lib/errors.ts'
 import { navigation } from '../lib/navigation.ts'
 import { AuthLayout, ViewHeading } from './auth-layout.tsx'
+import { CompactLogin } from './compact-login.tsx'
 import { SignupLinks } from './signup-links.tsx'
 
 function AccountTitle() {
@@ -42,20 +44,52 @@ function MethodUnavailable({
   )
 }
 
-function inspectAuthError(error: unknown): AuthChannelErrorInfo {
-  const apiError = error instanceof IdentityApiError
-  return {
-    isApiError: apiError,
-    isAbort: isAbort(error),
-    status: apiError ? error.status : null,
-    code: apiError ? error.code : null,
-    retryAfterSeconds: apiError ? error.retryAfterSeconds : null,
-    shouldClearPassword: errorAction(error) === 'retype-password' || (apiError && error.status < 500),
-  }
+/**
+ * 认证流程内核授予渠道插件的接口：绑定 clientId、returnUrl 与上游地址校验，渠道插件不接触 returnUrl 或 window.location。
+ * 发起单点登录时，发起方取消了（组件卸载、页面换了视图）就不跳：请求在途时取消由 fetch 拒绝；已经返回、还没跳时
+ * 在跳之前再看一次。跳之前记下用不用紧凑排版，单点登录的落点地址里没有授权请求，靠它接着用同一种排版。
+ */
+function useChannelApi(entry: AuthorizeEntry): AuthChannelApi {
+  const api = useApi()
+  return useMemo<AuthChannelApi>(() => ({
+    loginWithPassword: ({ identifier, password }, signal) =>
+      api.login({ clientId: entry.clientId, identifier, password }, signal),
+    requestCode: ({ identifier, channel, purpose }, signal) =>
+      api.requestCode({ clientId: entry.clientId, identifier, channel, purpose }, signal),
+    loginWithCode: ({ identifier, channel, challengeId, code }, signal) =>
+      api.loginWithCode({ clientId: entry.clientId, identifier, channel, challengeId, code }, signal),
+    registerWithCode: ({ email, username, password, challengeId, code }, signal) =>
+      api.register({ clientId: entry.clientId, email, username, password, challengeId, code }, signal),
+    startWechat: (signal) => api.startWechat(entry.clientId, signal),
+    pollWechat: ({ challengeId }, signal) => api.pollWechat({ clientId: entry.clientId, challengeId }, signal),
+    listConnectors: (tenant, signal) => api.listConnectors(tenant, signal),
+    async beginConnector({ connectorId, tenant }, signal) {
+      const input = { connectorId, clientId: entry.clientId, tenant, returnUrl: entry.returnUrl }
+      const upstream = await (signal ? api.beginConnector(input, signal) : api.beginConnector(input))
+      if (signal?.aborted) throw new DOMException('发起单点登录已取消', 'AbortError')
+      markCompactSso(entry.compact)
+      navigation.assign(upstream)
+    },
+    searchEnterprises: (query, signal) => api.searchEnterprises(query, signal),
+  }), [api, entry.clientId, entry.returnUrl, entry.compact])
 }
 
-export function LoginMethodsForm({
+/** 登录视图：授权请求带 display=popup 时是紧凑排版的卡片，否则是网页登录页。 */
+export function LoginMethodsForm(props: {
+  entry: AuthorizeEntry
+  onAuthenticated: (result: SignInOutcome) => void
+  onNotice: (error: unknown) => void
+  onClearNotice: () => void
+  returned: boolean
+  notice: unknown
+}) {
+  const channelApi = useChannelApi(props.entry)
+  return props.entry.compact ? <CompactLogin {...props} channelApi={channelApi} /> : <PageLoginForm {...props} channelApi={channelApi} />
+}
+
+function PageLoginForm({
   entry,
+  channelApi,
   onAuthenticated,
   onNotice,
   onClearNotice,
@@ -63,6 +97,7 @@ export function LoginMethodsForm({
   notice,
 }: {
   entry: AuthorizeEntry
+  channelApi: AuthChannelApi
   onAuthenticated: (result: SignInOutcome) => void
   onNotice: (error: unknown) => void
   onClearNotice: () => void
@@ -123,29 +158,6 @@ export function LoginMethodsForm({
     onAuthenticated(outcome as SignInOutcome)
   }, [onAuthenticated])
 
-  // 认证流程内核绑定 clientId、returnUrl 与上游地址校验，渠道插件不接触 returnUrl 或 window.location。
-  // 发起单点登录时，发起方取消了（组件卸载、页面换了视图）就不跳：请求在途时取消由 fetch 拒绝；已经返回、还没跳时
-  // 在跳之前再看一次。
-  const channelApi = useMemo<AuthChannelApi>(() => ({
-    loginWithPassword: ({ identifier, password }, signal) =>
-      api.login({ clientId: entry.clientId, identifier, password }, signal),
-    requestCode: ({ identifier, channel, purpose }, signal) =>
-      api.requestCode({ clientId: entry.clientId, identifier, channel, purpose }, signal),
-    loginWithCode: ({ identifier, channel, challengeId, code }, signal) =>
-      api.loginWithCode({ clientId: entry.clientId, identifier, channel, challengeId, code }, signal),
-    registerWithCode: ({ email, username, password, challengeId, code }, signal) =>
-      api.register({ clientId: entry.clientId, email, username, password, challengeId, code }, signal),
-    startWechat: (signal) => api.startWechat(entry.clientId, signal),
-    pollWechat: ({ challengeId }, signal) => api.pollWechat({ clientId: entry.clientId, challengeId }, signal),
-    listConnectors: (tenant, signal) => api.listConnectors(tenant, signal),
-    async beginConnector({ connectorId, tenant }, signal) {
-      const input = { connectorId, clientId: entry.clientId, tenant, returnUrl: entry.returnUrl }
-      const upstream = await (signal ? api.beginConnector(input, signal) : api.beginConnector(input))
-      if (signal?.aborted) throw new DOMException('发起单点登录已取消', 'AbortError')
-      navigation.assign(upstream)
-    },
-  }), [api, entry.clientId, entry.returnUrl])
-
   const channelProps = useMemo<AuthChannelViewProps>(() => ({
     clientId: entry.clientId,
     methods,
@@ -161,6 +173,7 @@ export function LoginMethodsForm({
     onNotice,
     onBack: back,
     onClearNotice,
+    compact: null,
   }), [
     entry.clientId, methods, discoveryFailed, notice, returned,
     translate, setDocumentTitle, describe, channelApi, handleAuthenticated, onNotice, back, onClearNotice,

@@ -762,3 +762,875 @@ body[data-ds-dark-theme] {
     padding: 90px 22px 44px;
   }
 }
+
+/*
+ * 紧凑排版：授权请求带 display=popup 时，客户端登录窗口里的一张卡片。整页透明，客户端在底下画背景；
+ * 没有页头、品牌栏和语言切换，卡片里不放关闭按钮。取值照登录卡片的样张；颜色都取 DSH 的变量和品牌色，
+ * 青色点缀是这里加的两个变量。小字一律用第三级文字色，样张里更浅的灰对白底不到 4.5:1。
+ * DSH 给所有元素设了超椭圆圆角，正圆和胶囊形（扫码成功的对勾、其他方式的图标、刷新按钮、「上次登录」标签）写回 corner-shape: round。
+ */
+html.jx-compact,
+html.jx-compact body {
+  background: transparent;
+}
+
+.jx-compact-shell {
+  --jx-cyan: #2fd4c8;
+  --jx-cyan-deep: #12b8d0;
+  --jx-cc-card: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 97%, transparent);
+  --jx-cc-field: var(--dsw-alias-bg-module-platform);
+  --jx-cc-shadow: 0 0 0 1px rgb(15 17 21 / 6%), 0 26px 64px rgb(16 40 90 / 16%), 0 4px 12px rgb(16 40 90 / 6%);
+  --jx-cc-disabled: var(--dsw-static-neutral-bluish-300);
+  --jx-cc-disabled-label: var(--dsw-static-neutral-bluish-00);
+  /* 扫码框在深色下也是白底，里面的强调色固定用浅色下的品牌蓝。 */
+  --jx-cc-on-white: var(--dsw-alias-button-info-fill);
+  /* 分隔线与扫码框的细边：比 DSH 的二级边框再淡一些，照样张。 */
+  --jx-cc-hairline: color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  color: var(--dsw-alias-label-primary);
+}
+
+body[data-ds-dark-theme] .jx-compact-shell {
+  --jx-cc-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 26px 64px rgb(0 0 0 / 45%), 0 4px 12px rgb(0 0 0 / 30%);
+  --jx-cc-disabled: var(--dsw-static-neutral-bluish-750);
+  --jx-cc-disabled-label: var(--dsw-static-neutral-bluish-400);
+}
+
+.jx-compact-card {
+  position: relative;
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 36px 20px;
+  border-radius: 20px;
+  background: var(--jx-cc-card);
+  box-shadow: var(--jx-cc-shadow);
+}
+
+/* 顶边一道蓝到青的渐变细线。 */
+.jx-compact-card::before {
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--dsw-alias-brand-primary) 30%, var(--jx-cyan) 70%, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.jx-compact-login {
+  min-height: 548px;
+}
+
+.jx-compact-card :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+/* 选择工作空间、确认登录、设新密码的内容照原样，标题收小一号放进卡片。 */
+.jx-compact-card .jx-view-heading {
+  font-size: 20px;
+}
+
+.jx-compact-card .jx-tenant-card:has(button:focus-visible) {
+  outline-offset: 1px;
+}
+
+.jx-cc-view,
+.jx-cc-status {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.jx-cc-status {
+  gap: 16px;
+}
+
+.jx-cc-status .jx-cc-title {
+  margin-top: 6px;
+}
+
+.jx-cc-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-cc-brand img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.jx-cc-title {
+  margin: 18px 0 0;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+  color: var(--dsw-alias-label-primary);
+  outline: none;
+}
+
+.jx-cc-hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-notice {
+  margin-top: 12px;
+}
+
+/* 扫码框：四角描边、一道扫描线；深色下也是白底，码才扫得出来。 */
+.jx-cc-qrbox {
+  position: relative;
+  box-sizing: border-box;
+  width: 208px;
+  height: 208px;
+  margin: 18px auto 0;
+  padding: 13px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--jx-cc-hairline);
+  color: var(--dsw-static-neutral-bluish-1000);
+}
+
+.jx-cc-qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  image-rendering: pixelated;
+}
+
+.jx-cc-qrbox:is([data-phase='loading'], [data-phase='error']) .jx-cc-qr {
+  visibility: hidden;
+}
+
+.jx-cc-qrbox[data-phase='expired'] .jx-cc-qr {
+  opacity: 0.18;
+}
+
+.jx-cc-crn {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 0 solid var(--dsw-alias-brand-primary);
+  pointer-events: none;
+}
+
+.jx-cc-crn-tl {
+  left: -1px;
+  top: -1px;
+  border-left-width: 2.5px;
+  border-top-width: 2.5px;
+  border-top-left-radius: 14px;
+}
+
+.jx-cc-crn-tr {
+  right: -1px;
+  top: -1px;
+  border-right-width: 2.5px;
+  border-top-width: 2.5px;
+  border-top-right-radius: 14px;
+  border-color: var(--jx-cyan-deep);
+}
+
+.jx-cc-crn-bl {
+  left: -1px;
+  bottom: -1px;
+  border-left-width: 2.5px;
+  border-bottom-width: 2.5px;
+  border-bottom-left-radius: 14px;
+  border-color: var(--jx-cyan-deep);
+}
+
+.jx-cc-crn-br {
+  right: -1px;
+  bottom: -1px;
+  border-right-width: 2.5px;
+  border-bottom-width: 2.5px;
+  border-bottom-right-radius: 14px;
+}
+
+.jx-cc-scanline {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  top: 13px;
+  height: 44px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--jx-cc-on-white) 10%, transparent) 70%,
+    color-mix(in srgb, var(--jx-cyan) 55%, transparent) 100%
+  );
+  border-bottom: 1.5px solid color-mix(in srgb, var(--jx-cyan) 90%, transparent);
+  animation: jx-cc-scan 2.8s ease-in-out infinite;
+}
+
+@keyframes jx-cc-scan {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(138px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jx-cc-scanline {
+    animation: none;
+    transform: translateY(54px);
+  }
+}
+
+.jx-cc-badge {
+  position: absolute;
+  top: -11px;
+  right: -18px;
+  z-index: 2;
+  padding: 0 8px;
+  border-radius: 10px 10px 10px 3px;
+  corner-shape: round;
+  background: var(--jx-cc-on-white);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--jx-cc-on-white) 30%, transparent);
+}
+
+.jx-cc-qr-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  text-align: center;
+  background: rgb(255 255 255 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.jx-cc-qr-over-dim {
+  background: rgb(255 255 255 / 55%);
+}
+
+.jx-cc-qr-over b {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--dsw-static-neutral-bluish-1000);
+}
+
+.jx-cc-qr-over small {
+  font-size: 12px;
+  color: var(--dsw-static-neutral-bluish-700);
+}
+
+.jx-cc-qr-over .jx-busy-spinner {
+  color: var(--dsw-static-neutral-bluish-700);
+}
+
+.jx-cc-okc {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  corner-shape: round;
+  display: grid;
+  place-items: center;
+  background: var(--jx-cc-on-white);
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--jx-cc-on-white) 30%, transparent);
+}
+
+.jx-cc-okc svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.4;
+}
+
+.jx-cc-qr-link {
+  margin-top: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--jx-cc-on-white);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* 「重新扫码」单独一行、不在一段文字里，平时不带下划线（照样张），指上去时带。 */
+.jx-cc-qr-link:hover {
+  text-decoration: underline;
+}
+
+.jx-cc-refresh {
+  margin-top: 10px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  corner-shape: round;
+  border: 1px solid color-mix(in srgb, var(--jx-cc-on-white) 35%, transparent);
+  background: #fff;
+  color: var(--jx-cc-on-white);
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.jx-cc-refresh svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 「其他登录方式」一排。 */
+.jx-cc-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 14px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-divider::before,
+.jx-cc-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--jx-cc-hairline);
+}
+
+.jx-cc-methods {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jx-cc-method {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.jx-cc-method-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  corner-shape: round;
+  display: grid;
+  place-items: center;
+  background: var(--jx-cc-field);
+  border: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.jx-cc-method-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.jx-cc-method:hover .jx-cc-method-icon {
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-brand-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+}
+
+.jx-cc-method-label {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-others-small {
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.jx-cc-others-small .jx-cc-divider {
+  margin: 0 0 12px;
+}
+
+.jx-cc-others-small .jx-cc-methods {
+  column-gap: 26px;
+}
+
+.jx-cc-others-small .jx-cc-method-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.jx-cc-others-small .jx-cc-method-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.jx-cc-note {
+  margin: 0;
+  padding-top: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-note-end {
+  margin-top: auto;
+}
+
+.jx-cc-link {
+  border-radius: 4px;
+  color: var(--dsw-alias-label-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jx-cc-link:hover {
+  color: var(--dsw-alias-link);
+}
+
+/* 协议：扫码页底部一行，表单页主按钮下面一个勾选框。链接都带下划线，不只靠颜色和旁边的字区分。 */
+.jx-cc-terms {
+  margin: auto 0 0;
+  padding-top: 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-terms-link {
+  border-radius: 3px;
+  color: var(--dsw-alias-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--dsw-alias-link) 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.jx-cc-terms-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.jx-cc-agree {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-agree input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+}
+
+.jx-cc-agree label {
+  cursor: pointer;
+}
+
+.jx-cc-agree .jx-cc-terms-link {
+  color: var(--dsw-alias-label-secondary);
+  text-decoration-style: dashed;
+  text-decoration-color: color-mix(in srgb, var(--dsw-alias-label-primary) 35%, transparent);
+}
+
+/* 表单页的头：返回键、居中的标题、上次登录的标。 */
+.jx-cc-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 0 28px;
+}
+
+.jx-cc-heading {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 650;
+  color: var(--dsw-alias-label-primary);
+  outline: none;
+}
+
+.jx-cc-back {
+  position: absolute;
+  left: -8px;
+  top: 2px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.jx-cc-back:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.jx-cc-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.jx-cc-tag {
+  padding: 0 6px;
+  border-radius: 9px 9px 9px 3px;
+  corner-shape: round;
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.jx-cc-lead {
+  margin: 10px 0 2px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 填充式输入框：手机号前面 +86，企业域名后面显示后缀，验证码框右边是获取验证码与倒计时。 */
+.jx-cc-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--jx-cc-field);
+  font-size: 14px;
+  cursor: text;
+}
+
+.jx-cc-field:focus-within {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+}
+
+.jx-cc-field-first {
+  margin-top: 16px;
+}
+
+.jx-compact-card .jx-cc-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  letter-spacing: 0.3px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.jx-cc-field input::placeholder {
+  color: var(--dsw-alias-label-dimmed);
+}
+
+.jx-cc-field input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.jx-cc-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.jx-cc-field-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-prefix {
+  display: flex;
+  align-items: center;
+  padding-right: 10px;
+  border-right: 1px solid var(--dsw-alias-border-l2);
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.jx-cc-suffix {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--dsw-alias-link);
+  cursor: pointer;
+}
+
+.jx-cc-action:disabled {
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+}
+
+.jx-cc-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-tip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--jx-cyan-deep);
+}
+
+/* 账号密码：DSH 的输入框与密码框套成填充式。 */
+.jx-cc-fields {
+  gap: 0;
+}
+
+.jx-cc-fields [data-slot='field'] {
+  gap: 4px;
+}
+
+.jx-compact-card .jx-cc-input {
+  width: 100%;
+  height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--jx-cc-field);
+}
+
+.jx-compact-card .jx-cc-input:focus-within {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+}
+
+.jx-compact-card .jx-cc-input input:focus-visible {
+  outline: none;
+}
+
+.jx-compact-card .jx-cc-primary {
+  width: 100%;
+  height: 48px;
+  margin-top: 20px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 8px;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+}
+
+.jx-compact-card .jx-cc-primary:disabled {
+  opacity: 1;
+  background: var(--jx-cc-disabled);
+  color: var(--jx-cc-disabled-label);
+  box-shadow: none;
+  cursor: default;
+}
+
+.jx-cc-tabs {
+  margin-top: 20px;
+}
+
+/* 企业搜索的结果。 */
+.jx-cc-results {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.jx-cc-results li + li {
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.jx-cc-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.jx-cc-result:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.jx-cc-result[aria-pressed='true'] {
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+.jx-compact-card .jx-cc-result:focus-visible {
+  outline-offset: -2px;
+}
+
+.jx-cc-avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-link);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.jx-cc-result-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.jx-cc-result-text b,
+.jx-cc-result-text small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jx-cc-result-text b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jx-cc-result-text mark {
+  background: none;
+  color: var(--dsw-alias-link);
+}
+
+.jx-cc-result-text small {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.jx-cc-result-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--dsw-alias-brand-primary);
+}
+
+.jx-cc-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.jx-cc-choices .jx-cc-tip {
+  margin: 0;
+}
+
+.jx-cc-choice {
+  width: 100%;
+  gap: 8px;
+}
+
+@media (max-width: 440px) {
+  .jx-compact-shell {
+    padding: 16px 12px;
+  }
+  .jx-compact-card {
+    padding: 24px 22px 18px;
+  }
+  .jx-cc-methods {
+    column-gap: 22px;
+  }
+}

@@ -6,7 +6,7 @@
 
 | 子路径 | 内容 |
 |---|---|
-| `@jx/platform/contracts` | Cordis 服务契约与类型声明：`jx.api`（含 `JxRequestError`、`RequestError`）、`jx.session`、`jx.pages`（管理端页面插件登记）、`jx.auth.channels`（认证渠道插件登记） |
+| `@jx/platform/contracts` | Cordis 服务契约与类型声明：`jx.api`（含 `JxRequestError`、`RequestError`）、`jx.session`、`jx.pages`（管理端页面插件登记）、`jx.auth.channels`（认证渠道插件登记；渠道可另登记紧凑排版用的 `compact`，视图属性里的 `compact` 是内核给紧凑排版画好的共用部分） |
 | `@jx/platform/standalone` | 独立浏览器宿主 `createStandaloneHost`（提供与 DSH 同名同形的 `slots` 与 `locale` 服务、以及 `jx.pages`、`jx.auth.channels`）、`createSameOriginApi`、`applyThemeScheme`、`mountIconSprite` |
 | `@jx/platform/theme.css` | 独立宿主静态主题样式入口：依次引入 DSH 的 `design-platform.css`、`base.css`、`corner-shape.css`、`focus.css`、`scrollbar.css`，再叠加由 `@jx/brand-theme/palette` 在构建期生成的 `brand-palette.css`，并附带 CSP 安全的图标精灵隐藏规则 |
 | `@jx/platform/dsh-primitives` | 独立宿主使用的 `@deepseek-ai/dsh-client-ui-primitives` 轻量出口：只重导出核心界面原语与图标，避开上游主入口携带的 `shiki`/`katex`/`markdown` 等对话重型依赖；Vite/Vitest 将 `@deepseek-ai/dsh-client-ui-primitives` 指向此出口，构建为 DSH 插件时由 `jx-dsh-plugin-build` 外置到 DSH 共享模块表 |

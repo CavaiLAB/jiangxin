@@ -6,7 +6,8 @@ import { Field, FieldDescription, FieldLabel, Notice, NoticeDescription, Passwor
 
 export type CodeMode = 'email' | 'sms' | 'register'
 
-function digits(value: string) {
+/** 只留数字（全角数字先换成半角），最多六位。 */
+export function digits(value: string) {
   return value.normalize('NFKC').replace(/\D/g, '').slice(0, 6)
 }
 
@@ -70,7 +71,8 @@ function CodeDigits({
   )
 }
 
-function useSeconds(deadline: number) {
+/** 离截止时刻还有几秒，每半秒更新一次；截止时刻是 0 表示没有。 */
+export function useSeconds(deadline: number) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!deadline) return

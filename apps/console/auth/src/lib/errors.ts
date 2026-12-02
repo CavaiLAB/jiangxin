@@ -1,3 +1,4 @@
+import type { AuthChannelErrorInfo } from '@jx/platform/contracts'
 import type { Translate } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { IdentityApiError, IdentityNetworkError } from './api.ts'
@@ -88,4 +89,17 @@ export function errorAction(error: unknown): ErrorAction {
 /** 请求被取消（离开页面、换了视图）：不当错误显示。 */
 export function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
+}
+
+/** 交给渠道插件的结构化错误特征：渠道插件拿不到内部的错误类。 */
+export function inspectAuthError(error: unknown): AuthChannelErrorInfo {
+  const apiError = error instanceof IdentityApiError
+  return {
+    isApiError: apiError,
+    isAbort: isAbort(error),
+    status: apiError ? error.status : null,
+    code: apiError ? error.code : null,
+    retryAfterSeconds: apiError ? error.retryAfterSeconds : null,
+    shouldClearPassword: errorAction(error) === 'retype-password' || (apiError && error.status < 500),
+  }
 }

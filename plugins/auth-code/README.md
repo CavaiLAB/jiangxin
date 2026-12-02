@@ -12,7 +12,7 @@
 | `email` | 下方的次级入口（`secondary`），`order` 20 | 身份服务开了邮件渠道 |
 | `register` | 独立入口（`action`），`order` 10 | 身份服务开了注册 |
 
-三个渠道共用组件 `CodeLogin`（按 `mode` 分成 `sms`、`email`、`register`），经认证流程内核交给它的受限接口 `api.requestCode`、`api.loginWithCode`、`api.registerWithCode` 发码、登录和注册。验证码的有效期和重发间隔取自服务端。插件拿不到 `LoginTicket` 和 `returnUrl`，也不做顶层跳转，见[认证页的说明](../../apps/console/auth/README.md)的「页面守的规矩」。
+紧凑排版（客户端登录窗口，授权请求带 `display=popup`）下短信与邮箱换成 `CompactCodeLogin`：一页里填账号、获取验证码、填码登录，配了协议时要勾选才能登录；注册不出现在紧凑排版里。三个渠道在网页登录页共用组件 `CodeLogin`（按 `mode` 分成 `sms`、`email`、`register`），经认证流程内核交给它的受限接口 `api.requestCode`、`api.loginWithCode`、`api.registerWithCode` 发码、登录和注册。验证码的有效期和重发间隔取自服务端。插件拿不到 `LoginTicket` 和 `returnUrl`，也不做顶层跳转，见[认证页的说明](../../apps/console/auth/README.md)的「页面守的规矩」。
 
 ## 构建与检查
 

@@ -1,16 +1,18 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { Mail } from 'lucide-react'
+import { Mail, Smartphone } from 'lucide-react'
 import type { AuthChannelViewProps } from '@jx/platform/contracts'
 import { CodeLogin, type CodeMode } from './CodeLogin.tsx'
+import { CompactCodeLogin } from './CompactCodeLogin.tsx'
 
 export { CodeLogin, type CodeMode } from './CodeLogin.tsx'
+export { CompactCodeLogin } from './CompactCodeLogin.tsx'
 
 function SmsChannel(props: AuthChannelViewProps) {
-  return <CodeLogin mode="sms" {...props} />
+  return props.compact ? <CompactCodeLogin mode="sms" {...props} compact={props.compact} /> : <CodeLogin mode="sms" {...props} />
 }
 
 function EmailChannel(props: AuthChannelViewProps) {
-  return <CodeLogin mode="email" {...props} />
+  return props.compact ? <CompactCodeLogin mode="email" {...props} compact={props.compact} /> : <CodeLogin mode="email" {...props} />
 }
 
 function RegisterChannel(props: AuthChannelViewProps) {
@@ -32,6 +34,7 @@ export const authCodePlugin = {
           unavailableKey: 'code.phoneUnavailable',
           available: methods => !!methods?.sms,
           View: SmsChannel,
+          compact: { method: 'sms', label: t => t('compact.method.sms'), icon: () => <Smartphone aria-hidden="true" /> },
         }),
         channels.register({
           id: 'email',
@@ -43,6 +46,7 @@ export const authCodePlugin = {
           icon: () => <Mail aria-hidden="true" className="jx-channel-icon" />,
           available: methods => !!methods?.email,
           View: EmailChannel,
+          compact: { method: 'email', label: t => t('compact.method.email'), icon: () => <Mail aria-hidden="true" /> },
         }),
         channels.register({
           id: 'register',
