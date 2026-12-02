@@ -1,0 +1,706 @@
+不出网的 Excalidraw MCP：对开源版 excalidraw-mcp v0.3.2（提交 a617657e56337bf195a27612b9d595e539e35c55）的补丁。
+由同目录的 build.sh 打上并构建，说明见同目录的 README.md。git apply 只读下面第一个 diff 开始的部分。
+
+做了什么：
+- 界面运行时原来从 esm.sh 取的六个模块和 Excalidraw 的样式打进单文件（vite.config.ts、src/mcp-app.html、src/global.css）；
+  只有编辑器、导出才用得到的重模块换成空桩：Mermaid 转换、字体子集化、多语言文案（vite-offline.ts）。
+- 字体不打进界面文件：连接器在 /fonts/ 下提供字体目录（src/main.ts），对外地址从环境变量 EXCALIDRAW_PUBLIC_URL 读，
+  界面资源只声明这个地址（src/server.ts）；界面把 @font-face 和 Excalidraw 的字体地址指过去（src/offline-assets.ts）；
+  没设地址或字体取不到时照样画，用系统字体（src/mcp-app.tsx）。
+- 不注册往 excalidraw.com 上传的 export_to_excalidraw，界面里的按钮也去掉；编辑器里的嵌入元素不嵌子框。
+
+上游的许可：MIT（上游 README 的 License 一节，package.json、manifest.json 的 license 字段）。上游没有单独的 LICENSE
+文件，也没有写版权行；manifest.json 写的作者是 Anton Pidkuiko。补丁里含上游代码的片段，按 MIT 的要求附上许可全文：
+
+  MIT License — excalidraw-mcp（Copyright (c) excalidraw-mcp 的作者）
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+diff --git a/src/global.css b/src/global.css
+index 320db7d..88ec259 100644
+--- a/src/global.css
++++ b/src/global.css
+@@ -1,34 +1,4 @@
+-/* Load Excalidraw component CSS from CDN (avoids inlining ~200KB) */
+-@import url("https://esm.sh/@excalidraw/excalidraw@0.18.0/dist/prod/index.css");
+-
+-/* Load Excalidraw's hand-drawn font from CDN (Excalifont = v0.18 default) */
+-@font-face {
+-  font-family: "Excalifont";
+-  src: url("https://esm.sh/@excalidraw/excalidraw@0.18.0/dist/prod/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2") format("woff2");
+-  font-display: swap;
+-}
+-
+-/* Preload Excalidraw UI fonts so they're cached before fullscreen mount.
+-   Without this, Excalidraw loads them on component init, triggering a font
+-   recalculation pass that corrupts text dimensions on first open. */
+-@font-face {
+-  font-family: "Assistant";
+-  src: url("https://esm.sh/@excalidraw/excalidraw@0.18.0/dist/prod/fonts/Assistant/Assistant-Regular.woff2") format("woff2");
+-  font-weight: 400;
+-  font-display: swap;
+-}
+-@font-face {
+-  font-family: "Assistant";
+-  src: url("https://esm.sh/@excalidraw/excalidraw@0.18.0/dist/prod/fonts/Assistant/Assistant-Medium.woff2") format("woff2");
+-  font-weight: 500;
+-  font-display: swap;
+-}
+-@font-face {
+-  font-family: "Assistant";
+-  src: url("https://esm.sh/@excalidraw/excalidraw@0.18.0/dist/prod/fonts/Assistant/Assistant-Bold.woff2") format("woff2");
+-  font-weight: 700;
+-  font-display: swap;
+-}
++/* 不出网的构建：Excalidraw 的样式在 mcp-app.tsx 里从包里引入（打进单文件），字体由连接器提供（src/offline-assets.ts） */
+ 
+ *, *::before, *::after {
+   box-sizing: border-box;
+diff --git a/src/main.ts b/src/main.ts
+index b0bb26e..a723a6c 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -9,9 +9,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+ import cors from "cors";
+-import type { Request, Response } from "express";
++import express, { type Request, type Response } from "express";
++import { existsSync } from "node:fs";
+ import { FileCheckpointStore } from "./checkpoint-store.js";
+-import { createServer } from "./server.js";
++import { createServer, FONTS_DIR, PUBLIC_URL } from "./server.js";
+ 
+ /**
+  * Starts an MCP server with Streamable HTTP transport in stateless mode.
+@@ -25,6 +26,9 @@ export async function startStreamableHTTPServer(
+ 
+   const app = createMcpExpressApp({ host: "0.0.0.0" });
+   app.use(cors());
++  // 不出网的构建：字体目录。界面的 @font-face 和 Excalidraw 自己加载字体都指到这里（对外地址见 server.ts）。
++  // 找不到的文件交给后面，最后是 404，不回错误详情。
++  app.use("/fonts", express.static(FONTS_DIR, { index: false, redirect: false, maxAge: "1d" }));
+ 
+   app.all("/mcp", async (req: Request, res: Response) => {
+     const server = createServer();
+@@ -58,6 +62,9 @@ export async function startStreamableHTTPServer(
+       process.exit(1);
+     }
+     console.log(`MCP server listening on http://localhost:${port}/mcp`);
++    if (PUBLIC_URL === null) console.log("没有可用的 EXCALIDRAW_PUBLIC_URL：界面不加载字体，用系统字体");
++    else if (!existsSync(FONTS_DIR)) console.error(`找不到字体目录 ${FONTS_DIR}：界面取不到字体，用系统字体`);
++    else console.log(`字体：${new URL("fonts/", PUBLIC_URL).href}`);
+   });
+ 
+   const shutdown = () => {
+diff --git a/src/mcp-app.html b/src/mcp-app.html
+index ca266f0..5244205 100644
+--- a/src/mcp-app.html
++++ b/src/mcp-app.html
+@@ -5,18 +5,8 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <meta name="color-scheme" content="light dark">
+   <title>Excalidraw App</title>
+-  <script type="importmap">
+-  {
+-    "imports": {
+-      "react": "https://esm.sh/react@19.0.0",
+-      "react-dom": "https://esm.sh/react-dom@19.0.0?deps=react@19.0.0",
+-      "react-dom/client": "https://esm.sh/react-dom@19.0.0/client?deps=react@19.0.0",
+-      "react/jsx-runtime": "https://esm.sh/react@19.0.0/jsx-runtime",
+-      "@excalidraw/excalidraw": "https://esm.sh/@excalidraw/excalidraw@0.18.0?deps=react@19.0.0,react-dom@19.0.0",
+-      "morphdom": "https://esm.sh/morphdom@2.7.8"
+-    }
+-  }
+-  </script>
++  <!-- 字体从哪里取：服务端下发时填上连接器对外的地址，没填就不加载字体（见 src/offline-assets.ts） -->
++  <meta name="jx-excalidraw-assets" content="">
+   <link rel="stylesheet" href="/src/global.css">
+ </head>
+ <body>
+diff --git a/src/mcp-app.tsx b/src/mcp-app.tsx
+index ccd686d..748f480 100644
+--- a/src/mcp-app.tsx
++++ b/src/mcp-app.tsx
+@@ -1,11 +1,14 @@
+ import { useApp } from "@modelcontextprotocol/ext-apps/react";
+ import type { App } from "@modelcontextprotocol/ext-apps";
+-import { Excalidraw, exportToSvg, convertToExcalidrawElements, restore, CaptureUpdateAction, FONT_FAMILY, serializeAsJSON } from "@excalidraw/excalidraw";
++import { Excalidraw, exportToSvg, convertToExcalidrawElements, restore, CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
+ import morphdom from "morphdom";
+ import { useCallback, useEffect, useRef, useState } from "react";
+ import { createRoot } from "react-dom/client";
+ import { initPencilAudio, playStroke } from "./pencil-audio";
+ import { captureInitialElements, onEditorChange, setStorageKey, loadPersistedElements, getLatestEditedElements, setCheckpointId } from "./edit-context";
++import { enableFonts } from "./offline-assets";
++// Excalidraw 的样式打进单文件（原来从 esm.sh 取）
++import "@excalidraw/excalidraw/index.css";
+ import "./global.css";
+ 
+ // ============================================================
+@@ -115,88 +118,7 @@ const ExpandIcon = () => (
+   </svg>
+ );
+ 
+-const ExternalLinkIcon = () => (
+-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
+-    <path d="M12 8.667V12.667C12 13.035 11.702 13.333 11.333 13.333H3.333C2.965 13.333 2.667 13.035 2.667 12.667V4.667C2.667 4.298 2.965 4 3.333 4H7.333" />
+-    <path d="M10 2.667H13.333V6" />
+-    <path d="M6.667 9.333L13.333 2.667" />
+-  </svg>
+-);
+-
+-async function shareToExcalidraw(api: any, app: App) {
+-  try {
+-    const elements = api.getSceneElements();
+-    const appState = api.getAppState();
+-    const files = api.getFiles();
+-    if (!elements?.length) return;
+-
+-    // Serialize to Excalidraw JSON
+-    const json = serializeAsJSON(elements, appState, files, "database");
+-
+-    // Proxy through server tool (avoids CORS on json.excalidraw.com)
+-    const result = await app.callServerTool({
+-      name: "export_to_excalidraw",
+-      arguments: { json },
+-    });
+-
+-    if (result.isError) {
+-      fsLog(`export failed: ${JSON.stringify(result.content)}`);
+-      return;
+-    }
+-
+-    const url = (result.content[0] as any).text;
+-    await app.openLink({ url });
+-  } catch (err) {
+-    fsLog(`shareToExcalidraw error: ${err}`);
+-  }
+-}
+-
+-function ShareButton({ onConfirm }: { onConfirm: () => Promise<void> }) {
+-  const [state, setState] = useState<"idle" | "confirm" | "uploading">("idle");
+-
+-  const handleConfirm = async () => {
+-    setState("uploading");
+-    try {
+-      await onConfirm();
+-    } finally {
+-      setState("idle");
+-    }
+-  };
+-
+-  return (
+-    <>
+-      <button
+-        className="standalone"
+-        style={{ display: "flex", alignItems: "center", gap: 5, width: "auto", padding: "0 10px", marginRight: -8 }}
+-        title="Export to Excalidraw"
+-        disabled={state === "uploading"}
+-        onClick={() => setState("confirm")}
+-      >
+-        <ExternalLinkIcon />
+-        <span style={{ fontSize: "0.75rem", fontWeight: 400 }}>{state === "uploading" ? "Exporting…" : "Export"}</span>
+-      </button>
+-
+-      {state === "confirm" && (
+-        <div className="export-modal-overlay" onClick={() => setState("idle")}>
+-          <div className="Island export-modal" onClick={(e) => e.stopPropagation()}>
+-            <h3 className="export-modal-title">Export to Excalidraw</h3>
+-            <p className="export-modal-text">
+-              This will upload your diagram to excalidraw.com and open it in a new tab.
+-            </p>
+-            <div className="export-modal-actions">
+-              <button className="standalone" onClick={() => setState("idle")}>
+-                Cancel
+-              </button>
+-              <button className="standalone export-modal-confirm" onClick={handleConfirm}>
+-                Export
+-              </button>
+-            </div>
+-          </div>
+-        </div>
+-      )}
+-    </>
+-  );
+-}
++// 不出网的构建：去掉了「上传到 excalidraw.com」的按钮（服务端也不注册 export_to_excalidraw）。
+ 
+ // ============================================================
+ // Diagram component (Excalidraw SVG)
+@@ -275,7 +197,8 @@ function DiagramView({ toolInput, isFinal, displayMode, onElements, editedElemen
+   const fontsReady = useRef<Promise<void> | null>(null);
+   const ensureFontsLoaded = useCallback(() => {
+     if (!fontsReady.current) {
+-      fontsReady.current = document.fonts.load('20px Excalifont').then(() => {});
++      // 字体取不到（没放开连接器的地址、连接器不在）也照样画，用系统字体
++      fontsReady.current = document.fonts.load('20px Excalifont').then(() => {}, () => {});
+     }
+     return fontsReady.current;
+   }, []);
+@@ -704,12 +627,15 @@ function ExcalidrawApp() {
+       };
+ 
+       app.ontoolinputpartial = async (input) => {
++        // 不出网的构建：握手已经完成，按宿主放开的域名定下字体从哪里取（只有第一次生效）
++        enableFonts(app.getHostCapabilities()?.sandbox?.csp);
+         const args = (input as any)?.arguments || input;
+         setInputIsFinal(false);
+         setToolInput(args);
+       };
+ 
+       app.ontoolinput = async (input) => {
++        enableFonts(app.getHostCapabilities()?.sandbox?.csp);
+         const args = (input as any)?.arguments || input;
+         setInputIsFinal(true);
+         setToolInput(args);
+@@ -766,14 +692,9 @@ function ExcalidrawApp() {
+             excalidrawAPI={(api) => { setExcalidrawApi(api); fsLog(`excalidrawAPI set`); }}
+             initialData={{ elements: elements as any, scrollToContent: true }}
+             theme="light"
++            // 不出网的构建：嵌入元素（YouTube、Figma 等）一律不嵌子框，显示成链接
++            validateEmbeddable={false}
+             onChange={(els) => onEditorChange(app, els)}
+-            renderTopRightUI={() => (
+-              <ShareButton
+-                onConfirm={async () => {
+-                  if (excalidrawApi) await shareToExcalidraw(excalidrawApi, app);
+-                }}
+-              />
+-            )}
+           />
+         </div>
+       )}
+diff --git a/src/offline-assets.ts b/src/offline-assets.ts
+new file mode 100644
+index 0000000..62af651
+--- /dev/null
++++ b/src/offline-assets.ts
+@@ -0,0 +1,66 @@
++// 不出网的构建：字体由连接器自己提供（见 main.ts 的 /fonts/），不从 CDN 取，也不打进界面文件。
++// 连接器对外的地址由服务端下发界面时填进 <meta name="jx-excalidraw-assets">（见 server.ts）；没填就一个字体都不加载。
++// 宿主握手时会说它放开了哪些域名（hostCapabilities.sandbox.csp）：连接器的地址不在里面，也一个字体都不去取
++// （不然浏览器会把 Excalidraw 登记的两百多个字体文件逐个按 CSP 拦下、逐个报错）；宿主没说时照常去取。
++// 取不到、没去取，图都照样画，文字用系统字体。
++
++const FONT_FACES: { family: string; file: string; weight: number }[] = [
++  // 手写体：和原来 global.css 里那一条一样，只用拉丁字母这一片，不带 unicode-range（缺的字形按字体列表往后找）。
++  { family: "Excalifont", file: "fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2", weight: 400 },
++  // 编辑器界面的字体：原来是 Excalidraw 自带样式里的四条 @font-face（构建时去掉了，见 vite-offline.ts）。
++  { family: "Assistant", file: "fonts/Assistant/Assistant-Regular.woff2", weight: 400 },
++  { family: "Assistant", file: "fonts/Assistant/Assistant-Medium.woff2", weight: 500 },
++  { family: "Assistant", file: "fonts/Assistant/Assistant-SemiBold.woff2", weight: 600 },
++  { family: "Assistant", file: "fonts/Assistant/Assistant-Bold.woff2", weight: 700 },
++];
++
++function assetBase(): string | null {
++  const value = document.querySelector<HTMLMetaElement>('meta[name="jx-excalidraw-assets"]')?.content ?? "";
++  try {
++    const url = new URL(value);
++    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
++    return url.href.endsWith("/") ? url.href : `${url.href}/`;
++  } catch {
++    return null;
++  }
++}
++
++const ASSET_BASE = assetBase();
++
++/** 宿主放开的域名里有没有这个源（宿主没说时算有）。只认完全相同的源和 `协议://*.域名` 这种通配。 */
++function approved(csp: { resourceDomains?: string[] } | undefined, origin: string): boolean {
++  if (csp === undefined) return true;
++  const { protocol, hostname, port } = new URL(origin);
++  return (csp.resourceDomains ?? []).some((domain) => {
++    const value = domain.toLowerCase().replace(/\/$/, "");
++    if (value === origin) return true;
++    const wildcard = /^(https?:)\/\/\*\.([^/:]+)$/.exec(value);
++    return wildcard !== null && port === "" && wildcard[1] === protocol && hostname.endsWith(`.${wildcard[2]}`);
++  });
++}
++
++let decided = false;
++
++/**
++ * 定下字体从哪里取。要在握手以后、第一次画图以前调用（mcp-app.tsx 在收到入参时调用），只有第一次生效。
++ * @param csp 宿主握手时说的放开的域名（hostCapabilities.sandbox.csp）。
++ */
++export function enableFonts(csp: { resourceDomains?: string[] } | undefined): void {
++  if (decided || ASSET_BASE === null) return;
++  decided = true;
++  if (!approved(csp, new URL(ASSET_BASE).origin)) return;
++  // Excalidraw 自己加载字体（编辑器、导出）时用的地址；vite-offline.ts 去掉了它在后面补的 esm.sh 后备地址。
++  (window as unknown as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = ASSET_BASE;
++  const style = document.createElement("style");
++  style.textContent = FONT_FACES.map(({ family, file, weight }) =>
++    `@font-face { font-family: "${family}"; src: url("${new URL(file, ASSET_BASE).href}") format("woff2"); font-weight: ${weight}; font-display: swap; }`,
++  ).join("\n");
++  document.head.append(style);
++  // 原来挂载时就预先加载这几种字体（免得进全屏时字体晚到、文字尺寸算错）；现在字体地址要等握手以后才定，挪到这里。
++  Promise.all([
++    document.fonts.load("20px Excalifont"),
++    document.fonts.load("400 16px Assistant"),
++    document.fonts.load("500 16px Assistant"),
++    document.fonts.load("700 16px Assistant"),
++  ]).catch(() => {});
++}
+diff --git a/src/offline-stubs/mermaid-to-excalidraw.ts b/src/offline-stubs/mermaid-to-excalidraw.ts
+new file mode 100644
+index 0000000..17a90a6
+--- /dev/null
++++ b/src/offline-stubs/mermaid-to-excalidraw.ts
+@@ -0,0 +1,4 @@
++// 不出网的构建里 Mermaid 转换的空桩（见 vite-offline.ts）。编辑器里「Mermaid 转图」会显示这句错误，粘贴 Mermaid 文本时按普通文字粘贴。
++export async function parseMermaidToExcalidraw(): Promise<never> {
++  throw new Error("Mermaid conversion is not available in the offline build");
++}
+diff --git a/src/server.ts b/src/server.ts
+index 9475c5b..927e2ee 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -4,7 +4,6 @@ import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/s
+ import crypto from "node:crypto";
+ import fs from "node:fs/promises";
+ import path from "node:path";
+-import { deflateSync } from "node:zlib";
+ import { z } from "zod/v4";
+ import type { CheckpointStore } from "./checkpoint-store.js";
+ 
+@@ -13,6 +12,30 @@ const DIST_DIR = import.meta.filename.endsWith(".ts")
+   ? path.join(import.meta.dirname, "..", "dist")
+   : import.meta.dirname;
+ 
++// 不出网的构建：字体由连接器自己在 /fonts/ 下提供（目录是 dist/fonts，见 main.ts）。
++// 连接器对外的地址从 EXCALIDRAW_PUBLIC_URL 读（经反向代理时写代理上的地址，可以带路径）。没设或不合格时，
++// 界面不加载字体（用系统字体），界面资源也不声明任何域名。
++export const FONTS_DIR = path.join(DIST_DIR, "fonts");
++const ASSET_META = '<meta name="jx-excalidraw-assets" content="">';
++
++function parsePublicUrl(value: string | undefined): URL | null {
++  if (!value) return null;
++  try {
++    const url = new URL(value);
++    if ((url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password && !url.search && !url.hash) {
++      if (!url.pathname.endsWith("/")) url.pathname += "/";
++      return url;
++    }
++  } catch {}
++  console.error(`EXCALIDRAW_PUBLIC_URL 不合格（只认 http、https，不能带用户名、密码、查询和片段），界面不加载字体：${JSON.stringify(value)}`);
++  return null;
++}
++
++export const PUBLIC_URL = parsePublicUrl(process.env.EXCALIDRAW_PUBLIC_URL);
++
++const escapeAttribute = (value: string) =>
++  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
++
+ // ============================================================
+ // RECALL: shared knowledge for the agent
+ // ============================================================
+@@ -499,91 +522,7 @@ However, if the user wants to edit something on this diagram "${checkpointId}",
+     },
+   );
+ 
+-  // ============================================================
+-  // Tool 3: export_to_excalidraw (server-side proxy for CORS)
+-  // Called by widget via app.callServerTool(), not by the model.
+-  // ============================================================
+-  registerAppTool(server,
+-    "export_to_excalidraw",
+-    {
+-      description: "Upload diagram to excalidraw.com and return shareable URL.",
+-      inputSchema: { json: z.string().describe("Serialized Excalidraw JSON") },
+-      _meta: { ui: { visibility: ["app"] } },
+-    },
+-    async ({ json }): Promise<CallToolResult> => {
+-      try {
+-        // --- Excalidraw v2 binary format ---
+-        const remappedJson = json;
+-        // concatBuffers: [version=1 (4B)] [len₁ (4B)] [data₁] [len₂ (4B)] [data₂] ...
+-        const concatBuffers = (...bufs: Uint8Array[]): Uint8Array => {
+-          let total = 4; // version header
+-          for (const b of bufs) total += 4 + b.length;
+-          const out = new Uint8Array(total);
+-          const dv = new DataView(out.buffer);
+-          dv.setUint32(0, 1); // CONCAT_BUFFERS_VERSION = 1
+-          let off = 4;
+-          for (const b of bufs) {
+-            dv.setUint32(off, b.length);
+-            off += 4;
+-            out.set(b, off);
+-            off += b.length;
+-          }
+-          return out;
+-        };
+-        const te = new TextEncoder();
+-
+-        // 1. Inner payload: concatBuffers(fileMetadata, data)
+-        const fileMetadata = te.encode(JSON.stringify({}));
+-        const dataBytes = te.encode(remappedJson);
+-        const innerPayload = concatBuffers(fileMetadata, dataBytes);
+-
+-        // 2. Compress inner payload with zlib deflate
+-        const compressed = deflateSync(Buffer.from(innerPayload));
+-
+-        // 3. Generate AES-GCM 128-bit key + encrypt
+-        const cryptoKey = await globalThis.crypto.subtle.generateKey(
+-          { name: "AES-GCM", length: 128 },
+-          true,
+-          ["encrypt"],
+-        );
+-        const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+-        const encrypted = await globalThis.crypto.subtle.encrypt(
+-          { name: "AES-GCM", iv },
+-          cryptoKey,
+-          compressed,
+-        );
+-
+-        // 4. Encoding metadata (tells excalidraw.com how to decode)
+-        const encodingMeta = te.encode(JSON.stringify({
+-          version: 2,
+-          compression: "pako@1",
+-          encryption: "AES-GCM",
+-        }));
+-
+-        // 5. Outer payload: concatBuffers(encodingMeta, iv, encryptedData)
+-        const payload = Buffer.from(concatBuffers(encodingMeta, iv, new Uint8Array(encrypted)));
+-
+-        // 5. Upload to excalidraw backend
+-        const res = await fetch("https://json.excalidraw.com/api/v2/post/", {
+-          method: "POST",
+-          body: payload,
+-        });
+-        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+-        const { id } = (await res.json()) as { id: string };
+-
+-        // 6. Export key as base64url string
+-        const jwk = await globalThis.crypto.subtle.exportKey("jwk", cryptoKey);
+-        const url = `https://excalidraw.com/#json=${id},${jwk.k}`;
+-
+-        return { content: [{ type: "text", text: url }] };
+-      } catch (err) {
+-        return {
+-          content: [{ type: "text", text: `Export failed: ${(err as Error).message}` }],
+-          isError: true,
+-        };
+-      }
+-    },
+-  );
++  // 不出网的构建不注册 export_to_excalidraw（把图上传到 excalidraw.com），界面里的按钮也去掉了。
+ 
+   // ============================================================
+   // Tool 4: save_checkpoint (private — widget only, for user edits)
+@@ -626,12 +565,12 @@ However, if the user wants to edit something on this diagram "${checkpointId}",
+     },
+   );
+ 
+-  // CSP: allow Excalidraw to load fonts from esm.sh
+-  const cspMeta = {
++  // CSP：只声明连接器自己的地址（取字体用）；没设对外地址时不声明任何域名
++  const cspMeta = PUBLIC_URL === null ? { ui: {} } : {
+     ui: {
+       csp: {
+-        resourceDomains: ["https://esm.sh"],
+-        connectDomains: ["https://esm.sh"],
++        resourceDomains: [PUBLIC_URL.origin],
++        connectDomains: [PUBLIC_URL.origin],
+       },
+     },
+   };
+@@ -642,7 +581,10 @@ However, if the user wants to edit something on this diagram "${checkpointId}",
+     resourceUri,
+     { mimeType: RESOURCE_MIME_TYPE },
+     async (): Promise<ReadResourceResult> => {
+-      const html = await fs.readFile(path.join(distDir, "mcp-app.html"), "utf-8");
++      const html = (await fs.readFile(path.join(distDir, "mcp-app.html"), "utf-8")).replace(
++        ASSET_META,
++        PUBLIC_URL === null ? ASSET_META : `<meta name="jx-excalidraw-assets" content="${escapeAttribute(PUBLIC_URL.href)}">`,
++      );
+       return {
+         contents: [{
+           uri: resourceUri,
+diff --git a/vite-offline.ts b/vite-offline.ts
+new file mode 100644
+index 0000000..b7f911b
+--- /dev/null
++++ b/vite-offline.ts
+@@ -0,0 +1,118 @@
++// 不出网的构建：运行时原来要去 CDN 取的模块都打进单文件；只有编辑器、导出才用得到的重模块换成空桩；
++// 字体不打进来，由连接器自己提供（见 src/offline-assets.ts、src/main.ts）。
++// 只认钉住的 @excalidraw/excalidraw 0.18.0：要改的代码对不上就让构建失败，不悄悄放过。
++import path from "node:path";
++import type { Plugin } from "vite";
++
++const EXCALIDRAW_DIST = "/node_modules/@excalidraw/excalidraw/dist/prod/";
++const MERMAID = "@excalidraw/mermaid-to-excalidraw";
++
++/** 只在编辑器、导出里用到的模块的空桩。 */
++const STUBS: Record<string, string> = {
++  // 字体子集化（导出 SVG 时内嵌字体用，带一份约 1.8 MB 的 WebAssembly）。界面画图时跳过内嵌字体，用不到。
++  // 用了会报错，Excalidraw 自己接住：导出的 SVG 改为引用字体地址。
++  "subset-shared.chunk.js": [
++    'const unavailable = async () => { throw new Error("font subsetting is not bundled in the offline build"); };',
++    'export const Commands = { Subset: "SUBSET" };',
++    "export { unavailable as subsetToBase64, unavailable as subsetToBinary, unavailable as toBase64 };",
++  ].join("\n"),
++  // 子集化的 worker：没有地址，Excalidraw 退回主线程，再落到上面的空桩。
++  "subset-worker.chunk.js": "export const WorkerUrl = undefined;",
++};
++
++/** 要改的地方。count 是应当匹配上的次数，对不上就让构建失败。 */
++const EDITS: { file: string; find: string | RegExp; replace: string; count: number }[] = [
++  // 字体地址：只用界面设的 EXCALIDRAW_ASSET_PATH（连接器的地址），不再在后面补一个 esm.sh 的后备地址。
++  { file: "chunk-FX7ZIABN.js", find: "return r.push(new URL(n,jn.ASSETS_FALLBACK_URL)),r}", replace: "return r}", count: 1 },
++  {
++    file: "chunk-FX7ZIABN.js",
++    find: 'P(jn,"ASSETS_FALLBACK_URL",`https://esm.sh/${M.PKG_NAME?`${M.PKG_NAME}@${M.PKG_VERSION}`:"@excalidraw/excalidraw"}/dist/prod/`)',
++    replace: 'P(jn,"ASSETS_FALLBACK_URL","")',
++    count: 1,
++  },
++  // Excalidraw 自己的在线服务（素材库的浏览和发布、分享链接、协作、AI）：编辑器里点到时直接失败，不发请求。
++  // 用到的只有素材库那两个（浏览是新窗口的链接，发布是 fetch），其余是没用到的配置。
++  {
++    file: "chunk-SQ5PDB2P.js",
++    find: /(VITE_APP_(?:BACKEND_V2_GET_URL|BACKEND_V2_POST_URL|LIBRARY_URL|LIBRARY_BACKEND|PLUS_LP|PLUS_APP|AI_BACKEND|WS_SERVER_URL)):"https:\/\/[^"]*"/g,
++    replace: '$1:"about:blank"',
++    count: 8,
++  },
++  { file: "chunk-SQ5PDB2P.js", find: /VITE_APP_FIREBASE_CONFIG:'[^']*'/g, replace: "VITE_APP_FIREBASE_CONFIG:'{}'", count: 1 },
++  // Excalidraw 自带样式里的四条 Assistant 的 @font-face（相对地址）：字体改由连接器提供，这四条去掉，
++  // 免得构建把字体文件内联进单文件。
++  { file: "index.css", find: /@font-face\s*\{[^}]*\}/g, replace: "", count: 4 },
++];
++
++function applyEdit(code: string, edit: (typeof EDITS)[number]): string {
++  let count = 0;
++  const out = typeof edit.find === "string"
++    ? code.split(edit.find).join(edit.replace)
++    : code.replace(edit.find, (...match) => {
++        count += 1;
++        return edit.replace.replace(/\$(\d)/g, (_, index) => String(match[Number(index)]));
++      });
++  if (typeof edit.find === "string") count = code.split(edit.find).length - 1;
++  if (count !== edit.count) {
++    throw new Error(`offline: ${edit.file} 里 ${String(edit.find).slice(0, 60)} 应当匹配 ${edit.count} 处，实际 ${count} 处（@excalidraw/excalidraw 的版本变了？）`);
++  }
++  return out;
++}
++
++export function offline(): Plugin {
++  const applied = new Set<string>();
++  let root = process.cwd();
++  const fileOf = (id: string) => {
++    const at = id.indexOf(EXCALIDRAW_DIST);
++    return at < 0 ? null : id.slice(at + EXCALIDRAW_DIST.length).split("?")[0];
++  };
++  return {
++    name: "jx-offline",
++    enforce: "pre",
++    configResolved(config) {
++      root = config.root;
++    },
++    resolveId(source) {
++      // Mermaid 转换（编辑器里的「文字转图表」和粘贴 Mermaid 用，连带 mermaid、elkjs、cytoscape、katex 等约 6 MB）：换成空桩。
++      if (source === MERMAID) {
++        applied.add(MERMAID);
++        return path.join(root, "src", "offline-stubs", "mermaid-to-excalidraw.ts");
++      }
++      return null;
++    },
++    load(id) {
++      const file = fileOf(id);
++      if (file === null) return null;
++      if (Object.hasOwn(STUBS, file)) {
++        applied.add(file);
++        return STUBS[file];
++      }
++      // 多语言文案：界面没设语言，一直是英文（英文在主包里）。别的语言换成空对象，选了也退回英文。
++      const locale = /^locales\/([^/]+)\.js$/.exec(file);
++      if (locale !== null && !/^(en|percentages)-/.test(locale[1])) {
++        applied.add("locales");
++        return "export default {};";
++      }
++      return null;
++    },
++    transform(code, id) {
++      const file = fileOf(id);
++      if (file === null) return null;
++      let out = code;
++      for (const [index, edit] of EDITS.entries()) {
++        if (edit.file !== file) continue;
++        out = applyEdit(out, edit);
++        applied.add(`edit-${index}`);
++      }
++      return out === code ? null : { code: out, map: null };
++    },
++    buildEnd(error) {
++      if (error) return;
++      const missing = [
++        ...[MERMAID, "locales", ...Object.keys(STUBS)].filter((key) => !applied.has(key)),
++        ...EDITS.filter((_, index) => !applied.has(`edit-${index}`)).map((edit) => `${edit.file}：${String(edit.find).slice(0, 40)}`),
++      ];
++      if (missing.length > 0) throw new Error(`offline: 这些改动没有用上：${missing.join("、")}`);
++    },
++  };
++}
+diff --git a/vite.config.ts b/vite.config.ts
+index faf47bc..11ff82a 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,6 +1,7 @@
+ import { defineConfig } from "vite";
+ import react from "@vitejs/plugin-react";
+ import { viteSingleFile } from "vite-plugin-singlefile";
++import { offline } from "./vite-offline";
+ 
+ const INPUT = process.env.INPUT;
+ if (!INPUT) {
+@@ -10,7 +11,7 @@ if (!INPUT) {
+ const isDevelopment = process.env.NODE_ENV === "development";
+ 
+ export default defineConfig({
+-  plugins: [react(), viteSingleFile()],
++  plugins: [offline(), react(), viteSingleFile()],
+   build: {
+     sourcemap: isDevelopment ? "inline" : undefined,
+     cssMinify: !isDevelopment,
+@@ -18,24 +19,6 @@ export default defineConfig({
+ 
+     rollupOptions: {
+       input: INPUT,
+-      external: [
+-        "react",
+-        "react-dom",
+-        "react-dom/client",
+-        "react/jsx-runtime",
+-        "@excalidraw/excalidraw",
+-        "morphdom",
+-      ],
+-      output: {
+-        paths: {
+-          "react": "https://esm.sh/react@19.0.0",
+-          "react-dom": "https://esm.sh/react-dom@19.0.0?deps=react@19.0.0",
+-          "react-dom/client": "https://esm.sh/react-dom@19.0.0/client?deps=react@19.0.0",
+-          "react/jsx-runtime": "https://esm.sh/react@19.0.0/jsx-runtime",
+-          "@excalidraw/excalidraw": "https://esm.sh/@excalidraw/excalidraw@0.18.0?deps=react@19.0.0,react-dom@19.0.0",
+-          "morphdom": "https://esm.sh/morphdom@2.7.8",
+-        },
+-      },
+     },
+     outDir: "dist",
+     emptyOutDir: false,
