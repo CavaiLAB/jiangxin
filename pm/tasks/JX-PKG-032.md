@@ -1,13 +1,13 @@
 ---
 id: JX-PKG-032
 title: 托管工作区里能用连接器：工作区服务把实例的连接器请求转给 Kun 的代发
-status: todo
+status: doing
 stage: MX
 area: PKG
 wave: 7
 priority: P1
 type: feature
-owner: ""
+owner: "cody"
 estimate: 3d
 depends: []
 refs:
@@ -39,3 +39,4 @@ updated: 2026-12-03
 ## 进度日志
 
 - 2026-12-03 claude：创建任务
+- 2026-12-03 cody：接入已合入 Kun 主干的 MCP 代发。先核对实例绑定、入口、平台登记和托管插件的能力边界。
