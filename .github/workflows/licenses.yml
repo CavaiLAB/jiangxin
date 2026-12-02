@@ -1,0 +1,80 @@
+name: licenses
+
+# 许可白名单：查根 pnpm 工作区、distribution/、apps/desktop/ 三棵依赖树里每个第三方包的许可（tools/check-licenses.mjs）。
+# 进产品的包，许可不在 tools/license-allowlist.json 的白名单里、也不在哪一族例外里，就不通过；开发用的包只提示。
+# 根工作区读装上的包，另两棵读锁文件；各棵树怎么算进产品写在脚本开头。
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'apps/console/package.json'
+      - 'packages/*/package.json'
+      - 'plugins/*/package.json'
+      - 'contracts/package.json'
+      - 'examples/*/package.json'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/package-lock.json'
+      - 'tools/check-licenses.mjs'
+      - 'tools/license-allowlist.json'
+      - '.github/workflows/licenses.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'apps/console/package.json'
+      - 'packages/*/package.json'
+      - 'plugins/*/package.json'
+      - 'contracts/package.json'
+      - 'examples/*/package.json'
+      - 'distribution/package.json'
+      - 'distribution/package-lock.json'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/package-lock.json'
+      - 'tools/check-licenses.mjs'
+      - 'tools/license-allowlist.json'
+      - '.github/workflows/licenses.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licenses-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 许可白名单
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          package_json_file: package.json
+      - name: pnpm 缓存目录
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-licenses-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-licenses-${{ runner.os }}-
+
+      - name: 安装前端工作区依赖
+        run: pnpm install --frozen-lockfile
+      - name: 核对许可
+        run: node tools/check-licenses.mjs

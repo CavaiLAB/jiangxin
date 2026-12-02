@@ -1,7 +1,7 @@
 ---
 id: JX-QA-007
 title: shell 脚本变量写法的检查进 CI
-status: review
+status: done
 stage: MX
 area: QA
 wave: 10
@@ -30,3 +30,4 @@ updated: 2026-12-02
 
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：checks 工作流每个 PR 都跑 node tools/check-shell-vars.mjs；标准第 3.2 节跟着改。还没在 GitHub 上跑过
+- 2026-12-02 claude：已合入 PR #130

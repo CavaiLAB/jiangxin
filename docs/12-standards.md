@@ -51,7 +51,7 @@
 - **已有，Kun。** 警告即错误、代码分析的推荐规则、构建时强制代码风格，见 [Directory.Build.props](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.props)。公共 API 清单、包的档位声明、禁用符号、平台自己的分析器，见 [Directory.Build.targets](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.targets)。格式核对与依赖方向检查在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 里。界面包有代码规则、类型检查、单元测试、依赖边界、循环依赖几道门禁，见 [qian-ui.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/qian-ui.yml)。
 - **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。前端工作区的类型检查、单测与构建在 CI 里（`frontend` 工作流），契约类型与版本矩阵的核对也在 CI 里（`contracts` 工作流）；shell 变量写法的检查每个 PR 都跑（`checks` 工作流），桌面壳的单测在 `desktop` 工作流里。
 - **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心还在本机跑的检查（桌面壳的冒烟与自检、Web 端放在反向代理后面的验证、插件开发脚本在两种语言环境下的起停、认证页对着 Kun 的浏览器流程、补丁对上游源码的检查、品牌回归的基线对比）要接进 CI（已定）。
-- **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心看 PR 上 `frontend`、`docs-site`、`workspace`、`contracts`、`desktop`、`distribution`、`vendor`、`egress`、`checks`、`codeql` 这些工作流的结果，其余在本机照 AGENTS.md 里的命令跑一遍。
+- **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心看 PR 上 `frontend`、`docs-site`、`workspace`、`contracts`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 这些工作流的结果，其余在本机照 AGENTS.md 里的命令跑一遍。
 
 ### 3.3 过程与测试
 
@@ -77,9 +77,9 @@
 ### 3.5 物料清单与许可
 
 - **已有，Kun。** 镜像的物料清单用 SPDX 的 JSON 格式生成，签名时一起附上证明，现在只在自检镜像上，见 [scripts/images.py](https://github.com/CavaiLAB/kun/blob/main/scripts/images.py)。.NET 包、命令行与前端包的许可是 MIT，见[协作约定](14-governance.md)。
-- **已有，匠心。** 匠心自有的代码用 MIT 许可，全文在仓库根目录的 [LICENSE](https://github.com/CavaiLAB/jiangxin/blob/main/LICENSE)；第三方组件保留各自的许可和版权声明（已定），见[协作约定](14-governance.md)第 8 节。打进插件包的第三方代码与各自的许可，列在界面包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/NOTICE.md) 和品牌包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/NOTICE.md) 里。
-- **还缺。** 许可白名单的检查，先补（已定）。匠心的发布物没有物料清单。插件样板的构建产物里打进了界面包用到的第三方代码，样板却没有自己的 `NOTICE.md`。桌面端的安装包里带了 DSH、Electron、Chromium 的许可，没有带匠心自己的 `LICENSE`。生成的物料清单是 SPDX 的哪一版，没有核对；ISO/IEC 5962:2021 写的是 SPDX 2.2.1。
-- **怎么验证。** 镜像自检把物料清单、扫描报告、验签结果上传成证据。
+- **已有，匠心。** 匠心自有的代码用 MIT 许可，全文在仓库根目录的 [LICENSE](https://github.com/CavaiLAB/jiangxin/blob/main/LICENSE)；第三方组件保留各自的许可和版权声明（已定），见[协作约定](14-governance.md)第 8 节。打进插件包的第三方代码与各自的许可，列在界面包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/packages/ui-kit/NOTICE.md) 和品牌包的 [NOTICE.md](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/NOTICE.md) 里。依赖的许可白名单：根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里进产品的第三方包，许可要在白名单里或在哪一族例外里，开发用的包只提示，见第 4 节和 [tools/license-allowlist.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/license-allowlist.json)，CI 的 `licenses` 工作流在依赖有变动时跑。
+- **还缺。** 工作区服务（`services/workspace/`）的 NuGet 依赖没有查许可。沙箱桌面镜像里随系统包管理器和 Python 装进去的软件、浏览器，也不在许可白名单的检查里。匠心的发布物没有物料清单。插件样板的构建产物里打进了界面包用到的第三方代码，样板却没有自己的 `NOTICE.md`。桌面端的安装包里带了 DSH、Electron、Chromium 的许可，没有带匠心自己的 `LICENSE`。生成的物料清单是 SPDX 的哪一版，没有核对；ISO/IEC 5962:2021 写的是 SPDX 2.2.1。
+- **怎么验证。** 镜像自检把物料清单、扫描报告、验签结果上传成证据。匠心依赖的许可看 `licenses` 工作流的结果。
 
 ### 3.6 AI
 
@@ -126,7 +126,7 @@
 | 静态安全扫描 | 两边 | 匠心：CodeQL 分析 JavaScript/TypeScript 与 C#（`codeql` 工作流），PR、主干上都跑，每周再扫一次主干，结果进仓库的代码扫描。Kun 没有。先补（已定） |
 | 依赖的漏洞审计 | 匠心 | 没有。Kun 有 |
 | 依赖的自动更新 | 两边 | 没有 |
-| 许可白名单 | 两边 | 没有。先补（已定） |
+| 许可白名单 | 两边 | 匠心：查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里每个第三方包的许可（`licenses` 工作流）。进产品的包，许可要在白名单里，白名单只收宽松许可；白名单以外的许可按包名族逐个列为例外，每族写明是不是原样用上游发布的包、是什么、用在哪、进不进产品。现在五族：axe-core 与 lightningcss（MPL-2.0，测试与构建时用，不进产品）；DSH 依赖的 LibreOffice 组件（MPL-2.0）；DSH 依赖的图片库 sharp 带的 libvips 预编译库，和 sharp 的 WebAssembly 与 Windows 预编译包（LGPL-3.0-or-later）。开发用的包许可不在白名单里只提示，不判失败。白名单与例外在 [tools/license-allowlist.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/license-allowlist.json)，各棵树怎么查、哪些算进产品，写在 [tools/check-licenses.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-licenses.mjs) 开头。工作区服务的 NuGet 依赖还没查。Kun 没有。先补（已定） |
 | 覆盖率阈值 | 两边 | 匠心：各包单测的行、分支、函数覆盖率有阈值，取现状略低处、防倒退（`frontend`、`desktop` 工作流），各包的数在 [tools/coverage-thresholds.json](https://github.com/CavaiLAB/jiangxin/blob/main/tools/coverage-thresholds.json)。Kun：覆盖率有收集，没有阈值。先补（已定） |
 | 产品镜像的物料清单、扫描与签名 | Kun | 门禁已有，只在自检镜像上跑通 |
 | 自动的无障碍检查 | 匠心 | 认证页的六个页面在单测里用 axe 扫一遍（jsdom，要求零 serious、零 critical），随 `frontend` 工作流进了 CI。颜色对比度这类要看真实画面的规则在 jsdom 里查不了，和键盘焦点框一起留在认证页的浏览器流程里，在本机跑。认证页以外的界面还没有自动检查。进 CI（已定） |
