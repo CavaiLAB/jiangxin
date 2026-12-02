@@ -128,6 +128,7 @@ async function makeVault() {
     Bindings__0__Locator: 'secretRef://k8s/dev/connector-oauth#client' }
 }
 try {
+  await writeFile(join(state, 'instance'), instance + '\n', { mode: 0o600, flag: 'wx' })
   await mkdir(secretDir, { mode: 0o700 })
   step = '启动仓库的两个本机假服务'
   const [identityPort, resourcePort, oauthPort] = await ports(3)

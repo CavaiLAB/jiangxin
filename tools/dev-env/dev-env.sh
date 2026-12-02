@@ -41,6 +41,16 @@ if [ -n "${instance}" ]; then
     *[!a-z0-9-]*) printf '%s\n' 'JX_DEVENV_INSTANCE 只能用小写字母、数字或短横线' >&2; exit 2 ;;
   esac
   [ -n "${JX_DEVENV_STATE:-}" ] || { printf '%s\n' '独立实例需要指定自己的 JX_DEVENV_STATE' >&2; exit 2; }
+  if [ ! -f "${STATE}/instance" ]; then
+    case "${1:-}" in
+      up)
+        if [ -e "${STATE}" ] && { [ ! -d "${STATE}" ] || [ -n "$(find "${STATE}" -mindepth 1 -maxdepth 1 -print -quit)" ]; }; then
+          printf '%s\n' '独立实例首次启动需要新的空状态目录' >&2
+          exit 2
+        fi ;;
+      *) printf '%s\n' '状态目录未登记这个独立实例' >&2; exit 2 ;;
+    esac
+  fi
   state_id="$(printf '%s' "${STATE}" | shasum -a 256 | cut -c1-12)"
   PREFIX="${PREFIX}-${instance}-${state_id}"
 fi
