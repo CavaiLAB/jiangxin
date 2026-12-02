@@ -14,6 +14,7 @@
 
 ### 桌面端
 
+- 平台模式下只能使用平台开放的模型，别的路由的调用会被拒绝并提示；打包时预置了平台地址的安装包不再认 `JX_MODEL_BASE_URL`，照平台模式走，开发启动照旧认它。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 登录以后，桌面端里的 DSH 改用平台开放给这个人的模型，经壳在本机起的模型中转调用，访问令牌不出壳的主进程；没配平台地址时照旧用本机的假模型。这是原型，还没有连部署好的平台验过。（[#120](https://github.com/CavaiLAB/jiangxin/pull/120)）
 - 在浏览器的确认登录页上点了「拒绝」，桌面壳照实提示这次登录被拒绝；等待时提示在浏览器里登录并点「允许」。（[#107](https://github.com/CavaiLAB/jiangxin/pull/107)）
 - 桌面壳可以登录平台：在系统浏览器里登录，看得到登录的是谁、在哪个工作空间，能退出；没配平台地址时和原来一样。（[#106](https://github.com/CavaiLAB/jiangxin/pull/106)）
@@ -22,6 +23,7 @@
 
 ### Web 端与工作区服务
 
+- 托管工作区的过渡实现里，实例只能使用平台开放的模型，别的路由的调用会被拒绝并提示；实例的设置恢复可以读写，语言等偏好重启以后还在；托管实例不提供 MCP 服务器的管理，权限的默认值由平台固定。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 本机预览可以连认证页一起换成本机构建的产物。（[#103](https://github.com/CavaiLAB/jiangxin/pull/103)）
 - 本机连单机版时默认打开 Web 管理端；联调托管工作区的过渡实现，要另外配它的主机名。（[#91](https://github.com/CavaiLAB/jiangxin/pull/91)）
 - 新增 `apps/web/local/`：在本机用 Docker Compose 连已部署的单机版，现场的地址、证书主机名与端口从 `.env` 读，另带只供开发用的数据库与缓存直连工具。（[#90](https://github.com/CavaiLAB/jiangxin/pull/90)）

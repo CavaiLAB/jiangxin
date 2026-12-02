@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const { ENV } = require('../src/config');
-const { DEFAULT_CLIENT_ID, DEFAULT_SCOPES, parsePorts, resolvePlatformConfig } = require('../src/account/platform-config');
+const { DEFAULT_CLIENT_ID, DEFAULT_SCOPES, hasPlatformPreset, parsePorts, resolvePlatformConfig } = require('../src/account/platform-config');
 
 const envNames = {
   issuer: ENV.platformIssuer,
@@ -20,6 +20,18 @@ const envNames = {
 test('平台地址：两处都没给就是没配置', () => {
   assert.equal(resolvePlatformConfig({ env: {}, envNames, baked: undefined }), null);
   assert.equal(resolvePlatformConfig({ env: {}, envNames, baked: {} }), null);
+});
+
+test('安装包里有没有预置平台地址：给了身份服务或网关的地址就算，只看给没给', () => {
+  assert.equal(hasPlatformPreset({ issuer: 'https://id.example.com', gateway: 'https://platform.example.com' }), true);
+  assert.equal(hasPlatformPreset({ gateway: 'https://platform.example.com' }), true, '只给了一个也算预置（地址不全由 resolvePlatformConfig 报错）');
+  assert.equal(hasPlatformPreset({ issuer: 'not a url' }), true, '不校验地址');
+  assert.equal(hasPlatformPreset(undefined), false);
+  assert.equal(hasPlatformPreset(null), false);
+  assert.equal(hasPlatformPreset('https://id.example.com'), false);
+  assert.equal(hasPlatformPreset({}), false);
+  assert.equal(hasPlatformPreset({ issuer: '', gateway: '  ' }), false, '空白等于没给');
+  assert.equal(hasPlatformPreset({ clientId: 'jiangxin-desktop' }), false, '只有客户端编号不算');
 });
 
 test('平台地址：用打包时写进去的那份，缺省的客户端编号与范围', () => {

@@ -11,8 +11,9 @@
  *
  * 二、平台模式的模型（只在平台模式下有，见 src/model-mode.js）。
  * 停掉 llm-pi-ai、agent-default-model、ui-settings-models 三行，插入平台模型适配器。
- * 和托管实例的补丁（apps/web/managed/host.yml）的前三行、最后一行一样；托管实例另外停掉的
- * config-editor 和插件管理那几行，桌面端这里不动。
+ * 和托管实例的补丁（apps/web/managed/host.yml）的前三行、插入适配器的那一行一样；托管实例另外停掉的
+ * 插件管理、MCP 服务器管理那几行，以及固定权限默认值的那一行，桌面端这里不动。
+ * 只能使用平台开放的模型，由适配器保证，两边一样。
  * 适配器写绝对路径：DSH 读补丁时，把插入行里的绝对路径和 ./、../ 开头的路径换成 file URL，
  * 相对路径按补丁文件所在的目录算（@deepseek-ai/dsh-app-boot 的 anchorInsertedPluginNames）。
  * 这个补丁在状态目录里，适配器在发行目录里，所以不能写相对路径。

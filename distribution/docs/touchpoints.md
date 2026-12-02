@@ -28,6 +28,17 @@
 
 读过、没改的：`plugin-manager.detailNpmFileSources`（不能为空列表）；各预设行里嵌套的 `tool-web`（`web_search`、`web_fetch` 还在工具列表里的原因）；`locale.preference`（品牌包推断语言是否被锁住时用）。
 
+托管实例另有两份补丁，由 `apps/web/managed/start.mjs` 经启动器的 `JX_EXTRA_PATCHES` 叠在上面这些之后：
+
+| 行 | 怎么改 |
+|---|---|
+| 只关掉（`apps/web/managed/host.yml`） | `llm-pi-ai`、`agent-default-model`、`ui-settings-models`、`tool-plugin-manager`、`plugin-manager`、`ui-plugin-manager`、`mcp-manager` |
+| 插入（同上） | `jx-workspace-models`（平台模型适配器） |
+| `permission`（同上） | 整行照抄 `@deepseek-ai/dsh-base` 的 `cordis.patch.yml` 里的这一行（`presets` 下的三个预设）。写在这层补丁里，权限的默认值由平台固定，设置里改不了 |
+| `preset-standard`、`preset-ptc`、`preset-cordis`（`managed/presets.yml`） | 构建镜像时由 `apps/web/managed/presets.mjs` 从 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 生成，去掉插件管理和插件市场两个工具 |
+
+升级 DSH 时：托管镜像的冒烟（`apps/web/managed/smoke.mjs`）起实例之前，先核对 `host.yml` 里的 `permission` 和装好的 `@deepseek-ai/dsh-base` 里的一样，不一样就失败；这时照上游的新内容改 `host.yml` 的这一行，再看新出现的预设该不该给托管实例。`mcp-manager` 这一行上游要是改了名，补丁里停用它的那一行对不上任何行，只留一条警告、不起作用，冒烟里「设置里没有 MCP 服务器的管理」那条会失败；这时照新名字改 `host.yml`。
+
 ### 环境变量
 
 | 变量 | 谁设 | 作用 |
@@ -48,7 +59,7 @@
 | 接口 | 谁用 | 用途 |
 |---|---|---|
 | `GET /?token=…` | 设置锁定验证、桌面壳 | 用启动时打印的令牌换会话 cookie，回 `303` 到 `./` |
-| `POST /api/settings/mutate` | 设置锁定验证 | 设置写入。请求体 `{"type":"client-request","rpcId":"…","method":"settings/mutate","payload":{"args":{"ns":"<行 id>","ops":[{"op":"set","path":["…"],"value":…}]}}}`；被拒时 `result.ok=false`、`error.code=settings/rejected` |
+| `POST /api/settings/mutate` | 设置锁定验证、托管镜像的冒烟 | 设置写入。请求体 `{"type":"client-request","rpcId":"…","method":"settings/mutate","payload":{"args":{"ns":"<行 id>","ops":[{"op":"set","path":["…"],"value":…}]}}}`；被拒时 `result.ok=false`、`error.code=settings/rejected` |
 | `/api/remote.mux` | 反向代理配置 | 界面用的 WebSocket，代理要转发升级 |
 
 ### 文件
@@ -137,7 +148,7 @@
 ### 配置键与文件
 
 - `workspace-controller` 这一行的 `config.documentsDirectory`：壳生成 `zz-desktop-shell.yml`，作为最后一个 `--patch` 传进去，指到状态目录下。
-- 平台模式下同一个文件里还有：只关掉 `llm-pi-ai`、`agent-default-model`、`ui-settings-models` 三行，插入 `jx-workspace-models`（平台模型适配器，和托管实例同一份）。插入行的 `name` 写绝对路径，靠的是 DSH 读补丁时把插入行里的绝对路径和 `./`、`../` 开头的路径换成 file URL（`@deepseek-ai/dsh-app-boot` 的 `anchorInsertedPluginNames`，摸出来的）。适配器用到的 DSH 接口和托管实例一样：`@deepseek-ai/dsh-llm-pi-ai` 的 `PiAiAdapter` 和 `src/config.ts` 的 `resolveProfiles`（打进产物）、`@deepseek-ai/cordis` 的 `Service`、`agentDefaultModel` 服务、`ctx.llm.registerAdapter`（内部）。
+- 平台模式下同一个文件里还有：只关掉 `llm-pi-ai`、`agent-default-model`、`ui-settings-models` 三行，插入 `jx-workspace-models`（平台模型适配器，和托管实例同一份）。插入行的 `name` 写绝对路径，靠的是 DSH 读补丁时把插入行里的绝对路径和 `./`、`../` 开头的路径换成 file URL（`@deepseek-ai/dsh-app-boot` 的 `anchorInsertedPluginNames`，摸出来的）。适配器用到的 DSH 接口和托管实例一样：`@deepseek-ai/dsh-llm-pi-ai` 的 `PiAiAdapter` 和 `src/config.ts` 的 `resolveProfiles`（打进产物）、`@deepseek-ai/cordis` 的 `Service`、`agentDefaultModel` 服务、`ctx.llm.registerAdapter`（内部）。只能使用平台开放的模型这一条，靠适配器挂在两道瀑布上：`llm/stream`（每次模型调用都经过它；用了 `global`、`prepend` 两个选项；监听里的 `this` 是发起调用的模型服务，用它的 `providerRetryPolicy` 核对平台路由是不是适配器登记的那一份，登记失败时 `registerAdapter` 抛 `DUPLICATE_ADAPTER`）和 `agent/request-error`（挡下的调用不进重试）。
 - 平台模式下登录以后重新载入界面，是因为界面的模型目录只在连接重置和 `llm/adapters-updated`、`llm/models-updated`、`settings/document-updated`、`credentials/*-updated` 这几个事件之后重新取（`@deepseek-ai/dsh-client-ui-model-selection`，摸出来的）。
 - `$DSH_HOME`、`$DSH_AGENTS_HOME` 里的内容全由 DSH 自己管，壳只建目录，不读也不写里面的文件。
 
@@ -153,7 +164,7 @@
 
 带基线的检查怎么跑、怎么比，见 [../README.md](../README.md) 的「基线」；升级的整个顺序见同一份说明的「升级 DSH」。
 
-1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。桌面端平台模式（三行还在、适配器加载得了、目录与对话走得通）：`npm run smoke:platform`。`--public-url`、`--trusted-host` 和 `/api/remote.mux` 的转发由反向代理验证查（`apps/web/proxy-test/`，对比基线）。
+1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。桌面端平台模式（三行还在、适配器加载得了、目录与对话走得通、只能使用平台开放的模型）：`npm run smoke:platform`；托管实例的同一组行为在 CI 的 `workspace` 工作流里由镜像冒烟查（`apps/web/managed/smoke.mjs`）。`--public-url`、`--trusted-host` 和 `/api/remote.mux` 的转发由反向代理验证查（`apps/web/proxy-test/`，对比基线）。
 2. 配置行和键：合成配置的基线（`distribution/baselines/dump-config.*.yml`）。补丁写了 `config` 的行是整行替换，上游这一行多出的键、改了的默认值看 `dump-config.upstream-rows.yml`；补丁里的行 id 上游没有了，那份文件里会写明。
 3. `POST /api/settings/mutate` 和四层叠加的锁定效果：设置锁定验证，对比基线。
 4. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；文案键、三处内部选择器、标签页标题、插件样板的后端路由与整页面板，由品牌回归（`distribution/tests/brand-audit.mjs`，对比基线）在实例上走一遍；插槽 id 与独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，还要跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`，并看品牌回归的截图，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。客户端模块格式里的共享模块表和品牌包照抄的 `personaPrefix`，由 `distribution/scripts/check-dsh-version.mjs` 对着装好的 DSH 核。

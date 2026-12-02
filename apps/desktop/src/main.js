@@ -7,7 +7,7 @@
  * 用它给的一次性令牌换一个认证 Cookie，然后开窗口装载它的 Web 界面。
  * 配了平台地址时，还管登录平台这一步：在系统浏览器里登录，令牌只留在主进程，
  * 不交给 DSH，也不进页面（见 src/account/）。
- * 配了平台地址、又没指定别的模型地址时，DSH 用平台开放的模型（见 src/model-mode.js）：
+ * 配了平台地址、又没指定别的模型地址时（打包时预置了平台地址的，指定了也不认），DSH 用平台开放的模型（见 src/model-mode.js）：
  * DSH 调模型走壳里的本机模型中转，由中转在主进程里加上访问令牌转给平台网关；DSH 拿到的
  * 只是一张只在本机、只对这一次运行有效的票据（见 src/model-broker.js）。
  *
@@ -125,6 +125,8 @@ try {
     productVersion: app.getVersion(),
     // 没设 JX_MODEL_BASE_URL、配置了平台地址时，用平台开放的模型。
     platformConfigured: platformConfig !== null,
+    // 打包的应用里预置了平台地址时，不认 JX_MODEL_BASE_URL。
+    bakedPlatform: buildMetadata().platform,
   });
 } catch (error) {
   dialog.showErrorBox(`${PRODUCT_NAME} 无法启动`, error instanceof Error ? error.message : String(error));
@@ -686,6 +688,9 @@ async function startPlatformModels() {
 }
 
 async function startHost() {
+  if (plan.model.ignoredModelBaseUrl) {
+    shellLog('安装包里预置了平台地址：忽略了环境变量 JX_MODEL_BASE_URL，不直连它给的地址，也不把它传给 DSH');
+  }
   if (plan.model.mode === 'platform') {
     await startPlatformModels();
   } else {

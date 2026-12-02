@@ -9,6 +9,9 @@
  *     停掉 DSH 自己的模型路由、默认模型和设置里的「模型」页这三行。不起假模型。
  *   - mock：两样都没有。和以前一样：补丁 10 的缺省地址，或者自带的假模型（src/mock-model.js）。
  *
+ * 打包的应用里预置了平台地址时，不认 JX_MODEL_BASE_URL：给了也当没给，不传给 DSH，壳在日志里记一行。
+ * 开发启动（没打包）和没有预置平台地址的打包应用照旧认它。
+ *
  * 平台模型适配器只有一份源码：apps/web/managed/adapter.mjs，托管实例也用它。桌面端在 runtime:install 时
  * 把它构建进发行目录（scripts/build-model-adapter.js），产物不进 git。
  */
@@ -36,15 +39,37 @@ const TICKET_FILE_NAME = 'model-ticket';
  */
 
 /**
+ * 环境里给了 JX_MODEL_BASE_URL 没有。空白等于没给。
+ * @param {string | undefined} modelBaseUrl
+ * @returns {boolean}
+ */
+function givesModelBaseUrl(modelBaseUrl) {
+  return modelBaseUrl !== undefined && modelBaseUrl.trim() !== '';
+}
+
+/**
  * @param {object} input
- * @param {string | undefined} input.modelBaseUrl 要交给 DSH 的 JX_MODEL_BASE_URL
+ * @param {string | undefined} input.modelBaseUrl 环境里的 JX_MODEL_BASE_URL
  * @param {boolean} input.platformConfigured 配置了平台地址，而且解析得出来
+ * @param {boolean} [input.platformPreset] 打包的应用，包里预置了平台地址。这时不认 JX_MODEL_BASE_URL
  * @returns {ModelMode}
  */
-function decideModelMode({ modelBaseUrl, platformConfigured }) {
-  if (modelBaseUrl !== undefined && modelBaseUrl.trim() !== '') return 'base-url';
+function decideModelMode({ modelBaseUrl, platformConfigured, platformPreset = false }) {
+  if (givesModelBaseUrl(modelBaseUrl) && !platformPreset) return 'base-url';
   if (platformConfigured) return 'platform';
   return 'mock';
+}
+
+/**
+ * 环境里的 JX_MODEL_BASE_URL 是不是要忽略：打包的应用里预置了平台地址，又给了这个变量。
+ * 忽略时这个变量不传给 DSH，壳在日志里记一行。
+ * @param {object} input
+ * @param {string | undefined} input.modelBaseUrl 环境里的 JX_MODEL_BASE_URL
+ * @param {boolean} [input.platformPreset] 打包的应用，包里预置了平台地址
+ * @returns {boolean}
+ */
+function ignoresModelBaseUrl({ modelBaseUrl, platformPreset = false }) {
+  return platformPreset && givesModelBaseUrl(modelBaseUrl);
 }
 
 /**
@@ -101,6 +126,7 @@ module.exports = {
   BROKER_ENV,
   TICKET_FILE_NAME,
   decideModelMode,
+  ignoresModelBaseUrl,
   locateModelAdapter,
   attachModelBroker,
   reloadAfterSignIn,

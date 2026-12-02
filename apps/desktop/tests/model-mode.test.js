@@ -13,7 +13,7 @@ const { test } = require('node:test');
 
 const { planLaunch } = require('../src/launch');
 const {
-  BROKER_ENV, MODEL_ADAPTER_PATH, MODEL_ADAPTER_ROW, PLATFORM_DISABLED_ROWS, attachModelBroker, decideModelMode, locateModelAdapter, reloadAfterSignIn,
+  BROKER_ENV, MODEL_ADAPTER_PATH, MODEL_ADAPTER_ROW, PLATFORM_DISABLED_ROWS, attachModelBroker, decideModelMode, ignoresModelBaseUrl, locateModelAdapter, reloadAfterSignIn,
 } = require('../src/model-mode');
 const { renderShellOverlay } = require('../src/overlay');
 
@@ -24,6 +24,22 @@ test('定模式：设了 JX_MODEL_BASE_URL 就直连；否则配置了平台就�
   assert.equal(decideModelMode({ modelBaseUrl: '  ', platformConfigured: true }), 'platform', '空的地址等于没给');
   assert.equal(decideModelMode({ modelBaseUrl: undefined, platformConfigured: false }), 'mock');
   assert.equal(decideModelMode({ modelBaseUrl: '', platformConfigured: false }), 'mock');
+});
+
+test('定模式：打包的应用里预置了平台地址时不认 JX_MODEL_BASE_URL，照平台模式走', () => {
+  const preset = { platformPreset: true };
+  assert.equal(decideModelMode({ modelBaseUrl: 'https://gateway.example.test/v1', platformConfigured: true, ...preset }), 'platform');
+  assert.equal(ignoresModelBaseUrl({ modelBaseUrl: 'https://gateway.example.test/v1', ...preset }), true, '给了又不认：要记日志');
+  // 平台地址的配置不可用（比如运行时覆盖写错了）时也不认，按没有平台处理，不退回直连。
+  assert.equal(decideModelMode({ modelBaseUrl: 'https://gateway.example.test/v1', platformConfigured: false, ...preset }), 'mock');
+  // 没给就谈不上忽略。
+  assert.equal(decideModelMode({ modelBaseUrl: undefined, platformConfigured: true, ...preset }), 'platform');
+  assert.equal(ignoresModelBaseUrl({ modelBaseUrl: undefined, ...preset }), false);
+  assert.equal(ignoresModelBaseUrl({ modelBaseUrl: '  ', ...preset }), false, '空白等于没给');
+  // 不是预置了平台地址的打包应用（开发启动、没预置的本机构建）：照旧认。
+  assert.equal(decideModelMode({ modelBaseUrl: 'https://gateway.example.test/v1', platformConfigured: true, platformPreset: false }), 'base-url');
+  assert.equal(ignoresModelBaseUrl({ modelBaseUrl: 'https://gateway.example.test/v1', platformPreset: false }), false);
+  assert.equal(ignoresModelBaseUrl({ modelBaseUrl: 'https://gateway.example.test/v1' }), false, '不给这个参数等于不是');
 });
 
 test('壳的补丁：平台模式只停三行、插入适配器（绝对路径）；别的模式没有这几行', () => {
@@ -80,8 +96,9 @@ function fakeLayout({ adapter }) {
  * @param {ReturnType<typeof fakeLayout>} layout
  * @param {Record<string, string>} extraEnv
  * @param {boolean} platformConfigured
+ * @param {{ isPackaged?: boolean, bakedPlatform?: unknown }} [build] 打包了没有、包里预置的平台地址。缺省是开发启动
  */
-function plan(layout, extraEnv, platformConfigured) {
+function plan(layout, extraEnv, platformConfigured, build = {}) {
   return planLaunch({
     env: {
       HOME: os.homedir(),
@@ -94,12 +111,13 @@ function plan(layout, extraEnv, platformConfigured) {
       JX_DESKTOP_PASS_ENV: 'JX_MODEL_BROKER,JX_MODEL_TICKET_FILE',
       ...extraEnv,
     },
-    isPackaged: false,
+    isPackaged: build.isPackaged ?? false,
     resourcesPath: '',
     appDir: path.join(layout.root, 'app'),
     bakedStateRoot: undefined,
     electronBinary: '/not/used/Electron',
     platformConfigured,
+    bakedPlatform: build.bakedPlatform,
   });
 }
 
@@ -142,6 +160,49 @@ test('三种模式各自的补丁和环境变量', () => {
     assert.doesNotMatch(overlayOf(mock), /jx-workspace-models|llm-pi-ai/);
     assert.equal(BROKER_ENV.url in mock.hostOptions.env, false);
     assert.equal('JX_MODEL_BASE_URL' in mock.hostOptions.env, false);
+  } finally {
+    fs.rmSync(layout.root, { recursive: true, force: true });
+  }
+});
+
+test('打包的应用里预置了平台地址：设了 JX_MODEL_BASE_URL 也照平台模式走，这个变量不传给 DSH', () => {
+  const layout = fakeLayout({ adapter: true });
+  try {
+    const baked = { issuer: 'https://id.example.test', gateway: 'https://platform.example.test' };
+    const direct = { JX_MODEL_BASE_URL: 'https://gateway.example.test/v1', JX_MODEL_API_KEY: 'test-key-not-a-secret' };
+    // 点名透传也不传。
+    const named = { ...direct, JX_DESKTOP_PASS_ENV: 'JX_MODEL_BASE_URL,JX_MODEL_BROKER' };
+
+    const packaged = plan(layout, named, true, { isPackaged: true, bakedPlatform: baked });
+    assert.equal(packaged.model.mode, 'platform');
+    assert.equal(packaged.model.ignoredModelBaseUrl, true, 'main.js 据此在日志里记一行');
+    assert.equal(packaged.model.adapter, path.join(layout.dist, 'platform-models', 'adapter.mjs'));
+    assert.equal('JX_MODEL_BASE_URL' in packaged.hostOptions.env, false);
+    assert.equal(BROKER_ENV.url in packaged.hostOptions.env, false);
+    assert.match(fs.readFileSync(packaged.overlayFile, 'utf8'), /jx-workspace-models/);
+
+    // 平台地址的配置不可用时按没有平台处理（假模型），也不退回直连。
+    const broken = plan(layout, direct, false, { isPackaged: true, bakedPlatform: baked });
+    assert.equal(broken.model.mode, 'mock');
+    assert.equal(broken.model.ignoredModelBaseUrl, true);
+    assert.equal('JX_MODEL_BASE_URL' in broken.hostOptions.env, false);
+
+    // 没给这个变量：平台模式，不用记日志。
+    const plain = plan(layout, {}, true, { isPackaged: true, bakedPlatform: baked });
+    assert.equal(plain.model.mode, 'platform');
+    assert.equal(plain.model.ignoredModelBaseUrl, false);
+
+    // 开发启动（没打包）照旧认，哪怕带着同样的预置。
+    const dev = plan(layout, direct, true, { isPackaged: false, bakedPlatform: baked });
+    assert.equal(dev.model.mode, 'base-url');
+    assert.equal(dev.model.ignoredModelBaseUrl, false);
+    assert.equal(dev.hostOptions.env.JX_MODEL_BASE_URL, 'https://gateway.example.test/v1');
+
+    // 打包了但没预置平台地址（本机构建）：照旧认。
+    const local = plan(layout, direct, true, { isPackaged: true, bakedPlatform: undefined });
+    assert.equal(local.model.mode, 'base-url');
+    assert.equal(local.model.ignoredModelBaseUrl, false);
+    assert.equal(local.hostOptions.env.JX_MODEL_BASE_URL, 'https://gateway.example.test/v1');
   } finally {
     fs.rmSync(layout.root, { recursive: true, force: true });
   }
