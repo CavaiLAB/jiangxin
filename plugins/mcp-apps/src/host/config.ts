@@ -56,7 +56,10 @@ export interface Limits {
 
 /** 右栏的「界面」页签。 */
 export interface PanelConfig {
-  /** 当场发生的带界面的调用自动打开页签一次（窗口窄于 768px 时不开）。缺省开。 */
+  /**
+   * 当场发生的带界面的调用自动打开页签（窗口窄于 768px 时不开；用户在这个会话里自己收起右栏或关掉页签以后暂停，
+   * 见 client/panel.ts）。缺省开。
+   */
   autoOpen: boolean
 }
 

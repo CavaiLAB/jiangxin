@@ -5,8 +5,9 @@
  * 按工具的完整名字分格，注册了的格整个替换那一条工具调用的视图，没注册的用通用行。
  *
  * 右栏的两个插槽和两个服务由 @deepseek-ai/dsh-client-ui-sidebar-right 声明和提供（src/client/contract/slots.ts、
- * src/client/index.ts、service.ts、tab-registry.ts）：页签类型登记进 `ctx.sidebarRightTabs`，页签内容和标题按类型的 id
- * 注册进 `sidebar.right.pane.tab` 和 `sidebar.right.pane.tab.title`，`ctx.sidebarRight` 打开页签。
+ * src/client/index.ts、service.ts、tab-registry.ts、tab-info.ts）：页签类型登记进 `ctx.sidebarRightTabs`，页签内容和标题
+ * 按类型的 id 注册进 `sidebar.right.pane.tab` 和 `sidebar.right.pane.tab.title`；`ctx.sidebarRight` 打开页签、
+ * 读右栏展开没有和有哪些页签、登记关闭钩子。
  *
  * 这两个包不在 pnpm 的统一版本表里，它们的类型又连带十几个 DSH 包，所以这里只把用到的部分合并进来；
  * 运行时由 DSH 自己的插槽和服务提供。升级 DSH 时要对着上面那几个文件核一遍。
@@ -31,9 +32,14 @@ export type ToolViewOwnerProps = {
   sessionId: string
 } & ToolCallPhaseProps
 
-/** 右栏页签的信息（右栏插件的 SidebarRightTabInfo，只列用到的）。 */
+/**
+ * 右栏页签的信息（右栏插件的 SidebarRightTabInfo，只列用到的）。右栏的布局每变一次，用它的组件就重画一次。
+ * 页签内容在页签第一次显示时挂上（类型开着 keepMounted 时以后藏起来也不拆）；页签标题在页签存在时一直挂在标签条上，
+ * 右栏收着时也是。
+ */
 export interface PanelTabInfo {
   readonly sidebar: {
+    /** 这个会话的右栏展开着没有。 */
     readonly expanded: boolean
     /** 右栏是不是铺满了整个窗口（窄窗口自动全屏，或者用户切的）。 */
     readonly fullscreen: boolean
@@ -43,7 +49,10 @@ export interface PanelTabInfo {
     readonly kind: string
     /** 打开时登记的标题（类型定义的 title）。 */
     readonly title: string
-    /** 页签正被看见：右栏展开着、在这一栏里是选中的那个，或者在浮动面板里。 */
+    /**
+     * 页签内容正被看见：会话在屏幕上，而且右栏展开着、这一栏里选中的是它，或者它在浮动面板里。
+     * 标题拿到的这一项不管选没选中（右栏展开着或者浮着就为真）。
+     */
     readonly visible: boolean
   }
 }
@@ -74,12 +83,34 @@ export interface SidebarTabRegistry {
   register(definition: SidebarTabDefinition): () => void
 }
 
-/** `ctx.sidebarRight`：右栏的导航（右栏插件的 ISidebarRight，只列用到的）。 */
+/** 右栏里的一个页签（右栏插件转出的 dsh-client-ui-dockkit 的 TabRecord）。 */
+export interface SidebarTabRecord {
+  readonly id: string
+  readonly kind: string
+  /** 页签的地址；页面类的页签是 sidebar://<种类>。 */
+  readonly contentId: string
+  /** 打开时登记的标题。 */
+  readonly title: string
+}
+
+/** `ctx.sidebarRight`：右栏的导航（右栏插件的 SidebarRightController，只列用到的）。 */
 export interface SidebarRightFace {
   /** 正显示在屏幕上的会话；没有会话在屏幕上时为空。 */
   readonly mounted: { getSnapshot(): string | undefined; subscribe(listener: () => void): () => void }
-  /** 在屏幕上的会话里按种类打开页签：已经开着就切过去，右栏收着就展开。种类没登记、没有会话在屏幕上时抛错。 */
+  /**
+   * 在屏幕上的会话里按种类打开页签：没有就开一个；已经开着就切过去（选中它，已经在眼前的闪一下），右栏收着就展开。
+   * 种类没登记、没有会话在屏幕上时抛错。
+   */
   openTab(kind: string): void
+  /** 屏幕上那个会话的右栏现在展开着没有；没有会话在屏幕上时为 false。只有现值，没有变化通知。 */
+  isExpanded(): boolean
+  /** 一个会话的右栏里已经提交的页签（DSH 写明给页签的提供方恢复内容用）；那个会话的右栏还没建起来时为空。 */
+  tabsIn(sessionId: string): readonly SidebarTabRecord[]
+  /**
+   * 登记一个种类的关闭钩子：这个种类的页签被明确关掉（关闭按钮、右键菜单、快捷键，或者别的插件经接口关掉）、
+   * 或者被别的页签顶替时，移除以前同步调用；钩子抛错时页签留着。每个种类只能登记一个，重复登记抛错。返回撤销的函数。
+   */
+  registerCloseHandler(kind: string, handler: (sessionId: string, tab: SidebarTabRecord) => void): () => void
 }
 
 declare module '@deepseek-ai/cordis' {

@@ -86,6 +86,7 @@ export function apply(ctx: ClientContext): void {
       name: 'sidebar.right.pane.tab.title', key: PANEL_ID, locale: NS,
       inject: (): McpAppsInjected => injected,
     }, PanelTitle)), 'jx-mcp-apps: panel title')
+    // 打开页签、读右栏展开没有和有哪些页签；同时登记这个种类的关闭钩子（用户关掉页签就暂停这个会话的自动打开）。
     sidebar.effect(() => panel.attach(sidebar.sidebarRight), 'jx-mcp-apps: panel opener')
   })
 }

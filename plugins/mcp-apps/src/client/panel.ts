@@ -10,9 +10,23 @@
  *   - 新的当场调用出现时，点名作废，页签回到最近的一次。
  *   - 只在内存里：刷新以后点名作废，页签显示已加载的历史里最近的一次。
  *
- * 自动打开：当场的调用、界面能显示、配置开着、这一条所在的会话正显示在屏幕上、窗口不窄于 768px，同时满足时打开页签，
- * 每次调用最多一次（用户关掉以后同一次调用不再自动开）。打开用 DSH 右栏的 openTab：页签按种类只有一个，已经开着就切过去，
- * 右栏收着就展开；不抢输入焦点。
+ * 自动打开：当场的调用、界面能显示、配置开着、这一条所在的会话正显示在屏幕上、窗口不窄于 768px，同时满足时考虑打开页签，
+ * 每次调用只考虑一次。考虑时按顺序看：
+ *   - 这个会话里用户自己收起过右栏、或者关掉过这个页签：不开（暂停）。用户自己再打开以后恢复：点对话里那一行的
+ *     「在右侧打开」，或者展开右栏、看到这个页签。从没打开过的会话没有暂停，第一次调用照常打开。
+ *     暂停只记在页面内存里、按会话记，刷新以后重新开始。
+ *   - 页签已经开着，而且右栏展开着（选中的是不是它都算），或者它浮在右栏外面正被看见：不调 openTab，
+ *     只让页签的内容和标题跟着换。openTab 遇到开着的页签会切过去，用户切到了别的页签时会被抢走。
+ *   - 别的情况用 DSH 右栏的 openTab：没有页签就开一个，右栏收着就展开；不抢输入焦点。
+ *
+ * 「用户自己收起」怎么知道。DSH 0.2.2-rc.5 公开的只有这几样，下面都只用公开的：
+ *   - 收起右栏：页签在的时候页签标题一直挂着（不论右栏收没收、选中的是不是它），标题从插槽给的 useTabInfo()
+ *     看到右栏由展开变成收起，就算用户收起。DSH 不说是谁收的：窗口放不下右栏时 DSH 自己收起、别的插件经接口收起，
+ *     也都算成用户收起。页签不在时的收起看不到，也用不着（那时只剩「从没打开过」和「关掉过」两种）。
+ *   - 关掉页签：DSH 右栏的 registerCloseHandler，用户用关闭按钮、右键菜单、快捷键关掉这个种类的页签，
+ *     或者别的页签顶替了它时调用。别的插件经接口关掉它，也算成用户关掉。
+ *   - 再打开：页签内容从 useTabInfo() 看到自己正被看见（右栏展开着、选中的是它，或者它浮在外面）。
+ *   - 右栏展开没有、有没有这个页签：ctx.sidebarRight 的 isExpanded() 和 tabsIn()，只有现值，没有变化通知。
  */
 import type { RecordedResult } from './args.ts'
 
@@ -170,7 +184,10 @@ export interface AutoOpenInput {
   readonly report: Pick<PanelReport, 'live' | 'phase'>
 }
 
-/** 这一次报上来的调用可不可以自动打开页签（「每次调用最多一次」由 PanelController 管）。 */
+/**
+ * 这一次报上来的调用要不要考虑自动打开页签。「每次调用只考虑一次」、暂停、页签已经开着时不调 openTab，
+ * 由 PanelController 管。
+ */
 export function autoOpenAllowed(input: AutoOpenInput): boolean {
   return input.enabled && input.available && input.ready && input.onScreen && input.report.live
     && input.report.phase !== 'result' && input.viewportWidth >= NARROW_VIEWPORT_WIDTH
@@ -182,6 +199,12 @@ export interface SidebarOpener {
   readonly mounted: { getSnapshot(): string | undefined }
   /** 在屏幕上的会话里按种类打开页签；没有会话在屏幕上时抛错。 */
   openTab(kind: string): void
+  /** 屏幕上那个会话的右栏现在展开着没有。 */
+  isExpanded(): boolean
+  /** 一个会话的右栏里已经有的页签。 */
+  tabsIn(sessionId: string): readonly { readonly kind: string }[]
+  /** 登记关掉某个种类的页签以前调用的钩子（每个种类只能登记一个）；返回撤销的函数。 */
+  registerCloseHandler(kind: string, handler: (sessionId: string) => void): () => void
 }
 
 export interface PanelControllerOptions {
@@ -193,23 +216,39 @@ export interface PanelControllerOptions {
   onOpenError(error: unknown): void
 }
 
+/** 一个会话的自动打开记到哪了。 */
+interface SessionWatch {
+  /** 用户自己收起过右栏或关掉过页签，还没有再打开。 */
+  paused: boolean
+  /** 正被看见的页签内容有几处（一个会话通常只有一个页签，分栏时可能多一个）。 */
+  seen: number
+  readonly listeners: Set<() => void>
+}
+
 /** 行和页签共用的那一份：数据、右栏在不在、自动打开记到哪了。 */
 export class PanelController {
   readonly store = new PanelStore()
   private readonly options: PanelControllerOptions
   private sidebar: SidebarOpener | undefined
-  private readonly autoOpened = new Set<string>()
+  /** 考虑过自动打开的调用（会话编号加调用编号）。 */
+  private readonly considered = new Set<string>()
+  private readonly watches = new Map<string, SessionWatch>()
   private readonly listeners = new Set<() => void>()
 
   constructor(options: PanelControllerOptions) {
     this.options = options
   }
 
-  /** DSH 的右栏到了（它的插件装着时）。返回撤销的函数。 */
+  /**
+   * DSH 的右栏到了（它的插件装着时）：记下它，登记这个页签种类的关闭钩子（用户关掉页签就暂停这个会话的自动打开）。
+   * 返回撤销的函数。
+   */
   attach(sidebar: SidebarOpener): () => void {
+    const unregister = sidebar.registerCloseHandler(PANEL_KIND, (sessionId) => { this.pause(sessionId) })
     this.sidebar = sidebar
     this.notify()
     return () => {
+      unregister()
       if (this.sidebar !== sidebar) return
       this.sidebar = undefined
       this.notify()
@@ -226,37 +265,43 @@ export class PanelController {
   }
 
   /**
-   * 行报上一次调用；条件都满足时自动打开页签，每次调用最多一次。
+   * 行报上一次调用；条件都满足时考虑自动打开页签，每次调用只考虑一次（见文件开头）。
    * @param ready 界面能显示（目录里标着 ready）。
    */
   report(sessionId: string, report: PanelReport, ready: boolean): void {
     this.store.report(sessionId, report)
     const key = `${sessionId}\n${report.callId}`
-    if (this.autoOpened.has(key)) return
+    if (this.considered.has(key)) return
     const sidebar = this.sidebar
+    if (sidebar === undefined) return
     const allowed = autoOpenAllowed({
       enabled: this.options.autoOpenEnabled(),
-      available: sidebar !== undefined,
+      available: true,
       ready,
-      onScreen: sidebar !== undefined && sidebar.mounted.getSnapshot() === sessionId,
+      onScreen: sidebar.mounted.getSnapshot() === sessionId,
       viewportWidth: this.options.viewportWidth(),
       report,
     })
     if (!allowed) return
-    this.autoOpened.add(key)
-    this.open(sessionId)
+    this.considered.add(key)
+    if (this.paused(sessionId)) return
+    try {
+      // 页签已经开着、右栏展开着或者它正被看见：openTab 会切到它，不调；内容和标题自己跟着换。
+      const open = sidebar.tabsIn(sessionId).some((tab) => tab.kind === PANEL_KIND)
+      if (open && (sidebar.isExpanded() || this.watchOf(sessionId).seen > 0)) return
+      sidebar.openTab(PANEL_KIND)
+    } catch (error) {
+      this.options.onOpenError(error)
+    }
   }
 
   /**
-   * 「在右侧打开」：点名这一次，打开页签。
-   * @returns 页签打开了没有（右栏不在、会话不在屏幕上、右栏出错时为 false，点名照样记下）。
+   * 「在右侧打开」：恢复这个会话的自动打开，点名这一次，打开页签（开着就切过去）。
+   * @returns 页签打开了没有（右栏不在、会话不在屏幕上、右栏出错时为 false，恢复和点名照样记下）。
    */
   show(sessionId: string, entry: PanelEntry): boolean {
+    this.resume(sessionId)
     this.store.pin(sessionId, entry)
-    return this.open(sessionId)
-  }
-
-  private open(sessionId: string): boolean {
     const sidebar = this.sidebar
     if (sidebar === undefined || sidebar.mounted.getSnapshot() !== sessionId) return false
     try {
@@ -266,6 +311,62 @@ export class PanelController {
       this.options.onOpenError(error)
       return false
     }
+  }
+
+  /** 用户自己收起了右栏（页签标题看到的）或者关掉了页签（关闭钩子）：这个会话暂停自动打开。 */
+  pause(sessionId: string): void {
+    const watch = this.watchOf(sessionId)
+    if (watch.paused) return
+    watch.paused = true
+    this.notifyWatch(watch)
+  }
+
+  /**
+   * 页签内容正被看见（右栏展开着、选中的是它，或者它浮在外面）：恢复这个会话的自动打开。
+   * @returns 不再被看见（或者内容拆掉）时调用的函数。
+   */
+  seen(sessionId: string): () => void {
+    const watch = this.watchOf(sessionId)
+    watch.seen += 1
+    this.resume(sessionId)
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      watch.seen -= 1
+    }
+  }
+
+  /** 这个会话的自动打开是不是暂停着。 */
+  paused(sessionId: string): boolean {
+    return this.watches.get(sessionId)?.paused === true
+  }
+
+  /** 订阅一个会话「暂停没有」的变化（给 useSyncExternalStore）。 */
+  subscribePaused(sessionId: string, listener: () => void): () => void {
+    const watch = this.watchOf(sessionId)
+    watch.listeners.add(listener)
+    return () => { watch.listeners.delete(listener) }
+  }
+
+  private resume(sessionId: string): void {
+    const watch = this.watchOf(sessionId)
+    if (!watch.paused) return
+    watch.paused = false
+    this.notifyWatch(watch)
+  }
+
+  private watchOf(sessionId: string): SessionWatch {
+    let watch = this.watches.get(sessionId)
+    if (watch === undefined) {
+      watch = { paused: false, seen: 0, listeners: new Set() }
+      this.watches.set(sessionId, watch)
+    }
+    return watch
+  }
+
+  private notifyWatch(watch: SessionWatch): void {
+    for (const listener of [...watch.listeners]) listener()
   }
 
   private notify(): void {

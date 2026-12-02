@@ -58,7 +58,7 @@ export interface CatalogResponse {
   maxCallArgumentBytes: number
   /** 右栏「界面」页签的设置。 */
   panel: {
-    /** 当场发生的带界面的调用自动打开页签一次。 */
+    /** 当场发生的带界面的调用自动打开页签（用户自己收起右栏或关掉页签以后暂停，见 client/panel.ts）。 */
     autoOpen: boolean
   }
 }
