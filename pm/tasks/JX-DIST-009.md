@@ -1,7 +1,7 @@
 ---
 id: JX-DIST-009
 title: 发行目录与托管实例的预设配上压缩的参数，上下文短的模型和中文会话也能正常压缩
-status: doing
+status: review
 stage: MX
 area: DIST
 wave: 7
@@ -25,14 +25,15 @@ updated: 2026-12-02
 
 ## 验收
 
-- [ ] 发行目录新增 `distribution/patches/90-presets.yml`：DSH 的 Web 组合自带的四个预设整行重写，`compaction-basic` 的配置是 `headroomTokens: 4096`、`thresholdRatio: 0.75`、`retainRatio: 0.05`，其余和上游的预设一样；由 `distribution/scripts/gen-presets-patch.mjs` 生成，`--check` 核对入库的和按钉住的 DSH 重新生成的一样，接进 `distribution` 工作流
-- [ ] 托管实例的 `presets.yml` 里三个预设带同样的参数，三个数只写在 `distribution/scripts/preset-rows.mjs`；镜像的冒烟核对生成的 `presets.yml` 和运行中实例实际登记的每个预设
-- [ ] 合成配置的基线更新：`dump-config.patched.yml` 只有四个预设行变了，`dump-config.upstream-rows.yml` 多了这四行的上游原样；设置锁定验证、品牌回归照旧通过
-- [ ] 行为检查 `distribution/tests/compaction-check.mjs`：假模型、上下文 32000、中文会话，压缩在 75% 上下开始、压完明显下降，接进 `distribution` 工作流
-- [ ] 发行目录的说明、接触面清单、《DSH 更新之后做什么》、更新日志跟着改
+- [x] 发行目录新增 `distribution/patches/90-presets.yml`：DSH 的 Web 组合自带的四个预设整行重写，`compaction-basic` 的配置是 `headroomTokens: 4096`、`thresholdRatio: 0.75`、`retainRatio: 0.05`，其余和上游的预设一样；由 `distribution/scripts/gen-presets-patch.mjs` 生成，`--check` 核对入库的和按钉住的 DSH 重新生成的一样，接进 `distribution` 工作流
+- [x] 托管实例的 `presets.yml` 里三个预设带同样的参数，三个数只写在 `distribution/scripts/preset-rows.mjs`；镜像的冒烟核对生成的 `presets.yml` 和运行中实例实际登记的每个预设
+- [x] 合成配置的基线更新：`dump-config.patched.yml` 只有四个预设行变了，`dump-config.upstream-rows.yml` 多了这四行的上游原样；设置锁定验证、品牌回归照旧通过
+- [x] 行为检查 `distribution/tests/compaction-check.mjs`：假模型、上下文 32000、中文会话，压缩在 75% 上下开始、压完明显下降，接进 `distribution` 工作流
+- [x] 发行目录的说明、接触面清单、《DSH 更新之后做什么》、更新日志跟着改
 - [ ] 开 PR，CI 全绿
 
 ## 进度日志
 
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：开始
+- 2026-12-02 claude：补丁与生成脚本、一致性检查、托管实例的预设与冒烟、行为检查、文档在分支上，本地提交，没有推送；本机 macOS 与 Linux 容器里跑过
