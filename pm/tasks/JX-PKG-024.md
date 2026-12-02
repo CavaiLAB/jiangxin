@@ -1,7 +1,7 @@
 ---
 id: JX-PKG-024
 title: 社区通行布局插件的本机导入器、两个样板插件与整条链的本机检查
-status: review
+status: done
 stage: MX
 area: PKG
 wave: 7
@@ -37,3 +37,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：开始：认领
 - 2026-12-02 claude：合了主干，提交拆成五个；run-local.sh 全部阶段、三个工具的单测、根上的 check 都过；更新日志的 PR 链接开 PR 以后补
 - 2026-12-02 claude：开 PR #133
+- 2026-12-02 claude：随 PR #133 合入

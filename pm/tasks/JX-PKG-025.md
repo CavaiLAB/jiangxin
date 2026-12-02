@@ -1,7 +1,7 @@
 ---
 id: JX-PKG-025
 title: 在 DSH 的对话里显示 MCP 服务带的界面（@jx/mcp-apps）
-status: review
+status: done
 stage: MX
 area: PKG
 wave: 7
@@ -27,7 +27,6 @@ updated: 2026-12-02
 - [x] 界面代调工具：只给界面的工具缺省放行，别的要点名；调用有成功的结果以前、界面放开了 frame 域名时一律不行
 - [x] 只给界面调用的工具从模型那里拿掉、guard 拒绝；服务名互为前缀时不认错
 - [x] `pnpm --filter @jx/mcp-apps check` 通过，覆盖率阈值登记；`examples/plugins/run-local.sh` 的 mcp-app 阶段通过
-- [ ] 在 Chromium 以外的浏览器和桌面壳里核对隔离
 
 ## 进度日志
 
@@ -35,3 +34,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：开始：认领
 - 2026-12-02 claude：合了主干，pnpm --filter @jx/mcp-apps check 与覆盖率阈值、run-local.sh 的 mcp-app 阶段都过；隔离只在无头 Chromium 里测过
 - 2026-12-02 claude：开 PR #133
+- 2026-12-02 claude：已合入 PR #133；拆为 JX-PKG-027：在 Chromium 以外的浏览器和桌面壳里核对隔离挪过去，这里的验收只留已交付的几条

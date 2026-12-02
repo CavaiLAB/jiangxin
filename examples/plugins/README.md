@@ -6,6 +6,7 @@
 |---|---|
 | [`github/`](github/README.md) | 带登录的远程服务：GitHub 的远程 MCP 服务，加一个把问题整理成 issue 的技能 |
 | [`excalidraw/`](excalidraw/README.md) | 不要登录、自托管的远程服务：开源的 Excalidraw MCP 服务，加一个画架构图和流程图的技能 |
+| [`excalidraw/offline/`](excalidraw/offline/README.md) | 开源版 Excalidraw 不出网的构建：对上游的小补丁和构建脚本，界面打成不加载外部地址的单文件，字体由连接器提供 |
 | `run-local.sh` | 在本机跑通整条链：导入、起服务、起 DSH Web 端、驱动对话、检查，见下文 |
 | `check-local.mjs` | `run-local.sh` 的检查部分，按阶段调用 |
 | `check-mcp-app.mjs` | `run-local.sh` 的 mcp-app 阶段：用无头 Chromium 进到对话里的界面框检查，按步骤调用 |
@@ -46,9 +47,9 @@ JX_WEB_PORT=3181 JX_EXTRA_PATCHES="$PWD/distribution/.dev/imported/plugin-import
 examples/plugins/run-local.sh
 ```
 
-约两分钟（前五个阶段约半分钟，mcp-app 阶段一分半左右）。不用真的模型，也不用任何真实的令牌：模型是本机假模型（[tools/mock-model](../../tools/mock-model/README.md)），按问题里的 `MOCK_CALL` 行调用工具；带登录的服务由本机假连接器（[tools/mock-connector](../../tools/mock-connector/README.md)）顶替，令牌每次随机生成；Excalidraw 是真的开源服务，跑在本机。
+约两分半（前五个阶段约半分钟，mcp-app 阶段一分半左右，不出网的那一段不到一分钟）。不用真的模型，也不用任何真实的令牌：模型是本机假模型（[tools/mock-model](../../tools/mock-model/README.md)），按问题里的 `MOCK_CALL` 行调用工具；带登录的服务由本机假连接器（[tools/mock-connector](../../tools/mock-connector/README.md)）顶替，令牌每次随机生成；Excalidraw 是真的开源服务，跑在本机。
 
-只跑前五个阶段：`JX_SKIP_MCP_APP=1`（不需要无头 Chromium，也不访问 esm.sh）；只跑 mcp-app 阶段：`JX_ONLY_MCP_APP=1`。
+只跑前五个阶段：`JX_SKIP_MCP_APP=1`（不需要无头 Chromium，也不访问 esm.sh）；只跑 mcp-app 阶段和不出网的那一段：`JX_ONLY_MCP_APP=1`。不出网的那一段（见下文）只跑它：`JX_ONLY_OFFLINE=1`，不跑它：`JX_SKIP_OFFLINE=1`；没有它的构建时报「跳过」，不算失败。
 
 ### 前提
 
@@ -78,6 +79,7 @@ examples/plugins/run-local.sh
 
      版本跟着 `@playwright/test` 走（1.64.1 对应 Chromium 156.0.8078.4）。起不来时 `mcp-app-preflight` 不通过，后面的步骤不跑。
    - 能访问 `https://esm.sh`：Excalidraw 的界面运行时从那里加载 React 和 Excalidraw 库。
+5. 不出网的那一段另外要先跑一次 `examples/plugins/excalidraw/offline/build.sh`（不联网，约十秒，见 [它的说明](excalidraw/offline/README.md)）。
 
 ### 它做什么
 
@@ -105,7 +107,10 @@ examples/plugins/run-local.sh
 | `restart` | 重启 DSH，打开同一个会话 | 图还画得出来；夹具拿到的结果只有文字，没有 `structuredContent` |
 | `waiting-credentials` | 运行中从凭据库删掉假连接器的令牌 | 目录里夹具的界面标成「在等凭据」，界面文档不下发；页面上是退路提示加文字结果，没有框；Excalidraw 不受影响 |
 | `credentials-restored` | 运行中放回令牌 | 不用重启，夹具的界面又显示出来 |
+| `timing` | 接着上一个 DSH：同一页里当场画两次、刷新后回放一次，记下从挂框到握手、到图画全各要多久 | 三次都画全了（只记数字，和不出网的构建对比用，数字见 [excalidraw/offline/](excalidraw/offline/README.md)） |
 | `empty-allowlist` | 重新导入（不带 `--allow-domain`），重启 DSH，再画一次 | 页面上提示 excalidraw 的界面要 `https://esm.sh`、还没放开；CSP 里没有 esm.sh；15 秒后框被关掉；整个过程没有请求走到网络（往 esm.sh 的都在浏览器里被 CSP 拦下了） |
+
+6. 不出网的那一段（`mcp-app-offline-*`）：连接器换成 `excalidraw/offline/build.sh` 构建的那一份（同一个端口），只导入 Excalidraw 的样板插件、不写禁止名单，查界面文件和连接器、看编辑器（全屏）在一个最小宿主里挂不挂得上，再在允许名单为空和只放开连接器地址两种情况下画图，浏览器往回环地址以外的请求一律掐掉并计数。各步做什么、看什么，见 [excalidraw/offline/](excalidraw/offline/README.md)「在本机验证」。
 
 最后查一遍：假连接器的令牌除了凭据库（`.credentials.yaml`），在状态目录、日志、结果里都找不到（`token-scan`）。
 
@@ -118,7 +123,7 @@ examples/plugins/run-local.sh
 - DSH 打印的访问地址带着这个进程的令牌，进程停了以后从日志里抹掉。
 - GitHub 那一路只做到补丁生成正确；可选的 `github-401` 也不带任何令牌。
 
-实测（2026-12-02，DSH 0.2.2-rc.5，Excalidraw MCP v0.3.2，无头 Chromium 156.0.8078.4）：全部阶段都通过；在 `LANG=zh_CN.UTF-8` 下跑的。
+实测（2026-12-02，DSH 0.2.2-rc.5，Excalidraw MCP v0.3.2，无头 Chromium 156.0.8078.4）：全部阶段都通过，包括不出网的那一段；在 `LANG=zh_CN.UTF-8` 下跑的。
 
 ## 在浏览器里看图
 
