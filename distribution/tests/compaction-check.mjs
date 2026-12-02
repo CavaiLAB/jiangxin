@@ -434,7 +434,8 @@ try {
   model.close()
   if (keep) {
     writeFileSync(join(runDir, 'requests.json'), JSON.stringify(requests, null, 2) + '\n')
-    writeFileSync(join(runDir, 'instance.log'), instanceLog)
+    // 实例的输出里有换会话用的启动令牌，留下来的日志里遮掉。
+    writeFileSync(join(runDir, 'instance.log'), instanceLog.replace(/([?&]token=)[A-Za-z0-9_-]+/g, '$1<略>'))
     console.log(`compaction-check: 状态目录和请求记录留在 ${runDir}`)
   } else {
     rmSync(runDir, { recursive: true, force: true })
