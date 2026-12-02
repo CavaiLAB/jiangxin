@@ -1,7 +1,7 @@
 // 仅本机的页面联调替身。两个随机端口分别服务账号与管理页面，假数据只在本进程存活。
 // 第三方的发现、授权与选择假用户用现有 mock 服务；回调后只记录决定，不发 token 请求。
 import { spawn } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -15,7 +15,8 @@ import { MinimalClient } from '../../../tools/mock-oauth/test/minimal-client.mjs
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const scratch = await mkdtemp(join(tmpdir(), 'jx-connector-pages-'))
-const csrf = randomBytes(32).toString('base64url')
+// 每个本机假服务只模拟一个会话，各自的随机密钥随进程退出丢弃。
+const csrfKeys = { auth: randomBytes(32), admin: randomBytes(32) }
 const clientSecret = randomBytes(32).toString('base64url')
 const resourceSecret = randomBytes(32).toString('base64url')
 const connector = { id: 'work-orders', display_name: '工单服务' }
@@ -35,6 +36,13 @@ function response(res, status, data) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
   res.end(JSON.stringify(data))
 }
+function expectedContext(kind, token) {
+  return createHmac('sha256', csrfKeys[kind]).update(token).digest('base64url')
+}
+function issueCsrf(kind) {
+  const token = randomBytes(32).toString('base64url')
+  return { token, connection_context: expectedContext(kind, token) }
+}
 async function serve(kind, req, res) {
   const origin = kind === 'auth' ? identity.origin : gateway.origin
   if (req.headers.host !== new URL(origin).host) return response(res, 403, {})
@@ -50,10 +58,13 @@ async function serve(kind, req, res) {
     res.writeHead(200, { 'content-type': types[path.split('.').at(-1)] ?? 'application/octet-stream' })
     return res.end(data)
   }
-  if (method !== 'GET' && (req.headers.origin !== origin || req.headers['x-fixture-csrf'] !== csrf)) return response(res, 400, {})
+  if (method !== 'GET') {
+    const token = req.headers['x-fixture-csrf']
+    if (req.headers.origin !== origin || typeof token !== 'string' || !token || req.headers['x-connection-context'] !== expectedContext(kind, token)) return response(res, 400, {})
+  }
   if (kind === 'admin') {
     if (method === 'GET' && path === '/auth/session') return response(res, 200, { subject: 'demo', kind: 'user', tenantId, membershipId: memberId, displayName: '演示管理员' })
-    if (method === 'GET' && path === '/auth/csrf') return response(res, 200, { headerName: 'X-Fixture-Csrf', token: csrf })
+    if (method === 'GET' && path === '/auth/csrf') return response(res, 200, { headerName: 'X-Fixture-Csrf', ...issueCsrf(kind) })
     if (method === 'GET' && path === '/api/connections/admin/connectors') return response(res, 200, { items: [{ connector, enabled, revision, status: 'available', connected_members: Number(connected) }] })
     if (method === 'GET' && path === '/api/connections/admin/usage') return response(res, 200, usage)
     if (method === 'GET' && path === '/api/connections/admin/grants') return response(res, 200, { total: Number(connected), items: connected ? [{ id: grantId, connector_id: connector.id, member: { membership_id: memberId, display_name: '示例成员' }, status: 'connected', connected_at: connectedAt }] : [] })
@@ -79,7 +90,7 @@ async function serve(kind, req, res) {
     }
   } else {
     if (method === 'GET' && path === '/api/identity/me') return response(res, 200, { person_id: 'demo', tenant_id: tenantId, membership_id: memberId, identity_revision: 1 })
-    if (method === 'GET' && path === '/api/identity/csrf') return response(res, 200, { header: 'X-Fixture-Csrf', token: csrf })
+    if (method === 'GET' && path === '/api/identity/csrf') return response(res, 200, { header: 'X-Fixture-Csrf', ...issueCsrf(kind) })
     if (method === 'GET' && path === '/api/identity/connections') return response(res, 200, { items: !enabled ? [] : [connected ? { connector, status: 'connected', connected_at: connectedAt, scopes: ['read'] } : { connector, status: 'not_connected' }] })
     if (method === 'GET' && path === '/api/identity/connections/usage') return response(res, 200, usage)
     if (method === 'POST' && path === '/api/identity/connections/' + connector.id + '/begin' && enabled) {

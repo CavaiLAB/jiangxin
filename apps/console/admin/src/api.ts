@@ -1,4 +1,4 @@
-import { connectionSessions } from '../../shared/connection-session.ts'
+import { connectionSessions, standardCsrfHeader, type CsrfReply } from '../../shared/connection-session.ts'
 import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport, type WorkspaceSession } from '@jx/connections/types'
 import type { Connection, DeliveryTemplate, Integrations, IntegrationsApi, Scene } from '@jx/integrations'
 import type {
@@ -57,19 +57,15 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     return response.status === 204 ? undefined as T : await response.json() as T
   }
   const session = (signal?: AbortSignal) => request<Session>('/auth/session', { signal })
-  async function csrf(signal?: AbortSignal): Promise<readonly [string, string]> {
-    const token = await request<{ headerName: string; token: string }>('/auth/csrf', { signal })
-    return [token.headerName, token.token]
-  }
+  const csrf = (signal?: AbortSignal) => request<CsrfReply>('/auth/csrf', { signal })
   const snapshot = (current: WorkspaceSession) => ({ subject: current.subject, tenant: current.tenantId, member: current.membershipId, revision: current.identityRevision })
   const views = connectionSessions(async signal => {
     const current = await session(signal)
     if (current.kind !== 'user' || !current.tenantId || !current.membershipId) throw new RequestError(403)
     return snapshot(current)
   }, csrf)
-  async function write<T = void>(path: string, method: string, data?: unknown, signal?: AbortSignal, bound?: readonly [string, string]): Promise<T> {
-    const [name, value] = bound ?? await csrf(signal)
-    const headers: Record<string, string> = { [name]: value }
+  async function write<T = void>(path: string, method: string, data?: unknown, signal?: AbortSignal, bound?: Record<string, string>): Promise<T> {
+    const headers = bound ?? standardCsrfHeader(await csrf(signal))
     if (data !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID() }
     return request<T>(path, { method, headers, signal, body: data === undefined ? undefined : JSON.stringify(data) })
   }

@@ -86,13 +86,13 @@ it('本人和管理员都不用在用户提供的地址上重放账号请求', a
 })
 
 it('账号读写按契约使用同源会话，请求体和防伪头只给对应接口', async () => {
-  const csrf = crypto.randomUUID()
+  const csrf = crypto.randomUUID(), context = crypto.randomUUID()
   const calls: { path: string; init: RequestInit }[] = []
   const api = createIdentityApi({ fetch: async (input, init) => {
     const name = String(input)
     calls.push({ path: name, init: init ?? {} })
     if (name.endsWith('/me')) return Response.json({ person_id: 'person', tenant_id: 'workspace', membership_id: 'member', identity_revision: 1 })
-    if (name.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: csrf })
+    if (name.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: csrf, connection_context: context })
     if (name.endsWith('/begin')) return Response.json({ redirect_uri: 'https://oauth.example.test/authorize' })
     if (name.endsWith(':disconnect')) return Response.json({ upstream_revocation: 'revoked' })
     return Response.json({ items: [] })
@@ -106,9 +106,28 @@ it('账号读写按契约使用同源会话，请求体和防伪头只给对应�
   expect(calls.map(c => c.path)).toEqual(['/api/identity/me', '/api/identity/csrf', '/api/identity/me', '/api/identity/connections', '/api/identity/connections/usage',
     '/api/identity/connection-flows/flow-1', '/api/identity/me', '/api/identity/connections/work-orders/begin', '/api/identity/me', '/api/identity/me', '/api/identity/connections/work-orders:disconnect'])
   for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal: expect.any(AbortSignal) })
-  for (const i of [7, 10]) expect(new Headers(calls[i]!.init.headers).get('X-CSRF') === csrf).toBe(true)
+  for (const call of calls) {
+    const headers = new Headers(call.init.headers)
+    if (call.init.method === 'POST') {
+      expect(headers.get('X-CSRF') === csrf && headers.get('X-Connection-Context') === context).toBe(true)
+    } else expect(headers.has('X-CSRF') || headers.has('X-Connection-Context')).toBe(false)
+  }
   expect(JSON.parse(String(calls[7]!.init.body))).toEqual({ return_url: path })
   expect(calls[10]!.init.body).toBeUndefined()
+})
+
+it('旧身份服务仍可读取连接，缺少上下文时拦下授权与断开', async () => {
+  const send = vi.fn<typeof fetch>(async input => {
+    const url = String(input)
+    if (url.endsWith('/me')) return Response.json({ person_id: 'person', tenant_id: 'workspace', membership_id: 'member' })
+    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: crypto.randomUUID() })
+    return Response.json({ items: [] })
+  })
+  const api = createIdentityApi({ fetch: send }), view = await api.openAccountView(signal)
+  await expect(api.myConnections(signal)).resolves.toEqual({ items: [] })
+  await expect(api.beginConnection(connector.id, view, signal)).rejects.toThrow('连接器会话上下文')
+  await expect(api.disconnectConnection(connector.id, view, signal)).rejects.toThrow('连接器会话上下文')
+  expect(send.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
 })
 
 it('等待的流程在卸载时停止，服务暂时不可用时给出重试', async () => {
@@ -128,7 +147,7 @@ function switchingAccount() {
   const api = createIdentityApi({ fetch: async (input, init) => {
     const url = String(input)
     if (url.endsWith('/me')) return Response.json({ person_id: 'person', membership_id: member, tenant_id: member, identity_revision: 1 })
-    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: crypto.randomUUID() })
+    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: crypto.randomUUID(), connection_context: crypto.randomUUID() })
     if (url.endsWith('/usage')) return Response.json(usage)
     if (url.endsWith('/connections')) return Response.json({ items: [{ connector: { ...connector, display_name: '服务 ' + member }, status: 'connected', scopes: ['read'] }] })
     if (init?.method === 'POST') { writes.push(url); if (pendingBegin) return pendingBegin() }
@@ -166,9 +185,9 @@ it('挂起时清除旧视图，迟到的授权发起响应不能跳转', async (
   expect(nav.assign).not.toHaveBeenCalled()
 })
 
-it('服务端核身份与处理写之间切换工作空间时，写仍携带当前视图原有的防伪头', async () => {
-  const workspace = { tenant: 'A' }
-  const tokenA = crypto.randomUUID(), tokenB = crypto.randomUUID()
+it('核身份与处理写之间切换同人工作空间时，服务端可按照原视图的上下文拒绝', async () => {
+  const workspace: { tenant: 'A' | 'B' } = { tenant: 'A' }
+  const csrf = crypto.randomUUID(), contexts = { A: crypto.randomUUID(), B: crypto.randomUUID() }
   let armChange = false, usedOriginal = false, changed = false
   const api = createIdentityApi({ fetch: async (input, init) => {
     const url = String(input)
@@ -177,10 +196,10 @@ it('服务端核身份与处理写之间切换工作空间时，写仍携带当�
       if (armChange) workspace.tenant = 'B'
       return Response.json({ person_id: 'p', tenant_id: tenant, membership_id: tenant })
     }
-    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: workspace.tenant === 'A' ? tokenA : tokenB })
-    const header = new Headers(init?.headers).get('X-CSRF')
-    usedOriginal = header === tokenA
-    changed = header === (workspace.tenant === 'A' ? tokenA : tokenB)
+    if (url.endsWith('/csrf')) return Response.json({ header: 'X-CSRF', token: csrf, connection_context: contexts[workspace.tenant] })
+    const headers = new Headers(init?.headers)
+    usedOriginal = headers.get('X-CSRF') === csrf && headers.get('X-Connection-Context') === contexts.A
+    changed = headers.get('X-CSRF') === csrf && headers.get('X-Connection-Context') === contexts[workspace.tenant]
     return changed ? Response.json({ upstream_revocation: 'revoked' }) : Response.json({ status: 400, code: 'INPUT_INVALID' }, { status: 400 })
   } })
   const view = await api.openAccountView(signal)
