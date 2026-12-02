@@ -81,6 +81,7 @@
 
 ### 文档与工程
 
+- 新增本机的假授权服务器 `tools/mock-oauth`（预登记客户端的授权码流程，带允许/拒绝页和故障注入），假连接器多了 OAuth 方式（`MOCK_CONNECTOR_AUTH=oauth`，原来的固定令牌方式不变）：两者连起来当连接器登录的端到端替身，不用真的令牌和账号。（[#139](https://github.com/CavaiLAB/jiangxin/pull/139)）
 - `examples/plugins/run-local.sh` 的 mcp-app 阶段多了 `panel` 一步，在无头浏览器里核对右栏的「界面」页签：自动打开、折叠以后图还在、和对话里那一条同一套把关、收起或关掉以后不再自动开和怎么恢复、切到别的页签时不抢、刷新与空状态、窄窗口不自动开；原有的各步关掉了自动打开。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增《记忆》一篇：一次会话之内的事由 DSH 管，跨会话的记忆做成平台上的能力；写明已定的七件、提议的做法和待定的事项，都还没有实现。（[#137](https://github.com/CavaiLAB/jiangxin/pull/137)）
 - 开源版 Excalidraw 样板可以在不出网的环境里显示界面：`examples/plugins/excalidraw/offline/build.sh` 给钉住的上游版本打补丁，界面打成不加载外部地址的单文件，字体由连接器自己提供，`run-local.sh` 的最后一段在无头浏览器里核对图画得出来、没有往外的请求。（[#136](https://github.com/CavaiLAB/jiangxin/pull/136)）

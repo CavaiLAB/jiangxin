@@ -4,6 +4,8 @@
 
 为什么要有：带登录的连接器（比如 GitHub 的远程服务）要真令牌，自动化验证不能依赖它。这个服务顶替它：没带令牌或令牌不对一律回 401，带对了才能用；`whoami` 工具回显服务端认出的是谁和令牌的指纹，用来证明令牌确实由 DSH 带到了服务端。数据都是假的。
 
+查令牌有两种方式，用 `MOCK_CONNECTOR_AUTH` 选：默认的 `token` 比对一个固定的令牌，就是下面这样起的；`oauth` 当 OAuth 的受保护资源，令牌由[假授权服务器](../mock-oauth/README.md)发、经它的内省核，见下文「OAuth 方式」。
+
 ```bash
 token="$(node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('base64url'))")"
 MOCK_CONNECTOR_TOKEN="$token" node tools/mock-connector/server.mjs
@@ -20,9 +22,10 @@ MOCK_CONNECTOR_TOKEN="$token" node tools/mock-connector/server.mjs
 | `POST /mcp` | MCP 的 JSON-RPC：请求、通知或批量。认 `initialize`、`ping`、`tools/list`、`tools/call`；别的方法回 -32601。通知回 202 |
 | `GET /mcp`、`DELETE /mcp` | 405：不提供服务端主动推送的流，也没有会话可删 |
 | `GET /healthz` | 健康检查，不要令牌 |
+| `GET /.well-known/oauth-protected-resource/mcp` | 只在 OAuth 方式下有：受保护资源元数据，不要令牌 |
 | `/attacker/…`（任意方法） | 只在挂了 MCP 界面夹具时有，顶替「攻击者的网站」，不要令牌，见下文 |
 
-无状态：不发会话号，每个 POST 都回 `application/json`。`/mcp` 上的每个请求都先查 `Authorization: Bearer <令牌>`，没带、不是 Bearer、令牌不对都回 401（带 `WWW-Authenticate: Bearer`），不往下解析。比较令牌用定长摘要加 `timingSafeEqual`。
+无状态：不发会话号，每个 POST 都回 `application/json`。`/mcp` 上的每个请求都先查 `Authorization: Bearer <令牌>`，没带、不是 Bearer、令牌不对都回 401（带 `WWW-Authenticate: Bearer`），不往下解析。token 方式比较令牌用定长摘要加 `timingSafeEqual`。
 
 协议版本认 `2025-11-25`、`2025-06-18`、`2025-03-26`，客户端要的版本在列表里就照它回，不在就回最新的。新版的 MCP 客户端会先发 `server/discover` 探测，收到 -32601 再退回 `initialize`。实测 DSH 0.2.2-rc.5 的客户端就是这样连上的，`initialize` 里声明的客户端能力是空对象。
 
@@ -35,6 +38,17 @@ MOCK_CONNECTOR_TOKEN="$token" node tools/mock-connector/server.mjs
 | `add` | 返回 `a` 与 `b` 的和，检查数字参数和结构化结果 |
 
 在 DSH 里，模型看到的工具名是 `mcp__mock-connector__whoami` 这样的形式。
+
+## OAuth 方式
+
+设 `MOCK_CONNECTOR_AUTH=oauth`，再给授权服务器的发行方和假连接器自己在那里登记的标识、密钥（内省用）。和假授权服务器一起起的例子见[它的说明](../mock-oauth/README.md)。
+
+- 资源标识默认是 `http://<监听地址>:<端口>/mcp`。放在代理后面时用 `MOCK_CONNECTOR_RESOURCE` 换成外面看到的地址，路径要是 `/mcp`。
+- 受保护资源元数据（RFC 9728）在资源标识的主机和路径之间插入 `/.well-known/oauth-protected-resource`，也就是 `/.well-known/oauth-protected-resource/mcp`，不要令牌。`resource` 和资源标识逐字相同，`authorization_servers` 只有配置的发行方，`bearer_methods_supported` 是 `["header"]`。根上的 `/.well-known/oauth-protected-resource` 没有（404）。
+- 没带令牌：401，`WWW-Authenticate: Bearer resource_metadata="<元数据地址>"`，不带错误码。令牌不对：401，另带 `error="invalid_token"` 和一句英文的 `error_description`。
+- 令牌经授权服务器的内省（RFC 7662）核：内省端点从授权服务器元数据里取（元数据里的 `issuer` 要和配置的逐字相同）；内省回答要 `active: true`、发行方是配置的那一个、受众里有自己的资源标识、没过期、有主体，地址、受众、发行方都按整段比是否相等。每个请求都内省一次，不缓存，吊销了马上就不认。
+- 授权服务器连不上或内省出错：回 503 和 `temporarily_unavailable`，带 `Retry-After: 1`，不当成令牌不对。
+- `whoami` 回令牌的主体（授权时选的假用户）、客户端标识和令牌指纹，不回令牌原文。不按 scope 分权限，所以不回 403。
 
 ## MCP 界面夹具
 
@@ -73,11 +87,15 @@ MOCK_CONNECTOR_TOKEN="$token" node tools/mock-connector/server.mjs
 
 | 变量 | 默认 | 作用 |
 |---|---|---|
-| `MOCK_CONNECTOR_TOKEN` | 必填 | 期望的令牌 |
-| `MOCK_CONNECTOR_USER` | `jx-demo-user` | `whoami` 回的用户名 |
+| `MOCK_CONNECTOR_AUTH` | `token` | 查令牌的方式：`token` 或 `oauth`，写别的不启动 |
+| `MOCK_CONNECTOR_TOKEN` | token 方式必填 | 期望的令牌 |
+| `MOCK_CONNECTOR_OAUTH_ISSUER` | oauth 方式必填 | 授权服务器的发行方 |
+| `MOCK_CONNECTOR_OAUTH_CLIENT_ID`、`MOCK_CONNECTOR_OAUTH_CLIENT_SECRET` | oauth 方式必填 | 假连接器自己在授权服务器上登记的标识和密钥，内省时用 |
+| `MOCK_CONNECTOR_RESOURCE` | `http://<监听地址>:<端口>/mcp` | oauth 方式下自己的资源标识，见上文 |
+| `MOCK_CONNECTOR_USER` | `jx-demo-user` | token 方式下 `whoami` 回的用户名 |
 | `MOCK_CONNECTOR_HOST` | `127.0.0.1` | 监听地址 |
 | `MOCK_CONNECTOR_PORT` | `3193` | 监听端口；`0` 表示挑一个空闲端口，实际端口打印在标准输出 |
-| `MOCK_CONNECTOR_LOG` | `tools/mock-connector/.dev/requests.jsonl` | 请求日志，每个请求一行：时间、方法、路径、令牌查得怎么样（`ok`、`missing`、`malformed`、`mismatch`）、JSON-RPC 方法、调的工具、客户端信息和声明的能力；`whoami` 那一行另记令牌指纹。令牌本身不进日志 |
+| `MOCK_CONNECTOR_LOG` | `tools/mock-connector/.dev/requests.jsonl` | 请求日志，每个请求一行：时间、方法、路径、令牌查得怎么样（`ok`、`missing`、`malformed`、`mismatch`；oauth 方式另有 `invalid`、`expired`、`audience`、`issuer`、`unavailable`）、JSON-RPC 方法、调的工具、客户端信息和声明的能力；`whoami` 那一行另记令牌指纹，oauth 方式下令牌核过了的请求另记主体，受保护资源元数据的请求记 `metadata`。令牌本身不进日志 |
 | `MOCK_CONNECTOR_APP_FIXTURE` | 不设 | 设成 `1`：挂上 MCP 界面夹具，见上文 |
 
 ## 测试
@@ -86,4 +104,4 @@ MOCK_CONNECTOR_TOKEN="$token" node tools/mock-connector/server.mjs
 node --test tools/mock-connector/test/
 ```
 
-起一个真进程（随机端口），核 401 的几种情况、`initialize` 与通知、`tools/list`、`whoami` 的指纹、不认识的方法和工具、405、健康检查，以及日志里没有令牌。`test/app-fixture.test.mjs` 核界面夹具：`initialize` 多声明 `resources`，工具列表里的 visibility 和界面地址写对了（含没声明 visibility 的 `fixture_undeclared`、同时给模型和界面的 `fixture_both`）；界面文档按协议版本生成，「攻击者」地址是真实端口；结果里带结构化记号，回声记下参数开头；「攻击者」地址不要令牌、每个请求记一行、页面会往上层发消息、`/attacker/hang` 不返回。
+起一个真进程（随机端口），核 401 的几种情况、`initialize` 与通知、`tools/list`、`whoami` 的指纹、不认识的方法和工具、405、健康检查，以及日志里没有令牌。`test/oauth.test.mjs` 核 OAuth 方式，授权服务器用测试里的一个替身（内省的回答由测试指定）：元数据和两种地址的算法、401 的 `WWW-Authenticate`、内省说无效、受众不对、发行方不对、过期时都回 401，令牌对时 `whoami` 回主体和指纹、内省带着自己的身份，授权服务器出错回 503，日志里没有令牌，启动参数不对以 2 退出，资源标识可以换成代理外面的地址。和真的假授权服务器连起来的整条流程在 `tools/mock-oauth/test/flow.test.mjs`。`test/app-fixture.test.mjs` 核界面夹具：`initialize` 多声明 `resources`，工具列表里的 visibility 和界面地址写对了（含没声明 visibility 的 `fixture_undeclared`、同时给模型和界面的 `fixture_both`）；界面文档按协议版本生成，「攻击者」地址是真实端口；结果里带结构化记号，回声记下参数开头；「攻击者」地址不要令牌、每个请求记一行、页面会往上层发消息、`/attacker/hang` 不返回。
