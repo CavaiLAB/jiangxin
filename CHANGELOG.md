@@ -80,6 +80,7 @@
 
 ### 文档与工程
 
+- 新增《记忆》一篇：一次会话之内的事由 DSH 管，跨会话的记忆做成平台上的能力；写明已定的七件、提议的做法和待定的事项，都还没有实现。（[#137](https://github.com/CavaiLAB/jiangxin/pull/137)）
 - 开源版 Excalidraw 样板可以在不出网的环境里显示界面：`examples/plugins/excalidraw/offline/build.sh` 给钉住的上游版本打补丁，界面打成不加载外部地址的单文件，字体由连接器自己提供，`run-local.sh` 的最后一段在无头浏览器里核对图画得出来、没有往外的请求。（[#136](https://github.com/CavaiLAB/jiangxin/pull/136)）
 - 新增插件导入器 `tools/plugin-import`、假连接器 `tools/mock-connector` 和两个社区通行布局的样板插件 `examples/plugins/`：在本机把技能和远程 MCP 服务导进 DSH，`examples/plugins/run-local.sh` 用假模型、假连接器一条命令跑通导入、凭据与界面的整条链，不用真的令牌；假模型多了 `MOCK_CALL` 指令和入参分块。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
 - 仓库根新增 `SECURITY.md`：安全问题经 GitHub 的私下报告漏洞提交，不写进公开的 issue 或 PR；写明报告里写什么、我们怎么回应，Kun 的问题去 Kun 的仓库报。（[#134](https://github.com/CavaiLAB/jiangxin/pull/134)）
