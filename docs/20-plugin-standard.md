@@ -228,7 +228,7 @@ node tools/plugin-import/import.mjs --out distribution/.dev/imported \
 | 3 | 代发：流式转发、按需刷新、每次核对成员与租户、只计数 | Kun，S1-IDP-050 | 没有开工 |
 | 4 | 整套安全与跨租户的用例 | Kun，S1-QA-035 | 没有开工 |
 | 5 | 托管工作区里能用连接器：工作区服务认实例的票据、转给 Kun 的代发；实例里的连接器指向工作区服务；界面插件在托管实例里能用 | 匠心，[JX-PKG-032](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-032.md) | 没有开工 |
-| 6 | 「我的连接」页：成员连接、断开；管理端按连接器开关 | 匠心，[JX-PKG-033](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-033.md) | 没有开工 |
+| 6 | 「我的连接」页：成员连接、断开；管理端按连接器开关 | 匠心，[JX-PKG-033](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-033.md) | 两页已用假接口及本机假服务验证，等 Kun 的账号、管理和用量接口联调 |
 | 7 | 端到端：假授权服务器、假连接器、真的 Kun、托管实例 | 匠心，[JX-PKG-034](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-034.md) | 没有开工 |
 
 另外几件：

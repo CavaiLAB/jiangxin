@@ -1,10 +1,11 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 
 export type IntegrationTab = 'providers' | 'sms' | 'email'
-export type ConsoleRoute = 'models' | IntegrationTab
+export type ConsoleRoute = 'models' | 'connectors' | IntegrationTab
 
 export function currentRoute(): ConsoleRoute {
   const query = new URLSearchParams(location.search)
+  if (query.get('section') === 'connectors') return 'connectors'
   if (query.get('section') !== 'integrations') return 'models'
   const tab = query.get('tab')
   return tab === 'email' || tab === 'sms' ? tab : 'providers'
@@ -12,6 +13,7 @@ export function currentRoute(): ConsoleRoute {
 
 export function routePath(route: ConsoleRoute) {
   if (route === 'models') return '/admin/'
+  if (route === 'connectors') return '/admin/?section=connectors'
   return '/admin/?section=integrations' + (route === 'providers' ? '' : '&tab=' + route)
 }
 

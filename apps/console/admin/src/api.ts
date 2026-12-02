@@ -1,3 +1,4 @@
+import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport } from '@jx/connections/types'
 import type { Connection, DeliveryTemplate, Integrations, IntegrationsApi, Scene } from '@jx/integrations'
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
@@ -30,6 +31,8 @@ export type {
 
 export interface Session {
   subject: string
+  kind?: string
+  membershipId?: string | null
   displayName?: string | null
   tenantId?: string | null
 }
@@ -37,7 +40,7 @@ export interface Session {
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
 const prefix = '/api/model-gateway'
 
-export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi {
+export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   session(signal?: AbortSignal): Promise<Session>
   logout(): Promise<string>
 }
@@ -51,14 +54,23 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     }
     return response.status === 204 ? undefined as T : await response.json() as T
   }
-  async function write(path: string, method: string, data?: unknown) {
-    const token = await request<{ headerName: string; token: string }>('/auth/csrf')
+  async function write<T = void>(path: string, method: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+    const token = await request<{ headerName: string; token: string }>('/auth/csrf', { signal })
     const headers: Record<string, string> = { [token.headerName]: token.token }
     if (data !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID() }
-    await request<void>(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) })
+    return request<T>(path, { method, headers, signal, body: data === undefined ? undefined : JSON.stringify(data) })
   }
   return {
     session: (signal?: AbortSignal) => request<Session>('/auth/session', { signal }),
+    tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
+    tenantConnectionUsage: signal => request<UsageReport>('/api/connections/admin/usage', { signal }),
+    memberGrants: (offset, limit, signal) => request<Grants>('/api/connections/admin/grants?offset=' + offset + '&limit=' + limit, { signal }),
+    setConnectorEnabled: (id, enabled, revision, signal) =>
+      write('/api/connections/admin/connectors/' + connectorSegment(id), 'PUT', { enabled, expected_revision: revision }, signal),
+    revokeConnection: (id, signal) => {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('成员连接编号无效')
+      return write<Revocation>('/api/connections/admin/grants/' + id + ':revoke', 'POST', undefined, signal)
+    },
     integrations: (signal?: AbortSignal) => request<Integrations>('/api/integrations/', { signal }),
     saveConnection: (connection: Connection, revision: number, accessId?: string, secret?: string) =>
       write('/api/integrations/connections/' + encodeURIComponent(connection.id), 'PUT', { connection, revision, accessId, secret }),

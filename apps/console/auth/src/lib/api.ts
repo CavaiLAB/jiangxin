@@ -1,6 +1,7 @@
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
-import { validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
+import { connectorSegment, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
+import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
 
 /**
  * Kun 身份服务的账号接口（同源的 /api/identity/*）与确认登录的两个接口（同源的 /connect/consent），只封装认证页用得到的几个。
@@ -175,7 +176,8 @@ export class IdentityNetworkError extends Error {
   }
 }
 
-export interface IdentityApi {
+export interface IdentityApi extends AccountConnectionsApi {
+  beginConnection(id: string, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
   loginMethods(signal?: AbortSignal): Promise<LoginMethods>
@@ -394,6 +396,12 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     return send(path, { method: 'GET', headers: { Accept: 'application/json' }, signal: signal ?? null })
   }
 
+  async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
+    const response = await get(path, signal)
+    if (!response.ok) return fail(response)
+    return await response.json() as T
+  }
+
   async function antiforgery(signal?: AbortSignal): Promise<[string, string]> {
     const response = await get(`${API_BASE}/csrf`, signal)
     if (!response.ok) return fail(response)
@@ -405,11 +413,11 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }
 
   /** 先取防伪令牌，再 POST。body 由调用方按接口逐个字段写出来。 */
-  async function post(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+  async function post(path: string, body: Record<string, unknown> | undefined, signal?: AbortSignal): Promise<Response> {
     const [header, token] = await antiforgery(signal)
     const response = await send(path, {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', [header]: token },
+      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), [header]: token },
       body: JSON.stringify(body),
       signal: signal ?? null,
     })
@@ -422,6 +430,23 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
   }
 
   return {
+    myConnections: signal => getJson<Items<MemberConnection>>(API_BASE + '/connections', signal),
+    myConnectionUsage: signal => getJson<UsageReport>(API_BASE + '/connections/usage', signal),
+    connectionFlow: (flow, signal) => {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(flow)) throw new IdentityNetworkError('连接流程编号无效')
+      return getJson<ConnectionFlow>(API_BASE + '/connection-flows/' + flow, signal)
+    },
+    async beginConnection(id, signal) {
+      const res = await post(API_BASE + '/connections/' + connectorSegment(id) + '/begin', { return_url: ACCOUNT_CONNECTIONS_PATH }, signal)
+      const data = await readBody(res)
+      const destination = validateConnectionUrl(isRecord(data) ? data.redirect_uri : undefined)
+      if (!destination) throw new IdentityNetworkError('授权地址无效')
+      return destination
+    },
+    async disconnectConnection(id, signal) {
+      const res = await post(API_BASE + '/connections/' + connectorSegment(id) + ':disconnect', undefined, signal)
+      return await res.json() as Revocation
+    },
     async firstRun(signal) {
       const response = await get(`${API_BASE}/setup`, signal)
       if (!response.ok) return fail(response)
