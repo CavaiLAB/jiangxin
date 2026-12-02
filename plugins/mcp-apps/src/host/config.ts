@@ -54,6 +54,12 @@ export interface Limits {
   maxFrameHeight: number
 }
 
+/** 右栏的「界面」页签。 */
+export interface PanelConfig {
+  /** 当场发生的带界面的调用自动打开页签一次（窗口窄于 768px 时不开）。缺省开。 */
+  autoOpen: boolean
+}
+
 export interface Config {
   /** 服务，按服务名。 */
   servers: Record<string, ServerConfig>
@@ -64,6 +70,7 @@ export interface Config {
   /** 允许名单：界面资源声明的 base-uri 域名（baseUriDomains）。缺省为空。 */
   allowedBaseUriDomains: string[]
   limits: Limits
+  panel: PanelConfig
   /**
    * 日志另抄一份到 DSH 进程的标准错误输出（每条一行，去掉控制字符）。缺省开：DSH 0.2.2-rc.5 的
    * Web 端不把插件的 ctx.logger 打到任何地方，不抄一份就看不到。
@@ -94,12 +101,17 @@ const LimitsSchema: z<Limits> = z.object({
   maxFrameHeight: z.number().step(1).min(100).max(10_000).default(1200),
 }) as z<Limits>
 
+const PanelSchema: z<PanelConfig> = z.object({
+  autoOpen: z.boolean().default(true),
+}) as z<PanelConfig>
+
 export const ConfigSchema: z<Config> = z.object({
   servers: z.dict(ServerSchema).default({}),
   allowedDomains: z.array(String).default([]),
   allowedFrameDomains: z.array(String).default([]),
   allowedBaseUriDomains: z.array(String).default([]),
   limits: LimitsSchema.default({} as Limits),
+  panel: PanelSchema.default({} as PanelConfig),
   logToStderr: z.boolean().default(true),
 }) as z<Config>
 

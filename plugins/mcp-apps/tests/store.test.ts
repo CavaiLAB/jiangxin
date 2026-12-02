@@ -94,6 +94,8 @@ test('配置：服务名、地址、请求头、模板、放行和禁止名单�
   assert.equal(good.limits.maxViewResources, 32)
   assert.equal(good.servers.excalidraw?.startupTimeoutMs, 20_000)
   assert.equal(good.logToStderr, true)
+  assert.deepEqual(good.panel, { autoOpen: true }, '右栏页签缺省自动打开')
+  assert.deepEqual(config({ panel: { autoOpen: false } }).panel, { autoOpen: false })
   for (const [input, pattern] of [
     [{ servers: { 'bad name': { url: 'https://a.test' } } }, /服务名只能用/],
     [{ servers: { t__x: { url: 'https://a.test' } } }, /不能有连着的两个下划线，也不能以下划线结尾/],

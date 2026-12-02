@@ -18,6 +18,7 @@ const DISPLAY_ONLY = { error: { code: 'display-only', message: '这个界面放�
 
 function setup(options: {
   allowlist?: string[]; frameAllowlist?: string[]; limits?: Partial<Limits>; token?: string | undefined; knownServerNames?: string[]
+  panel?: { autoOpen: boolean }
 } = {}) {
   const server = new FakeServer()
   const logs = collectLogs()
@@ -44,6 +45,7 @@ function setup(options: {
     runtimes,
     allowlist: { domains: options.allowlist ?? ['https://cdn.test'], frameDomains: options.frameAllowlist ?? [], baseUriDomains: [] },
     limits,
+    ...(options.panel === undefined ? {} : { panel: options.panel }),
     logger: logs,
     registeredToolNames: () => registered,
     knownServerNames: () => options.knownServerNames ?? [],
@@ -156,6 +158,8 @@ test('目录：生效的域名是声明与允许名单的交集，缺的列出�
   const catalog = service.catalog()
   assert.equal(catalog.maxFrameHeight, 1200)
   assert.equal(catalog.maxCallArgumentBytes, 64 * 1024)
+  assert.deepEqual(catalog.panel, { autoOpen: true }, '没给右栏页签的设置时自动打开')
+  assert.deepEqual((await ready({ panel: { autoOpen: false } })).service.catalog().panel, { autoOpen: false })
   const [show, legacy] = catalog.views
   assert.equal(show?.state, 'ready')
   assert.deepEqual(show?.csp.resourceDomains, ['https://cdn.test'])

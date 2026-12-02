@@ -75,6 +75,8 @@ export class CatalogStore {
   private refreshing: Promise<void> | undefined
   maxFrameHeight = 1200
   maxCallArgumentBytes = 64 * 1024
+  /** 当场发生的带界面的调用要不要自动打开右栏的「界面」页签（宿主一半的 panel.autoOpen）。 */
+  autoOpen = true
 
   /** 订阅变化（给 useSyncExternalStore）。 */
   subscribe = (listener: () => void): (() => void) => {
@@ -102,6 +104,7 @@ export class CatalogStore {
         this.json = json
         if (typeof payload.maxFrameHeight === 'number') this.maxFrameHeight = payload.maxFrameHeight
         if (typeof payload.maxCallArgumentBytes === 'number') this.maxCallArgumentBytes = payload.maxCallArgumentBytes
+        if (typeof payload.panel?.autoOpen === 'boolean') this.autoOpen = payload.panel.autoOpen
         this.views = new Map(payload.views.map(view => [view.toolName, view]))
         for (const listener of [...this.listeners]) listener()
       } catch {

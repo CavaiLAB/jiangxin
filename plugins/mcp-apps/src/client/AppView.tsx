@@ -13,12 +13,17 @@
  *   - 代理页报告内框又加载了一次（内框被导航走，或者往外导航被拦下）：立刻停掉消息桥（不再发也不再收），拆掉框，换成提示。
  *     外框首次加载完成以后再出现一次加载（代理页本身被导航走）也一样处理。
  *   - 历史里的界面进了视口才加载；当场看着发生的调用立刻加载，模型写入参的过程也能看到。
+ *
+ * 右栏的「界面」页签（PanelTab.tsx）用的是这里同一个 AppBody、同一个 AppFrame：同一个代理页、同一套把关，
+ * 是同一次调用的第二个界面实例。行每次渲染把这次调用现在的样子报给 PanelController，页签从那里读；
+ * 标题行右边的按钮把这一次放到右栏（「在右侧打开」），历史里的调用也行。
  */
 import {
   memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
 } from 'react'
 import {
-  DisclosureRow, IconInfoOutlineRegular, IconPluginPinwheelOutlineRegular, IconWarningOutlineRegular, TextShimmer,
+  Button, DisclosureRow, IconInfoOutlineRegular, IconPanelLeftOutlineRegular, IconPluginPinwheelOutlineRegular,
+  IconWarningOutlineRegular, TextShimmer, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { Notice, NoticeDescription, type NoticeTone } from '@jx/ui-kit'
@@ -32,14 +37,17 @@ import { AppBridge } from './bridge.ts'
 import type { ToolViewOwnerProps } from './contract.ts'
 import { initialHostContext, styleVariables, watchTheme } from './host-context.ts'
 import type { McpAppsKey } from './locales.ts'
+import type { PanelController, PanelEntry } from './panel.ts'
 import css from './AppView.module.css'
 
-type Translate = TranslateNS<'jx.mcpApps'>
+export type Translate = TranslateNS<'jx.mcpApps'>
 
-/** 注册时注入给视图的东西。 */
+/** 注册时注入给视图（和右栏页签）的东西。 */
 export interface McpAppsInjected {
   /** 目录：哪些工具带界面、现在能不能显示。 */
   catalog: CatalogStore
+  /** 右栏「界面」页签：行把调用报给它，页签从它读。 */
+  panel: PanelController
 }
 
 /** 视图拿到的全部属性：插槽给的这一条调用、注入的目录、文案。 */
@@ -67,7 +75,7 @@ const ROW_ICON = <IconPluginPinwheelOutlineRegular size={14} />
 type Failure = 'navigated' | 'init-timeout'
 
 /** 工具名里的服务名（目录里没有这个工具时才用得上）。 */
-function serverOf(toolName: string): string {
+export function serverOf(toolName: string): string {
   return /^mcp__(.+?)__/.exec(toolName)?.[1] ?? toolName
 }
 
@@ -111,7 +119,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** 一条提示：图标加文字（DSH 的语义色，见 @jx/ui-kit 的 Notice）。 */
-function notice(tone: NoticeTone, text: string, role: 'status' | 'alert' = 'status'): ReactNode {
+export function notice(tone: NoticeTone, text: string, role: 'status' | 'alert' = 'status'): ReactNode {
   return (
     <Notice tone={tone} role={role} data-jx-mcp-app-notice={tone}>
       {tone === 'neutral' ? <IconInfoOutlineRegular size={16} /> : <IconWarningOutlineRegular size={16} />}
@@ -324,44 +332,35 @@ function AppFrame(props: AppFrameProps) {
   )
 }
 
-/** 插槽里注册的视图。 */
-export const AppView = memo(function AppView(props: AppViewProps) {
-  const { toolName, callId, sessionId, t, catalog } = props
-  const view = useSyncExternalStore(catalog.subscribe, () => catalog.get(toolName))
-  const server = view?.server ?? serverOf(toolName)
-  const toolLabel = view?.tool ?? toolName
-  const [open, setOpen] = useState(true)
-  const toggle = useCallback(() => setOpen(value => !value), [])
+/** 一次调用的界面部分：界面框，显示不了时是退路提示加文字结果。对话里的行和右栏的页签各放一个，各管各的。 */
+export interface AppBodyProps {
+  /** 目录里这个工具的条目；目录里没有时为空。 */
+  view: CatalogView | undefined
+  /** 服务名（提示里用）。 */
+  server: string
+  entry: PanelEntry
+  sessionId: string
+  catalog: CatalogStore
+  t: Translate
+}
+
+/** 界面部分。界面框出过事（导航走了、没按时启动）就换成提示，这个状态跟着组件走。 */
+export function AppBody({ view, server, entry, sessionId, catalog, t }: AppBodyProps) {
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
-  // 挂上时还没有结果，就是当场看着调用发生的。
-  const [live] = useState(props.phase !== 'result')
-  const { args, complete } = readArguments(props)
-  const argsJson = args === undefined ? '' : JSON.stringify(args)
-  const record = recordOf(props)
-  const running = props.phase !== 'result'
-
-  const collapsedContent = useMemo(() => (
-    <>
-      <span className={css.sep} data-shimmer-decoration aria-hidden />
-      <span className={css.summary}><TextShimmer>{toolLabel}</TextShimmer></span>
-    </>
-  ), [toolLabel])
-
+  const { args, record } = entry
   const resultBlock = record === undefined ? null : <ResultText record={record} t={t} />
   const domainsNotice = view !== undefined && view.state === 'ready' && view.missingDomains.length > 0
     ? notice('warning', t('notice.missingDomains', { server, domains: view.missingDomains.join('、') }))
     : null
 
-  let body: ReactNode
-  if (view === undefined) {
-    body = <>{notice('neutral', t('notice.unknownView'))}{resultBlock}</>
-  } else if (view.state === 'unavailable') {
+  if (view === undefined) return <>{notice('neutral', t('notice.unknownView'))}{resultBlock}</>
+  if (view.state === 'unavailable') {
     const reason = t(REASON_KEY[view.reason ?? 'disconnected'])
-    body = <>{notice('neutral', t('notice.unavailable', { server, reason }))}{resultBlock}</>
-  } else if (args === undefined) {
-    body = <>{notice('neutral', t('notice.noArguments'))}{resultBlock}</>
-  } else if (failure !== undefined) {
-    body = (
+    return <>{notice('neutral', t('notice.unavailable', { server, reason }))}{resultBlock}</>
+  }
+  if (args === undefined) return <>{notice('neutral', t('notice.noArguments'))}{resultBlock}</>
+  if (failure !== undefined) {
+    return (
       <>
         {domainsNotice}
         {failure === 'navigated'
@@ -370,30 +369,86 @@ export const AppView = memo(function AppView(props: AppViewProps) {
         {resultBlock}
       </>
     )
-  } else {
-    body = (
-      <>
-        {domainsNotice}
-        <AppFrame
-          view={view}
-          callId={callId}
-          sessionId={sessionId}
-          args={args}
-          argsJson={argsJson}
-          complete={complete}
-          record={record}
-          live={live}
-          maxFrameHeight={catalog.maxFrameHeight}
-          maxCallArgumentBytes={catalog.maxCallArgumentBytes}
-          t={t}
-          onFailure={setFailure}
-        />
-      </>
-    )
   }
+  return (
+    <>
+      {domainsNotice}
+      <AppFrame
+        view={view}
+        callId={entry.callId}
+        sessionId={sessionId}
+        args={args}
+        argsJson={entry.argsJson}
+        complete={entry.complete}
+        record={record}
+        live={entry.live}
+        maxFrameHeight={catalog.maxFrameHeight}
+        maxCallArgumentBytes={catalog.maxCallArgumentBytes}
+        t={t}
+        onFailure={setFailure}
+      />
+    </>
+  )
+}
+
+/** 调用开始的时间：当场的用这一阶段开始的时间（第一次报上来的是准备阶段），历史里的用工具调用那一条的时间。 */
+function startedAt(props: ToolViewOwnerProps): number {
+  return props.phase === 'result' ? props.block.callTime ?? props.block.time : props.block.time
+}
+
+/** 插槽里注册的视图。 */
+export const AppView = memo(function AppView(props: AppViewProps) {
+  const { toolName, callId, sessionId, t, catalog, panel } = props
+  const view = useSyncExternalStore(catalog.subscribe, () => catalog.get(toolName))
+  const sidebar = useSyncExternalStore(panel.subscribeAvailable, panel.available)
+  const server = view?.server ?? serverOf(toolName)
+  const toolLabel = view?.tool ?? toolName
+  const [open, setOpen] = useState(true)
+  const toggle = useCallback(() => setOpen(value => !value), [])
+  // 挂上时还没有结果，就是当场看着调用发生的。
+  const [live] = useState(props.phase !== 'result')
+  const { args, complete } = readArguments(props)
+  const argsJson = args === undefined ? '' : JSON.stringify(args)
+  const record = recordOf(props)
+  const running = props.phase !== 'result'
+  const entry: PanelEntry = { toolName, callId, phase: props.phase, args, argsJson, complete, record, live }
+  const latest = useRef(entry)
+  latest.current = entry
+  const time = startedAt(props)
+  const ready = view?.state === 'ready'
+
+  // 每次渲染把这次调用现在的样子报给右栏的页签（没变的话那边不动）；当场的调用在条件满足时自动打开页签一次。
+  useEffect(() => {
+    panel.report(sessionId, { ...latest.current, time }, ready)
+  })
+
+  const openInPanel = useCallback(() => { panel.show(sessionId, latest.current) }, [panel, sessionId])
+
+  const collapsedContent = useMemo(() => (
+    <>
+      <span className={css.sep} data-shimmer-decoration aria-hidden />
+      <span className={css.summary}><TextShimmer>{toolLabel}</TextShimmer></span>
+    </>
+  ), [toolLabel])
+
+  const accessory = sidebar
+    ? (
+        <Tooltip label={t('panel.open')} side="top" delayMs={500}>
+          <Button
+            size="sm"
+            className={css.openButton}
+            aria-label={t('panel.openAria', { server })}
+            data-jx-mcp-app-open-panel=""
+            onClick={openInPanel}
+          >
+            <IconPanelLeftOutlineRegular size={16} className={css.openIcon} />
+          </Button>
+        </Tooltip>
+      )
+    : undefined
 
   return (
-    <div className={css.root} data-jx-mcp-app={toolName} data-phase={props.phase}>
+    <div className={css.root} data-jx-mcp-app={toolName} data-call-id={callId} data-phase={props.phase}>
       {running && (
         <span className={css.visuallyHidden}>{t(props.phase === 'preparing' ? 'state.preparing' : 'state.running')}</span>
       )}
@@ -409,8 +464,11 @@ export const AppView = memo(function AppView(props: AppViewProps) {
         keepContentWhenOpen
         onToggle={toggle}
         collapsedContent={collapsedContent}
+        headerAccessory={accessory}
       />
-      <div className={css.body} hidden={!open}>{body}</div>
+      <div className={css.body} hidden={!open}>
+        <AppBody view={view} server={server} entry={entry} sessionId={sessionId} catalog={catalog} t={t} />
+      </div>
     </div>
   )
 })
