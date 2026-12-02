@@ -293,7 +293,6 @@ function TaskCard({ t, task, selected, onOpen }: { t: Translate; task: TaskSumma
       className={css.taskCard}
       data-selected={selected || undefined}
       aria-haspopup="dialog"
-      aria-label={t('card.label', { id: task.id, title: task.title, priority: task.priority, owner })}
       onClick={onOpen}
     >
       <span className={css.cardTop}>

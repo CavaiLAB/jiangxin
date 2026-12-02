@@ -105,7 +105,7 @@ describe('「开发任务」页', () => {
     const board = await screen.findByRole('region', { name: '待办' })
     expect(board).toBeTruthy()
     for (const name of ['进行中', '评审中', '阻塞', '已完成']) expect(screen.getByRole('region', { name })).toBeTruthy()
-    expect(within(board).getByRole('button', { name: /JX-PKG-001 标题 JX-PKG-001，P0，没人认领/ })).toBeTruthy()
+    expect(within(board).getByRole('button', { name: /JX-PKG-001\s*P0\s*标题 JX-PKG-001\s*没人认领/ })).toBeTruthy()
     expect(document.querySelector('[data-jx-dev-tasks]')?.classList.contains('jx-surface')).toBe(true)
     expect(screen.getByRole('status').textContent).toContain('共 5 个任务')
   })
@@ -113,7 +113,7 @@ describe('「开发任务」页', () => {
   it('原型同名字段在卡片和抽屉中显示原文', async () => {
     const task = summary('JX-PKG-001', 'todo', { area: 'constructor', stage: 'toString', priority: 'valueOf' })
     renderPage({ api: fakeApi({ tasks: [task] }) })
-    const card = await screen.findByRole('button', { name: /JX-PKG-001 标题/ })
+    const card = await screen.findByRole('button', { name: /JX-PKG-001\s*valueOf\s*标题/ })
     expect(card.textContent).toContain('valueOf')
     await userEvent.setup().click(card)
     const drawer = await screen.findByRole('dialog', { name: task.id })
