@@ -160,6 +160,27 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
 const isExternal = (url) => /^(https?|wss?):/.test(url) && !LOOPBACK.has(new URL(url).hostname)
 
 /**
+ * CSP 响应头里的来源：按指令拆开，逐个词比对，不在整串里找子串。
+ * @param header 响应头的值。
+ * @param directive 只要这一条指令的来源；不给时是全部指令的来源。
+ */
+function cspSources(header, directive) {
+  const out = []
+  for (const part of header.split(';')) {
+    const [name, ...sources] = part.trim().split(/\s+/)
+    if (name !== '' && (directive === undefined || name === directive)) out.push(...sources)
+  }
+  return out
+}
+/** CSP 里放开的外部地址（带协议的来源），去重。 */
+const cspOrigins = (header) => [...new Set(cspSources(header).filter((source) => /^(https?|wss?):\/\//.test(source)))]
+/** 主机名（可以带端口）是不是这个域名或者它的子域名：按整段比，不看结尾的子串。 */
+function isHostWithin(host, domain) {
+  const name = host.replace(/:\d+$/, '').toLowerCase()
+  return name === domain || name.endsWith(`.${domain}`)
+}
+
+/**
  * 起无头 Chromium、登录 DSH。
  * @param {{ blockExternal?: boolean }} options blockExternal：走到网络层的往外请求一律掐掉并记下来（检查「没有向外发请求」时用）
  */
@@ -474,7 +495,9 @@ async function stepMain() {
     const view = session.views.find((entry) => entry.tool === EXCALIDRAW_VIEW)
     const csp = view?.headers['content-security-policy'] ?? ''
     check('代理页的响应头里有 CSP：sandbox allow-scripts 打头，只放开 https://esm.sh，frame-src 是 none，不写 self',
-      csp.startsWith('sandbox allow-scripts;') && csp.includes('https://esm.sh') && csp.includes("frame-src 'none'") && !csp.includes("'self'"), csp)
+      csp.startsWith('sandbox allow-scripts;') && cspSources(csp, 'script-src').includes('https://esm.sh')
+        && cspOrigins(csp).every((origin) => origin === 'https://esm.sh')
+        && cspSources(csp, 'frame-src').join(' ') === "'none'" && !cspSources(csp).includes("'self'"), csp)
     check('代理页的响应头：nosniff、no-store、no-referrer', view?.headers['x-content-type-options'] === 'nosniff' && view?.headers['cache-control'] === 'no-store' && view?.headers['referrer-policy'] === 'no-referrer', view?.headers)
     const frameAttrs = await rowsOf(page, EXCALIDRAW_VIEW).first().locator('iframe[data-jx-mcp-app-frame]').first()
       .evaluate((node) => ({ sandbox: node.getAttribute('sandbox'), allow: node.getAttribute('allow'), referrerpolicy: node.getAttribute('referrerpolicy') }))
@@ -593,7 +616,7 @@ async function stepMain() {
       jsonrpc: '2.0', id: 'jx-deny-check', method: 'tools/call', params: { name: 'export_to_excalidraw', arguments: { json: '{}' } },
     })
     check('Excalidraw 的界面调禁止名单里的 export_to_excalidraw：被拒绝', denied.error?.code === -32000 && denied.error?.message === DENIED, denied)
-    check('excalidraw.com 没有被联系过（export_to_excalidraw 没跑）', ![...session.contacted].some((host) => host.endsWith('excalidraw.com')), [...session.contacted])
+    check('excalidraw.com 没有被联系过（export_to_excalidraw 没跑）', ![...session.contacted].some((host) => isHostWithin(host, 'excalidraw.com')), [...session.contacted])
     // 显式声明了只给界面调用的工具（save_checkpoint、read_checkpoint）不受「显式声明才放行」影响
     const checkpointData = JSON.stringify({ elements: [], marker: 'JX-CHECKPOINT' })
     const saved = excalidrawAgain === undefined ? { missing: true } : await postFromFrame(excalidrawAgain, {
@@ -705,7 +728,7 @@ async function stepEmptyAllowlist() {
     const text = await rowText(row)
     check('页面上：提示哪个连接器的界面要哪些域名、现在没放开', text.includes('excalidraw 的界面要从这些地址加载内容：https://esm.sh') && text.includes('还没有放开'), text.slice(0, 300))
     const view = session.views.find((item) => item.tool === EXCALIDRAW_VIEW)
-    check('界面文档的 CSP 里没有 esm.sh', view !== undefined && !(view.headers['content-security-policy'] ?? '').includes('esm.sh'), view?.headers['content-security-policy'])
+    check('界面文档的 CSP 里没有 esm.sh', view !== undefined && cspOrigins(view.headers['content-security-policy'] ?? '').length === 0, view?.headers['content-security-policy'])
     // 界面起不来：首次加载以后 15 秒没握手就关掉
     const deadline = Date.now() + 25_000
     let closed = false

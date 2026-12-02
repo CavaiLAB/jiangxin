@@ -183,7 +183,10 @@ function handleMessage(message, auth, trace) {
         throw rpcError(-32601, `不支持的方法：${message.method}`)
     }
   } catch (error) {
-    return { jsonrpc: '2.0', id, error: { code: error.rpcCode ?? -32603, message: String(error.message ?? error) } }
+    // 只有自己抛的协议错误（rpcError）把话回给调用方；别的错误只写进标准错误输出，回一句固定的话。
+    if (typeof error?.rpcCode === 'number') return { jsonrpc: '2.0', id, error: { code: error.rpcCode, message: error.message } }
+    console.error('[mock-connector] 处理消息出错：', error)
+    return { jsonrpc: '2.0', id, error: { code: -32603, message: '内部错误' } }
   }
 }
 
@@ -276,7 +279,7 @@ const server = createServer(async (req, res) => {
     sendJson(res, 200, Array.isArray(body) ? replies : replies[0])
   } catch (error) {
     console.error('[mock-connector] 处理请求出错：', error)
-    if (!res.headersSent) sendJson(res, 500, { error: 'server_error', message: String(error?.message ?? error) })
+    if (!res.headersSent) sendJson(res, 500, { error: 'server_error', message: '内部错误' })
     else res.end()
   }
 })
