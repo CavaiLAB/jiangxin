@@ -51,6 +51,20 @@ if [ -n "${instance}" ]; then
       *) printf '%s\n' '状态目录未登记这个独立实例' >&2; exit 2 ;;
     esac
   fi
+  # 独立验收的控制参数只给本脚本。Docker 的 socket/配置只交给 Docker CLI。
+  for option in JX_DEVENV_STATE JX_DEVENV_INSTANCE JX_DEVENV_KUN_ROOT JX_DEVENV_SKIP_BUILD JX_DEVENV_BUILD_PAGES JX_DEVENV_IDENTITY_PORT JX_DEVENV_DOCKER_ENDPOINT JX_DEVENV_DOCKER_CONFIG JX_DEVENV_PG_IMAGE JX_DEVENV_REDIS_IMAGE; do
+    export -n "${option}"
+  done
+  if [ -n "${JX_DEVENV_DOCKER_ENDPOINT:-}" ]; then
+    case "${JX_DEVENV_DOCKER_ENDPOINT}" in unix:///*) ;; *) printf '%s\n' '验收只使用本机 Docker socket' >&2; exit 2 ;; esac
+    docker() {
+      if [ -n "${JX_DEVENV_DOCKER_CONFIG:-}" ]; then
+        DOCKER_CONFIG="${JX_DEVENV_DOCKER_CONFIG}" command docker --host "${JX_DEVENV_DOCKER_ENDPOINT}" "$@"
+      else
+        command docker --host "${JX_DEVENV_DOCKER_ENDPOINT}" "$@"
+      fi
+    }
+  fi
   state_id="$(printf '%s' "${STATE}" | shasum -a 256 | cut -c1-12)"
   PREFIX="${PREFIX}-${instance}-${state_id}"
 fi
@@ -604,16 +618,24 @@ cmd_up() {
   create_roles
 
   platform_args
-  local vault_migration_arg=""
-  if [ -f "${SECRETS}/connections-vault-migration" ]; then
-    [ -n "${instance}" ] || die "连接器验收的迁移凭据只能放入独立实例"
+  local vault_migration_arg="" arg
+  local vault_args=()
+  if [ -f "${SECRETS}/connections-host.args" ]; then
+    [ -n "${instance}" ] && [ -f "${SECRETS}/connections-vault-migration" ] || die "连接器验收需要独立实例和离线迁移登录"
+    while IFS= read -r arg; do
+      case "${arg}" in
+        --Identity:Connections:LandingPath=*|--Identity:Connections:Connectors:0:*=*|--Identity:Connections:Vault:*=*) vault_args+=("${arg}") ;;
+        *) die "连接器验收的身份宿主配置无效" ;;
+      esac
+    done < "${SECRETS}/connections-host.args"
+    rm -f "${SECRETS}/connections-host.args"
     vault_migration_arg="--Identity:Connections:Vault:MigrationConnectionFile=${SECRETS}/connections-vault-migration"
   fi
   run_job migrate "迁移数据库（--migrate-only）" --migrate-only \
     "--ConnectionFiles:Migrations=${SECRETS}/pg-migrator" "--ConnectionFiles:MigrationAdmin=${SECRETS}/pg-admin" \
     "--Migrations:AppRole=${APP_ROLE}" "--Migrations:AuditWriterRole=${AUDIT_WRITER_ROLE}" \
     "--Migrations:GatewayAudit:TenantRole=${GW_TENANT_ROLE}" "--Migrations:GatewayAudit:PlatformRole=${GW_PLATFORM_ROLE}" \
-    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}" ${vault_migration_arg:+"${vault_migration_arg}"}
+    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}" ${vault_migration_arg:+"${vault_migration_arg}"} ${vault_args[@]+"${vault_args[@]}"}
   if [ -n "${vault_migration_arg}" ]; then rm -f "${SECRETS}/connections-vault-migration"; fi
   run_job system-revisions "安装并激活系统组件修订（--install-system-revisions）" --install-system-revisions
   if [ ! -f "${STATE}/bootstrapped" ]; then
@@ -630,7 +652,7 @@ cmd_up() {
   wait_http "假模型" "http://127.0.0.1:${MODEL_PORT}/healthz" '"ok":true' 30 mock-model
 
   info "起平台宿主（身份服务在 ${ISSUER}）"
-  launch platform "Kun.Platform.Host.dll" "${STATE}" -- dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}"
+  launch platform "Kun.Platform.Host.dll" "${STATE}" -- dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}" ${vault_args[@]+"${vault_args[@]}"}
   wait_http "平台宿主" "http://127.0.0.1:${IDENTITY_PORT}/readyz" "ready" 120 platform
 
   info "起网关（${GATEWAY}，浏览器用 ${GATEWAY_TLS}）"

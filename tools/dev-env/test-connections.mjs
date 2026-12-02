@@ -13,7 +13,10 @@ const managementOnly = process.argv.slice(2).includes('--management-only')
 if (process.argv.slice(2).some(value => value !== '--management-only')) throw new Error('验收参数只接受 --management-only。')
 const root = fileURLToPath(new URL('../..', import.meta.url))
 if (!process.env.JX_DEVENV_KUN_ROOT) throw new Error('请把 JX_DEVENV_KUN_ROOT 指向包含连接器账号、网关和代发接口的本机 Kun 检出。')
-const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:QIAN_|DEBUG$|NODE_DEBUG$|PWDEBUG$|NODE_OPTIONS$)/i.test(name)))
+const selectedEnv = (...names) => Object.fromEntries(names.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]))
+const baseEnv = selectedEnv('PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'LC_CTYPE')
+const dockerEnv = { ...baseEnv, ...selectedEnv('DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_HOST') }
+let dockerEndpoint
 const instance = 'connections-' + randomBytes(8).toString('hex')
 const state = await mkdtemp(join(tmpdir(), 'jx-' + instance + '-'))
 const vault = 'jx-' + instance + '-vault'
@@ -59,12 +62,15 @@ async function run(command, args, { input, environment = baseEnv, capture = fals
     return result
   } finally { children.delete(child) }
 }
-async function ports(count) {
+function docker(args, options) {
+  return run('docker', ['--host', dockerEndpoint, ...args], { ...options, environment: { ...baseEnv, ...selectedEnv('DOCKER_CONFIG') } })
+}
+async function ports(hosts) {
   const reservations = []
   try {
-    for (let index = 0; index < count; index++) {
+    for (const host of hosts) {
       const server = createServer()
-      server.listen(0, '127.0.0.1')
+      server.listen(0, host)
       await once(server, 'listening')
       reservations.push(server)
     }
@@ -107,15 +113,15 @@ async function makeVault() {
   const tenant = 'jx_vault_tenant', platform = 'jx_vault_platform'
   const init = join(secretDir, 'vault-postgres-env')
   await secret(init, 'POSTGRES_DB=' + db + '\nPOSTGRES_USER=' + owner + '\nPOSTGRES_PASSWORD=' + adminPwd + '\n')
-  await run('docker', ['run', '--rm', '-d', '--name', vault, '--env-file', init, '-p', '127.0.0.1::5432', process.env.JX_DEVENV_PG_IMAGE || 'postgres:16-alpine',
+  await docker(['run', '--rm', '-d', '--name', vault, '--env-file', init, '-p', '127.0.0.1::5432', process.env.JX_DEVENV_PG_IMAGE || 'postgres:16-alpine',
     'postgres', '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic'])
   vaultCreated = true
-  await waitUntil(async () => { await run('docker', ['exec', vault, 'pg_isready', '-h', '127.0.0.1', '-U', owner, '-d', db]); return true }, 60000)
-  const binding = await run('docker', ['port', vault, '5432/tcp'], { capture: true })
+  await waitUntil(async () => { await docker(['exec', vault, 'pg_isready', '-h', '127.0.0.1', '-U', owner, '-d', db]); return true }, 60000)
+  const binding = await docker(['port', vault, '5432/tcp'], { capture: true })
   const exposed = /^127\.0\.0\.1:(\d+)$/.exec(binding)?.[1]
   if (!exposed) throw new Error('专库未绑定本机')
   const sql = `REVOKE ALL ON DATABASE ${db} FROM PUBLIC;\nCREATE ROLE ${tenant} LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '${tenantPwd}';\nCREATE ROLE ${platform} LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '${platformPwd}';\nGRANT CONNECT ON DATABASE ${db} TO ${tenant}, ${platform};\n`
-  await run('docker', ['exec', '-i', vault, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', owner, '-d', db], { input: sql })
+  await docker(['exec', '-i', vault, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', owner, '-d', db], { input: sql })
   const dsn = (user, pwd) => `Host=127.0.0.1;Port=${exposed};Database=${db};Username=${user};Password=${pwd}`
   const tenantFile = join(secretDir, 'connections-vault-tenant'), platformFile = join(secretDir, 'connections-vault-platform'), keyFile = join(secretDir, 'connections-master')
   await Promise.all([secret(tenantFile, dsn(tenant, tenantPwd)), secret(platformFile, dsn(platform, platformPwd)), secret(join(secretDir, 'connections-vault-migration'), dsn(owner, adminPwd)), secret(keyFile, randomBytes(32).toString('base64'))])
@@ -131,49 +137,72 @@ try {
   await writeFile(join(state, 'instance'), instance + '\n', { mode: 0o600, flag: 'wx' })
   await mkdir(secretDir, { mode: 0o700 })
   step = '启动仓库的两个本机假服务'
-  const [identityPort, resourcePort, oauthPort] = await ports(3)
-  const issuer = 'http://127.0.0.1:' + oauthPort
+  const [identityPort, resourcePort, oauthPort] = await ports(['127.0.0.1', '127.0.0.1', '::1'])
+  const issuer = 'http://[::1]:' + oauthPort
   const resourceUrl = 'http://127.0.0.1:' + resourcePort + '/mcp'
-  startMock('tools/mock-oauth/server.mjs', { MOCK_OAUTH_PORT: String(oauthPort), MOCK_OAUTH_LOG: join(state, 'mock-oauth.jsonl'), MOCK_OAUTH_CLIENT_ID: 'jx-pages', MOCK_OAUTH_CLIENT_SECRET: mockClientSecret,
+  startMock('tools/mock-oauth/server.mjs', { MOCK_OAUTH_HOST: '::1', MOCK_OAUTH_PORT: String(oauthPort), MOCK_OAUTH_LOG: join(state, 'mock-oauth.jsonl'), MOCK_OAUTH_CLIENT_ID: 'jx-pages', MOCK_OAUTH_CLIENT_SECRET: mockClientSecret,
     MOCK_OAUTH_REDIRECT_URIS: 'http://127.0.0.1:' + identityPort + '/connect/grant/callback/work-orders', MOCK_OAUTH_RS_ID: 'mock-resource',
     MOCK_OAUTH_RS_SECRET: resourceSecret, MOCK_OAUTH_RS_RESOURCE: resourceUrl, MOCK_OAUTH_RESOURCES: resourceUrl, MOCK_OAUTH_SCOPES: 'read' })
   startMock('tools/mock-connector/server.mjs', { MOCK_CONNECTOR_PORT: String(resourcePort), MOCK_CONNECTOR_AUTH: 'oauth', MOCK_CONNECTOR_OAUTH_ISSUER: issuer,
       MOCK_CONNECTOR_OAUTH_CLIENT_ID: 'mock-resource', MOCK_CONNECTOR_OAUTH_CLIENT_SECRET: resourceSecret, MOCK_CONNECTOR_RESOURCE: resourceUrl, MOCK_CONNECTOR_LOG: join(state, 'mock-requests.jsonl') })
   await Promise.all([waitUntil(() => healthy(issuer, 'jiangxin-mock-oauth'), 10000), waitUntil(() => healthy(resourceUrl, 'jiangxin-mock-connector'), 10000)])
   step = '建立临时 PostgreSQL 凭据专库'
+  dockerEndpoint = dockerEnv.DOCKER_CONTEXT || !dockerEnv.DOCKER_HOST
+    ? await run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], { environment: dockerEnv, capture: true })
+    : dockerEnv.DOCKER_HOST
+  if (!dockerEndpoint.startsWith('unix:///')) throw new Error('验收需要本机 Docker Unix socket')
   const settings = await makeVault()
-  const registration = { Id: 'work-orders', DisplayName: '工单服务', Resource: resourceUrl, Issuer: issuer, ClientId: 'jx-pages', ClientSecretRef: 'secretRef://platform/connections/work-orders/client', TokenEndpointAuthMethod: 'client_secret_basic', Scopes__0: 'read', AllowedInternalAddresses__0: '127.0.0.1' }
-  env = { ...baseEnv, JX_DEVENV_STATE: state, JX_DEVENV_INSTANCE: instance, JX_DEVENV_IDENTITY_PORT: String(identityPort),
-    QIAN_Identity__Connections__LandingPath: '/login/account/connections', QIAN_Logging__LogLevel__Default: 'Warning', 'QIAN_Logging__LogLevel__Microsoft.AspNetCore': 'Warning', QIAN_Logging__LogLevel__OpenIddict: 'Warning' }
-  for (const [name, value] of Object.entries(settings)) env['QIAN_Identity__Connections__Vault__' + name] = value
-  for (const [name, value] of Object.entries(registration)) env['QIAN_Identity__Connections__Connectors__0__' + name] = value
+  const registration = { Id: 'work-orders', DisplayName: '工单服务', Resource: resourceUrl, Issuer: issuer, ClientId: 'jx-pages', ClientSecretRef: 'secretRef://platform/connections/work-orders/client', TokenEndpointAuthMethod: 'client_secret_basic', Scopes__0: 'read', AllowedInternalAddresses__0: '127.0.0.1', AllowedInternalAddresses__1: '::1' }
+  const args = ['--Identity:Connections:LandingPath=/login/account/connections']
+  for (const [name, value] of Object.entries(settings)) args.push('--Identity:Connections:Vault:' + name.replaceAll('__', ':') + '=' + value)
+  for (const [name, value] of Object.entries(registration)) args.push('--Identity:Connections:Connectors:0:' + name.replaceAll('__', ':') + '=' + value)
+  await secret(join(secretDir, 'connections-host.args'), args.join('\n') + '\n')
+  env = { ...baseEnv, ...selectedEnv('JX_DEVENV_KUN_ROOT', 'JX_DEVENV_SKIP_BUILD', 'JX_DEVENV_BUILD_PAGES', 'JX_DEVENV_PG_IMAGE', 'JX_DEVENV_REDIS_IMAGE'),
+    JX_DEVENV_STATE: state, JX_DEVENV_INSTANCE: instance, JX_DEVENV_IDENTITY_PORT: String(identityPort), JX_DEVENV_DOCKER_ENDPOINT: dockerEndpoint,
+    QIAN_Logging__LogLevel__Default: 'Warning', 'QIAN_Logging__LogLevel__Microsoft.AspNetCore': 'Warning', QIAN_Logging__LogLevel__OpenIddict: 'Warning' }
+  if (dockerEnv.DOCKER_CONFIG) env.JX_DEVENV_DOCKER_CONFIG = dockerEnv.DOCKER_CONFIG
   step = '构建并启动专用 Kun 平台和网关'
   console.log(step)
   upStarted = true
   await run(dev, ['up'], { environment: env, diagnose: true })
-  step = '核对专库表、引导密钥证明和迁移登录卸载'
-  const check = "SELECT EXISTS (SELECT 1 FROM plugin_qian_config_secrets.master_key_checks WHERE key_id='pages') AND to_regclass('plugin_qian_config_secrets.secret_versions') IS NOT NULL;"
-  const proven = await run('docker', ['exec', '-i', vault, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'jx_vault_platform', '-d', 'connection_vault'], { input: check, capture: true })
-  if (proven !== 't') throw new Error('专库证明缺失')
-  try { await access(join(secretDir, 'connections-vault-migration')); throw new Error('运行时仍挂迁移登录') }
-  catch (error) { if (error.code !== 'ENOENT') throw error }
-  console.log('真实 Kun 凭据专库、密钥证明、平台、网关和工作空间种子已就绪。')
+  step = '以两种运行时登录核对专库用途、只读权限和主密钥证明'
+  const check = `SELECT EXISTS (SELECT FROM kun_identity_vault.purpose WHERE kind = 'kun.identity.connections.v1'
+      AND db_name = current_database() AND tenant_login = 'jx_vault_tenant' AND platform_login = 'jx_vault_platform')
+    AND has_table_privilege(current_user, 'kun_identity_vault.purpose', 'SELECT')
+    AND NOT has_schema_privilege(current_user, 'kun_identity_vault', 'CREATE')
+    AND NOT has_table_privilege(current_user, 'kun_identity_vault.purpose', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+    AND EXISTS (SELECT FROM plugin_qian_config_secrets.master_key_checks WHERE key_id = 'pages')
+    AND to_regclass('plugin_qian_config_secrets.secret_versions') IS NOT NULL;`
+  for (const role of ['jx_vault_tenant', 'jx_vault_platform']) {
+    const proof = await docker(['exec', '-i', vault, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', role, '-d', 'connection_vault'], { input: check, capture: true })
+    if (proof !== 't') throw new Error('专库用途、权限或密钥证明不符')
+  }
+  for (const file of ['connections-vault-migration', 'connections-host.args']) {
+    try { await access(join(secretDir, file)); throw new Error('运行时仍挂一次性文件') }
+    catch (error) { if (error.code !== 'ENOENT') throw error }
+  }
+  console.log('真实 Kun 专库用途、两种只读登录、主密钥证明、平台、网关和工作空间种子已就绪。')
   step = '运行两个浏览器会话'
-  await run(process.execPath, [join(root, 'apps/console/tests/kun-connections.mjs'), ...(managementOnly ? ['--management-only'] : [])], { environment: { ...baseEnv, JX_CONNECTIONS_E2E_STATE: state, JX_CONNECTIONS_E2E_OAUTH: issuer }, report: true })
+  const readState = async name => JSON.parse(await readFile(join(state, name), 'utf8'))
+  const { issuer: identity, gatewayTls, clients } = await readState('endpoints.json')
+  const { username, password } = (await readState('accounts.json')).demoAdmin
+  const { tenantId } = await readState('seed.json')
+  const input = JSON.stringify({ identity, gatewayTls, clientId: clients.seed, username, password, tenantId, oauth: issuer })
+  await run(process.execPath, [join(root, 'apps/console/tests/kun-connections.mjs'), ...(managementOnly ? ['--management-only'] : [])],
+    { environment: { ...baseEnv, ...selectedEnv('PLAYWRIGHT_BROWSERS_PATH') }, input, report: true })
 } catch (error) {
   // 子进程可能处理浏览器凭据及回调，只对外输出受控的阶段和退出码。
   const code = /退出码 (\d+)$/.exec(error?.message ?? '')?.[1]
   console.error('连接器页面验收未完成：' + step + (code ? '，退出码 ' + code : ''))
   process.exitCode = 1
 } finally {
-  try { await verifyLogs(state) } catch { console.error('本轮日志隐私检查失败，临时日志将清理。'); process.exitCode = 1 }
   const clean = []
   let hostsStopped = true
   if (upStarted) {
-    try { await run(dev, ['down', '--purge'], { environment: env, cleanup: true }) }
+    try { await run(dev, ['down'], { environment: env, cleanup: true }) }
     catch { hostsStopped = false }
   }
-  if (vaultCreated) clean.push(run('docker', ['rm', '-f', vault], { cleanup: true }))
+  if (vaultCreated) clean.push(docker(['rm', '-f', vault], { cleanup: true }))
   for (const mock of mocks) {
     if (mock.exitCode === null && !mock.signalCode) {
       const closed = once(mock, 'exit')
@@ -182,6 +211,10 @@ try {
     }
   }
   const result = await Promise.allSettled(clean)
+  try { await verifyLogs(state) } catch { console.error('本轮日志隐私检查失败，临时日志将清理。'); process.exitCode = 1 }
+  if (upStarted && hostsStopped) {
+    try { await run(dev, ['down', '--purge'], { environment: env, cleanup: true }) } catch { hostsStopped = false }
+  }
   if (hostsStopped && result.every(entry => entry.status === 'fulfilled')) await rm(state, { recursive: true, force: true })
   else { console.error('临时验收环境还需清理，状态目录 ' + state); process.exitCode = 1 }
 }

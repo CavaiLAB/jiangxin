@@ -1,7 +1,5 @@
 // 在一次性的本机 Kun 环境里验收两个产品入口。浏览器之间不共享 Cookie，不录网络轨迹或截图。
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import oidc from '../../desktop/src/account/oidc.js'
 import pkce from '../../desktop/src/account/pkce.js'
@@ -12,21 +10,21 @@ const managementOnly = process.argv.includes('--management-only')
 const connector = { id: 'work-orders', name: '工单服务' }
 const accountPath = '/login/account/connections'
 const adminPath = '/admin/?section=connectors'
-const state = process.env.JX_CONNECTIONS_E2E_STATE
-if (!state) throw new Error('需要由本机连接器验收入口提供专用环境。')
-const readState = async name => JSON.parse(await readFile(join(state, name), 'utf8'))
-const endpoints = await readState('endpoints.json')
+const chunks = []
+for await (const chunk of process.stdin) chunks.push(chunk)
+const fixture = JSON.parse(Buffer.concat(chunks).toString())
+const account = { username: fixture.username, password: fixture.password }
 function localOrigin(input, protocol) {
   const url = new URL(input)
   if (url.protocol !== protocol || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password) throw new Error('验收只使用本机测试服务')
   return url.origin
 }
-const identity = localOrigin(endpoints.issuer, 'http:')
-const gateway = localOrigin(endpoints.gatewayTls, 'https:')
-const oauth = localOrigin(process.env.JX_CONNECTIONS_E2E_OAUTH, 'http:')
+const identity = localOrigin(fixture.identity, 'http:')
+const gateway = localOrigin(fixture.gatewayTls, 'https:')
+const oauth = localOrigin(fixture.oauth, 'http:')
 const browserOrigins = new Set([identity, gateway, oauth])
-const account = (await readState('accounts.json')).demoAdmin
-const progress = await readState('seed.json')
+if (new Set([...browserOrigins].map(origin => new URL(origin).hostname)).size !== 3) throw new Error('浏览器的身份服务、网关和假授权服务器必须分别使用不同的主机名。')
+const oauthRequests = []
 const password = () => 'Jx7-' + randomBytes(16).toString('hex')
 const member = { username: 'u' + randomBytes(6).toString('hex'), displayName: '连接验收成员', initialPassword: password(), password: password() }
 const goAccount = page => page.goto(identity + accountPath)
@@ -78,11 +76,11 @@ async function form(context, path, body) {
   return success(await context.request.post(identity + path, { headers: { [csrf.header]: csrf.token }, data: body, maxRedirects: 0 }), '提交账号表单')
 }
 async function login(context, person) {
-  let result = await (await form(context, '/api/identity/login', { client_id: endpoints.clients.seed, identifier: person.username,
-    password: person.initialPassword ?? person.password, tenant_id: progress.tenantId })).json()
+  let result = await (await form(context, '/api/identity/login', { client_id: fixture.clientId, identifier: person.username,
+    password: person.initialPassword ?? person.password, tenant_id: fixture.tenantId })).json()
   if (result.status === 'password_change_required') result = await (await form(context, '/api/identity/login/password', { ticket: result.ticket, new_password: person.password })).json()
   if (result.status === 'selection_required') {
-    const choice = result.choices.find(item => item.tenant_id === progress.tenantId)
+    const choice = result.choices.find(item => item.tenant_id === fixture.tenantId)
     verify(choice, '没有测试工作空间')
     result = await (await form(context, '/api/identity/login/select', { ticket: result.ticket, membership_id: choice.membership_id })).json()
   }
@@ -110,12 +108,10 @@ async function usage(page, label, count) {
 
 // 复用桌面客户端的正规授权码、PKCE 和本机回调；只请求本次用的访问令牌。由 Kun 代发实际的 ping 产生可核对的差异计数。
 async function driveUsage(context, count) {
-  const clientId = endpoints.clients.seed, metadata = await oidc.discover({ issuer: identity + '/', fetch })
+  const clientId = fixture.clientId, metadata = await oidc.discover({ issuer: identity + '/', fetch })
   const receiver = await loopback.startLoopback({ ports: [], path: '/callback', pageText: messages.callbackPageText('连接器验收') })
-  const callbackOrigin = new URL(receiver.redirectUri).origin
-  browserOrigins.add(callbackOrigin)
   const state = pkce.randomToken(), nonce = pkce.randomToken(), keys = pkce.createPkce()
-  const controller = new AbortController(), page = await context.newPage()
+  const controller = new AbortController()
   const pending = receiver.waitForCallback({ state, timeoutMs: 20000, signal: controller.signal }).then(async callback => {
     try {
       const code = oidc.readCallback(callback.params, metadata)
@@ -127,26 +123,46 @@ async function driveUsage(context, count) {
   })
   pending.catch(() => {})
   try {
-    await page.goto(oidc.buildAuthorizeUrl({ metadata, clientId, redirectUri: receiver.redirectUri, scopes: ['openid', 'qian.api'], state, nonce, challenge: keys.challenge }))
-    await command(page, '允许').click()
-    const access = await pending
+    // 用相应成员的真实身份会话确认授权。浏览器 Cookie 只在身份域使用；
+    // 收到平台实际签发的重定向后，以没有 Cookie 的客户端交给本机接收器。
+    const ask = oidc.buildAuthorizeUrl({ metadata, clientId, redirectUri: receiver.redirectUri, scopes: ['openid', 'qian.api'], state, nonce, challenge: keys.challenge })
+    const requested = await context.request.get(ask, { maxRedirects: 0 })
+    const consent = new URL(requested.headers().location ?? '', identity)
+    verify(requested.status() === 302 && consent.origin === identity && consent.pathname === '/login/consent', '没有进入身份服务的确认页')
+    const flow = consent.searchParams.get('flow'), resume = new URL(consent.searchParams.get('return_url') ?? '', identity)
+    verify(flow && resume.origin === identity && resume.pathname === '/connect/authorize', '身份服务返回的确认流程不符')
+    const review = await (await success(await context.request.get(identity + '/connect/consent?flow=' + encodeURIComponent(flow), { maxRedirects: 0 }), '读取授权确认')).json()
+    verify(review.client?.id === clientId, '确认页不是本机测试客户端')
+    await form(context, '/connect/consent', { flow, decision: 'allow' })
+    const approved = await context.request.get(resume.href, { maxRedirects: 0 })
+    const back = new URL(approved.headers().location ?? '', identity), receiverUrl = new URL(receiver.redirectUri)
+    verify(approved.status() === 302 && !back.username && !back.password && !back.hash && back.origin === receiverUrl.origin && back.pathname === receiverUrl.pathname, '未回到本次桌面本机接收器')
+    const finish = fetch(back, { credentials: 'omit', redirect: 'error', signal: controller.signal }).then(async reply => {
+      await reply.body?.cancel()
+      verify(reply.ok, '本机接收器未完成回调')
+    })
+    const [access] = await Promise.all([pending, finish])
     for (let i = 0; i < count; i++) {
       const reply = await success(await context.request.post(gateway + '/api/connections/' + connector.id + '/mcp', { maxRedirects: 0,
         headers: { Authorization: 'Bearer ' + access, Accept: 'application/json, text/event-stream' },
         data: { jsonrpc: '2.0', id: i + 1, method: 'ping' } }), '通过 Kun 代发 ping')
       verify((await reply.json()).result !== undefined, '假连接器未答复 ping')
     }
-  } finally { controller.abort(); await receiver.close(); await page.close(); browserOrigins.delete(callbackOrigin) }
+  } finally { controller.abort(); await receiver.close() }
 }
 
 try {
-  const fixture = await fetch(oauth + '/healthz', { redirect: 'error' }).then(response => response.json())
-  verify(fixture.service === 'jiangxin-mock-oauth', '只允许仓库里的本机假授权服务器')
+  const health = await fetch(oauth + '/healthz', { redirect: 'error' }).then(response => response.json())
+  verify(health.service === 'jiangxin-mock-oauth', '只允许仓库里的本机假授权服务器')
   browser = await chromium.launch()
   const options = { ignoreHTTPSErrors: true, locale: 'zh-CN', serviceWorkers: 'block' }
   const first = await browser.newContext(options), second = await browser.newContext(options)
   for (const context of [first, second]) {
     context.on('response', observe)
+    context.on('request', request => {
+      const target = new URL(request.url())
+      if (target.origin === oauth && target.pathname === '/authorize') oauthRequests.push(request.headerValue('cookie').then(value => value === null))
+    })
     await context.route('**/*', route => browserOrigins.has(new URL(route.request().url()).origin) ? route.continue() : route.abort())
   }
   const management = await first.newPage(), owner = await first.newPage(), colleague = await second.newPage()
@@ -173,6 +189,8 @@ try {
   await expect(named(colleague, '连接')).toBeVisible()
   stage = '第二名成员允许假授权'
   await connect(colleague, 'bob', true)
+  const cookieFree = await Promise.all(oauthRequests)
+  verify(cookieFree.length >= 6 && cookieFree.every(Boolean), '两位成员的假授权请求未全部通过 Cookie 隔离检查')
   if (!managementOnly) {
     stage = '两名成员代发一次和两次，核对本人及租户的结果'
     await driveUsage(first, 1); await driveUsage(second, 2)
