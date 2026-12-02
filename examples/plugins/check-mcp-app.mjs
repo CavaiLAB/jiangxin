@@ -11,6 +11,15 @@
 //   waiting-credentials   凭据库里的令牌删掉以后：夹具的界面显示「在等凭据」的退路提示
 //   credentials-restored  令牌放回去以后：不用重启，夹具的界面又显示出来
 //   empty-allowlist       允许名单为空时：显示「没有放开」的提示，浏览器没有向外发出请求，界面起不来时关掉
+//   timing                量从挂框到握手、到图画出来各要多久（当场两次、刷新后回放一次），只记数字，和不出网的构建对比用
+//
+// 不出网的构建（examples/plugins/excalidraw/offline/，连接器换成那一份）：
+//   offline-artifact             界面文件里没有会被加载的外部地址（原版的文件拿来当反例，必须查得出来）；
+//                                连接器不注册 export_to_excalidraw，界面资源只声明连接器自己的地址，字体路由能取到字体
+//   offline-editor               不经过 DSH 的最小宿主（同样的 CSP 和沙箱，答应全屏）：编辑器挂得上，中文手写体按需取，没有往外的请求
+//   offline-empty-allowlist      允许名单为空：图照样画出来（有 svg、标签都在），一个字体都不取，浏览器没向回环地址以外发过一个请求
+//   offline-connector-allowlist  名单里只有连接器自己的地址：字体从连接器取到，仍然没有往外的请求，记下各字体取了几个文件；
+//                                再开一个浏览器把字体请求都掐掉：图照样画
 //
 // 环境变量（run-local.sh 会设好）：
 //   JX_DSH_URL        DSH 打印的带令牌的地址（只用来登录，不写进结果）
@@ -21,6 +30,10 @@
 //   STATE_FILE        步骤之间传东西的文件（会话的标记）
 //   EXAMPLE_ELEMENTS  create_view 要画的元素（JSON 文件）
 //   JX_EXTRA_PATCHES  config 步骤用：导入器生成的补丁
+//   OFFLINE_DIR       offline-* 步骤用：不出网构建的输出目录（build.sh 的 EXCALIDRAW_OFFLINE_DIR）
+//   EXCALIDRAW_MCP_DIR      offline-artifact 用：原版的检出（拿它的界面文件当反例）
+//   EXCALIDRAW_URL          offline-* 步骤用：连接器的地址（如 http://127.0.0.1:3001）
+//   EXCALIDRAW_PUBLIC_URL   offline-* 步骤用：连接器启动时设的对外地址
 //
 // 前提：工作树里 pnpm install 过（@playwright/test 是 @jx/mcp-apps 的开发依赖），Playwright 的浏览器缓存里有
 // 对应版本的无头 Chromium（装法：pnpm --filter @jx/mcp-apps exec playwright install chromium-headless-shell）。
@@ -28,12 +41,14 @@
 // 退出码：0 这一步的检查都通过；1 有没通过的；2 用法或环境错误。
 
 import { spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkArtifact } from './excalidraw/offline/check-artifact.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..', '..')
@@ -181,13 +196,97 @@ function isHostWithin(host, domain) {
 }
 
 /**
- * 起无头 Chromium、登录 DSH。
- * @param {{ blockExternal?: boolean }} options blockExternal：走到网络层的往外请求一律掐掉并记下来（检查「没有向外发请求」时用）
+ * 计时用的注入脚本（每个框都跑一遍，时刻都用 performance.timeOrigin + performance.now()，跨框可比）。
+ * 宿主页：记下每个界面框挂上的时刻、收到它的 ui/initialize 的时刻，按框记在 window.__jxFrames。
+ * 界面框：图（.svg-wrapper 里的 svg）第一次出现、给定的标签全都出现的时刻，发一条不是 JSON-RPC 的消息给宿主页
+ * （代理页原样转发，宿主的消息桥不认、直接丢掉），宿主页记到对应的框上。框后来被拆了也不丢数。
  */
-async function openBrowser({ blockExternal = false } = {}) {
+function timingProbe(labels) {
+  const now = () => performance.timeOrigin + performance.now()
+  if (window === window.top) {
+    const frames = []
+    window.__jxFrames = frames
+    const seen = new WeakSet()
+    const scan = () => {
+      for (const element of document.querySelectorAll('iframe[data-jx-mcp-app-frame]')) {
+        if (seen.has(element)) continue
+        seen.add(element)
+        frames.push({ tool: element.closest('[data-jx-mcp-app]')?.getAttribute('data-jx-mcp-app') ?? null, attachedAt: now(), initAt: null, firstSvgAt: null, labelsAt: null, element })
+      }
+    }
+    new MutationObserver(scan).observe(document, { childList: true, subtree: true })
+    window.addEventListener('message', (event) => {
+      const entry = frames.find((item) => item.element.contentWindow === event.source)
+      if (entry === undefined || event.data === null || typeof event.data !== 'object') return
+      if (event.data.method === 'ui/initialize' && entry.initAt === null) entry.initAt = now()
+      const timing = event.data.__jxTiming
+      if (timing !== undefined) {
+        if (entry.firstSvgAt === null && typeof timing.firstSvgAt === 'number') entry.firstSvgAt = timing.firstSvgAt
+        if (entry.labelsAt === null && typeof timing.labelsAt === 'number') entry.labelsAt = timing.labelsAt
+      }
+    }, true)
+    return
+  }
+  const state = { firstSvgAt: null, labelsAt: null }
+  let pending = false
+  const check = () => {
+    pending = false
+    if (state.labelsAt !== null) return
+    const svg = document.querySelector('.svg-wrapper svg')
+    if (svg === null) return
+    if (state.firstSvgAt === null) {
+      state.firstSvgAt = now()
+      parent.postMessage({ __jxTiming: { firstSvgAt: state.firstSvgAt } }, '*')
+    }
+    const text = [...svg.querySelectorAll('text')].map((node) => node.textContent).join('\n')
+    if (labels.every((label) => text.includes(label))) {
+      state.labelsAt = now()
+      parent.postMessage({ __jxTiming: { labelsAt: state.labelsAt } }, '*')
+    }
+  }
+  new MutationObserver(() => {
+    if (!pending) { pending = true; setTimeout(check, 10) }
+  }).observe(document, { childList: true, subtree: true, characterData: true })
+}
+
+/**
+ * 往连接器取字体的地址（`…/fonts/<字体目录>/<文件>`）里的字体目录，如 Excalifont、Xiaolai；
+ * 往外的、不是 http(s) 的、路径对不上的都是 null。按路径分段比，不在地址里找子串。
+ */
+function fontFamilyOf(url) {
+  if (!/^https?:/.test(url) || isExternal(url)) return null
+  const segments = new URL(url).pathname.split('/')
+  return segments.length >= 4 && segments.at(-3) === 'fonts' && segments.at(-2) !== '' && segments.at(-1) !== '' ? segments.at(-2) : null
+}
+const isFontUrl = (url) => fontFamilyOf(url) !== null
+
+/**
+ * 起无头 Chromium、登录 DSH。
+ * @param {{ blockExternal?: boolean, timingLabels?: string[], failFonts?: boolean }} options
+ *   blockExternal：走到网络层的往外请求一律掐掉并记下来（检查「没有向外发请求」时用）；
+ *   timingLabels：给了就注入计时脚本（见 timingProbe），这些标签全出现算「图画出来了」；
+ *   failFonts：往连接器 /fonts/ 的请求一律掐掉（模拟字体取不到）
+ */
+async function openBrowser(options = {}) {
+  const session = await newBrowserSession(options)
+  const { page } = session
+  await page.goto(need('JX_DSH_URL'), { waitUntil: 'networkidle' })
+  const notice = page.getByRole('button', { name: /^(继续|Continue)$/ })
+  if (await notice.count()) await notice.first().click()
+  return session
+}
+
+/** 起无头 Chromium，挂好各种记录（不打开任何页面）。参数同 openBrowser。 */
+async function newBrowserSession({ blockExternal = false, timingLabels, failFonts = false } = {}) {
   const browser = await launchBrowser()
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: 'zh-CN' })
-  const session = { browser, context, page: undefined, contacted: new Set(), reachedNetwork: [], failed: [], views: [], errors: [] }
+  const session = {
+    browser, context, page: undefined, contacted: new Set(), reachedNetwork: [], failed: [], views: [], errors: [],
+    /** 浏览器打算发出去的往外请求（不管后来是被 CSP 拦下、被掐掉还是发出去了）。 */
+    attempted: [],
+    /** 往连接器的 /fonts/ 发的请求：地址、状态码或出错原因。 */
+    fontRequests: [],
+  }
   if (blockExternal) {
     // 被 CSP 拦下的请求在浏览器里就停了，到不了这里；能到这里的，就是真要发出去的。
     await context.route((url) => isExternal(url.href), (route) => {
@@ -195,20 +294,29 @@ async function openBrowser({ blockExternal = false } = {}) {
       return route.abort('blockedbyclient')
     })
   }
-  context.on('requestfinished', (request) => { if (isExternal(request.url())) session.contacted.add(new URL(request.url()).host) })
+  if (failFonts) await context.route((url) => isFontUrl(url.href), (route) => route.abort('failed'))
+  if (timingLabels !== undefined) await context.addInitScript(timingProbe, timingLabels)
+  context.on('request', (request) => { if (isExternal(request.url())) session.attempted.push(request.url().slice(0, 160)) })
+  context.on('requestfinished', async (request) => {
+    if (isExternal(request.url())) session.contacted.add(new URL(request.url()).host)
+    if (isFontUrl(request.url())) {
+      const response = await request.response().catch(() => null)
+      session.fontRequests.push({ url: request.url(), status: response?.status() ?? null, bytes: (await response?.body().catch(() => null))?.length ?? null })
+    }
+  })
   context.on('requestfailed', (request) => {
     if (isExternal(request.url())) session.failed.push({ url: request.url().slice(0, 160), error: request.failure()?.errorText })
+    if (isFontUrl(request.url())) session.fontRequests.push({ url: request.url(), error: request.failure()?.errorText ?? 'failed' })
   })
   context.on('response', async (response) => {
     if (!response.url().includes('/api/jx-mcp-apps/view')) return
-    session.views.push({ tool: new URL(response.url()).searchParams.get('tool'), status: response.status(), headers: await response.allHeaders().catch(() => ({})) })
+    const headers = await response.allHeaders().catch(() => ({}))
+    const bytes = response.status() === 200 ? (await response.body().catch(() => null))?.length ?? null : null
+    session.views.push({ tool: new URL(response.url()).searchParams.get('tool'), status: response.status(), headers, bytes })
   })
   const page = await context.newPage()
   session.page = page
   page.on('pageerror', (error) => session.errors.push(String(error?.message ?? error).slice(0, 300)))
-  await page.goto(need('JX_DSH_URL'), { waitUntil: 'networkidle' })
-  const notice = page.getByRole('button', { name: /^(继续|Continue)$/ })
-  if (await notice.count()) await notice.first().click()
   return session
 }
 
@@ -305,6 +413,108 @@ async function excalidrawDrawn(frame, timeoutMs = 45_000) {
     await sleep(500)
   }
   return last
+}
+
+/** 示例图里的全部文字：text 元素的 text、带标签的元素的 label.text。 */
+function exampleLabels() {
+  return JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8'))
+    .map((element) => element.text ?? element.label?.text)
+    .filter((text) => typeof text === 'string' && text !== '')
+}
+
+const pageNow = (page) => page.evaluate(() => performance.timeOrigin + performance.now())
+const frameTimings = (page) => page.evaluate(() => (window.__jxFrames ?? []).map(({ element, ...rest }) => rest))
+const msBetween = (from, to) => (typeof from === 'number' && typeof to === 'number' ? Math.round(to - from) : null)
+
+/** 等 since 以后挂上的第一个 Excalidraw 框把标签画全，返回它的计时（毫秒，从挂框算起）。 */
+async function waitDrawTiming(page, since, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs
+  let entry
+  while (Date.now() < deadline) {
+    entry = (await frameTimings(page).catch(() => [])).find((item) => item.tool === EXCALIDRAW_VIEW && item.attachedAt >= since)
+    if (entry?.labelsAt != null) break
+    await sleep(200)
+  }
+  return entry === undefined ? null : {
+    handshakeMs: msBetween(entry.attachedAt, entry.initAt),
+    firstSvgMs: msBetween(entry.attachedAt, entry.firstSvgAt),
+    drawnMs: msBetween(entry.attachedAt, entry.labelsAt),
+  }
+}
+
+/** 画一张图（模型一段一段写入参），等这一轮结束、图画全。 */
+async function drawAndTime(page, label, elements, { newSession = true } = {}) {
+  const since = await pageNow(page)
+  const marker = await send(page, label, [`MOCK_CALL ${EXCALIDRAW_VIEW} ${JSON.stringify({ elements })}`], { newSession })
+  await waitTurn(marker)
+  return { marker, timing: await waitDrawTiming(page, since) }
+}
+
+/**
+ * 计时：同一页里当场画两次（第一次是冷的；第二次浏览器缓存里已经有第一次取过的东西），刷新后从历史里回放第一张
+ * （入参一次到齐，不受模型写入参的快慢影响）。浏览器要用 openBrowser({ timingLabels }) 起。
+ */
+async function measureTimings(session, elements, label) {
+  const { page } = session
+  const first = await drawAndTime(page, `${label} 第一次`, elements)
+  const again = await drawAndTime(page, `${label} 第二次`, elements, { newSession: false })
+  await page.reload({ waitUntil: 'networkidle' })
+  const since = await pageNow(page)
+  await openSession(page, first.marker)
+  await expandAll(page)
+  await rowsOf(page, EXCALIDRAW_VIEW).first().scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => undefined)
+  return { marker: first.marker, live: first.timing, liveAgain: again.timing, replay: await waitDrawTiming(page, since) }
+}
+
+/** 界面框里的图：标签是不是都在、字体加载到什么状态、Excalidraw 的字体地址。 */
+async function diagramState(frame, labels) {
+  if (frame === undefined) return { missing: true }
+  return frame.evaluate((wanted) => {
+    const svg = document.querySelector('.svg-wrapper svg')
+    const text = svg === null ? '' : [...svg.querySelectorAll('text')].map((node) => node.textContent).join('\n')
+    return {
+      svg: svg !== null,
+      missingLabels: wanted.filter((label) => !text.includes(label)),
+      faces: [...document.fonts].map((face) => ({ family: face.family.replace(/"/g, ''), weight: face.weight, status: face.status })),
+      assetPath: window.EXCALIDRAW_ASSET_PATH ?? null,
+    }
+  }, labels).catch((error) => ({ error: String(error?.message ?? error).slice(0, 200) }))
+}
+
+/** 等界面框里的图把标签画全（最多 timeoutMs），返回最后一次看到的 diagramState。 */
+async function waitDiagram(getFrame, labels, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs
+  let state = { missing: true }
+  while (Date.now() < deadline) {
+    state = await diagramState(await getFrame(), labels)
+    if (state.svg === true && state.missingLabels?.length === 0) break
+    await sleep(300)
+  }
+  return state
+}
+
+/** 对 MCP 服务发一条 JSON-RPC（无状态的 Streamable HTTP，回 JSON 或 SSE 都认）。 */
+async function mcpCall(url, method, params, id = 1) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  })
+  const text = await response.text()
+  const line = text.split('\n').find((candidate) => candidate.startsWith('data:'))
+  return JSON.parse(line === undefined ? text : line.slice(5))
+}
+
+/** 按字体目录（Excalifont、Xiaolai……）数往连接器取字体的请求。 */
+function fontCounts(requests) {
+  const counts = {}
+  for (const entry of requests) {
+    const family = fontFamilyOf(entry.url) ?? '?'
+    const key = entry.status === 200 ? 'ok' : 'failed'
+    counts[family] = counts[family] ?? { ok: 0, failed: 0 }
+    counts[family][key] += 1
+  }
+  return counts
 }
 
 /** 在界面框里往宿主发一条 JSON-RPC 请求，等回复（模拟界面自己发）。 */
@@ -744,6 +954,269 @@ async function stepEmptyAllowlist() {
   }
 }
 
+/** 界面文档和代理页有多大（代理页是界面文档转义成脚本里的字符串以后再包一层）。 */
+function viewSizes(session) {
+  const view = session.views.find((entry) => entry.tool === EXCALIDRAW_VIEW && entry.status === 200)
+  return { proxyPageBytes: view?.bytes ?? null, contentEncoding: view?.headers['content-encoding'] ?? null }
+}
+
+async function stepTiming() {
+  await waitCatalog(allReady(EXCALIDRAW_VIEW), '把 Excalidraw 标成能显示')
+  const elements = JSON.stringify(JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8')))
+  const session = await openBrowser({ timingLabels: exampleLabels() })
+  try {
+    const timing = await measureTimings(session, elements, 'timing')
+    check('当场第一次：握手了，标签都画出来了', timing.live?.handshakeMs != null && timing.live?.drawnMs != null, timing.live)
+    check('同一页里第二次：标签都画出来了', timing.liveAgain?.drawnMs != null, timing.liveAgain)
+    check('刷新后从历史回放：标签都画出来了', timing.replay?.drawnMs != null, timing.replay)
+    Object.assign(facts, { timing: { live: timing.live, liveAgain: timing.liveAgain, replay: timing.replay }, ...viewSizes(session), externalHostsContacted: [...session.contacted] })
+  } finally {
+    await session.browser.close()
+  }
+}
+
+const OFFLINE_MAX_VIEW_BYTES_DEFAULT = 5 * 1024 * 1024
+/** 连接器对外地址规范成路径以 / 结尾（连接器下发界面时填的就是这个）。 */
+function publicBase() {
+  const url = new URL(need('EXCALIDRAW_PUBLIC_URL'))
+  if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`
+  return url.href
+}
+
+async function stepOfflineArtifact() {
+  const dist = join(need('OFFLINE_DIR'), 'dist')
+  const record = JSON.parse(readFileSync(join(dist, 'jx-offline.json'), 'utf8'))
+  const offline = checkArtifact(readFileSync(join(dist, 'mcp-app.html'), 'utf8'))
+  check('不出网的界面文件里没有会被加载的外部地址（CDN 主机名、骨架里的 src/href、样式里的外部 url、脚本里的外部加载、名单外的地址都没有）', offline.ok, offline.problems)
+  const original = checkArtifact(readFileSync(join(need('EXCALIDRAW_MCP_DIR'), 'dist', 'mcp-app.html'), 'utf8'))
+  check('反例：原版的界面文件拿来查，查得出 esm.sh（检查本身是灵的）', !original.ok && (original.cdnHits['esm.sh'] ?? 0) > 0, { cdnHits: original.cdnHits, problems: original.problems.slice(0, 3) })
+  check(`界面文件 ${record.view.bytes} 字节，在 @jx/mcp-apps 缺省的 maxViewBytes（5 MB）以内，不用调大`, record.view.bytes <= OFFLINE_MAX_VIEW_BYTES_DEFAULT, record.view)
+
+  const url = `${need('EXCALIDRAW_URL')}/mcp`
+  await mcpCall(url, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'jx-offline-check', version: '0' } })
+  const tools = (await mcpCall(url, 'tools/list', {}, 2)).result?.tools?.map((tool) => tool.name) ?? []
+  check('连接器不注册 export_to_excalidraw（不只靠禁止名单）；检查点的两个工具还在', !tools.includes('export_to_excalidraw') && tools.includes('save_checkpoint') && tools.includes('read_checkpoint') && tools.includes('create_view'), tools)
+  const content = (await mcpCall(url, 'resources/read', { uri: 'ui://excalidraw/mcp-app.html' }, 3)).result?.contents?.[0]
+  const publicUrl = new URL(need('EXCALIDRAW_PUBLIC_URL'))
+  const csp = content?._meta?.ui?.csp
+  check('界面资源只声明连接器自己的地址（资源和连接两类），不再有 esm.sh',
+    JSON.stringify(csp) === JSON.stringify({ resourceDomains: [publicUrl.origin], connectDomains: [publicUrl.origin] }), csp)
+  const meta = /<meta name="jx-excalidraw-assets" content="([^"]*)">/.exec(content?.text ?? '')?.[1]
+  check('下发的界面里填上了字体的地址（连接器对外地址）', meta === publicBase(), meta)
+  const fontUrl = new URL('fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2', meta ?? publicUrl).href
+  const font = await fetch(fontUrl, { headers: { origin: 'null' } })
+  check('连接器的 /fonts/ 能取到字体，带 Access-Control-Allow-Origin（界面在不透明的源里，跨源取字体）',
+    font.status === 200 && font.headers.get('access-control-allow-origin') === '*' && (await font.arrayBuffer()).byteLength > 1000, { status: font.status, cors: font.headers.get('access-control-allow-origin') })
+  const traversal = await fetch(`${need('EXCALIDRAW_URL')}/fonts/%2e%2e/index.js`)
+  check('字体路由出不了字体目录（../ 回 404）', traversal.status === 404, traversal.status)
+  Object.assign(facts, { record, artifact: { known: offline.known, problems: offline.problems }, originalProblems: original.problems.length, tools, csp })
+}
+
+/** 不出网的两步共用：画三次计时，查图、查请求。返回 session 以外的观察结果。 */
+async function offlineDraw(session, label) {
+  const elements = JSON.stringify(JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8')))
+  const labels = exampleLabels()
+  const timing = await measureTimings(session, elements, label)
+  const row = rowsOf(session.page, EXCALIDRAW_VIEW).first()
+  const state = await waitDiagram(() => frameOf(row), labels)
+  check(`图画出来了：有 svg，示例里的 ${labels.length} 个标签（订单系统架构、订单服务等）都在`, state.svg === true && state.missingLabels?.length === 0, state)
+  check('当场、第二次、刷新后回放三次都画全了', [timing.live, timing.liveAgain, timing.replay].every((entry) => entry?.drawnMs != null), timing)
+  return { timing, state, row, labels }
+}
+
+async function stepOfflineEmptyAllowlist() {
+  const origin = new URL(need('EXCALIDRAW_PUBLIC_URL')).origin
+  const catalog = await waitCatalog(allReady(EXCALIDRAW_VIEW), '把 Excalidraw 标成能显示')
+  const entry = viewState(catalog, EXCALIDRAW_VIEW)
+  check('目录：缺的域名只有连接器自己的地址，实际放开的一个都没有',
+    JSON.stringify(entry?.missingDomains) === JSON.stringify([origin]) && Object.values(entry?.csp ?? {}).every((list) => list.length === 0),
+    entry && { missingDomains: entry.missingDomains, csp: entry.csp })
+  const session = await openBrowser({ blockExternal: true, timingLabels: exampleLabels() })
+  try {
+    const { timing, state, row } = await offlineDraw(session, 'offline-empty')
+    check('字体取不到（宿主没放开连接器的地址），图照样画出来了：界面不登记字体、不设 Excalidraw 的字体地址，一个字体请求都没有（连被 CSP 拦下的都没有），文字用系统字体',
+      session.fontRequests.length === 0 && !(state.faces ?? []).some((face) => face.family === 'Excalifont') && state.assetPath === null && state.missingLabels?.length === 0,
+      { fontRequests: session.fontRequests.slice(0, 3), faces: state.faces, assetPath: state.assetPath })
+    const view = session.views.find((item) => item.tool === EXCALIDRAW_VIEW && item.status === 200)
+    const csp = view?.headers['content-security-policy'] ?? ''
+    check('代理页的 CSP 没有放开任何外部地址，connect-src 是 none', view !== undefined && cspOrigins(csp).length === 0 && cspSources(csp, 'connect-src').join(' ') === "'none'", csp)
+    const text = await rowText(row)
+    check('页面上提示界面要连接器的地址、还没有放开（只是提示，不挡画图）',
+      text.includes(`excalidraw 的界面要从这些地址加载内容：${origin}`) && text.includes('还没有放开'), text.slice(0, 200))
+    // 握手了就不会被「15 秒没握手」关掉：等过 15 秒再看一眼，框还在
+    await session.page.waitForTimeout(17_000)
+    check('过了 15 秒框还在，没有被当成起不来关掉', (await hasFrame(row)) && !(await rowText(row)).includes(TIMEOUT_TEXT))
+    const frame = await frameOf(row)
+    const exported = frame === undefined ? { missing: true } : await postFromFrame(frame, {
+      jsonrpc: '2.0', id: 'jx-offline-export', method: 'tools/call', params: { name: 'export_to_excalidraw', arguments: { json: '{}' } },
+    })
+    check('界面调 export_to_excalidraw：被拒（服务端根本没有这个工具，这一次导入也没写禁止名单）', exported.error?.code === -32000, exported)
+    check('浏览器整个过程没有向回环地址以外发出任何请求（打算发的、被拦下的都算，0 条）', session.attempted.length === 0 && session.reachedNetwork.length === 0,
+      { attempted: session.attempted.slice(0, 5), reachedNetwork: session.reachedNetwork.slice(0, 5) })
+    Object.assign(facts, { timing, fonts: fontCounts(session.fontRequests), fontFailures: session.fontRequests.filter((request) => request.status !== 200).slice(0, 3), faces: state.faces, ...viewSizes(session), pageErrors: session.errors.slice(0, 5) })
+  } finally {
+    await session.browser.close()
+  }
+}
+
+async function stepOfflineConnectorAllowlist() {
+  const origin = new URL(need('EXCALIDRAW_PUBLIC_URL')).origin
+  const catalog = await waitCatalog(allReady(EXCALIDRAW_VIEW), '把 Excalidraw 标成能显示')
+  const entry = viewState(catalog, EXCALIDRAW_VIEW)
+  check('目录：没有缺的域名，资源和连接两类都放开了连接器自己的地址',
+    (entry?.missingDomains?.length ?? 1) === 0 && JSON.stringify(entry?.csp?.resourceDomains) === JSON.stringify([origin]) && JSON.stringify(entry?.csp?.connectDomains) === JSON.stringify([origin]),
+    entry && { missingDomains: entry.missingDomains, csp: entry.csp })
+  const session = await openBrowser({ blockExternal: true, timingLabels: exampleLabels() })
+  try {
+    const { timing, state } = await offlineDraw(session, 'offline-connector')
+    const view = session.views.find((item) => item.tool === EXCALIDRAW_VIEW && item.status === 200)
+    const csp = view?.headers['content-security-policy'] ?? ''
+    check('代理页的 CSP 只放开了连接器这一个外部地址（字体和连接都有它），没有 esm.sh',
+      cspOrigins(csp).join(' ') === origin && cspSources(csp, 'font-src').join(' ') === `data: ${origin}` && cspSources(csp, 'connect-src').join(' ') === origin
+        && cspSources(csp, 'frame-src').join(' ') === "'none'", csp)
+    const excalifont = state.faces?.filter((face) => face.family === 'Excalifont') ?? []
+    check('字体从连接器取到了：Excalifont 加载成功，Excalidraw 的字体地址指向连接器',
+      excalifont.some((face) => face.status === 'loaded') && state.assetPath === publicBase(),
+      { excalifont, assetPath: state.assetPath })
+    const fonts = fontCounts(session.fontRequests)
+    check('往连接器取字体的请求都成功了，手写体那一个文件取到了', (fonts.Excalifont?.ok ?? 0) >= 1 && Object.values(fonts).every((count) => count.failed === 0), fonts)
+    check('浏览器整个过程没有向回环地址以外发出任何请求（打算发的、被拦下的都算，0 条）', session.attempted.length === 0 && session.reachedNetwork.length === 0,
+      { attempted: session.attempted.slice(0, 5), reachedNetwork: session.reachedNetwork.slice(0, 5) })
+    Object.assign(facts, {
+      timing, fonts, fontFiles: [...new Set(session.fontRequests.map((request) => new URL(request.url).pathname))],
+      fontBytes: session.fontRequests.reduce((sum, request) => sum + (request.bytes ?? 0), 0),
+      xiaolaiShardsFetched: fonts.Xiaolai?.ok ?? 0, faces: state.faces, ...viewSizes(session), pageErrors: session.errors.slice(0, 5),
+    })
+  } finally {
+    await session.browser.close()
+  }
+
+  // 地址放开了，但字体取不到（往 /fonts/ 的请求一律掐掉）：图照样画，文字用系统字体
+  const failing = await openBrowser({ blockExternal: true, failFonts: true })
+  try {
+    const labels = exampleLabels()
+    const elements = JSON.stringify(JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8')))
+    const marker = await send(failing.page, 'offline-fonts-unavailable', [`MOCK_CALL ${EXCALIDRAW_VIEW} ${JSON.stringify({ elements })}`])
+    await waitTurn(marker)
+    await failing.page.waitForTimeout(1000)
+    await expandAll(failing.page)
+    const state = await waitDiagram(() => frameOf(rowsOf(failing.page, EXCALIDRAW_VIEW).first()), labels)
+    const excalifont = state.faces?.filter((face) => face.family === 'Excalifont') ?? []
+    check('字体取不到时（往 /fonts/ 的请求都失败）：Excalifont 加载失败，图照样画出来，标签都在',
+      state.svg === true && state.missingLabels?.length === 0 && excalifont.length > 0 && excalifont.every((face) => face.status === 'error')
+        && failing.fontRequests.length > 0 && failing.fontRequests.every((request) => request.status !== 200),
+      { excalifont, fontRequests: failing.fontRequests.slice(0, 3), missingLabels: state.missingLabels })
+    check('这时也没有往外的请求', failing.attempted.length === 0 && failing.reachedNetwork.length === 0, failing.attempted.slice(0, 5))
+    facts.fontsUnavailable = { fontRequests: failing.fontRequests.length, faces: state.faces }
+  } finally {
+    await failing.browser.close()
+  }
+}
+
+/**
+ * 最小宿主：不经过 DSH，按 MCP Apps 协议握手、给入参，答应全屏。界面放进 sandbox="allow-scripts" 的 srcdoc 框，
+ * 页面的 CSP 和 @jx/mcp-apps 的代理页一样（只放开连接器的地址）。@jx/mcp-apps 只有行内显示，编辑器（全屏）只能在这里看。
+ * 页面本身是固定的；界面文档、入参由检查脚本在页面打开以后调 window.__jxStart 交进去（不拼进响应里）。
+ */
+const EDITOR_HOST_PAGE = `<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style></head><body>
+<script>
+window.__jxStart = function (html, elements, origin) {
+  var frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  var state = window.__jxHost = { initialized: false, displayMode: 'inline' };
+  function post(message) { frame.contentWindow.postMessage(message, '*'); }
+  window.addEventListener('message', function (event) {
+    var m = event.data;
+    if (event.source !== frame.contentWindow || !m || m.jsonrpc !== '2.0') return;
+    if (m.method === 'ui/initialize') {
+      post({ jsonrpc: '2.0', id: m.id, result: {
+        protocolVersion: m.params && m.params.protocolVersion, hostInfo: { name: 'jx-offline-editor-check', version: '0' },
+        hostCapabilities: { serverTools: {}, logging: {}, sandbox: { permissions: {}, csp: { resourceDomains: [origin], connectDomains: [origin] } } },
+        hostContext: { theme: 'light', displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], containerDimensions: { width: 1200, maxHeight: 900 } } } });
+    } else if (m.method === 'ui/notifications/initialized') {
+      state.initialized = true;
+      post({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { elements: elements } } });
+      post({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: 'ok' }], structuredContent: { checkpointId: 'jx-offline-editor' } } });
+    } else if (m.method === 'ui/request-display-mode') {
+      state.displayMode = m.params && m.params.mode === 'fullscreen' ? 'fullscreen' : 'inline';
+      post({ jsonrpc: '2.0', id: m.id, result: { mode: state.displayMode } });
+      post({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: state.displayMode, containerDimensions: { width: 1200, height: 900 } } });
+    } else if (m.method === 'tools/call') {
+      post({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: '' }] } });
+    } else if (m.id !== undefined && m.method !== undefined) {
+      post({ jsonrpc: '2.0', id: m.id, result: {} });
+    }
+  });
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+};
+</script>
+</body></html>
+`
+
+async function stepOfflineEditor() {
+  const origin = new URL(need('EXCALIDRAW_PUBLIC_URL')).origin
+  const url = `${need('EXCALIDRAW_URL')}/mcp`
+  await mcpCall(url, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'jx-offline-check', version: '0' } })
+  const appHtml = (await mcpCall(url, 'resources/read', { uri: 'ui://excalidraw/mcp-app.html' }, 2)).result?.contents?.[0]?.text
+  if (typeof appHtml !== 'string') throw new Error('读不到界面资源')
+  const elements = JSON.stringify(JSON.parse(readFileSync(need('EXAMPLE_ELEMENTS'), 'utf8')))
+  const labels = exampleLabels()
+  const record = JSON.parse(readFileSync(join(need('OFFLINE_DIR'), 'dist', 'jx-offline.json'), 'utf8'))
+  const csp = ['sandbox allow-scripts', "default-src 'none'", `script-src 'unsafe-inline' ${origin}`, `style-src 'unsafe-inline' ${origin}`,
+    `img-src data: blob: ${origin}`, `font-src data: ${origin}`, `media-src data: blob: ${origin}`, `connect-src ${origin}`,
+    "frame-src 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'none'"].join('; ')
+  // 宿主页放在回环地址上：浏览器不让公网地址的页面去取本机、内网地址的字体，和 DSH 跑在本机时一样
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'cache-control': 'no-store' })
+    response.end(EDITOR_HOST_PAGE)
+  })
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  const session = await newBrowserSession({ blockExternal: true })
+  try {
+    const { page } = session
+    await page.goto(`http://127.0.0.1:${server.address().port}/`)
+    await page.evaluate(([html, input, allowed]) => window.__jxStart(html, input, allowed), [appHtml, elements, origin])
+    const appFrame = async () => page.frames().find((frame) => frame !== page.mainFrame())
+    const inline = await waitDiagram(appFrame, labels)
+    check('最小宿主里（同样的 CSP、沙箱和协议）行内先画出来了', inline.svg === true && inline.missingLabels?.length === 0, inline)
+    const inlineFonts = fontCounts(session.fontRequests)
+    const frame = await appFrame()
+    await frame.hover('.main').catch(() => undefined)
+    await frame.click('.fullscreen-btn', { force: true, timeout: 5000 })
+    let mounted = false
+    for (let i = 0; i < 60 && !mounted; i += 1) {
+      mounted = await frame.evaluate(() => document.querySelector('.excalidraw') !== null).catch(() => false)
+      if (!mounted) await sleep(300)
+    }
+    check('点了全屏、宿主答应以后，编辑器挂上了', mounted, await page.evaluate(() => window.__jxHost))
+    // 原版在编辑器右上角放一个上传到 excalidraw.com 的「Export」按钮（title 是 Export to Excalidraw）
+    const exportButton = await frame.evaluate(() => document.querySelector('[title="Export to Excalidraw"]') !== null).catch(() => null)
+    check('编辑器里没有上传到 excalidraw.com 的「Export」按钮', mounted && exportButton === false, { exportButton })
+    // 等字体请求停下来：连续 2 秒没有新的，最多 20 秒
+    let count = -1
+    for (let waited = 0; waited < 20_000 && count !== session.fontRequests.length; waited += 2000) {
+      count = session.fontRequests.length
+      await sleep(2000)
+    }
+    const fonts = fontCounts(session.fontRequests)
+    const shards = fonts.Xiaolai?.ok ?? 0
+    const total = record.fonts.families.Xiaolai?.files ?? 0
+    const xiaolaiBytes = session.fontRequests.filter((request) => fontFamilyOf(request.url) === 'Xiaolai').reduce((sum, request) => sum + (request.bytes ?? 0), 0)
+    check(`编辑器按需取中文手写体：只取了画这张图要的 ${shards} 个分片（共 ${total} 个），都成功`, shards > 0 && shards < total && (fonts.Xiaolai?.failed ?? 0) === 0, fonts)
+    check('行内和编辑器整个过程都没有往外的请求', session.attempted.length === 0 && session.reachedNetwork.length === 0,
+      { attempted: session.attempted.slice(0, 5), reachedNetwork: session.reachedNetwork.slice(0, 5) })
+    Object.assign(facts, {
+      inlineFonts, editorFonts: fonts, xiaolaiShards: shards, xiaolaiTotal: total, xiaolaiBytes,
+      fontFiles: [...new Set(session.fontRequests.map((request) => new URL(request.url).pathname))], pageErrors: session.errors.slice(0, 5),
+    })
+  } finally {
+    await session.browser.close()
+    server.close()
+  }
+}
+
 const STEPS = {
   preflight: stepPreflight,
   config: stepConfig,
@@ -752,6 +1225,11 @@ const STEPS = {
   'waiting-credentials': stepWaitingCredentials,
   'credentials-restored': stepCredentialsRestored,
   'empty-allowlist': stepEmptyAllowlist,
+  timing: stepTiming,
+  'offline-artifact': stepOfflineArtifact,
+  'offline-editor': stepOfflineEditor,
+  'offline-empty-allowlist': stepOfflineEmptyAllowlist,
+  'offline-connector-allowlist': stepOfflineConnectorAllowlist,
 }
 
 if (!Object.hasOwn(STEPS, step)) {
