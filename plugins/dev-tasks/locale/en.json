@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dev tasks",
+    "description": "A board with hand-off to agents: reads and writes the task files under pm/tasks/ in workspace repositories."
+  }
+}

@@ -1,0 +1,496 @@
+/* 「开发任务」整页与详情抽屉。版式照匠心自己的插件页：浅色是浅灰页面底加白卡片，深色是 DSH 的页面底加浮层色卡片。
+   颜色、圆角、边框只用 DSH 的主题变量（--dsw-*），深浅两种主题和匠心的配色都自动跟着走。 */
+
+.page {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-static-neutral-bluish-55);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:global(body[data-ds-dark-theme]) .page {
+  background: var(--dsw-alias-bg-base);
+}
+
+/* macOS 桌面端的标题栏是隐藏式时，顶部给红绿灯留位置（跟 DSH 自己的页面一致）。 */
+:global([data-platform='darwin']) .page {
+  padding-top: 44px;
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding: 12px;
+  }
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.headingText {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.headingText h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.headingText p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search {
+  width: 240px;
+  max-width: 100%;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.summary {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.problems {
+  flex: none;
+}
+
+.problemList {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  font-size: 12px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-link);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bodyArea {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 五列看板：列内各自滚动；窄了以后整块横向滚动，每列不窄于 220px。 */
+.board {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-static-neutral-bluish-55);
+}
+
+:global(body[data-ds-dark-theme]) .column {
+  background: var(--dsw-alias-bg-base);
+}
+
+.columnHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.columnName {
+  flex: none;
+}
+
+.columnCount {
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.dot[data-status='doing'] {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.dot[data-status='review'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.dot[data-status='blocked'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.dot[data-status='done'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.taskCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.taskCard:hover {
+  border-color: var(--dsw-alias-border-l4);
+}
+
+.taskCard[data-selected] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.taskCard:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cardId {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.cardTitle {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.columnEmpty,
+.columnMore {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* 读取中、出错、空：居中的一段。 */
+.state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+}
+
+.stateNotice {
+  max-width: 480px;
+  text-align: start;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.emptyBody {
+  max-width: 420px;
+  margin: 0;
+  font-size: 13px;
+}
+
+/* 详情抽屉 */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detailPath {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.detailPath code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--dsw-alias-bg-mask-1);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.detailTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.kv dt {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.kv dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.refList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.prose {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.log li {
+  display: flex;
+  gap: 10px;
+}
+
+.logDate {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.drawerFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.drawerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawerHint,
+.drawerNotice {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.drawerNotice:empty {
+  display: none;
+}
+
+.drawerError {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* 新建任务的弹窗 */
+.newDialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.newForm {
+  max-height: min(64vh, 640px);
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,11 @@
+# @jx/dev-tasks 的补丁：往 DSH 的插件组合里加一行，把这个插件挂上。
+# 用 dsh plugin --profile <名字> add <这个目录> 装进配置档时，DSH 自动套用这个文件。
+# name 写包名：DSH 按 package.json 的 main 取宿主一半，按 exports["./client"] 取浏览器一半。
+- insert:
+    - id: jx-dev-tasks
+      name: '@jx/dev-tasks'
+      config:
+        # 页面没有记住署名时用的缺省署名（人名或代理名，不能有空格）。空着就在第一次写入时请用户填。
+        actor: ''
+        # 另外要管的仓库目录（绝对路径），给没有登记成工作区的仓库用。缺省只管 DSH 工作区里有 pm/tasks/ 的仓库。
+        extraRepos: []
