@@ -1,0 +1,13 @@
+# @jx/mcp-apps 的补丁：往 DSH 的插件组合里加一行，把这个插件挂上。
+# 一行同时带上宿主一半和浏览器一半：name 写成包名，DSH 按 package.json 里的
+# main（宿主）和 exports["./client"]（浏览器）各取一半。
+#
+# 这里不登记任何服务（servers 为空时插件什么都不做）。实际用的那一行由插件导入器生成：
+#   node tools/plugin-import/import.mjs --mcp-apps <这个包构建好的目录> --allow-domain <地址> ...
+# 补丁对一行的 config 是整行替换，生成的行会带上全部配置。配置项见 README.md「配置」。
+- insert:
+    - id: jx-mcp-apps
+      name: '@jx/mcp-apps'
+      config:
+        servers: {}
+        allowedDomains: []
