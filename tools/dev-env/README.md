@@ -150,6 +150,7 @@ docker exec -it jx-devenv-pg psql -U jx_admin -d jiangxin
 |---|---|---|
 | `JX_DEVENV_KUN_ROOT` | 本仓库旁边的 `../kun` | Kun 的源码检出 |
 | `JX_DEVENV_STATE` | `tools/dev-env/.dev` | 状态目录 |
+| `JX_DEVENV_INSTANCE` | 不设 | 为独立验收实例加容器和卷的名字后缀，同时指定新的 `JX_DEVENV_STATE`。首次启动后，状态目录会记住实例名。 |
 | `JX_DEVENV_*_PORT` | 见上表 | 指定端口 |
 | `JX_DEVENV_SKIP_BUILD` | 不设 | 设成 `1`：不构建 Kun，直接用已经构建好的宿主 |
 | `JX_DEVENV_BUILD_PAGES` | 不设 | 设成 `1`：重新构建认证页与管理端 |

@@ -28,6 +28,21 @@ PORTS_FILE="${STATE}/ports.env"
 
 # 容器、卷一律以 jx-devenv- 开头，带同一个标签；停和删只认这几个名字。
 PREFIX="jx-devenv"
+instance="${JX_DEVENV_INSTANCE:-}"
+if [ -f "${STATE}/instance" ]; then
+  recorded_instance="$(cat "${STATE}/instance")"
+  if [ -n "${instance}" ] && [ "${instance}" != "${recorded_instance}" ]; then printf '%s\n' '状态目录属于另一个本机实例' >&2; exit 2; fi
+  instance="${recorded_instance}"
+elif [ -n "${instance}" ] && [ -f "${PORTS_FILE}" ]; then
+  printf '%s\n' '请为独立实例使用新的状态目录' >&2; exit 2
+fi
+if [ -n "${instance}" ]; then
+  case "${instance}" in
+    *[!a-z0-9-]*) printf '%s\n' 'JX_DEVENV_INSTANCE 只能用小写字母、数字或短横线' >&2; exit 2 ;;
+  esac
+  [ -n "${JX_DEVENV_STATE:-}" ] || { printf '%s\n' '独立实例需要指定自己的 JX_DEVENV_STATE' >&2; exit 2; }
+  PREFIX="${PREFIX}-${instance}"
+fi
 PG_CONTAINER="${PREFIX}-pg"
 REDIS_CONTAINER="${PREFIX}-redis"
 PG_VOLUME="${PREFIX}-pgdata"
@@ -554,6 +569,7 @@ cmd_up() {
     die "这套环境已经有东西在运行（看 dev-env.sh status）；要重起先 dev-env.sh down"
   fi
   mkdir -p "${STATE}" "${RUN}" "${LOGS}/jobs"
+  if [ -n "${instance}" ]; then printf '%s\n' "${instance}" > "${STATE}/instance"; fi
   chmod 700 "${STATE}"
   trap 'on_up_exit $?' EXIT
   # 上次没停干净留下的、已经不在运行的容器（比如重启过机器）：是这套环境的就删掉重建，数据在卷里。
@@ -576,11 +592,17 @@ cmd_up() {
   create_roles
 
   platform_args
+  local vault_migration_arg=""
+  if [ -f "${SECRETS}/connections-vault-migration" ]; then
+    [ -n "${instance}" ] || die "连接器验收的迁移凭据只能放入独立实例"
+    vault_migration_arg="--Identity:Connections:Vault:MigrationConnectionFile=${SECRETS}/connections-vault-migration"
+  fi
   run_job migrate "迁移数据库（--migrate-only）" --migrate-only \
     "--ConnectionFiles:Migrations=${SECRETS}/pg-migrator" "--ConnectionFiles:MigrationAdmin=${SECRETS}/pg-admin" \
     "--Migrations:AppRole=${APP_ROLE}" "--Migrations:AuditWriterRole=${AUDIT_WRITER_ROLE}" \
     "--Migrations:GatewayAudit:TenantRole=${GW_TENANT_ROLE}" "--Migrations:GatewayAudit:PlatformRole=${GW_PLATFORM_ROLE}" \
-    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}"
+    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}" ${vault_migration_arg:+"${vault_migration_arg}"}
+  if [ -n "${vault_migration_arg}" ]; then rm -f "${SECRETS}/connections-vault-migration"; fi
   run_job system-revisions "安装并激活系统组件修订（--install-system-revisions）" --install-system-revisions
   if [ ! -f "${STATE}/bootstrapped" ]; then
     # 引导口令照 Kun 的做法从文件读；平台运营首登换掉它以后，种子脚本把这个文件删掉。

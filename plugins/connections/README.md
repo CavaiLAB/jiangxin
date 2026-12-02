@@ -28,6 +28,20 @@ node apps/console/tests/preview-connections.mjs
 
 ## 接口与检查
 
+### 使用真实 Kun 验收两个页面
+
+准备[本机联调环境](../../tools/dev-env/README.md)所需的 Docker、.NET 10、Node 和 pnpm，使用提供连接器账号、管理和计数接口的 Kun 检出。在匠心仓库根运行
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @jx/console exec playwright install chromium
+JX_DEVENV_KUN_ROOT=/path/to/kun pnpm --filter @jx/console e2e:connections
+```
+
+验收命令创建独立的 PostgreSQL、Redis、凭据库和临时工作空间，运行真实的平台宿主与网关。授权与受保护资源由仓库的两个本机假服务提供。浏览器分别登录两位测试成员，操作连接器开关、授权允许与拒绝、收回和断开。两人通过 Kun 各发起一次和两次 MCP 调用，各自看到本人的计数，管理员看到合计三次，并核对成员表的显示字段。结束时清理本次进程、容器、卷和临时凭据。
+
+### 客户端契约检查
+
 账号页使用 Kun 的 `contracts/identity/v1/connections-account.openapi.json`，管理页使用 `connections-gateway.openapi.json`。目前匠心锁定的 Kun 契约标签还没有收录这两份文件，页面使用的是按接口描述整理的字段。包含两份文件的 Kun 标签发布后，按[契约同步说明](../../contracts/README.md)生成类型，并在同一轮真实联调中核对。
 
 ```sh
