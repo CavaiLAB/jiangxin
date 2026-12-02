@@ -223,17 +223,17 @@ node tools/plugin-import/import.mjs --out distribution/.dev/imported \
 
 | 顺序 | 做什么 | 在哪 | 状态 |
 |---|---|---|---|
-| 1 | 连接器的登记、出网与地址核对、对方元数据的核对 | Kun，S1-IDP-049 的前三条 | 代码写完、测试全过，是草稿 PR；只读的安全复核没有做完，合入前要补 |
-| 2 | 授权流程、令牌存进密钥库、账号页与管理接口、断开与收回、启用状态、审计 | Kun，S1-IDP-049 的其余各条 | 没有开工 |
+| 1 | 连接器的登记、出网与地址核对、对方元数据的核对 | Kun，S1-IDP-049 的前三条 | 独立只读安全复核和 CI 通过，已合入 [Kun #206](https://github.com/CavaiLAB/kun/pull/206) |
+| 2 | 授权流程、令牌存进密钥库、账号页与管理接口、断开与收回、启用状态、审计 | Kun，S1-IDP-049 的其余各条 | 已在真实宿主上用两位测试成员验证授权、开关、收回与断开，正在评审 [Kun #210](https://github.com/CavaiLAB/kun/pull/210) |
 | 3 | 代发：流式转发、按需刷新、每次核对成员与租户、只计数 | Kun，S1-IDP-050 | 没有开工 |
 | 4 | 整套安全与跨租户的用例 | Kun，S1-QA-035 | 没有开工 |
 | 5 | 托管工作区里能用连接器：工作区服务认实例的票据、转给 Kun 的代发；实例里的连接器指向工作区服务；界面插件在托管实例里能用 | 匠心，[JX-PKG-032](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-032.md) | 没有开工 |
-| 6 | 「我的连接」页：成员连接、断开；管理端按连接器开关 | 匠心，[JX-PKG-033](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-033.md) | 已在 Kun 开发宿主上用两名成员验证账号与管理操作，等 S1-IDP-050 核对代发和用量 |
+| 6 | 「我的连接」页：成员连接、断开；管理端按连接器开关 | 匠心，[JX-PKG-033](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-033.md) | 两页和写操作的会话绑定已合入。已在真实 Kun 上用两个独立浏览器会话验证账号与管理操作，等待 S1-IDP-050 核对个人及工作空间计数 |
 | 7 | 端到端：假授权服务器、假连接器、真的 Kun、托管实例 | 匠心，[JX-PKG-034](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-034.md) | 没有开工 |
 
 另外几件：
 
-- 密钥库的后续加固在 Kun 的 S1-CFG-012。其中「同一编号的主密钥换了内容再重启也要能发现」一条，要在存进真实令牌以前完成。
+- Kun 的 S1-CFG-012 已合入，包括主密钥登记与重启核验、版本操作及租户隔离。同一编号的主密钥换了内容会被拒绝。本轮连接器联调只使用本机假服务签发的测试令牌。[Kun #209](https://github.com/CavaiLAB/kun/pull/209)
 - 界面的隔离只在 Chromium 里实测过，别的浏览器与桌面壳要补（JX-PKG-027）；带状态的界面同时显示在两处的问题（JX-PKG-029）。
 - 这几个工具的测试现在只在本机跑，要进 CI（JX-PKG-031）。
 - 自动连接没有开工，方向在 Kun 的 ADR-025 第 9 节。
