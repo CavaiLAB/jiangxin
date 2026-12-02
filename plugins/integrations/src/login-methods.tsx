@@ -224,7 +224,7 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError }: {
             placeholder="例如：.example.com" hint="只用于在登录页上显示，不参与登录。" error={invalid.domainSuffix} />
         </div>
         <div className="settings-switch"><Switch checked={draft.searchEnabled} disabled={busy} onChange={(on) => edit('searchEnabled', on)} label="允许按企业名称搜索" />
-          <div><strong>允许按企业名称搜索</strong><p>缺省关闭。打开后，任何打开登录页的人都能按名称搜到开通了企业 SSO 的企业。</p></div></div>
+          <div><strong>允许按企业名称搜索</strong><p>缺省关闭。打开后，任何打开登录页的人都能按名称搜到自己配了企业 SSO 连接器的企业；平台统一配的连接器不算在内。</p></div></div>
       </div></section>
 
     <section className="integration-panel"><div className="section-heading"><div><h2>协议</h2>
