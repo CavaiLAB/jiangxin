@@ -1,7 +1,7 @@
 ---
 id: JX-PKG-028
 title: MCP 服务带的界面同时放进 DSH 的右侧页签（试做）
-status: review
+status: done
 stage: MX
 area: PKG
 wave: 7
@@ -40,3 +40,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：run-local.sh 全套（含新加的 panel 一步）通过；根上的 check、三个工具的测试、覆盖率阈值、文档站构建、发行目录的四项检查都过；keepMounted 开和关各量了一次，选开；更新日志的 PR 链接开 PR 以后补
 - 2026-12-02 claude：收起或关掉以后暂停自动打开、点按钮或看到页签以后恢复、右栏开着时不抢页签；合了主干；单测 91 个、run-local.sh 全套（panel 58 条）、根上的 check、三个工具的测试都过；有交互状态的界面只在一处显示另登记 JX-PKG-029
 - 2026-12-02 claude：开 PR #138
+- 2026-12-02 claude：随 PR #138 合入

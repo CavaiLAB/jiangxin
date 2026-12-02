@@ -94,7 +94,8 @@ pnpm --filter @jx/console dev:auth
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有；CI 的 `egress` 工作流在改到发行目录的启动器、补丁、依赖或它本身时跑，和入库的基线比 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
-| [`tools/mock-connector/`](tools/mock-connector/README.md) | 本机的假连接器：要 Bearer 令牌的最小 MCP 服务，顶替带登录的远程服务，数据是假的；可以挂上一个 MCP 界面夹具 | 已有 |
+| [`tools/mock-connector/`](tools/mock-connector/README.md) | 本机的假连接器：要 Bearer 令牌的最小 MCP 服务，顶替带登录的远程服务，数据是假的；可以挂上一个 MCP 界面夹具，也可以当 OAuth 的受保护资源 | 已有 |
+| [`tools/mock-oauth/`](tools/mock-oauth/README.md) | 本机的假授权服务器：预登记客户端的授权码流程，带允许/拒绝页和故障注入；和 OAuth 方式的假连接器一起，当连接器登录的端到端替身 | 已有，本机测试用；平台替用户授权、代持令牌是规划 |
 | [`tools/plugin-import/`](tools/plugin-import/README.md) | 插件导入器：把社区通行布局的插件转成 DSH 的技能目录和配置补丁，附凭据替身 | 已有，本机试用和自动化验证用；平台的社区组件导入是规划 |
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：真的 Kun 平台宿主与网关加假模型上游，桌面端、管理端、认证页在本机对着它跑 | 已有 |
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的两个脚本：一条命令起装好插件的本机工作区，从示例复制出新插件 | 已有 |
