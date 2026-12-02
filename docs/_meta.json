@@ -10,6 +10,7 @@
   "06-app-interop",
   "07-legacy-systems",
   "08-agent-collaboration",
+  "19-memory",
   { "type": "section-header", "label": "DSH" },
   "09-dsh-integration",
   "10-dsh-upgrade",
