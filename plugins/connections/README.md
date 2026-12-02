@@ -8,7 +8,7 @@
 
 账号页从 `GET /api/identity/csrf`、管理页从 `GET /auth/csrf` 读取防伪令牌和同一响应里的 `connection_context`，只在当前视图的内存中保留。使用 Cookie 发起授权、断开、设置开关和收回连接时，服务端指定的防伪头携带原令牌，`X-Connection-Context` 携带原上下文。缺少上下文时仍可查阅列表，页面会拦下写操作。普通登录和其他管理接口仍只使用原有防伪头。
 
-两页已在本机对接 Kun 的账号、管理、MCP 代发和用量接口。两个工作空间的三个独立浏览器会话分别验证了成员授权、管理员收回和按工作空间隔离的计数。第三方授权和资源请求分别由仓库内的 `tools/mock-oauth` 与 `tools/mock-connector` 接收。
+两页已对接 Kun 主干的账号、管理、MCP 代发和用量接口。在合并版本 `93e8c5de` 上从空库运行，两个工作空间、三个独立浏览器会话分别验证了成员授权、管理员收回和按工作空间隔离的计数。三份授权各选一个不同的假第三方账号，授权和资源请求分别由仓库内的 `tools/mock-oauth` 与 `tools/mock-connector` 接收。[Kun #211](https://github.com/CavaiLAB/kun/pull/211)
 
 ## 本机试用
 
