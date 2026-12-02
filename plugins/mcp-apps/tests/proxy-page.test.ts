@@ -35,8 +35,10 @@ test('转义：结果里没有 <、>、&、行分隔符，按 JS 求值能原样
 test('代理页：整页只有一个脚本块；界面文档里的 </script>、<!--、--> 不会跑到页面结构里', () => {
   const app = NASTY.join('\n')
   const page = proxyPageHtml(app)
-  assert.equal(page.match(/<script>/g)?.length, 1)
-  assert.equal(page.match(/<\/script>/gi)?.length, 1)
+  // 不分大小写地数：开头的 `<script`、结尾的 `</script` 各只有一处（带属性、带空白的写法也数得到）。
+  const lowered = page.toLowerCase()
+  assert.equal(lowered.split('<script').length - 1, 1)
+  assert.equal(lowered.split('</script').length - 1, 1)
   assert.equal(page.includes('<!--'), false)
   assert.equal(page.includes('-->'), false)
   const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'))
