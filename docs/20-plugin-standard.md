@@ -224,7 +224,7 @@ node tools/plugin-import/import.mjs --out distribution/.dev/imported \
 | 顺序 | 做什么 | 在哪 | 状态 |
 |---|---|---|---|
 | 1 | 连接器的登记、出网与地址核对、对方元数据的核对 | Kun，S1-IDP-049 的前三条 | 独立只读安全复核和 CI 通过，已合入 [Kun #206](https://github.com/CavaiLAB/kun/pull/206) |
-| 2 | 授权流程、令牌存进密钥库、账号页与管理接口、断开与收回、启用状态、审计 | Kun，S1-IDP-049 的其余各条 | 已在真实宿主上用两位测试成员验证授权、开关、收回与断开，正在评审 [Kun #210](https://github.com/CavaiLAB/kun/pull/210) |
+| 2 | 授权流程、令牌存进密钥库、账号页与管理接口、断开与收回、启用状态、审计 | Kun，S1-IDP-049 的其余各条 | 已合入主干，并在真实宿主上用两位测试成员验证授权、开关、收回与断开。[Kun #210](https://github.com/CavaiLAB/kun/pull/210) |
 | 3 | 代发：流式转发、按需刷新、每次核对成员与租户、只计数 | Kun，S1-IDP-050 | 没有开工 |
 | 4 | 整套安全与跨租户的用例 | Kun，S1-QA-035 | 没有开工 |
 | 5 | 托管工作区里能用连接器：工作区服务认实例的票据、转给 Kun 的代发；实例里的连接器指向工作区服务；界面插件在托管实例里能用 | 匠心，[JX-PKG-032](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-032.md) | 没有开工 |
