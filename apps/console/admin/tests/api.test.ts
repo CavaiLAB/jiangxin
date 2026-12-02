@@ -19,6 +19,32 @@ describe('管理端网关契约', () => {
   })
 })
 
+describe('登录方式的设置', () => {
+  const input = {
+    revision: 3,
+    methods: (['wechat', 'sms', 'email', 'sso', 'password'] as const).map(id => ({ id, web: true, desktop: id !== 'password' })),
+    sso: { defaultDomain: 'demo', domainSuffix: '.example.com', searchEnabled: false },
+    terms: { serviceUrl: 'https://www.example.com/terms', privacyUrl: null },
+  }
+  it('读与整份写回都走集成中心的运营接口，写的时候带防伪头', async () => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ...input, revision: 0 }))
+      .mockResolvedValueOnce(Response.json({ headerName: 'X-CSRF', token: 'test' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const api = createApi(send)
+    expect((await api.loginMethods()).revision).toBe(0)
+    await api.saveLoginMethods(input)
+    expect(send.mock.calls.map(call => String(call[0]))).toEqual(['/api/integrations/login-methods', '/auth/csrf', '/api/integrations/login-methods'])
+    expect(send.mock.calls[2]?.[1]).toMatchObject({ method: 'PUT', headers: { 'X-CSRF': 'test' }, body: JSON.stringify(input) })
+  })
+  it('修订号对不上时带着字段位置报错', async () => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ headerName: 'X-CSRF', token: 'test' }))
+      .mockResolvedValueOnce(Response.json({ code: 'CONFLICT', pointer: '#/revision' }, { status: 409 }))
+    await expect(createApi(send).saveLoginMethods(input)).rejects.toMatchObject(new RequestError(409, '#/revision'))
+  })
+})
+
 describe('退出登录', () => {
   // 按路径答复的假网关。config 是 /app-config.json 的答复，缺省 404（站点没有这个文件）；logout 是 POST /auth/logout 的状态码，缺省 204。
   function gateway(options: { config?: () => Response; logout?: number } = {}) {

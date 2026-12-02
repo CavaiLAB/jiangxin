@@ -1,4 +1,6 @@
-import type { Connection, DeliveryTemplate, Integrations, IntegrationsApi, Scene } from '@jx/integrations'
+import type {
+  Connection, DeliveryTemplate, Integrations, IntegrationsApi, LoginMethodSettings, LoginMethodSettingsInput, Scene,
+} from '@jx/integrations'
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
@@ -25,7 +27,7 @@ export {
   type UpstreamWrite,
 } from '@jx/model-services'
 export type {
-  Channel, Connection, DeliveryTemplate, Integrations, IntegrationsApi, IntegrationTab, Scene,
+  Channel, Connection, DeliveryTemplate, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput, Scene,
 } from '@jx/integrations'
 
 export interface Session {
@@ -68,6 +70,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       write('/api/integrations/routes/' + scene, 'PUT', { templateId, revision }),
     removeIntegration: (section: 'connections' | 'templates', id: string, revision: number) =>
       write('/api/integrations/' + section + '/' + encodeURIComponent(id), 'DELETE', { revision }),
+    loginMethods: (signal?: AbortSignal) => request<LoginMethodSettings>('/api/integrations/login-methods', { signal }),
+    saveLoginMethods: (input: LoginMethodSettingsInput) => write('/api/integrations/login-methods', 'PUT', input),
     async catalog(signal?: AbortSignal): Promise<Catalog> {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams', { signal }), request<Model[]>(prefix + '/models', { signal })])
       return { upstreams, models }

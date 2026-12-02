@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { Boxes, CheckCircle2, CircleAlert, Cloud, CloudCog, FileText, Mail, MessageSquare, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Boxes, CheckCircle2, CircleAlert, Cloud, CloudCog, FileText, LogIn, Mail, MessageSquare, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
 import { Choice, ConnectionForm, Footer, TemplateForm } from './integration-forms.tsx'
+import { createLoginMethodsRoute } from './login-methods.tsx'
 import {
   connectionName, kindNames, sceneNames,
   type Channel, type Connection, type DeliveryTemplate, type Integrations, type IntegrationsApi, type IntegrationTab, type Scene,
@@ -226,7 +227,7 @@ export const integrationsPlugin = {
   name: 'jx.integrations',
   inject: ['jx.pages', 'jx.integrationsApi'] as const,
   apply(ctx: Context) {
-    const Component = createIntegrationsRoute(ctx['jx.integrationsApi'])
+    const api = ctx['jx.integrationsApi']
     ctx.effect(() => ctx['jx.pages'].register({
       id: 'integrations',
       routes: ['providers', 'sms', 'email'],
@@ -234,7 +235,17 @@ export const integrationsPlugin = {
       label: '集成中心',
       order: 20,
       icon: () => <CloudCog aria-hidden="true" />,
-      Component,
+      Component: createIntegrationsRoute(api),
     }), 'jx.integrations: page')
+    // 登录方式的设置也在集成中心的运营接口下，同一个插件登记，排在集成中心后面。
+    ctx.effect(() => ctx['jx.pages'].register({
+      id: 'login-methods',
+      routes: ['login-methods'],
+      group: '服务管理',
+      label: '登录方式',
+      order: 30,
+      icon: () => <LogIn aria-hidden="true" />,
+      Component: createLoginMethodsRoute(api),
+    }), 'jx.integrations: login methods page')
   },
 }
