@@ -29,6 +29,14 @@ it('账号工作台显示本人连接和计数，连接经核准的地址离开'
   expect(api.beginConnection).toHaveBeenCalledWith(connector.id, expect.objectContaining({ verify: expect.any(Function) }), expect.any(AbortSignal))
 })
 
+it.each([404, 405])('用量接口返回 %s 时仍能查看和连接，不把缺失显示成零用量', async status => {
+  renderAt(path, fakeApi({ myConnections: async () => ({ items: [{ connector, status: 'not_connected' }] }),
+    myConnectionUsage: async () => { throw apiError(status, null) } }))
+  await screen.findByText('用量暂不可用。')
+  expect(screen.getByRole('button', { name: '连接 · 工单服务' })).toBeTruthy()
+  expect(screen.queryByText('这段时间没有调用记录。')).toBeNull()
+})
+
 it('授权返回后读一次结果，断开前可取消，对方未撤销时提示去其设置撤销', async () => {
   const api = fakeApi({
     connectionFlow: async () => ({ status: 'completed', connector }),

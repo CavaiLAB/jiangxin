@@ -14,7 +14,7 @@ export interface AccountPanelProps {
   errorInfo(error: unknown): { code: string | null; status?: number }
 }
 interface Feedback { message: AccountMessage; error?: boolean; name?: string }
-interface AccountData { items: MemberConnection[]; usage: UsageReport }
+interface AccountData { items: MemberConnection[]; usage: UsageReport | null }
 
 function AccountPanel(props: AccountPanelProps) {
   const t = accountMessages[props.locale]
@@ -50,7 +50,12 @@ function AccountDetails({ api, locale, flow, insufficientScope, begin, errorInfo
     denied.current = false
     setLoadError(undefined)
     setData(undefined)
-    Promise.all([api.myConnections(signal), api.myConnectionUsage(signal)]).then(async ([connections, usage]) => {
+    const usage = api.myConnectionUsage(signal).catch((reason: unknown) => {
+      const { status } = errorInfo(reason)
+      if (status === 404 || status === 405) return null
+      throw reason
+    })
+    Promise.all([api.myConnections(signal), usage]).then(async ([connections, usage]) => {
       await view.verify(signal)
       if (!signal.aborted && !denied.current) setData({ items: connections.items, usage })
     }).catch((error: unknown) => {
@@ -118,7 +123,7 @@ function AccountDetails({ api, locale, flow, insufficientScope, begin, errorInfo
     }
   }
   const byId = new Map(data?.items.map(item => [item.connector.id, item.connector.display_name]))
-  const totals = data ? [...usageByConnector(data.usage)] : []
+  const totals = data?.usage ? [...usageByConnector(data.usage)] : []
   return <div className="jx-connections jx-stack-lg">
     {insufficientScope && <p role="note">{t.scope}</p>}
     {pendingFlow && <p role="status">{t.pending}</p>}
@@ -152,12 +157,12 @@ function AccountDetails({ api, locale, flow, insufficientScope, begin, errorInfo
         })}
       </section>
       <section className="jx-stack-sm" aria-label={t.usage}>
-        <h2>{t.usage}</h2><p>{data.usage.from} – {data.usage.to} (UTC)</p>
+        <h2>{t.usage}</h2>{data.usage && <p>{data.usage.from} – {data.usage.to} (UTC)</p>}
         {totals.length ? <div className="jx-usage-table"><table aria-label={t.usage}><thead><tr>
           {[t.service, t.requests, t.refused, t.upstream].map(name => <th key={name} scope="col">{name}</th>)}
         </tr></thead><tbody>{totals.map(([id, row]) => <tr key={id}>
           <th scope="row">{byId.get(id) ?? id}</th><td>{row.requests}</td><td>{row.refused}</td><td>{row.upstream_errors}</td>
-        </tr>)}</tbody></table></div> : <p>{t.noUsage}</p>}
+        </tr>)}</tbody></table></div> : <p>{data.usage ? t.noUsage : t.usageUnavailable}</p>}
       </section>
     </>}
   </div>

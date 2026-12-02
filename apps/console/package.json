@@ -20,6 +20,7 @@
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "e2e": "playwright test --project=flows",
+    "e2e:connections": "node ../../tools/dev-env/test-connections.mjs",
     "e2e:channels": "pnpm run build:auth && playwright test --project=channels",
     "shots": "playwright test --project=shots"
   },
