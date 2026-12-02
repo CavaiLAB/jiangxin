@@ -15,8 +15,19 @@
 //     界面的隔离做得对时，这里一个请求都收不到。
 //   /mcp 上的每个请求都先查令牌，查不过回 401，不往下解析。
 //
+// 两种查令牌的方式（MOCK_CONNECTOR_AUTH）：
+//   token（默认）：固定的 Bearer 令牌，就是原来的样子。
+//   oauth：当 OAuth 的受保护资源（见 oauth.mjs）。多一个受保护资源元数据的地址
+//     /.well-known/oauth-protected-resource/mcp（不要令牌）；401 带 resource_metadata；令牌经授权服务器的内省核
+//     （有效、没过期、发行方对、受众是自己）；授权服务器连不上时回 503。whoami 回令牌的主体。
+//
 // 环境变量：
-//   MOCK_CONNECTOR_TOKEN（必填）期望的令牌。不设就不启动。
+//   MOCK_CONNECTOR_AUTH（默认 token）token 或 oauth
+//   MOCK_CONNECTOR_TOKEN（token 方式必填）期望的令牌。不设就不启动。
+//   MOCK_CONNECTOR_OAUTH_ISSUER、MOCK_CONNECTOR_OAUTH_CLIENT_ID、MOCK_CONNECTOR_OAUTH_CLIENT_SECRET（oauth 方式必填）
+//     授权服务器的发行方，假连接器自己在那里登记的标识和密钥（内省用）
+//   MOCK_CONNECTOR_RESOURCE（oauth 方式可选）自己的资源标识，默认 http://<监听地址>:<端口>/mcp；
+//     放在代理后面时改成外面看到的地址，路径要是 /mcp
 //   MOCK_CONNECTOR_USER（默认 jx-demo-user）whoami 回的用户名
 //   MOCK_CONNECTOR_HOST（默认 127.0.0.1）、MOCK_CONNECTOR_PORT（默认 3193；0 表示挑一个空闲端口）
 //   MOCK_CONNECTOR_LOG（默认 <本目录>/.dev/requests.jsonl）每个请求一行；令牌只记带没带、对不对
@@ -29,6 +40,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ATTACKER_HTML, callFixtureTool, fixtureResources, fixtureTools, readFixtureResource } from './app-fixture.mjs'
+import { OAuthResource } from './oauth.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const HOST = process.env.MOCK_CONNECTOR_HOST || '127.0.0.1'
@@ -37,11 +49,45 @@ const LOG_PATH = process.env.MOCK_CONNECTOR_LOG || join(HERE, '.dev', 'requests.
 const USER = process.env.MOCK_CONNECTOR_USER || 'jx-demo-user'
 const TOKEN = process.env.MOCK_CONNECTOR_TOKEN ?? ''
 const APP_FIXTURE = process.env.MOCK_CONNECTOR_APP_FIXTURE === '1'
+const AUTH_MODE = process.env.MOCK_CONNECTOR_AUTH || 'token'
+const OAUTH = {
+  issuer: process.env.MOCK_CONNECTOR_OAUTH_ISSUER ?? '',
+  clientId: process.env.MOCK_CONNECTOR_OAUTH_CLIENT_ID ?? '',
+  clientSecret: process.env.MOCK_CONNECTOR_OAUTH_CLIENT_SECRET ?? '',
+  resource: process.env.MOCK_CONNECTOR_RESOURCE ?? '',
+}
 
-if (TOKEN === '') {
+if (AUTH_MODE !== 'token' && AUTH_MODE !== 'oauth') {
+  console.error(`[mock-connector] MOCK_CONNECTOR_AUTH 只能是 token 或 oauth：${AUTH_MODE}`)
+  process.exit(2)
+}
+if (AUTH_MODE === 'token' && TOKEN === '') {
   console.error('[mock-connector] 没有设 MOCK_CONNECTOR_TOKEN（期望的令牌），不启动。')
   process.exit(2)
 }
+if (AUTH_MODE === 'oauth' && (OAUTH.issuer === '' || OAUTH.clientId === '' || OAUTH.clientSecret === '')) {
+  console.error('[mock-connector] oauth 方式要设 MOCK_CONNECTOR_OAUTH_ISSUER、MOCK_CONNECTOR_OAUTH_CLIENT_ID、MOCK_CONNECTOR_OAUTH_CLIENT_SECRET，不启动。')
+  process.exit(2)
+}
+if (AUTH_MODE === 'oauth' && OAUTH.resource !== '' && !isResourceOverride(OAUTH.resource)) {
+  console.error(`[mock-connector] MOCK_CONNECTOR_RESOURCE 要是 http 或 https 的绝对地址，路径是 /mcp，不带查询和片段：${OAUTH.resource}`)
+  process.exit(2)
+}
+
+/** MOCK_CONNECTOR_RESOURCE：http 或 https 的绝对地址，路径就是 /mcp（服务只在 /mcp 上），不带查询、片段和用户信息。 */
+function isResourceOverride(value) {
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    return false
+  }
+  return (url.protocol === 'http:' || url.protocol === 'https:') && url.pathname === '/mcp' && url.search === '' && url.hash === ''
+    && url.username === '' && url.password === '' && value === `${url.origin}/mcp`
+}
+
+/** oauth 方式下的受保护资源；起来以后（知道了端口）才建。 */
+let oauth
 
 const SERVER_INFO = { name: 'jiangxin-mock-connector', version: '0.1.0' }
 // 新的在前。客户端要的版本在列表里就照它回，不在就回最新的，由客户端决定还连不连。
@@ -55,7 +101,19 @@ function fingerprint(value) {
 
 const EXPECTED_DIGEST = createHash('sha256').update(TOKEN).digest()
 
-/** 查 Authorization 头：ok、missing（没带）、malformed（不是 Bearer）、mismatch（带错）。 */
+/**
+ * 查 Authorization 头。token 方式：ok、missing（没带）、malformed（不是 Bearer）、mismatch（带错）；
+ * oauth 方式另有 invalid、expired、audience、issuer、unavailable（见 oauth.mjs），ok 时带上令牌的主体。
+ */
+async function authenticate(header) {
+  if (AUTH_MODE === 'token') return checkAuth(header)
+  if (oauth === undefined) return { result: 'unavailable' }
+  const checked = await oauth.check(header)
+  if (checked.result !== 'ok') return { result: checked.result }
+  return { result: 'ok', fingerprint: fingerprint(checked.token), user: checked.user, clientId: checked.clientId }
+}
+
+/** token 方式：比对固定的令牌。 */
 function checkAuth(header) {
   if (header === undefined || header === '') return { result: 'missing' }
   const match = /^Bearer\s+(\S+)\s*$/i.exec(String(header))
@@ -110,11 +168,14 @@ function callTool(name, args, auth) {
     if (result !== undefined) return result
   }
   switch (name) {
-    case 'whoami':
+    case 'whoami': {
+      // oauth 方式回令牌的主体（授权时选的那个假用户）；token 方式回 MOCK_CONNECTOR_USER。
+      const user = auth.user ?? USER
       return {
-        content: text(`服务端认出的调用方：${USER}；令牌指纹 ${auth.fingerprint}。`),
-        structuredContent: { user: USER, tokenFingerprint: auth.fingerprint },
+        content: text(`服务端认出的调用方：${user}；令牌指纹 ${auth.fingerprint}。`),
+        structuredContent: { user, tokenFingerprint: auth.fingerprint, ...(auth.clientId !== undefined ? { clientId: auth.clientId } : {}) },
       }
+    }
     case 'echo':
       if (typeof args.text !== 'string') return { isError: true, content: text('echo 需要字符串参数 text') }
       return { content: text(args.text) }
@@ -226,17 +287,35 @@ const server = createServer(async (req, res) => {
       res.end(ATTACKER_HTML)
       return
     }
+    if (oauth !== undefined && path === oauth.metadataPath) {
+      if (req.method !== 'GET') {
+        logRequest({ method: req.method, path, status: 405 })
+        res.writeHead(405, { allow: 'GET' })
+        res.end()
+        return
+      }
+      logRequest({ method: req.method, path, status: 200, metadata: 'protected-resource' })
+      sendJson(res, 200, oauth.metadata())
+      return
+    }
     if (path !== '/mcp') {
       logRequest({ method: req.method, path, status: 404 })
       sendJson(res, 404, { error: 'not_found', message: `假连接器只有 /mcp：${req.method} ${path}` })
       return
     }
-    const auth = checkAuth(req.headers.authorization)
+    const auth = await authenticate(req.headers.authorization)
+    if (auth.result === 'unavailable') {
+      logRequest({ method: req.method, path, auth: auth.result, status: 503 })
+      sendJson(res, 503, { error: 'temporarily_unavailable', message: '授权服务器暂时连不上，令牌没法核对，过一会儿再试' }, { 'retry-after': '1' })
+      return
+    }
     if (auth.result !== 'ok') {
       logRequest({ method: req.method, path, auth: auth.result, status: 401 })
-      sendJson(res, 401, { error: 'unauthorized', message: '需要 Authorization: Bearer <令牌>' }, {
-        'www-authenticate': 'Bearer realm="jiangxin-mock-connector", error="invalid_token"',
-      })
+      const missing = auth.result === 'missing' || auth.result === 'malformed'
+      const challenge = AUTH_MODE === 'oauth'
+        ? oauth.challenge(missing ? undefined : auth.result)
+        : 'Bearer realm="jiangxin-mock-connector", error="invalid_token"'
+      sendJson(res, 401, { error: 'unauthorized', message: '需要 Authorization: Bearer <令牌>' }, { 'www-authenticate': challenge })
       return
     }
     if (req.method !== 'POST') {
@@ -269,6 +348,7 @@ const server = createServer(async (req, res) => {
       ...(trace.textHead !== undefined ? { textHead: trace.textHead } : {}),
       ...(trace.resource !== undefined ? { resource: trace.resource } : {}),
       ...(trace.clientInfo !== undefined ? { clientInfo: trace.clientInfo, clientCapabilities: trace.clientCapabilities } : {}),
+      ...(auth.user !== undefined ? { subject: auth.user } : {}),
       ...(trace.tool === 'whoami' ? { tokenFingerprint: auth.fingerprint } : {}),
     })
     if (status === 202) {
@@ -286,6 +366,12 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const { port } = server.address()
+  if (AUTH_MODE === 'oauth') {
+    oauth = new OAuthResource({ ...OAUTH, resource: OAUTH.resource !== '' ? OAUTH.resource : `http://${HOST}:${port}/mcp` })
+    console.log(`[mock-connector] 在 http://${HOST}:${port}/mcp 上监听，OAuth 方式：资源标识 ${oauth.resource}，`
+      + `受保护资源元数据 ${oauth.metadataUrl}，授权服务器 ${OAUTH.issuer}，日志：${LOG_PATH}${APP_FIXTURE ? '；挂了 MCP App 夹具' : ''}`)
+    return
+  }
   console.log(`[mock-connector] 在 http://${HOST}:${port}/mcp 上监听，令牌指纹 ${fingerprint(TOKEN)}，日志：${LOG_PATH}${APP_FIXTURE ? '；挂了 MCP App 夹具' : ''}`)
 })
 
