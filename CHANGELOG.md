@@ -79,7 +79,7 @@
 
 ### 文档与工程
 
-- 仓库根新增 `SECURITY.md`：安全问题经 GitHub 的私下报告漏洞提交，不写进公开的 issue 或 PR；写明报告里写什么、我们怎么回应，Kun 的问题去 Kun 的仓库报。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
+- 仓库根新增 `SECURITY.md`：安全问题经 GitHub 的私下报告漏洞提交，不写进公开的 issue 或 PR；写明报告里写什么、我们怎么回应，Kun 的问题去 Kun 的仓库报。（[#134](https://github.com/CavaiLAB/jiangxin/pull/134)）
 - CI 新增 `licenses` 工作流：依赖有变动时查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里第三方包的许可，进产品的包许可不在白名单里、也不在哪一族例外里就不通过，开发用的包只提示；白名单与例外在 `tools/license-allowlist.json`。（[#131](https://github.com/CavaiLAB/jiangxin/pull/131)）
 - CI 新增六个工作流：`desktop`（桌面壳的单测与覆盖率阈值）、`distribution`（跟着 DSH 版本走的地方、合成配置与设置锁定的基线）、`vendor`（发行目录里入库的插件包产物与源码对得上）、`egress`（外联检查和基线比）、`checks`（每个 PR 查 shell 脚本的变量写法、扫全部历史里的密钥）、`codeql`（JavaScript/TypeScript 与 C# 的静态安全扫描）；`frontend` 加了覆盖率阈值与认证页的无障碍检查，桌面壳的 `npm test` 在 Node 24 上也能跑了。（[#130](https://github.com/CavaiLAB/jiangxin/pull/130)）
 - 新增快速上手：示例插件 `examples/hello-plugin`（班次交接，不进发行目录），`pnpm run dev:plugin` 一条命令在本机起装好它的 Agent 工作区（假模型），`pnpm run new:plugin -- <名字>` 从示例复制出新插件；《快速上手》一篇从装依赖走到做出自己的插件。（[#129](https://github.com/CavaiLAB/jiangxin/pull/129)）
