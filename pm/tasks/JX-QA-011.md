@@ -1,13 +1,13 @@
 ---
 id: JX-QA-011
 title: 安全问题的报告入口
-status: todo
+status: doing
 stage: MX
 area: QA
 wave: 10
 priority: P2
 type: doc
-owner: ""
+owner: "claude"
 estimate: 0.5d
 depends: []
 refs:
@@ -28,3 +28,4 @@ updated: 2026-12-02
 ## 进度日志
 
 - 2026-12-02 claude：创建任务
+- 2026-12-02 claude：开始：仓库的私下报告漏洞已经开了，写 SECURITY.md，标准一篇跟上
