@@ -32,7 +32,7 @@
 | 改了什么 | 跑什么 |
 |---|---|
 | 所有 PR | `pnpm install --frozen-lockfile && pnpm run check`：先核对版本矩阵，再跑前端工作区全部包的类型检查、单测与构建。根目录 `README.md` 开头的定位句也在这里核对，认证页的单测要它和页面上的一字不差 |
-| 桌面壳（`apps/desktop/`） | 在 `apps/desktop/` 下 `npm test`，不需要先装依赖；覆盖率阈值在仓库根跑 `node tools/check-coverage.mjs --group desktop`。准备好随包的 `runtime/` 以后可以再跑不开窗口的冒烟 `npm run smoke`，见[桌面壳的说明](apps/desktop/README.md#验证) |
+| 桌面壳（`apps/desktop/`） | 在 `apps/desktop/` 下 `npm test`，不需要先装依赖；覆盖率阈值在仓库根跑 `node tools/check-coverage.mjs --group desktop`。准备好随包的 `runtime/` 以后可以再跑不开窗口的冒烟 `npm run smoke`；平台模式的冒烟 `npm run smoke:platform`（要先装好 Electron）查平台的模型走得通、只能使用平台开放的模型，见[桌面壳的说明](apps/desktop/README.md#验证) |
 | shell 脚本 | `node tools/check-shell-vars.mjs`；启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍 |
 | 示例插件（`examples/`）或插件开发脚本（`tools/plugin-dev/`） | 改了 `workspace.sh`：在 `LANG=zh_CN.UTF-8` 和 `LANG=C` 下各跑一次 `pnpm run dev:plugin` 与 `pnpm run dev:plugin:stop`。改了示例或 `new-plugin.mjs`：`pnpm run new:plugin -- <名字>` 生成一个，`pnpm --filter @jx/<名字> check` 能过，再删掉生成的目录、还原 `pnpm-lock.yaml`。见[插件开发脚本的说明](tools/plugin-dev/README.md) |
 | 进发行目录的插件包（`plugins/brand-theme/`、`plugins/enterprise-workbench/`，包括它们的 README）、`packages/ui-kit/`、`packages/plugin-build/` | `distribution/scripts/vendor-packages.sh`（要联网），把 `distribution/vendor/` 下的 tarball、`distribution/package.json`、`distribution/package-lock.json` 和它生成的 `distribution/patches/70-*.yml`、`80-*.yml` 一起提交。生成的补丁不要手改。见[发行目录的说明](distribution/README.md#插件包怎么装进来)。提交前用 `node distribution/scripts/check-vendor.mjs` 核对产物和源码对得上，CI 的 `vendor` 工作流也跑它 |
@@ -44,6 +44,7 @@
 | 根目录的 `README.md` 或 `docs/` | 在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`：死链、失效的锚点、画不出来的图都会让它失败 |
 | `website/scripts/` | 在 `website/` 下 `pnpm test` 与 `pnpm typecheck` |
 | 任务文件（`pm/tasks/`）或看板脚本（`tools/pm.py`、`pm/_template.html`） | `python3 tools/pm.py validate`；要看看板，`python3 tools/pm.py build` 以后打开 `pm/index.html`（生成物不进 git） |
+| 托管实例（`apps/web/managed/`） | 在仓库根 `docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 的 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（要 Docker） |
 | 微信确认小程序（`plugins/auth-wechat/miniprogram/`） | 在那个目录下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview` |
 | 改了产品行为 | 在 `CHANGELOG.md` 的「未发布」下对应的分组里加一条 |
 | 所有 PR | 没有密钥、内部地址、本机路径和用户名，见[协作约定](docs/14-governance.md)第 11 节 |

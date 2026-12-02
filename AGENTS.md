@@ -83,7 +83,7 @@
 - CI 有十二个工作流，在 `.github/workflows/` 下：
   - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`、`examples/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/`、根目录的 `README.md`，或覆盖率的脚本与阈值有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查与单测（单测里含认证页的无障碍自动检查），查各包单测的覆盖率阈值，最后构建。
-  - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器起实例冒烟，顺带跑一次发行目录的启动前检查。
+  - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器把实例起三次冒烟（设置读写与重启后保留、不提供 MCP 服务器的管理、权限的默认值固定、只能使用平台开放的模型），顺带跑一次发行目录的启动前检查。
   - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
   - `pm`：改到 `pm/`、`docs/`、`tools/pm.py` 或这个工作流时，在 PR 上和推到 `main` 时跑：校验任务文件，再确认看板能生成，不发布。
   - `desktop`：改到 `apps/desktop/`、`distribution/`，或桌面壳的单测读到的文件（假模型、托管实例的模型适配器与 `Dockerfile`、根锁文件与 `pnpm-workspace.yaml`）、覆盖率的脚本与阈值时，在 PR 上和推到 `main` 时跑：用 Node 24 跑桌面壳的单测（`npm test`，不装依赖），再查覆盖率阈值。
