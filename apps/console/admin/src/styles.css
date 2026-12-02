@@ -64,9 +64,17 @@ body { margin: 0; }
 .first-supplier h2 { color: var(--dsw-alias-label-primary); font-size: 18px; font-weight: 600; }
 .provider-workbench:has(.first-supplier) { grid-template-columns: 1fr; min-height: 320px; }
 .probe-result, .editor-error { padding: 12px 20px; }
-.provider-dialog { width: min(660px, 94vw); }
-.supplier-picker { padding: 4px 0 8px; overflow: auto; }
-.supplier-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+/* 添加供应商的弹窗（模型服务与集成中心共用）。DSH 的弹窗跟着内容长高，自己不限高；照它的约定由用的一方加 max-height: 100%，
+   卡片就以弹窗层的内边距框为界（上下各留 24 像素，桌面端的标题栏让出的高度也算在里面）。卡片限住以后，高度还要一层层往里传：
+   DSH 的内容区（Modal 的 contentClassName 给它 provider-dialog-content）和内容区里最后的正文都要能缩得比内容矮，标题留在顶上，
+   供应商列表、表单的 .editor-scroll 各自在里面滚，表单的底部按钮留在下面。 */
+.provider-dialog { width: min(660px, 94vw); max-height: 100%; }
+.provider-dialog-content { min-height: 0; }
+.provider-dialog-content > :last-child { min-height: 0; }
+/* 搜索框留在上面，只滚供应商列表。列表被压矮以后，auto 行只按按钮的最小高度给，名字换行时会溢出按钮，所以行高按内容算。
+   列表四周多留 3 像素、滚动时也让开，按钮的焦点框不被滚动区裁掉。 */
+.supplier-picker { display: flex; flex-direction: column; min-height: 0; padding-top: 4px; }
+.supplier-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; min-height: 0; margin: 13px -3px 0; padding: 3px 3px 8px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 3px 8px; }
 .supplier-pick { height: auto; min-height: 56px; padding: 8px 12px; gap: 10px; justify-content: flex-start; text-align: left; }
 .supplier-pick span:nth-child(2) { white-space: normal; }
 .supplier-pick small { display: block; color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 400; }

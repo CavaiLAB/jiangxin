@@ -1,7 +1,7 @@
 ---
 id: JX-DSK-007
 title: 桌面端发往平台的请求改用只含 ASCII 的 User-Agent
-status: doing
+status: review
 stage: MX
 area: DSK
 wave: 7
@@ -35,3 +35,4 @@ updated: 2026-12-03
 - 2026-12-03 claude：创建任务
 - 2026-12-03 claude：开始
 - 2026-12-03 claude：修复与单测；改前在 Electron 里对着本机联调环境复现了 502，改后登录、列模型、对话都通，e2e:dev-env 通过；验收打勾，等决定推送
+- 2026-12-03 claude：开 PR #145

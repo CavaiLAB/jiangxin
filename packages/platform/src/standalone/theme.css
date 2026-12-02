@@ -1,15 +1,19 @@
 /*
  * 独立宿主（管理端 /admin/、认证页 /login/）的 DSH 主题入口。
  *
- * 引入 DSH 完整语义变量、基础样式、超椭圆圆角、焦点环与滚动条，再叠加由 @jx/brand-theme/palette
+ * 引入 DSH 完整语义变量、基础样式、超椭圆圆角、焦点环、滚动条与浮层的描边和投影，再叠加由 @jx/brand-theme/palette
  * 在构建时生成的静态品牌配色表，保证独立宿主与 DSH 内部共用同一套设计规范，同时完全遵守认证页的
  * 严格 CSP（style-src 'self'，零运行时样式注入）。
+ *
+ * gradient-shadow-text.css 里是浮层的描边与投影（菜单、弹窗、分段控件、提示条读它）和 Markdown 字号，
+ * 全是变量；少了它这几个控件没有投影，压在白底上看不出边。顺序照 DSH 自己加载主题样式的顺序。
  */
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css";
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/base.css";
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/corner-shape.css";
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/focus.css";
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/scrollbar.css";
+@import "@deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css";
 @import "./brand-palette.css";
 
 body {
