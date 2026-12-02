@@ -14,6 +14,7 @@
 
 ### 桌面端
 
+- 登录平台以后，平台开放的模型列得出来、能对话了：以前发往平台的请求带着 Electron 缺省的、含中文应用名的 User-Agent，经平台网关转发时被整个拒掉（答 502）；现在一律是只含 ASCII 的 `JiangxinDesktop/<版本> Electron/<版本>`。（[#145](https://github.com/CavaiLAB/jiangxin/pull/145)）
 - 平台模式下只能使用平台开放的模型，别的路由的调用会被拒绝并提示；打包时预置了平台地址的安装包不再认 `JX_MODEL_BASE_URL`，照平台模式走，开发启动照旧认它。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 登录以后，桌面端里的 DSH 改用平台开放给这个人的模型，经壳在本机起的模型中转调用，访问令牌不出壳的主进程；没配平台地址时照旧用本机的假模型。这是原型，还没有连部署好的平台验过。（[#120](https://github.com/CavaiLAB/jiangxin/pull/120)）
 - 在浏览器的确认登录页上点了「拒绝」，桌面壳照实提示这次登录被拒绝；等待时提示在浏览器里登录并点「允许」。（[#107](https://github.com/CavaiLAB/jiangxin/pull/107)）
