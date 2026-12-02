@@ -660,7 +660,7 @@ cmd_up() {
   launch gateway "Kun.Gateway.Host.dll" "${GATEWAY_DIR}" -- dotnet "${GATEWAY_DLL}" "${GATEWAY_ARGS[@]}"
   wait_http "网关" "${GATEWAY}/readyz" "Healthy" 120 gateway
 
-  node "${HERE}/lib/seed.mjs" "${STATE}" || die "种子数据没有做完。修好以后可以单独重跑：node tools/dev-env/lib/seed.mjs ${STATE}"
+  node "${HERE}/lib/seed.mjs" "${STATE}" ${vault_migration_arg:+--connector-isolation} || die "种子数据没有做完。修好以后可以单独重跑：node tools/dev-env/lib/seed.mjs ${STATE}"
 
   info ""
   info "本机联调环境已就绪（用了 $(( $(date +%s) - started_at )) 秒）。"

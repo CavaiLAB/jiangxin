@@ -44,7 +44,7 @@ async function run(command, args, { input, environment = baseEnv, capture = fals
     const [code] = await once(child, 'close')
     const result = Buffer.concat(output).toString().trim()
     if (report) for (const line of result.split('\n')) {
-      if (/^(通过：两个真实 Kun 浏览器会话|真实 Kun 页面验收失败：)/.test(line)) console.log(line)
+      if (/^(通过：两个真实 Kun (?:浏览器会话|工作空间)|真实 Kun 页面验收失败：)/.test(line)) console.log(line)
     }
     if (code !== 0) {
       if (diagnose) {
@@ -186,8 +186,9 @@ try {
   const readState = async name => JSON.parse(await readFile(join(state, name), 'utf8'))
   const { issuer: identity, gatewayTls, clients } = await readState('endpoints.json')
   const { username, password } = (await readState('accounts.json')).demoAdmin
-  const { tenantId } = await readState('seed.json')
-  const input = JSON.stringify({ identity, gatewayTls, clientId: clients.seed, username, password, tenantId, oauth: issuer })
+  const { tenantId, otherTenantId } = await readState('seed.json')
+  if (!otherTenantId || otherTenantId === tenantId) throw new Error('隔离验收缺少第二个工作空间')
+  const input = JSON.stringify({ identity, gatewayTls, clientId: clients.seed, username, password, tenantId, otherTenantId, oauth: issuer })
   await run(process.execPath, [join(root, 'apps/console/tests/kun-connections.mjs'), ...(managementOnly ? ['--management-only'] : [])],
     { environment: { ...baseEnv, ...selectedEnv('PLAYWRIGHT_BROWSERS_PATH') }, input, report: true })
 } catch (error) {

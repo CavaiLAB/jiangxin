@@ -75,16 +75,16 @@ async function form(context, path, body) {
   const csrf = await (await success(await context.request.get(identity + '/api/identity/csrf', { maxRedirects: 0 }), '取身份服务防伪头')).json()
   return success(await context.request.post(identity + path, { headers: { [csrf.header]: csrf.token }, data: body, maxRedirects: 0 }), '提交账号表单')
 }
-async function login(context, person) {
+async function login(context, person, tenantId = fixture.tenantId) {
   let result = await (await form(context, '/api/identity/login', { client_id: fixture.clientId, identifier: person.username,
-    password: person.initialPassword ?? person.password, tenant_id: fixture.tenantId })).json()
+    password: person.initialPassword ?? person.password, tenant_id: tenantId })).json()
   if (result.status === 'password_change_required') result = await (await form(context, '/api/identity/login/password', { ticket: result.ticket, new_password: person.password })).json()
   if (result.status === 'selection_required') {
-    const choice = result.choices.find(item => item.tenant_id === fixture.tenantId)
+    const choice = result.choices.find(item => item.tenant_id === tenantId)
     verify(choice, '没有测试工作空间')
     result = await (await form(context, '/api/identity/login/select', { ticket: result.ticket, membership_id: choice.membership_id })).json()
   }
-  verify(result.status === 'authenticated', '未建立本机账号会话')
+  verify(result.status === 'authenticated' && result.tenant_id === tenantId, '未建立本机指定工作空间的账号会话')
 }
 async function addMember(context) {
   const csrf = await (await success(await context.request.get(gateway + '/auth/csrf', { maxRedirects: 0 }), '取网关防伪头')).json()
@@ -107,7 +107,7 @@ async function usage(page, label, count) {
 }
 
 // 复用桌面客户端的正规授权码、PKCE 和本机回调；只请求本次用的访问令牌。由 Kun 代发实际的 ping 产生可核对的差异计数。
-async function driveUsage(context, count) {
+async function driveUsage(context, count, expectedSubject) {
   const clientId = fixture.clientId, metadata = await oidc.discover({ issuer: identity + '/', fetch })
   const receiver = await loopback.startLoopback({ ports: [], path: '/callback', pageText: messages.callbackPageText('连接器验收') })
   const state = pkce.randomToken(), nonce = pkce.randomToken(), keys = pkce.createPkce()
@@ -143,10 +143,13 @@ async function driveUsage(context, count) {
     })
     const [access] = await Promise.all([pending, finish])
     for (let i = 0; i < count; i++) {
+      const request = i === 0 ? { method: 'tools/call', params: { name: 'whoami', arguments: {} } } : { method: 'ping' }
       const reply = await success(await context.request.post(gateway + '/api/connections/' + connector.id + '/mcp', { maxRedirects: 0,
         headers: { Authorization: 'Bearer ' + access, Accept: 'application/json, text/event-stream' },
-        data: { jsonrpc: '2.0', id: i + 1, method: 'ping' } }), '通过 Kun 代发 ping')
-      verify((await reply.json()).result !== undefined, '假连接器未答复 ping')
+        data: { jsonrpc: '2.0', id: i + 1, ...request } }), '通过 Kun 代发 MCP')
+      const { result } = await reply.json()
+      verify(result !== undefined, '假连接器未答复 MCP')
+      if (i === 0) verify(result.structuredContent?.user === expectedSubject, '代发使用的假授权主体不符')
     }
   } finally { controller.abort(); await receiver.close() }
 }
@@ -157,7 +160,8 @@ try {
   browser = await chromium.launch()
   const options = { ignoreHTTPSErrors: true, locale: 'zh-CN', serviceWorkers: 'block' }
   const first = await browser.newContext(options), second = await browser.newContext(options)
-  for (const context of [first, second]) {
+  const other = managementOnly ? undefined : await browser.newContext(options)
+  for (const context of browser.contexts()) {
     context.on('response', observe)
     context.on('request', request => {
       const target = new URL(request.url())
@@ -189,15 +193,31 @@ try {
   await expect(named(colleague, '连接')).toBeVisible()
   stage = '第二名成员允许假授权'
   await connect(colleague, 'bob', true)
-  const cookieFree = await Promise.all(oauthRequests)
-  verify(cookieFree.length >= 6 && cookieFree.every(Boolean), '两位成员的假授权请求未全部通过 Cookie 隔离检查')
-  if (!managementOnly) {
-    stage = '两名成员代发一次和两次，核对本人及租户的结果'
-    await driveUsage(first, 1); await driveUsage(second, 2)
+  let otherOwner, otherAdmin
+  if (other) {
+    stage = '同一人进入第二个工作空间并确认默认关闭且没有用量'
+    await login(other, account, fixture.otherTenantId)
+    otherOwner = await other.newPage(); otherAdmin = await other.newPage()
+    await goAccount(otherOwner); await goAdmin(otherAdmin)
+    await expect(otherOwner.getByText('这个工作空间尚未开放连接器。')).toBeVisible()
+    await expect(otherOwner.getByText('这段时间没有调用记录。')).toBeVisible()
+    await expect(otherAdmin.getByText('当前没有成员连接。')).toBeVisible()
+    await expect(otherAdmin.getByText('这段时间没有调用记录。')).toBeVisible()
+    await named(otherAdmin, '启用').click()
+    await expect(named(otherAdmin, '停用')).toBeVisible()
+    await goAccount(otherOwner); await connect(otherOwner, 'bob', true)
+    stage = '两租户分别代发并核对上游授权主体、每位成员和管理员的用量'
+    await driveUsage(other, 4, 'bob')
+    await driveUsage(first, 1, 'alice'); await driveUsage(second, 2, 'bob')
     await goAccount(owner); await goAccount(colleague); await goAdmin(management)
     await usage(owner, '我的用量', 1); await usage(colleague, '我的用量', 2)
     await usage(management, '按连接器合计的用量', 3)
+    await goAccount(otherOwner); await goAdmin(otherAdmin)
+    await usage(otherOwner, '我的用量', 4); await usage(otherAdmin, '按连接器合计的用量', 4)
+    await expect(otherAdmin.getByRole('table', { name: '成员连接' }).getByRole('row')).toHaveCount(2)
   } else await goAdmin(management)
+  const cookieFree = await Promise.all(oauthRequests)
+  verify(cookieFree.length >= (other ? 8 : 6) && cookieFree.every(Boolean), '假授权请求未全部通过 Cookie 隔离检查')
   const grants = management.getByRole('table', { name: '成员连接' })
   await expect(grants.getByRole('columnheader')).toHaveText(['成员', '连接器', '状态', '连接时间', '操作'])
   await expect(grants.getByRole('row')).toHaveCount(3)
@@ -213,9 +233,16 @@ try {
   await goAdmin(management); await expect(management.getByText('当前没有成员连接。')).toBeVisible()
   await named(management, '停用').click(); await command(management, '确认停用').click()
   await expect(named(management, '启用')).toBeVisible()
+  if (otherAdmin && otherOwner) {
+    stage = '第一租户停用后，第二租户的连接和用量仍属于自己'
+    await goAccount(otherOwner); await goAdmin(otherAdmin)
+    await expect(named(otherOwner, '断开')).toBeVisible()
+    await expect(named(otherAdmin, '停用')).toBeVisible()
+    await usage(otherOwner, '我的用量', 4); await usage(otherAdmin, '按连接器合计的用量', 4)
+  }
   console.log(managementOnly
     ? '通过：两个真实 Kun 浏览器会话，已核验假授权允许、拒绝、两名成员连接、管理员收回、成员断开与停用。'
-    : '通过：两个真实 Kun 浏览器会话，假授权允许与拒绝，成员计数 1 和 2，租户合计 3，收回、断开与停用。')
+    : '通过：两个真实 Kun 工作空间与三个独立浏览器会话。甲成员分别 1 和 2 次、合计 3 次；同一人到乙授权给另一个假主体，乙个人及合计均为 4 次，甲停用后乙仍连着。')
 } catch (error) {
   // Playwright 异常可能附带回调查询串或请求头，只输出固定阶段和 HTTP 状态。
   const http = /HTTP (\d{3})$/.exec(error?.message ?? '')
