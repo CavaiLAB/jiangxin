@@ -23,10 +23,13 @@
 | `ui-plugin-manager` | `registryProbeEnabled`、`registryProbeTimeoutMs`、`registryProbeCacheTtlMs` |
 | `web` | 整个 `config` 清空 |
 | `system-prompt`（品牌包） | `includeHarnessIdentity`、`personaPrefix`（照抄 DSH 的 `web` 组合里的原文） |
+| `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis`（补丁 90） | 整个 `config` 照抄 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 里插入的那一行（由 `scripts/gen-presets-patch.mjs` 生成），只改 `config.plugins` 里 `compaction` 分组下 `compaction-basic` 的 `config`：`headroomTokens`、`thresholdRatio`、`retainRatio`。哪几个预设、什么顺序，取自 `@deepseek-ai/dsh-web-app` 的 `package.json` 里 `dsh.bundle.patch` |
 | 只关掉（`disabled: true`） | `llm-deepseek`、`llm-deepseek-account`、`plugin-package-inventory-deepseek`、`desktop-product-telemetry`、`product-analytics`、`deepseek-account`、`ui-settings-account`、`ui-account-notifications`、`web-search-deepseek`、`web-deepseek-api`、`web-fetch-http`、`harness-dev-context`、`ui-settings-session-log`、`ui-brand-official`（品牌包） |
 | 插入（`insert`） | `jx-brand-theme`、`jx-enterprise-workbench` |
 
-读过、没改的：`plugin-manager.detailNpmFileSources`（不能为空列表）；各预设行里嵌套的 `tool-web`（`web_search`、`web_fetch` 还在工具列表里的原因）；`locale.preference`（品牌包推断语言是否被锁住时用）。
+读过、没改的：`plugin-manager.detailNpmFileSources`（不能为空列表）；各预设行里嵌套的 `tool-web`（`web_search`、`web_fetch` 还在工具列表里的原因）；`locale.preference`（品牌包推断语言是否被锁住时用）；顶层的 `compaction-basic`（Web 组合把它停用了，起作用的是预设里的那一份），它的配置键与缺省值见 `@deepseek-ai/dsh-compaction-basic` 的 `src/config.ts`，算开始压缩的位置的算式见同一个包的说明。
+
+补丁按行 id 只找得到顶层的行和分组（`group: true`）里的子行，找不到预设 `config.plugins` 里的行（`@deepseek-ai/cordis-plugin-include` 的 `src/patch.ts`，摸出来的，实测过）。哪天上游能按 id 改预设里的某一项，补丁 90 就能缩成只改那一项。
 
 托管实例另有两份补丁，由 `apps/web/managed/start.mjs` 经启动器的 `JX_EXTRA_PATCHES` 叠在上面这些之后：
 
@@ -35,9 +38,9 @@
 | 只关掉（`apps/web/managed/host.yml`） | `llm-pi-ai`、`agent-default-model`、`ui-settings-models`、`tool-plugin-manager`、`plugin-manager`、`ui-plugin-manager`、`mcp-manager` |
 | 插入（同上） | `jx-workspace-models`（平台模型适配器） |
 | `permission`（同上） | 整行照抄 `@deepseek-ai/dsh-base` 的 `cordis.patch.yml` 里的这一行（`presets` 下的三个预设）。写在这层补丁里，权限的默认值由平台固定，设置里改不了 |
-| `preset-standard`、`preset-ptc`、`preset-cordis`（`managed/presets.yml`） | 构建镜像时由 `apps/web/managed/presets.mjs` 从 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 生成，去掉插件管理和插件市场两个工具 |
+| `preset-standard`、`preset-ptc`、`preset-cordis`（`managed/presets.yml`） | 构建镜像时由 `apps/web/managed/presets.mjs` 从 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 生成，去掉插件管理和插件市场两个工具；压缩的参数和补丁 90 一样，取自 `distribution/scripts/preset-rows.mjs`。这一份叠在补丁 90 之后，会盖掉它对这三个预设的改动 |
 
-升级 DSH 时：托管镜像的冒烟（`apps/web/managed/smoke.mjs`）起实例之前，先核对 `host.yml` 里的 `permission` 和装好的 `@deepseek-ai/dsh-base` 里的一样，不一样就失败；这时照上游的新内容改 `host.yml` 的这一行，再看新出现的预设该不该给托管实例。`mcp-manager` 这一行上游要是改了名，补丁里停用它的那一行对不上任何行，只留一条警告、不起作用，冒烟里「设置里没有 MCP 服务器的管理」那条会失败；这时照新名字改 `host.yml`。
+升级 DSH 时：托管镜像的冒烟（`apps/web/managed/smoke.mjs`）起实例之前，先核对 `host.yml` 里的 `permission` 和装好的 `@deepseek-ai/dsh-base` 里的一样，不一样就失败；这时照上游的新内容改 `host.yml` 的这一行，再看新出现的预设该不该给托管实例。冒烟也核对会话预设的压缩参数：起实例之前看 `presets.yml` 里的三个预设，起实例以后经 `agentPresets/read` 看每个预设实际登记的，都要是 `distribution/scripts/preset-rows.mjs` 里的那三个数。`mcp-manager` 这一行上游要是改了名，补丁里停用它的那一行对不上任何行，只留一条警告、不起作用，冒烟里「设置里没有 MCP 服务器的管理」那条会失败；这时照新名字改 `host.yml`。
 
 ### 环境变量
 
@@ -59,6 +62,8 @@
 | 接口 | 谁用 | 用途 |
 |---|---|---|
 | `GET /?token=…` | 设置锁定验证、桌面壳 | 用启动时打印的令牌换会话 cookie，回 `303` 到 `./` |
+| `POST /api/agentPresets/list`、`POST /api/agentPresets/read` | 托管镜像的冒烟、压缩的行为检查 | 列出实例里的会话预设（`presets[].id`、`broken`），读出一个预设实际登记的插件列表（`args: {"agentPreset":"standard"}`，返回的 `content` 是带 `!!js` 的 YAML），核对压缩参数 |
+| `POST /api/session/create`、`session/prompt`、`session/page` | 托管镜像的冒烟、压缩的行为检查 | 建会话、发话、翻会话页。压缩的行为检查按会话页里事件的 `seq` 认这一轮的 `turn/end`，`data.reason.kind` 为 `error` 时这一轮出错 |
 | `POST /api/settings/mutate` | 设置锁定验证、托管镜像的冒烟 | 设置写入。请求体 `{"type":"client-request","rpcId":"…","method":"settings/mutate","payload":{"args":{"ns":"<行 id>","ops":[{"op":"set","path":["…"],"value":…}]}}}`；被拒时 `result.ok=false`、`error.code=settings/rejected` |
 | `/api/remote.mux` | 反向代理配置 | 界面用的 WebSocket，代理要转发升级 |
 
@@ -154,6 +159,8 @@
 
 ### 只在测试里依赖的
 
+压缩的行为检查（`distribution/tests/compaction-check.mjs`）里的假模型，按最后一条用户消息里有没有 `acting as a compaction engine`（DSH 压缩指令的原文，`@deepseek-ai/dsh-compaction-basic` 的 `src/summarizer.ts`）认摘要请求；上游改了这句话，检查会报「一直没有压缩」，这时照新的原文改。会话的工作区要在 git 仓库以外：DSH 以最近的 `.git` 为项目根，把根上的 `AGENTS.md` 装进会话（`@deepseek-ai/dsh-agent-instructions`，`projectRootMarkers` 缺省 `['.git']`）。
+
 自检的界面操作脚本（`apps/desktop/tests/steps/chat-roundtrip.js`）按界面文案和无障碍标签找元素：对话框里的「继续」、「选择模型」、「发送消息」、`[role="textbox"][contenteditable="true"]`。上游改了这些，脚本要跟着改，不影响应用本身。外联检查和反向代理验证的浏览器脚本也一样（输入框的无障碍名称、「继续」按钮、插件页的入口）。
 
 ### 有意没碰的
@@ -165,7 +172,7 @@
 带基线的检查怎么跑、怎么比，见 [../README.md](../README.md) 的「基线」；升级的整个顺序见同一份说明的「升级 DSH」。
 
 1. 命令行、就绪行、换 cookie、不带凭据得 401：`apps/desktop/` 下 `npm run smoke` 直接查。桌面端平台模式（三行还在、适配器加载得了、目录与对话走得通、只能使用平台开放的模型）：`npm run smoke:platform`；托管实例的同一组行为在 CI 的 `workspace` 工作流里由镜像冒烟查（`apps/web/managed/smoke.mjs`）。`--public-url`、`--trusted-host` 和 `/api/remote.mux` 的转发由反向代理验证查（`apps/web/proxy-test/`，对比基线）。
-2. 配置行和键：合成配置的基线（`distribution/baselines/dump-config.*.yml`）。补丁写了 `config` 的行是整行替换，上游这一行多出的键、改了的默认值看 `dump-config.upstream-rows.yml`；补丁里的行 id 上游没有了，那份文件里会写明。
+2. 配置行和键：合成配置的基线（`distribution/baselines/dump-config.*.yml`）。补丁写了 `config` 的行是整行替换，上游这一行多出的键、改了的默认值看 `dump-config.upstream-rows.yml`；补丁里的行 id 上游没有了，那份文件里会写明。整行抄来的会话预设（补丁 90）由 `distribution/scripts/gen-presets-patch.mjs --check` 核对，上游的预设变了就不一致，重新生成；压缩的效果由 `distribution/tests/compaction-check.mjs` 起实例走一遍。
 3. `POST /api/settings/mutate` 和四层叠加的锁定效果：设置锁定验证，对比基线。
 4. 插件包与独立宿主用到的接口、样式表和插槽：类型检查和 `pnpm run check` 能抓到一部分；文案键、三处内部选择器、标签页标题、插件样板的后端路由与整页面板，由品牌回归（`distribution/tests/brand-audit.mjs`，对比基线）在实例上走一遍；插槽 id 与独立宿主依赖的 DSH 主题样式与 `./src/*` 控件出口，还要跑 `pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`，并看品牌回归的截图，方法见 `plugins/brand-theme/README.md` 的「升级 DSH 时」。客户端模块格式里的共享模块表和品牌包照抄的 `personaPrefix`，由 `distribution/scripts/check-dsh-version.mjs` 对着装好的 DSH 核。
 5. 测试里按界面文字找元素的脚本：外联检查、反向代理验证的浏览器脚本在各自的检查里跑到；桌面壳自检脚本要找的几个元素，品牌回归先在浏览器里确认还在。

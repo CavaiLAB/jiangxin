@@ -1,10 +1,14 @@
 name: distribution
 
-# 发行目录的检查：按锁文件装好 DSH，过一遍启动前检查，再跑三项对照：
+# 发行目录的检查：按锁文件装好 DSH，过一遍启动前检查，再跑四项对照和一项行为检查：
 # - 跟着 DSH 版本走的地方都和钉的版本一致，装好的 DSH 的几样内容也对得上（distribution/scripts/check-dsh-version.mjs）；
+# - 入库的预设补丁 distribution/patches/90-presets.yml 和按装好的 DSH 自带的预设重新生成的一样
+#   （distribution/scripts/gen-presets-patch.mjs --check）：上游的预设变了，整行抄来的这份要跟着重新生成；
 # - 经启动器叠上补丁以后的合成配置和入库的基线一致（distribution/tests/dump-config-baseline.mjs）；
 # - 设置锁定验证：把发行补丁分别放进 DSH 配置的四层，用界面同样的写入接口去改钉住的设置，四层的结果和入库的基线
-#   distribution/baselines/settings-lock.json 一致（distribution/tests/settings-lock.mjs --check）。
+#   distribution/baselines/settings-lock.json 一致（distribution/tests/settings-lock.mjs --check）；
+# - 自动压缩的行为：用假模型起实例，上下文 32000 的模型上中文会话在 75% 左右开始压缩、压完明显下降
+#   （distribution/tests/compaction-check.mjs）。
 # 有一项不一致就失败。见 distribution/README.md 的「基线」与 docs/10-dsh-upgrade.md 第 5、6 节。
 # 触发路径除了发行目录，还有版本核对脚本读到的那些文件（`node distribution/scripts/check-dsh-version.mjs --list` 列着），
 # 改了别处写着的 DSH 版本，也在那个 PR 上核。
@@ -118,8 +122,14 @@ jobs:
       - name: 跟着 DSH 版本走的地方
         run: node distribution/scripts/check-dsh-version.mjs
 
+      - name: 预设补丁和钉住的 DSH 对得上
+        run: node distribution/scripts/gen-presets-patch.mjs --check
+
       - name: 合成配置的基线
         run: node distribution/tests/dump-config-baseline.mjs
 
       - name: 设置锁定验证
         run: node distribution/tests/settings-lock.mjs --check
+
+      - name: 自动压缩的行为检查
+        run: node distribution/tests/compaction-check.mjs

@@ -162,6 +162,7 @@ const PLACES = [
   { group: '跟着版本走的源码与夹具', file: 'plugins/brand-theme/tests/index-html.test.ts', why: '单测里那份首页 HTML 的夹具是这一版的原文，换版本要换成新版的原文（装了依赖时下面会对内容）', re: new RegExp(`夹具是 DSH ${V} 发布的`, 'g'), min: 1 },
   { group: '跟着版本走的源码与夹具', file: 'packages/plugin-build/src/build-plugin.mjs', why: 'DSH_PLATFORM_MODULES 是这一版的共享模块表，换版本要对着新版核（装了依赖时下面会对内容）', re: new RegExp(`DSH ${V} 的共享模块表`, 'g'), min: 1 },
   { group: '跟着版本走的源码与夹具', file: 'apps/console/auth/NOTICE.md', why: '认证页的第三方声明里写着用到的 DSH 包的版本', re: new RegExp(`\`@deepseek-ai/dsh-client-ui-theme\` \\| ${V} \\|`, 'g'), min: 1 },
+  { group: '跟着版本走的源码与夹具', file: 'distribution/patches/90-presets.yml', why: '由 distribution/scripts/gen-presets-patch.mjs 从这一版 DSH 自带的预设整行生成，开头记着版本；换版本要重新生成，看上游的预设变了什么，不手改（--check 也会报不一致）', re: new RegExp(`从 @deepseek-ai/dsh-web-app@${V} 的预设生成`, 'g'), min: 1 },
   { group: '跟着版本走的源码与夹具', file: 'apps/desktop/src/overlay.js', why: '注释里记着「workspace-controller 这一行在这一版里没有别的默认配置」：壳的补丁整行替换它，换版本要先看 distribution/baselines/dump-config.upstream-rows.yml 里这一行还是没有 config，再改版本号', re: new RegExp(`workspace-controller 这一行在 ${V} 里没有别的默认配置`, 'g'), min: 1 },
 
   // 测试与检查脚本

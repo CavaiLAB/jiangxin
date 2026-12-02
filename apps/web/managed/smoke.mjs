@@ -1,11 +1,11 @@
 // 在构建好的托管镜像里运行，只使用测试目录服务。入口和会话预设与部署相同。
 // 实例前后起三次，状态目录（/state）一直留着，和实例以后被重新拉起时一样：
 //   1. 新实例：开放的模型、开放模型的变更、设置服务（读、写、写完读回来；没有 MCP 服务器的管理，权限的默认值改不了）、
-//      平台模型的一轮对话；
+//      会话预设（都用得了，自动压缩的参数是 distribution/scripts/preset-rows.mjs 里那三个数）、平台模型的一轮对话；
 //   2. 配置档自己那层补丁里加一条别的路由（背后是这里起的一个假上游）：选它的对话被挡下，
 //      假上游一次请求都没收到；平台的模型照常；刚才存的设置还在；
 //   3. 同一层里换成一条和平台同名的路由：实例照常起来，选哪条路由的对话都被挡下。
-// 起实例之前先核对 host.yml 里照抄的 permission 这一行和 DSH 自带的一样。
+// 起实例之前先核对 host.yml 里照抄的 permission 这一行和 DSH 自带的一样，presets.yml 里三个预设带着压缩的参数。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -146,6 +146,13 @@ const upstreamPermission = findRow(YAML.parse(readFileSync('/opt/jx/distribution
 const pinnedPermission = YAML.parse(readFileSync('/opt/jx/distribution/managed/host.yml', 'utf8')).find(row => row.id === 'permission')
 assert.ok(upstreamPermission, 'DSH 自带的配置里找不到 permission 这一行')
 assert.deepEqual(pinnedPermission?.config, upstreamPermission.config, 'host.yml 里照抄的 permission 和 DSH 自带的不一样了')
+// 自动压缩的参数只写在 distribution/scripts/preset-rows.mjs，发行目录的 90 号补丁和 presets.yml 都从那里取。
+// presets.yml 叠在发行目录的补丁之后，会盖掉 90 号补丁对这三个预设的改动，所以它自己要带上。
+const { COMPACTION, compactionConfigOf } = await import('/opt/jx/distribution/scripts/preset-rows.mjs')
+const managedPresets = YAML.parse(readFileSync('/opt/jx/distribution/managed/presets.yml', 'utf8'), { logLevel: 'error' })
+assert.deepEqual(managedPresets.map(row => row.id), ['preset-standard', 'preset-ptc', 'preset-cordis'])
+for (const row of managedPresets)
+  assert.deepEqual(compactionConfigOf(row.config?.plugins), { ...COMPACTION }, `presets.yml 里 ${row.id} 的压缩参数不对`)
 
 try {
   // 1. 新实例。
@@ -162,11 +169,19 @@ try {
   assert.ok(!described.namespaces.some(n => /mcp/i.test(n.ns)), '设置里不应当有 MCP 服务器的管理')
   assert.equal((await rejected('settings/mutate', { ns: 'mcp-manager', ops: [{ op: 'set', path: ['servers'], value: {} }] })).code, 'settings/rejected')
   assert.equal((await rejected('settings/mutate', { ns: 'permission', ops: [{ op: 'set', path: ['defaultPreset'], value: 'read-only' }] })).code, 'settings/rejected')
+  // 实例实际登记的会话预设：都用得了，压缩的参数都是那三个数（standard、ptc、cordis 来自 presets.yml，其余来自 90 号补丁）。
+  const roster = (await rpc('agentPresets/list', {})).presets
+  assert.ok(roster.some(preset => preset.id === 'standard'), '实例里没有 standard 预设')
+  for (const preset of roster) {
+    assert.equal(preset.broken, undefined, `预设 ${preset.id} 用不了：${preset.broken}`)
+    const { content } = await rpc('agentPresets/read', { agentPreset: preset.id })
+    assert.deepEqual(compactionConfigOf(YAML.parse(content, { logLevel: 'error' })), { ...COMPACTION }, `实例里预设 ${preset.id} 的压缩参数不对`)
+  }
   assert.ok((await chat()).text.includes(platformReply), '平台的模型没有答话')
   catalog = []
   assert.deepEqual((await rpc('session/modelCatalog', {})).groups, [])
   catalog = sampleCatalog
-  console.log('已验证托管实例启动、创建会话、开放模型变更、设置读写（不提供 MCP 服务器的管理，权限的默认值固定）和平台模型的对话')
+  console.log('已验证托管实例启动、创建会话、开放模型变更、设置读写（不提供 MCP 服务器的管理，权限的默认值固定）、会话预设的压缩参数和平台模型的对话')
 
   // 2. 加一条别的路由，重启实例才生效。设置存在同一个文件里，加在后面。
   await stopInstance()

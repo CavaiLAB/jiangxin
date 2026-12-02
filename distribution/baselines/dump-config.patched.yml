@@ -719,6 +719,7 @@
   name: '@deepseek-ai/dsh-agent-preset-registry'
   config:
     default: standard
+# == @deepseek-ai/dsh-web-app, patched by <发行目录>/patches/90-presets.yml
 - id: preset-standard
   name: '@deepseek-ai/dsh-agent-preset'
   config:
@@ -834,6 +835,10 @@
         config:
           - id: compaction-basic
             name: '@deepseek-ai/dsh-compaction-basic'
+            config:
+              headroomTokens: 4096
+              thresholdRatio: 0.75
+              retainRatio: 0.05
           - id: command-compact
             name: '@deepseek-ai/dsh-command-compact'
           - id: tool-result-pruner
@@ -1003,6 +1008,10 @@
         config:
           - id: compaction-basic
             name: '@deepseek-ai/dsh-compaction-basic'
+            config:
+              headroomTokens: 4096
+              thresholdRatio: 0.75
+              retainRatio: 0.05
           - id: command-compact
             name: '@deepseek-ai/dsh-command-compact'
           - id: tool-result-pruner
@@ -1091,6 +1100,10 @@
         config:
           - id: compaction-basic
             name: '@deepseek-ai/dsh-compaction-basic'
+            config:
+              headroomTokens: 4096
+              thresholdRatio: 0.75
+              retainRatio: 0.05
           - id: command-compact
             name: '@deepseek-ai/dsh-command-compact'
       - id: persistent-shell
@@ -1267,6 +1280,10 @@
         config:
           - id: compaction-basic
             name: '@deepseek-ai/dsh-compaction-basic'
+            config:
+              headroomTokens: 4096
+              thresholdRatio: 0.75
+              retainRatio: 0.05
           - id: command-compact
             name: '@deepseek-ai/dsh-command-compact'
           - id: tool-result-pruner

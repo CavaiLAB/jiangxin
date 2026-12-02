@@ -13,8 +13,10 @@
 | `scripts/vendor-packages.sh` | 把 `plugins/` 下的 DSH 插件包构建、打包、装进来，再把它们的补丁抄进 `patches/` |
 | `scripts/check-vendor.mjs` | 核对 `vendor/` 下入库的 tarball、`package.json`、锁文件与生成的补丁和源码对得上；CI 的 `vendor` 工作流跑它 |
 | `scripts/check-dsh-version.mjs` | 换 DSH 版本时要跟着改的地方：列清单，逐处核对是不是和钉的版本一致；CI 的 `distribution` 工作流跑它 |
+| `scripts/preset-rows.mjs`、`scripts/gen-presets-patch.mjs` | 整行重写会话预设：压缩的参数只写在前者；后者从钉住的 DSH 自带的预设生成 `patches/90-presets.yml`，`--check` 核对入库的那份，CI 的 `distribution` 工作流跑它。托管实例的 `apps/web/managed/presets.mjs` 也用前者，见「会话预设里的压缩参数」 |
 | `tests/settings-lock.mjs` | 设置锁定验证：补丁放在 DSH 配置的哪一层，界面上才改不动；`--check` 和入库的基线比，CI 的 `distribution` 工作流跑它 |
 | `tests/dump-config-baseline.mjs`、`tests/brand-audit.mjs` | 合成配置的基线、品牌回归；前者 CI 的 `distribution` 工作流也跑 |
+| `tests/compaction-check.mjs` | 自动压缩的行为检查：用假模型起实例，看上下文 32000 的模型上中文会话在哪里开始压缩、压完剩多少；CI 的 `distribution` 工作流跑它 |
 | `baselines/` | 升级 DSH 前后拿来对比的基线，见「基线」 |
 | [`docs/dsh-facts.md`](docs/dsh-facts.md) | 核对过的 DSH 事实，带出处 |
 | [`docs/touchpoints.md`](docs/touchpoints.md) | 接触面：我们的代码碰到的 DSH 接口、配置行、环境变量和文件 |
@@ -112,6 +114,26 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 | `72-no-dsh-dev-context.yml` | 关掉 `harness-dev-context` | 这一行会把上游的产品名和 DSH 的安装目录写进模型的上下文。DSH 的说明里写明，不想让模型知道这些时关掉它 |
 | `74-no-session-log-setting.yml` | 关掉 `ui-settings-session-log` | 去掉设置里已经没有意义的「上传会话日志」开关（补丁 10、20 之后它只显示成锁定） |
 | `80-sample-jx-enterprise-workbench.yml` | 插入 `jx-enterprise-workbench` | 企业插件的样板，台账数据是假的。由 `scripts/vendor-packages.sh` 生成。正式发行前删掉这个文件，并从 `package.json` 里去掉 `@jx/enterprise-workbench` |
+| `90-presets.yml` | 整行重写 `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis` | 会话预设里自动压缩的参数：`compaction` 分组下 `compaction-basic` 的配置写成余量 4096、触发比例 0.75、原样保留 5%，其余和上游的预设一样。上游的缺省按很长的上下文定，上下文短的模型不自动压缩，中文会话压完也降不下来。由 `scripts/gen-presets-patch.mjs` 从钉住的 DSH 自带的预设生成，不要手改，见下面「会话预设里的压缩参数」。排在最后：整行重写的这一份不该被别的补丁再盖掉 |
+
+### 会话预设里的压缩参数
+
+自动压缩的参数不在顶层。DSH 的 Web 组合把顶层的 `compaction-basic` 那一行停用了，起作用的是嵌在每个预设（`standard`、`ptc`、`minimal`、`cordis`）里、`compaction` 分组下的那一份。补丁按行 id 只找得到顶层的行和分组（`group: true`）里的子行，找不到预设插件列表里的行（实测：顶格按 id 改 `compaction-basic`，只落到停用的顶层那一行；往 `compaction` 分组里 `insert`，报找不到这个分组）；补丁写了 `config` 又是整行替换。所以只能把预设整行重写：从上游的预设文件读出整行，改嵌套的那一项，去掉 `name`，写成补丁 `patches/90-presets.yml`。
+
+三个数，别的键照上游的缺省。设上下文长度为 W、请求的输出上限为 O，DSH 开始压缩的位置是 `floor(min(W × 触发比例, W − O − 余量))`，原样保留的最近一段是 `floor((W − O) × 保留比例)`，后者必须比前者小。
+
+| 键 | 上游缺省 | 发行目录 | 为什么 |
+|---|---|---|---|
+| `headroomTokens`（留给摘要的余量） | 65536 | 4096 | 上游的缺省下，上下文 8.2 万及以下的模型算不出能用的压缩位置，自动压缩不启用，会话长满以后卡住。改成 4096 以后各种长度的模型都在七成半左右开始压缩。摘要的输出上限跟着它，也是 4096 |
+| `thresholdRatio`（触发比例） | 0.8 | 0.75 | DSH 按 4 个字符一个 token 估新加的内容，中文实际是估算的两三倍；比例取低一点，给这个误差留余地 |
+| `retainRatio`（原样保留的最近一段） | 0.16 | 0.05 | 这一段也按估算留，中文会话里实际是预算的两三倍。保留 16% 时压完还剩一大半，上下文 8.4 万到 12.8 万的模型压完仍高于压缩的位置，每一轮都多发两次摘要请求；收到 5% 以后压完明显下降 |
+
+上下文 32000、输出上限 4096 时，开始压缩的位置是 23808 个 token（74.4%），原样保留 1395 个 token 的预算。
+
+- **只写在一处。** 三个数在 `scripts/preset-rows.mjs` 的 `COMPACTION`。改了以后跑 `node distribution/scripts/gen-presets-patch.mjs` 重新生成补丁，再按「基线」更新合成配置的基线，托管实例的镜像重新构建。
+- **托管实例。** 它在发行目录的补丁之后另叠一份 `standard`、`ptc`、`cordis` 三个预设（`apps/web/managed/presets.mjs` 生成，去掉装插件的两个工具），会盖掉 90 号补丁对这三个预设的改动，所以也从 `preset-rows.mjs` 取同样的参数。镜像的冒烟核对生成的 `presets.yml` 和运行中实例实际登记的每个预设。桌面端只在最后叠自己的 `zz-desktop-shell.yml`，不碰预设，跟着发行目录走。
+- **检查。** `node distribution/scripts/gen-presets-patch.mjs --check`：入库的补丁和按钉住的 DSH 重新生成的一样。`node distribution/tests/compaction-check.mjs`：用假模型（汉字一个算一个 token）起实例，模型的上下文登记成 32000，中文会话每轮涨约 3%，看压缩在哪里开始、压完剩多少；现在是第一个请求占 33%，在 75.7% 那一轮之后压缩，只发一个摘要请求，压完 50%，没有请求超长。加 `--upstream` 看上游缺省的样子：一直不压缩，长到 88% 时请求超长，恢复用的摘要请求自己也超长，会话卡住。两项 CI 的 `distribution` 工作流都跑。
+- **以后要整行改预设的别处**（比如补丁 50 说的把 `web_search`、`web_fetch` 从工具列表里去掉），也改在 `preset-rows.mjs` 和生成脚本里，不另写补丁去改同一行：两个补丁都整行改同一行，后叠的会把前一个盖掉。
 
 ## 外联
 
@@ -211,12 +233,12 @@ DSH 现在发的全是预发布版，节奏很快（2026-08 到 2026-11 三个�
 3. **改版本。** 改 `distribution/package.json` 里 `@deepseek-ai/dsh` 的精确版本，在 `distribution/` 里 `npm install --ignore-scripts` 刷新锁文件。要跟着改的地方由 `node distribution/scripts/check-dsh-version.mjs --list` 列出：根 `pnpm-workspace.yaml` 的 catalog（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 跟着 DSH 声明的范围走），各插件包的 `engines.dsh` 与对等依赖，品牌包的钉住版本与首页夹具，桌面壳的单测，外联检查的镜像标签，设置锁定脚本的版本范围，几份说明里写的现行版本，版本矩阵里 DSH 那一项（`versions.json`）和 [docs/17-versions.md](../docs/17-versions.md) 的两张表。改完在仓库根 `pnpm install && pnpm run check`（第一步 `pnpm run versions:check` 核对版本矩阵），再跑 `distribution/scripts/vendor-packages.sh`。
 4. `node distribution/scripts/check-dsh-version.mjs`：清单上每一处都和钉的版本一致；装好的 DSH 和品牌包的首页夹具、许可全文、照抄的 `personaPrefix`、插件构建工具的共享模块表也对得上。版本矩阵的核对只管矩阵里登记的来源和跟着写的几处，CI 的 `contracts` 工作流也跑它；这个脚本管清单上的全部地方和装好的 DSH 的内容，两边都查的几处（锁文件、catalog、`engines.dsh`）是有意重叠的。
 5. `node distribution/bin/jx-preflight.mjs`。
-6. `node distribution/tests/dump-config-baseline.mjs`，看合成配置的差异。补丁按行 id 命中，上游改了行 id 或默认值不报错，启动前检查也看不出来，只能靠这一步：`upstream-rows` 里出现「上游的默认配置里没有这一行」就是补丁落空；补丁写了 `config` 的行是整行替换，看上游有没有多出键、改了默认值。改了补丁就回到第 5 步。
+6. `node distribution/tests/dump-config-baseline.mjs`，看合成配置的差异。补丁按行 id 命中，上游改了行 id 或默认值不报错，启动前检查也看不出来，只能靠这一步：`upstream-rows` 里出现「上游的默认配置里没有这一行」就是补丁落空；补丁写了 `config` 的行是整行替换，看上游有没有多出键、改了默认值。改了补丁就回到第 5 步。整行重写的会话预设（`patches/90-presets.yml`）不手改：`node distribution/scripts/gen-presets-patch.mjs --check` 不一致时，去掉 `--check` 重新生成，看清上游的预设变了什么（新的工具、改了的配置、多出的预设）；上游给 `compaction-basic` 写了自己的配置时，脚本会停下，先对一遍再定怎么合。再跑 `node distribution/tests/compaction-check.mjs`，压缩还是在 75% 上下开始、压完明显下降。
 7. `node distribution/tests/settings-lock.mjs --check`：锁定的结果和升级前一样。脚本里临时建的测试用组合包写着 `engines.dsh: '>=0.2.2-rc.5 <0.3.0'`，升到 `0.3` 这条线或更新的线时，先把这个范围跟着改（第 4 步也查它认不认钉的版本）。
 8. 外联检查：镜像标签第 3 步已经改过，`tests/egress/build-images.sh` 重建镜像，再 `node tests/egress/baseline.mjs --run`。「关之后」那一遍要符合 [tests/egress/README.md](../tests/egress/README.md) 的「期望」。
 9. 反向代理：`node apps/web/proxy-test/baseline.mjs --run`。
 10. 品牌与接触面：`node distribution/tests/brand-audit.mjs --check`，看 `distribution/.dev/brand-audit/` 下的截图；再照 [docs/touchpoints.md](docs/touchpoints.md) 第 4 节逐项核对，尤其是品牌包靠内部结构的那几处（见 `plugins/brand-theme/README.md`）以及独立宿主对 DSH 主题样式与控件原语的引用：`pnpm --filter @jx/platform check`、`pnpm --filter @jx/console e2e:channels`。
-11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。托管实例的 `host.yml` 照抄了 `@deepseek-ai/dsh-base` 的 `permission` 这一行，冒烟先核对两边一样，不一样就照上游改，见[接触面清单](docs/touchpoints.md)第 1 节。
+11. 托管工作区的过渡实现：`docker build -f apps/web/managed/Dockerfile -t <标签> .`，再照 `.github/workflows/workspace.yml` 里 `runtime` 那一节，在镜像里跑 `apps/web/managed/smoke.mjs`（`distribution/` 有改动的 PR，CI 也跑这一节）。它读 `@deepseek-ai/dsh-web-app` 的预设补丁、引用 `@deepseek-ai/dsh-llm-pi-ai` 的源码文件，上游改了这些，构建或冒烟就会失败。托管实例的 `host.yml` 照抄了 `@deepseek-ai/dsh-base` 的 `permission` 这一行，冒烟先核对两边一样，不一样就照上游改，见[接触面清单](docs/touchpoints.md)第 1 节。冒烟也核对会话预设的压缩参数：`presets.yml` 里的和运行中实例实际登记的，都是 `scripts/preset-rows.mjs` 里那三个数。
 12. 桌面壳：`apps/desktop/` 下 `npm run runtime:install`、`npm test`、`npm run smoke`（本机的桌面端占着 3182 时，用 `JX_DESKTOP_PORT` 换一个）、平台模式的 `npm run smoke:platform`，再跑自检，重新打包。
 13. 源码补丁：`bash apps/desktop/scripts/check-patches.sh`，对着第 2 步检出的新源码。
 14. 差异都有了着落，各基线加 `--update` 覆盖，和版本、锁文件、tarball、生成的补丁一起提交。
