@@ -13,9 +13,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { exchangeLaunchUrl } = require('../src/auth');
-const { DshHost, isPortBusy } = require('../src/host');
+const { DshHost, isPortBusy, redact } = require('../src/host');
 const { planLaunch } = require('../src/launch');
 const { ENV } = require('../src/config');
+
+/**
+ * 出错时只给错误的消息（不是 Error 的转成字符串），令牌和 Cookie 先隐去。
+ * @param {unknown} error
+ * @returns {string}
+ */
+function errorText(error) {
+  return redact(error instanceof Error ? error.message : String(error));
+}
 
 async function main() {
   const appDir = path.resolve(__dirname, '..');
@@ -60,7 +69,7 @@ async function main() {
     result.logLeaksToken = /[?&]token=(?!<已隐去>)/.test(log);
     result.logLeaksCookie = /dsh-auth-[A-Za-z0-9_-]+=(?!<已隐去>)/.test(log);
   } catch (error) {
-    result.error = error instanceof Error ? error.message : String(error);
+    result.error = errorText(error);
   } finally {
     const stopStarted = Date.now();
     await host.stop();
@@ -72,6 +81,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(errorText(error));
   process.exitCode = 1;
 });
