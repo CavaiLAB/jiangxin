@@ -1,7 +1,7 @@
 ---
 id: JX-WEB-011
 title: 只能使用平台开放的模型，托管实例的设置恢复可用
-status: review
+status: done
 stage: MX
 area: WEB
 wave: 7
@@ -36,3 +36,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：开始：前面的提交已做了闸、托管实例的设置与桌面端的模型地址，接着做 MCP 管理与权限默认值
 - 2026-12-02 claude：完成，转复核：托管实例停掉 MCP 服务器的管理，照抄 permission 这一行固定权限的默认值；托管镜像与桌面端的冒烟、单测和覆盖率阈值都过
 - 2026-12-02 claude：开 PR #132
+- 2026-12-02 claude：已合入 PR #132

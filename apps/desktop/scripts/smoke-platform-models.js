@@ -42,12 +42,21 @@ const { resolvePlatformConfig } = require('../src/account/platform-config');
 const { AccountSession } = require('../src/account/session');
 const { createTokenStore } = require('../src/account/token-store');
 const { DSH_PROFILE, ENV } = require('../src/config');
-const { DshHost } = require('../src/host');
+const { DshHost, redact } = require('../src/host');
 const { planLaunch } = require('../src/launch');
 const { startModelBroker } = require('../src/model-broker');
 const { attachModelBroker } = require('../src/model-mode');
 const { startFakePlatform, fakeBrowser } = require('../tests/helpers/fake-platform');
 const { fakeCipher } = require('../tests/helpers/local');
+
+/**
+ * 出错时只给错误的消息（不是 Error 的转成字符串），令牌和 Cookie 先隐去。
+ * @param {unknown} error
+ * @returns {string}
+ */
+function errorText(error) {
+  return redact(error instanceof Error ? error.message : String(error));
+}
 
 const APP_DIR = path.resolve(__dirname, '..');
 const ELECTRON = path.join(APP_DIR, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron');
@@ -465,7 +474,7 @@ async function main() {
     result.logsLeakTokens = [...platform.record.secrets].some((secret) => allLogs.includes(secret));
     result.brokerLog = shellLogs.filter((line) => line.startsWith('模型中转')).slice(-10);
   } catch (error) {
-    result.error = error instanceof Error ? error.message : String(error);
+    result.error = errorText(error);
     if (host !== undefined) result.dshLogTail = host.tail.slice(-3000);
   } finally {
     // 起了什么收什么：DSH、中转（删票据文件）、登录状态、假平台、假上游、临时目录。
@@ -527,6 +536,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(errorText(error));
   process.exitCode = 1;
 });

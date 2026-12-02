@@ -4,9 +4,16 @@ import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Field, FieldDescription, FieldLabel } from '@jx/ui-kit'
 import type { Preset } from './providers.tsx'
 
+/** 去掉末尾的斜杠：从末尾往前数有几个斜杠，再截掉。 */
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end--
+  return value.slice(0, end)
+}
+
 export function ProviderEndpoint({ preset, value, change }: { preset: Preset; value: string; change(url: string): void }) {
   const id = useId(), help = id + '-help'
-  const isDefault = !!preset.url && value.replace(/\/+$/, '') === preset.url
+  const isDefault = !!preset.url && trimTrailingSlashes(value) === preset.url
   return <Field className="provider-endpoint">
     <div className="endpoint-heading"><FieldLabel htmlFor={id}>Base URL（API 基础地址）</FieldLabel>
       {preset.url && <Button type="button" size="sm" variant="ghost" disabled={isDefault} onClick={() => change(preset.url)}>使用供应商默认地址</Button>}

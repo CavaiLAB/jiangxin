@@ -113,7 +113,7 @@ pnpm --filter @jx/console dev:auth
 
 同一批目录也列在 [AGENTS.md](AGENTS.md) 的「产品的代码」和[包与应用的去向](docs/15-packages.md)第 2 节，三处各管一面：有哪些目录、各放什么，以这张表为准；怎么装依赖、跑哪些检查，以 AGENTS.md 为准；到了哪一步、以后往哪去，以包与应用的去向为准。
 
-仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；`.gitleaks.toml` 是密钥扫描的配置，已知的误报在里面逐条放行；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
+仓库根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml` 是前端工作区；`.gitleaks.toml` 是密钥扫描的配置，已知的误报在里面逐条放行；[SECURITY.md](SECURITY.md) 写明安全问题怎么私下报告；[AGENTS.md](AGENTS.md) 是给编码代理的入口说明，`CLAUDE.md` 只指向它。
 
 还没有的，都是规划，细节与先后见[路线](docs/13-roadmap.md)：
 
@@ -173,3 +173,5 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 先读[协作约定](docs/14-governance.md)，再看 [CONTRIBUTING.md](CONTRIBUTING.md)：先读什么、分支与合并、提 PR 前自查。用编码代理（Codex、Claude Code 等）干活时，让它先读 [AGENTS.md](AGENTS.md)。要做的事登记在[任务看板](pm/README.md)，认领、改状态都用同一套命令。
 
 产品的代码和平台的文档在本仓库，企业级框架的代码去 [Kun 的仓库](https://github.com/CavaiLAB/kun)提 PR。
+
+发现安全问题，照 [SECURITY.md](SECURITY.md) 私下报告，不要写进公开的 issue 或 PR。
