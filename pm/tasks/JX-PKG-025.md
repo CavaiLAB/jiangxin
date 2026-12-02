@@ -34,3 +34,4 @@ updated: 2026-12-02
 - 2026-12-02 claude：创建任务
 - 2026-12-02 claude：开始：认领
 - 2026-12-02 claude：合了主干，pnpm --filter @jx/mcp-apps check 与覆盖率阈值、run-local.sh 的 mcp-app 阶段都过；隔离只在无头 Chromium 里测过
+- 2026-12-02 claude：开 PR #133

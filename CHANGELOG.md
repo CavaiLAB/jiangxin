@@ -55,7 +55,7 @@
 
 ### 插件与共享库
 
-- 新增 `@jx/mcp-apps`：模型调用带界面的 MCP 工具时，对话里这一条调用显示成服务提供的界面（比如 Excalidraw 的图，模型写入参时就能看到画的过程）；界面放进沙箱，能调的工具由宿主把关。只在本机挂载试用，不进发行目录。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
+- 新增 `@jx/mcp-apps`：模型调用带界面的 MCP 工具时，对话里这一条调用显示成服务提供的界面（比如 Excalidraw 的图，模型写入参时就能看到画的过程）；界面放进沙箱，能调的工具由宿主把关。只在本机挂载试用，不进发行目录。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
 - 新增 `@jx/contracts`：按 Kun 的发布标签收进登录渠道的契约，生成 TypeScript 类型；认证页手写的类型和组的请求体，对着它在编译期核对。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
 - 单选选择器的列表默认按整个外框定位、与外框同宽；传了 `anchor` 的以传入的为准。（[#121](https://github.com/CavaiLAB/jiangxin/pull/121)）
 - 单选选择器的展开、清除按钮有了读屏名称；显示这两个按钮时必须传 `triggerLabel`、`clearLabel`，漏传是类型错误。（[#118](https://github.com/CavaiLAB/jiangxin/pull/118)）
@@ -80,7 +80,7 @@
 
 ### 文档与工程
 
-- 新增插件导入器 `tools/plugin-import`、假连接器 `tools/mock-connector` 和两个社区通行布局的样板插件 `examples/plugins/`：在本机把技能和远程 MCP 服务导进 DSH，`examples/plugins/run-local.sh` 用假模型、假连接器一条命令跑通导入、凭据与界面的整条链，不用真的令牌；假模型多了 `MOCK_CALL` 指令和入参分块。（[#PRNUM](https://github.com/CavaiLAB/jiangxin/pull/PRNUM)）
+- 新增插件导入器 `tools/plugin-import`、假连接器 `tools/mock-connector` 和两个社区通行布局的样板插件 `examples/plugins/`：在本机把技能和远程 MCP 服务导进 DSH，`examples/plugins/run-local.sh` 用假模型、假连接器一条命令跑通导入、凭据与界面的整条链，不用真的令牌；假模型多了 `MOCK_CALL` 指令和入参分块。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
 - CI 新增 `licenses` 工作流：依赖有变动时查根 pnpm 工作区、`distribution/`、`apps/desktop/` 三棵依赖树里第三方包的许可，进产品的包许可不在白名单里、也不在哪一族例外里就不通过，开发用的包只提示；白名单与例外在 `tools/license-allowlist.json`。（[#131](https://github.com/CavaiLAB/jiangxin/pull/131)）
 - CI 新增六个工作流：`desktop`（桌面壳的单测与覆盖率阈值）、`distribution`（跟着 DSH 版本走的地方、合成配置与设置锁定的基线）、`vendor`（发行目录里入库的插件包产物与源码对得上）、`egress`（外联检查和基线比）、`checks`（每个 PR 查 shell 脚本的变量写法、扫全部历史里的密钥）、`codeql`（JavaScript/TypeScript 与 C# 的静态安全扫描）；`frontend` 加了覆盖率阈值与认证页的无障碍检查，桌面壳的 `npm test` 在 Node 24 上也能跑了。（[#130](https://github.com/CavaiLAB/jiangxin/pull/130)）
 - 新增快速上手：示例插件 `examples/hello-plugin`（班次交接，不进发行目录），`pnpm run dev:plugin` 一条命令在本机起装好它的 Agent 工作区（假模型），`pnpm run new:plugin -- <名字>` 从示例复制出新插件；《快速上手》一篇从装依赖走到做出自己的插件。（[#129](https://github.com/CavaiLAB/jiangxin/pull/129)）
