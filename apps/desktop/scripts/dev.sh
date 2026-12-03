@@ -16,7 +16,8 @@ if [ ! -d node_modules/electron/dist ]; then
 fi
 # 已有的 runtime 也要跟上发行目录的插件包；上次安装中断时重新安装。
 source_dir="${JX_RUNTIME_SOURCE:-$JX_DESKTOP_DIR/../../distribution}"
-if [ ! -f runtime/node_modules/.jx-runtime-ready ] || ! cmp -s "$source_dir/package-lock.json" runtime/package-lock.json; then
+if [ ! -d runtime/node_modules/@deepseek-ai/dsh ] || [ ! -f runtime/node_modules/.jx-runtime-ready ] ||
+   ! cmp -s "$source_dir/package-lock.json" runtime/package-lock.json; then
   bash scripts/install-runtime.sh
 fi
 

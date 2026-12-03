@@ -115,7 +115,7 @@ export interface AuthChannelApi {
 }
 
 /**
- * 紧凑排版（客户端登录窗口里的登录卡片，授权请求带 display=popup）下内核交给渠道视图的东西。
+ * 客户端紧凑登录卡片中，认证内核提供给渠道视图的界面元素。
  * 卡片外壳、品牌行、「其他登录方式」一排、协议与勾选框都由内核画好，渠道视图只决定放在自己版式的哪里。
  */
 export interface AuthCompactProps {
@@ -141,7 +141,7 @@ export interface AuthCompactProps {
   readonly accepted: boolean
   /** 企业 SSO 的设置。 */
   readonly sso: AuthSsoSettings
-  /** 「在浏览器中登录」的链接：内核拿当前的授权请求画好，渠道视图拿不到授权请求本身。 */
+  /** 嵌入式弹窗的「在浏览器中登录」链接。系统浏览器中的卡片传 null。 */
   readonly browserLink: ReactNode
 }
 

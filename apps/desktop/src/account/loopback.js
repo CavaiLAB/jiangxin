@@ -21,7 +21,7 @@ const { AccountError } = require('./errors');
 
 // 回调答复送出后端口就可以关闭。样式与图标直接随 HTML 返回，不需要浏览器再向端口请求资源。
 const callbackCss = fs.readFileSync(path.join(__dirname, 'callback.css'), 'utf8');
-const brandIcon = fs.readFileSync(path.join(__dirname, '../../assets/icon-256.png')).toString('base64');
+const brandIcon = fs.readFileSync(path.join(__dirname, '../../assets/icon-64.png')).toString('base64');
 const HOST = '127.0.0.1';
 /** 开发期登录成功后保留 /open 唤起端点的默认时长（毫秒）。 */
 const DEFAULT_OPEN_GRACE_MS = 2 * 60_000;

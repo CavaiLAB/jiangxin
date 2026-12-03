@@ -12,6 +12,7 @@ catalog:
   '@deepseek-ai/schemastery': '~3.19.0'
   '@deepseek-ai/dsh-client-connection': '0.2.2-rc.5'
   '@deepseek-ai/dsh-client-locale': '0.2.2-rc.5'
+  '@deepseek-ai/dsh-client-shortcuts': '0.2.2-rc.5'
   '@deepseek-ai/dsh-client-store': '0.2.2-rc.5'
   '@deepseek-ai/dsh-client-ui-conversation': '0.2.2-rc.5'
   '@deepseek-ai/dsh-client-ui-layout': '0.2.2-rc.5'

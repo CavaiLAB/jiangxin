@@ -76,7 +76,7 @@ test('回调服务：等到带着本次 state 的请求才交出去，答复由�
     assert.equal(stale.status, 400);
     assert.match(await stale.text(), /这个登录请求已失效/);
     // 同一个参数给了两次也不认。
-    assert.equal((await fetch(`${loopback.redirectUri}?state=right-state&state=right-state&code=x`)).status, 400);
+    assert.equal(await rawStatus(loopback.port, { path: '/callback?state=right-state&state=right-state&code=x' }), 400);
 
     const visit = fetch(`${loopback.redirectUri}?state=right-state&code=the-code&iss=https%3A%2F%2Fid.example.com%2F`, { headers: { 'Accept-Language': 'en-US,en;q=0.9' } });
     const callback = await waiting;
@@ -98,7 +98,7 @@ test('回调服务：等到带着本次 state 的请求才交出去，答复由�
     assert.ok(!html.includes('<script'));
 
     // 已经交出去一次以后，再来的请求（哪怕 state 一样）不再认。
-    assert.equal((await fetch(`${loopback.redirectUri}?state=right-state&code=again`)).status, 400);
+    assert.equal(await rawStatus(loopback.port, { path: '/callback?state=right-state&code=again' }), 400);
   } finally {
     await loopback.close();
   }
@@ -169,7 +169,7 @@ test('回调成功页：打包版直接生成 jiangxin://open 按钮，不保留
     const html = await (await visit).text();
     assert.match(html, /登录成功/);
     // 打包版回调答复送出后立即关闭端口，成功页仍能显示随包提供的匠心图标。
-    const icon = fs.readFileSync(require.resolve('../assets/icon-256.png')).toString('base64');
+    const icon = fs.readFileSync(require.resolve('../assets/icon-64.png')).toString('base64');
     assert.ok(html.includes(`src="data:image/png;base64,${icon}"`));
     assert.match(html, /匠心工业智能体平台<\/span>/);
     assert.match(html, /请返回 匠心 继续使用/);
@@ -232,11 +232,15 @@ test('回调成功页：openUrl 不接受相对路径冒充协议地址；close 
   });
   try {
     const waiting = loopback.waitForCallback({ state: 's3', timeoutMs: 5_000 });
-    const visit = fetch(`${loopback.redirectUri}?state=s3&code=c3`);
+    const visit = fetch(`${loopback.redirectUri}?state=s3&code=c3`).then(async (response) => ({
+      status: response.status, body: await response.text(),
+    }));
     const cb = await waiting;
     await loopback.close();
     cb.respond('done');
-    await visit.catch(() => {});
+    const page = await visit;
+    assert.equal(page.status, 400);
+    assert.doesNotMatch(page.body, /class="cta"/);
     assert.equal(loopback.hasHandoff(), false);
     assert.equal(opened, 0);
   } finally {
