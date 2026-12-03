@@ -12,10 +12,12 @@ const features = [
   { name: 'brand.identity', detail: 'brand.identityDetail', icon: Fingerprint },
 ] as const
 
+export type CardLayout = 'web' | Exclude<CompactLayout, false>
+
 type LayoutWidth = 'form' | 'wide' | 'focused'
 
 /** 桌面登录与嵌入式窗口共用卡片，独立浏览器页面自行绘制品牌背景。 */
-export function AuthLayout({ children, width = 'form', compact = false }: { children: ReactNode; width?: LayoutWidth; compact?: CompactLayout }) {
+export function AuthLayout({ children, width = 'form', compact = false }: { children: ReactNode; width?: LayoutWidth; compact?: CardLayout | false }) {
   return compact ? <CompactShell width={width} layout={compact}>{children}</CompactShell> : <PageShell width={width}>{children}</PageShell>
 }
 
@@ -30,7 +32,22 @@ export function BrandRow() {
   )
 }
 
-function CompactShell({ children, width, layout }: { children: ReactNode; width: LayoutWidth; layout: 'popup' | 'desktop' }) {
+function LanguageSwitch() {
+  const { t, locale, setLocale } = useI18n()
+  return (
+    <button
+      type="button"
+      className="jx-language"
+      lang={t('language.switchToLang')}
+      onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
+    >
+      <Globe aria-hidden="true" size={16} />
+      {t('language.switchTo')}
+    </button>
+  )
+}
+
+function CompactShell({ children, width, layout }: { children: ReactNode; width: LayoutWidth; layout: CardLayout }) {
   useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('jx-compact')
@@ -38,8 +55,9 @@ function CompactShell({ children, width, layout }: { children: ReactNode; width:
   }, [])
   return (
     <div className="jx-compact-shell" data-layout={layout}>
+      {layout === 'web' && <LanguageSwitch />}
       <main className={'jx-compact-card' + (width === 'form' ? ' jx-compact-login' : '')}>
-        {layout === 'desktop' && <BrandRow />}
+        {layout !== 'popup' && <BrandRow />}
         {children}
       </main>
     </div>
@@ -47,7 +65,7 @@ function CompactShell({ children, width, layout }: { children: ReactNode; width:
 }
 
 function PageShell({ children, width }: { children: ReactNode; width: LayoutWidth }) {
-  const { t, locale, setLocale } = useI18n()
+  const { t } = useI18n()
   // 打开时按地址猜过紧凑排版（main.tsx），结果是网页的排版（比如入口无效）就摘掉。
   useLayoutEffect(() => {
     document.documentElement.classList.remove('jx-compact')
@@ -61,15 +79,7 @@ function PageShell({ children, width }: { children: ReactNode; width: LayoutWidt
           <img src={logoUrl} alt="" width={42} height={42} />
           <span>{t('product.name')}</span>
         </div>
-        <button
-          type="button"
-          className="jx-language"
-          lang={t('language.switchToLang')}
-          onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
-        >
-          <Globe aria-hidden="true" size={16} />
-          {t('language.switchTo')}
-        </button>
+        <LanguageSwitch />
       </header>
       {width === 'form' && (
         <aside className="jx-brand-panel" aria-label={t('product.name')}>

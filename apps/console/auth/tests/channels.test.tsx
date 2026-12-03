@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { loginCardPlugin } from '../src/host.tsx'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { createStandaloneHost } from '@jx/platform/standalone'
 import { fakeApi, apiError, directory, selection } from './fake-identity.ts'
@@ -61,7 +62,7 @@ describe('验证码与注册', () => {
     )
     expect(nav.assign).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: '返回登录' }))
-    expect(await screen.findByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '账号密码登录' })).toBeTruthy()
   })
 
   it('已用的邮箱或用户名会返回注册表单，释放已消费的挑战', async () => {
@@ -101,13 +102,14 @@ describe('验证码与注册', () => {
     const start = await screen.findByRole('button', { name: '邮箱' })
     await user.click(start)
     await user.type(screen.getByLabelText('邮箱'), 'one@example.test')
-    await user.click(screen.getByRole('button', { name: '发送验证码' }))
-    await user.click(await screen.findByRole('button', { name: '返回修改' }))
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    await screen.findByText(/秒后重发/)
     await user.clear(screen.getByLabelText('邮箱'))
     await user.type(screen.getByLabelText('邮箱'), 'two@example.test')
-    await user.click(screen.getByRole('button', { name: '发送验证码' }))
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
     await user.type(await screen.findByLabelText('六位验证码'), '012345')
-    await user.click(screen.getByRole('button', { name: '验证并登录' }))
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: '登录' }))
     expect(await screen.findByRole('heading', { name: '选择要进入的工作空间' })).toBeTruthy()
     expect(api.loginWithCode).toHaveBeenCalledWith(
       { clientId: 'jx-shell', channel: 'email', identifier: 'two@example.test', challengeId: 'second', code: '012345' },
@@ -115,7 +117,26 @@ describe('验证码与注册', () => {
     )
   })
 
-  it('关闭微信时显示实际状态并可返回；目录失败时账号密码仍可用', async () => {
+  it('取码响应稍晚于粘贴时保留六位码，收到新挑战才允许提交', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sms'], flags: available }) })
+    let sent: () => void = () => {}
+    api.requestCode.mockImplementation(() => new Promise(resolve => {
+      sent = () => resolve({ id: 'sent', retryAfter: 30, expiresIn: 120 })
+    }))
+    const { user } = renderAt(entry, api)
+    await user.type(await screen.findByLabelText('手机号'), '13800138000')
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    await user.type(screen.getByLabelText('六位验证码'), '012345')
+    await user.click(screen.getByRole('checkbox'))
+    const submit = screen.getByRole('button', { name: '登录' })
+    expect(submit).toHaveProperty('disabled', true)
+    sent()
+    await waitFor(() => expect(submit).toHaveProperty('disabled', false))
+    await user.click(submit)
+    expect(api.loginWithCode).toHaveBeenCalledWith(expect.objectContaining({ challengeId: 'sent', code: '012345' }), expect.any(AbortSignal))
+  })
+
+  it('目录失败时仍可用账号密码，重试后只显示已开放的渠道', async () => {
     const api = fakeApi({
       loginDirectory: async () => {
         throw apiError(503, 'UNAVAILABLE')
@@ -128,23 +149,22 @@ describe('验证码与注册', () => {
     api.loginDirectory.mockResolvedValue(directory({ flags: available }))
     await user.click(screen.getByRole('button', { name: '重新获取登录方式' }))
     await screen.findByRole('button', { name: '注册账号' })
-    await user.click(screen.getByRole('button', { name: '微信' }))
-    expect(await screen.findByText(/尚未开通微信登录/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '微信扫码' })).toBeNull()
     expect(api.startWechat).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: '返回登录' }))
     expect(screen.getByTestId('identity-login-form')).toBeTruthy()
   })
 
   it('登录渠道由 Cordis 插件注册表驱动：仅装载账号密码插件时不渲染其他渠道入口', async () => {
     const minimalHost = createStandaloneHost({ mountSprite: false })
+    await minimalHost.ctx.plugin(loginCardPlugin)
     await minimalHost.ctx.plugin(authPasswordPlugin)
     const api = fakeApi({ loginDirectory: async () => directory({ flags: { ...available, wechat: true } }) })
     renderAt(entry, api, { host: minimalHost })
     expect(await screen.findByTestId('identity-login-form')).toBeTruthy()
-    expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
-    expect(screen.queryByRole('button', { name: '微信' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '手机号' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '微信扫码' })).toBeNull()
     expect(screen.queryByRole('button', { name: '邮箱' })).toBeNull()
-    expect(screen.queryByTestId('identity-sso')).toBeNull()
+    expect(screen.queryByRole('button', { name: '企业 SSO' })).toBeNull()
     expect(screen.queryByRole('button', { name: '注册账号' })).toBeNull()
     minimalHost.dispose()
   })

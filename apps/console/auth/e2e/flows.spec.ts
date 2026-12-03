@@ -22,8 +22,8 @@ test('主流程：外壳 → 登录 → 选择工作空间 → 回到外壳 → 
 
   // 1. 外壳没有会话：顶层跳到身份服务的同源登录页。
   await openLogin(page)
-  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
-  await expect(page).toHaveTitle('登录 · 匠心工业智能体平台')
+  await expect(page.getByRole('heading', { name: '账号密码登录', exact: true })).toBeVisible()
+  await expect(page).toHaveTitle('账号密码登录 · 匠心工业智能体平台')
   await accessible(page, '登录页')
 
   // 2. 演示用户属于三家企业：同一页换成选择，地址不变。
@@ -72,7 +72,7 @@ test('主流程：外壳 → 登录 → 选择工作空间 → 回到外壳 → 
   // 6. 同一个浏览器再点「登录」：身份服务的账号 Cookie 还在浏览器里，但那次登录已经结束，又出现登录页；重新登录，这次进丙方，回到原来的页面。
   await signedOut.getByRole('button').click()
   await expect(page).toHaveURL(loginPage)
-  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '账号密码登录', exact: true })).toBeVisible()
   await fillLogin(page, owner)
   await page.getByRole('button', { name: gamma.name, exact: true }).click()
   await expect(page).toHaveURL(`${rp}/session`)
@@ -149,7 +149,7 @@ test('强制改密以后没有可进的企业：回到登录视图说明原因',
   await fillSecret(page.getByLabel('确认新密码', { exact: true }), fresh)
   await page.getByRole('button', { name: '保存并继续', exact: true }).click()
   await expect(page.getByTestId('identity-login-error')).toHaveText('这个账号还没有加入任何企业，请联系企业管理员。')
-  await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '账号密码登录', exact: true })).toBeFocused()
   await accessible(page, '没有可进的企业')
   expectWellFormedCalls(seen)
   await noLeak(page, '没有可进的企业', seen)
@@ -222,15 +222,10 @@ test('单点登录：填租户代码 → 上游 Dex → 落点确认绑定（先
   const seen = observe(page)
   const owner = person('owner')
   await openLogin(page)
-  await page.getByTestId('identity-sso').click()
-  await expect(page.getByTestId('identity-connectors')).toBeVisible()
-  await accessible(page, '单点登录面板')
-  // 没填租户代码就点连接器：只提示，不发起。
-  await page.getByTestId('identity-connectors').getByRole('button', { name: 'Dex 本机身份源' }).click()
-  await expect(page.getByText('请先填写租户代码。')).toBeVisible()
-  await expect(page.getByTestId('identity-connectors').getByLabel('租户代码')).toBeFocused()
-  await page.getByTestId('identity-sso').click()
-
+  await page.getByRole('button', { name: '企业 SSO' }).click()
+  await expect(page.getByRole('button', { name: '前往企业登录页面' })).toBeDisabled()
+  await accessible(page, '企业域名登录')
+  await page.getByRole('button', { name: '账号密码', exact: true }).click()
   await startDex(page, acme.code)
   // 联调环境每次启动都从空库开始，第一遍一定要确认绑定；同一个环境里重跑时绑定已经有了，落点直接回外壳，记一条说明。
   const bind = page.getByTestId('identity-connector-bind')
@@ -265,12 +260,11 @@ test('单点登录：填租户代码 → 上游 Dex → 落点确认绑定（先
   await noLeak(page, '单点登录以后', seen)
 })
 
-test('键盘：登录页（展开单点登录）与选择工作空间，每个可聚焦的控件都有看得见的焦点框', async ({ page }) => {
+test('键盘：登录卡片与选择工作空间，每个可聚焦的控件都有看得见的焦点框', async ({ page }) => {
   await openLogin(page)
-  await page.getByTestId('identity-sso').click()
-  await expect(page.getByTestId('identity-connectors').getByRole('button', { name: 'Dex 本机身份源' })).toBeVisible()
+  await page.getByRole('checkbox').check()
   const login = await expectVisibleFocus(page, '登录页')
-  for (const expected of [/^input 用户名、手机号或邮箱$/, /^input 密码$/, /^button 显示密码$/, /^button 登录$/, /^button 单点登录$/, /^input 租户代码$/, /^button Dex 本机身份源$/, /^a 申请开通$/, /^button English$/]) {
+  for (const expected of [/^input 用户名、手机号或邮箱$/, /^input 密码$/, /^button 显示密码$/, /^button 登录$/, /^button 企业 SSO$/, /^a 申请开通$/, /^button English$/]) {
     expect(login.some(name => expected.test(name)), `登录页的 Tab 顺序里有 ${expected}：${login.join(' / ')}`).toBe(true)
   }
   await page.getByLabel('用户名、手机号或邮箱').fill(person('owner').username)
@@ -295,19 +289,20 @@ test.describe('英文', () => {
   test('英文界面：跟随浏览器语言；换语言只记住语言', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(loginPage)
-    await expect(page.getByRole('heading', { name: 'Welcome to Jiangxin', exact: true })).toBeVisible()
-    await expect(page).toHaveTitle('Sign in · Jiangxin')
+    await expect(page.getByRole('heading', { name: 'Sign in with password', exact: true })).toBeVisible()
+    await expect(page).toHaveTitle('Sign in with password · Jiangxin')
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en-US')
     await accessible(page, '英文登录页')
     const missing = page.waitForResponse(response => response.url() === `${identity}/api/identity/login`)
     await page.getByLabel('Username, phone or email').fill(temporaryUsername('nobody'))
     await fillSecret(page.getByLabel('Password', { exact: true }), temporaryPassword())
+    await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     expect((await missing).status()).toBe(401)
     await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')
     // 换成中文：已经显示的错误也换过来；本机存储里只有语言这一项。
     await page.getByRole('button', { name: '中文' }).click()
-    await expect(page.getByRole('heading', { name: '欢迎登录匠心', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '账号密码登录', exact: true })).toBeVisible()
     await expect(page.getByTestId('identity-login-error')).toHaveText('账号或密码不正确。')
     expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'jx.auth.locale': 'zh-CN' })
   })

@@ -1,6 +1,7 @@
 import { basename, join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { sampleWechatCode } from './wechat-bitmap.ts'
 import { fillSecret } from './secret.ts'
 
 // 运行真实构建产物，在浏览器的网络边界提供测试消息渠道。测试不向外部地址投递。
@@ -14,7 +15,8 @@ const bitmap = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNg63TA
 /** 身份服务还没有新字段时的登录方式目录：只有四个开关。 */
 const FLAGS_ONLY = { registration: true, email: true, sms: true, wechat: true }
 
-async function serve(page: Page, start = entry, directory: Record<string, unknown> = FLAGS_ONLY) {
+async function serve(page: Page, start = entry, directory: Record<string, unknown> = FLAGS_ONLY, confirmScan = false) {
+  const qrImage = confirmScan ? 'data:image/png;base64,' + bitmap : await sampleWechatCode(page)
   const csp: string[] = []
   const directoryQueries: string[] = []
   const writes: { path: string; data: Record<string, unknown> }[] = []
@@ -49,10 +51,10 @@ async function serve(page: Page, start = entry, directory: Record<string, unknow
         return route.fulfill({ json: { status: 'registered' } })
       case '/api/identity/wechat/start':
         return route.fulfill({
-          json: { challenge_id: 'qr', expires_in: 120, qr_image: 'data:image/png;base64,' + bitmap },
+          json: { challenge_id: 'qr', expires_in: 120, qr_image: qrImage },
         })
       case '/api/identity/wechat/status':
-        if (++polls === 1) return route.fulfill({ json: { status: 'pending' } })
+        if (!confirmScan || ++polls === 1) return route.fulfill({ json: { status: 'pending' } })
         return route.fulfill({ json: { status: 'authenticated' } })
       case '/api/identity/codes/login':
         return route.fulfill({
@@ -109,8 +111,8 @@ async function accessible(page: Page) {
 
 test('桌面两步注册、六格验证码与重发倒计时', async ({ page }) => {
   await page.clock.install()
-  const { csp, writes } = await serve(page)
-  await expect(page.getByRole('heading', { name: '欢迎登录匠心' })).toBeVisible()
+  const { csp, writes } = await serve(page, entry, { ...FLAGS_ONLY, wechat: false })
+  await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
   await accessible(page)
   await page.getByRole('button', { name: '注册账号' }).click()
   await page.getByLabel('邮箱', { exact: true }).fill('new@example.test')
@@ -155,12 +157,13 @@ test('桌面两步注册、六格验证码与重发倒计时', async ({ page }) 
 })
 
 test('短信验证后只能进入服务端给出的工作空间', async ({ page }) => {
-  const { csp, writes } = await serve(page)
-  await page.getByRole('tab', { name: '手机号登录' }).click()
+  const { csp, writes } = await serve(page, entry, { ...FLAGS_ONLY, wechat: false })
+  await page.getByRole('button', { name: '手机号', exact: true }).click()
   await page.getByLabel('手机号', { exact: true }).fill('+12025550101')
-  await page.getByRole('button', { name: '发送验证码' }).click()
+  await page.getByRole('button', { name: '获取验证码' }).click()
   await page.getByLabel('六位验证码').fill('045013')
-  await page.getByRole('button', { name: '验证并登录' }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.getByRole('button', { name: '示例工厂' }).click()
   await expect(page).toHaveURL(origin + authorize)
   expect(writes[1]).toEqual({
@@ -178,9 +181,8 @@ test('短信验证后只能进入服务端给出的工作空间', async ({ page 
 
 test('深色微信扫码：在原 CSP 下绘制返回的位图，确认后回到原授权请求', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  const { csp, writes } = await serve(page)
+  const { csp, writes } = await serve(page, entry, FLAGS_ONLY, true)
   await accessible(page)
-  await page.getByRole('button', { name: '微信' }).click()
   const qr = page.getByRole('img', { name: '使用微信扫描此小程序码' })
   await expect(qr).toBeVisible()
   await expect
@@ -239,10 +241,13 @@ const WEB_ALL = {
 
 test('网页登录页照后台配置：全开，按顺序排，底部有协议', async ({ page }) => {
   const { csp, directoryQueries } = await serve(page, entry, WEB_ALL)
-  await expect(page.getByRole('tab', { name: '账号登录' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('tab', { name: '手机号登录' })).toBeVisible()
-  await expect(page.getByTestId('identity-sso')).toBeVisible()
-  await expect(page.locator('.jx-social-btn')).toHaveText(['微信', '邮箱'])
+  await expect(page.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
+  await expect(page.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['账号密码', '手机号', '邮箱', '企业 SSO'])
+  const card = page.getByRole('main')
+  const bounds = await card.boundingBox()
+  expect(bounds?.width).toBe(400)
+  expect(Math.abs(bounds!.x + 200 - page.viewportSize()!.width / 2)).toBeLessThan(1)
   await expect(page.getByRole('link', { name: '服务条款' })).toHaveAttribute('target', '_blank')
   expect(directoryQueries).toEqual(['?client_id=jx-workspace'])
   await accessible(page)
@@ -251,15 +256,19 @@ test('网页登录页照后台配置：全开，按顺序排，底部有协议',
   await page.screenshot({ path: join(webShots, 'web-all.png'), fullPage: true })
 })
 
-test('网页登录页照后台配置：关掉账号密码，只剩手机号', async ({ page }) => {
-  const { csp } = await serve(page, entry, { ...WEB_ALL, methods: ['sms', 'wechat', 'email', 'sso'] })
-  // 只剩手机号一个页签：不画页签条，直接是手机号的表单。
+test('窄屏关闭微信和密码：手机号直接可用，仍可切换企业 SSO', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  const { csp, writes } = await serve(page, entry, { ...WEB_ALL, methods: ['sms', 'email', 'sso'] })
   await expect(page.getByRole('textbox', { name: '手机号', exact: true })).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(0)
-  await expect(page.getByTestId('identity-login-form')).toHaveCount(0)
-  await expect(page.getByTestId('identity-sso')).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['邮箱', '企业 SSO'])
+  await expect(page.getByRole('button', { name: '登录', exact: true })).toBeDisabled()
+  expect(writes.some(row => row.path.includes('/wechat/'))).toBe(false)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await accessible(page)
-  expect(csp).toEqual([])
-  await page.mouse.move(0, 0)
   await page.screenshot({ path: join(webShots, 'web-no-password.png'), fullPage: true })
+  await page.getByRole('button', { name: '企业 SSO' }).click()
+  await expect(page.getByLabel('企业域名', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '返回手机号' }).click()
+  await expect(page.getByRole('heading', { name: '手机号登录' })).toBeVisible()
+  expect(csp).toEqual([])
 })

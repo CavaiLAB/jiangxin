@@ -815,6 +815,51 @@ html.jx-compact body {
   background-size: auto, auto, 36px 36px, 36px 36px;
 }
 
+/* 网页卡片四周保留样张的网格、工程字符与两角连线，中间留白。背景随文档一起滚动。 */
+.jx-compact-shell[data-layout='web'] {
+  position: relative;
+  isolation: isolate;
+  padding-block: 64px;
+  --jx-web-blue: var(--dsw-alias-brand-primary);
+  --jx-web-grid: color-mix(in srgb, var(--jx-web-blue) 8%, transparent);
+  background:
+    radial-gradient(ellipse at 92% 106%, color-mix(in srgb, var(--jx-cyan) 23%, transparent), transparent 43%),
+    radial-gradient(ellipse at 4% -8%, color-mix(in srgb, var(--jx-web-blue) 12%, transparent), transparent 42%),
+    linear-gradient(var(--dsw-alias-bg-layer-1), color-mix(in srgb, var(--jx-web-blue) 6%, var(--dsw-alias-bg-layer-1)));
+}
+
+.jx-compact-shell[data-layout='web']::before,
+.jx-compact-shell[data-layout='web']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.jx-compact-shell[data-layout='web']::before {
+  background-image: linear-gradient(var(--jx-web-grid) 1px, transparent 1px), linear-gradient(90deg, var(--jx-web-grid) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
+}
+
+.jx-compact-shell[data-layout='web']::after {
+  background: linear-gradient(120deg, var(--jx-cyan-deep), var(--jx-web-blue) 35%, var(--jx-cyan-deep));
+  opacity: .28;
+  mask: url('./assets/engineering-field.svg') center / cover no-repeat;
+}
+
+.jx-compact-shell[data-layout='web'] > .jx-language {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 20px;
+}
+
+.jx-compact-card > :is(.jx-action-row, .jx-signup-links) {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
 body[data-ds-dark-theme] .jx-compact-shell {
   --jx-cc-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 26px 64px rgb(0 0 0 / 45%), 0 4px 12px rgb(0 0 0 / 30%);
   --jx-cc-disabled: var(--dsw-static-neutral-bluish-750);
@@ -850,6 +895,8 @@ body[data-ds-dark-theme] .jx-compact-shell {
   min-height: 548px;
 }
 
+.jx-compact-shell[data-layout='web'] > .jx-language:focus-visible,
+.jx-compact-shell[data-layout='web'] .jx-cc-input:has(input:focus-visible),
 .jx-compact-card :is(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;

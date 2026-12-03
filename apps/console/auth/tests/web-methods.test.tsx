@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LoginDirectory } from '../src/lib/api.ts'
 import { directory, fakeApi } from './fake-identity.ts'
@@ -14,14 +14,10 @@ beforeEach(() => {
   spyNavigation()
 })
 
-/** 页签的名字，按顺序。 */
-function tabs(): string[] {
-  return screen.queryAllByRole('tab').map(tab => tab.textContent ?? '')
-}
-
-/** 「其他登录方式」下面的按钮，按顺序。 */
+/** 按在卡片里显示的顺序读取插件提供的入口。 */
 function others(): string[] {
-  return Array.from(document.querySelectorAll('.jx-social-btn')).map(button => button.textContent ?? '')
+  const list = screen.queryByRole('list', { name: '其他登录方式' })
+  return list ? within(list).getAllByRole('button').map(button => button.textContent ?? '') : []
 }
 
 /** 打开网页登录页，等目录读到（「正在读取」没了）。 */
@@ -36,46 +32,48 @@ describe('网页登录页照登录方式目录', () => {
   it('带 client_id 读；目录给了 methods 就只显示它列的，账号密码与企业 SSO 也看它', async () => {
     const { api } = await openWith(directory({ methods: ['sms', 'wechat'], flags: ALL_ON }))
     expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
-    // 只剩一个页签：不画页签条，直接是手机号的表单。
-    expect(tabs()).toEqual([])
-    expect(screen.getByLabelText('手机号')).toBeTruthy()
-    expect(screen.queryByTestId('identity-login-form')).toBeNull()
-    expect(screen.queryByTestId('identity-sso')).toBeNull()
-    expect(others()).toEqual(['微信'])
-    // 注册不是登录方式，照开关显示。
+    expect(screen.getByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
+    await waitFor(() => expect(api.startWechat).toHaveBeenCalledTimes(1))
+    expect(others()).toEqual(['手机号'])
     expect(screen.getByRole('button', { name: '注册账号' })).toBeTruthy()
   })
 
-  it('页签之间、「其他登录方式」之间按 methods 排；排在第一的页签是缺省页签', async () => {
-    await openWith(directory({ methods: ['sms', 'password', 'email', 'wechat', 'sso'], flags: ALL_ON }))
-    expect(tabs()).toEqual(['手机号登录', '账号登录'])
-    expect(screen.getByRole('tab', { name: '手机号登录' }).getAttribute('aria-selected')).toBe('true')
-    expect(others()).toEqual(['邮箱', '微信'])
-    expect(screen.getByTestId('identity-sso')).toBeTruthy()
+  it('网页始终优先已开放的扫码，其他入口按目录排，切换会取消扫码请求，返回重新取码', async () => {
+    localStorage.setItem('jx.auth.method', 'email')
+    const { api, user } = await openWith(directory({ methods: ['sms', 'password', 'email', 'wechat', 'sso'], flags: ALL_ON }))
+    expect(others()).toEqual(['手机号', '账号密码', '邮箱', '企业 SSO'])
+    await waitFor(() => expect(api.startWechat).toHaveBeenCalledTimes(1))
+    const signal = api.startWechat.mock.calls[0]![1]!
+    await user.click(screen.getByRole('button', { name: '手机号' }))
+    expect(signal.aborted).toBe(true)
+    expect(screen.getByRole('heading', { name: '手机号登录' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '返回微信扫码' }))
+    expect(await screen.findByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
+    await waitFor(() => expect(api.startWechat).toHaveBeenCalledTimes(2))
+    expect(localStorage.getItem('jx.auth.method')).toBe('email')
   })
 
-  it('排在第一的是「其他登录方式」里的一种：打开就显示它，返回到页签', async () => {
-    const { user } = await openWith(directory({ methods: ['email', 'password'], flags: ALL_ON }))
-    expect(screen.getByRole('heading', { name: '邮箱验证码登录' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: '返回登录' }))
+  it('未开放扫码时首屏使用目录中的第一个可用渠道，切换后可返回', async () => {
+    const { user, api } = await openWith(directory({ methods: ['email', 'password'], flags: ALL_ON }))
+    expect(screen.getByRole('heading', { name: '邮箱登录' })).toBeTruthy()
+    expect(others()).toEqual(['账号密码'])
+    await user.click(screen.getByRole('button', { name: '账号密码' }))
     expect(await screen.findByTestId('identity-login-form')).toBeTruthy()
-    expect(tabs()).toEqual([])
-    expect(others()).toEqual(['邮箱'])
+    await user.click(screen.getByRole('button', { name: '返回邮箱' }))
+    expect(screen.getByRole('heading', { name: '邮箱登录' })).toBeTruthy()
+    expect(api.startWechat).not.toHaveBeenCalled()
   })
 
-  it('没给 methods（身份服务还没有这个字段）：照原来的推法，账号密码与企业 SSO 总在', async () => {
+  it('旧目录按能力开关显示扫码及其他已安装的渠道', async () => {
     await openWith(directory({ flags: ALL_ON }))
-    expect(tabs()).toEqual(['账号登录', '手机号登录'])
-    expect(screen.getByRole('tab', { name: '账号登录' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('identity-sso')).toBeTruthy()
-    expect(others()).toEqual(['微信', '邮箱'])
+    expect(screen.getByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
+    expect(others()).toEqual(['手机号', '邮箱', '企业 SSO', '账号密码'])
   })
 
-  it('methods 是空的：照身份服务的规则回落成账号密码', async () => {
+  it('空目录回退账号密码，只有一个入口时省略其他登录方式', async () => {
     await openWith(directory({ methods: [], flags: ALL_ON }))
-    expect(tabs()).toEqual([])
     expect(screen.getByTestId('identity-login-form')).toBeTruthy()
-    expect(screen.queryByTestId('identity-sso')).toBeNull()
+    expect(screen.queryByText('其他登录方式')).toBeNull()
     expect(others()).toEqual([])
   })
 
@@ -93,7 +91,7 @@ describe('网页登录页照登录方式目录', () => {
   })
 
   it('配了协议：卡片底部一行说明，链接在新窗口打开；「其他登录方式」的页里也有，注册页没有', async () => {
-    const { user } = await openWith(directory({ methods: ['password', 'email'], flags: ALL_ON, terms: TERMS }))
+    const { user } = await openWith(directory({ methods: ['wechat', 'password', 'email'], flags: ALL_ON, terms: TERMS }))
     expect(screen.getByText(/登录即表示已阅读并同意/)).toBeTruthy()
     const service = screen.getByRole('link', { name: '服务条款' })
     expect(service.getAttribute('href')).toBe(TERMS.serviceUrl)
@@ -101,9 +99,10 @@ describe('网页登录页照登录方式目录', () => {
     expect(service.getAttribute('rel')).toBe('noopener noreferrer')
     expect(screen.getByRole('link', { name: '隐私政策' }).getAttribute('href')).toBe(TERMS.privacyUrl)
     await user.click(screen.getByRole('button', { name: '邮箱' }))
-    expect(await screen.findByRole('heading', { name: '邮箱验证码登录' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '邮箱登录' })).toBeTruthy()
     expect(screen.getByRole('link', { name: '服务条款' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: '返回登录' }))
+    expect(screen.getByRole('checkbox')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '返回微信扫码' }))
     await user.click(await screen.findByRole('button', { name: '注册账号' }))
     expect(screen.queryByText(/登录即表示已阅读并同意/)).toBeNull()
   })

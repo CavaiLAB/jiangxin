@@ -23,27 +23,6 @@ export function orderedMethods(directory: LoginDirectory): readonly LoginMethodI
   return order.length > 0 ? order : ['password']
 }
 
-/**
- * 网页登录页照哪张单子排：目录给了 methods 才照它（空的按身份服务的规则回落成账号密码）；没给（身份服务还没有
- * 这个字段）或还没读到时是 null，照原来的推法。
- */
-export function listedMethods(directory: LoginDirectory | null): readonly LoginMethodId[] | null {
-  return directory?.methods ? orderedMethods(directory) : null
-}
-
-/**
- * 按单子筛渠道、排先后：说了是哪种登录方式的渠道，单子里没有就不显示，有就按单子里的先后；没说的（比如注册）照旧
- * 留着，排在后面。单子是 null 时原样返回（照登记的顺序）。
- */
-export function arrangeChannels<T extends { readonly method?: LoginMethodId | undefined }>(
-  channels: readonly T[],
-  listed: readonly LoginMethodId[] | null,
-): readonly T[] {
-  if (listed === null) return channels
-  const rank = (channel: T) => (channel.method === undefined ? listed.length : listed.indexOf(channel.method))
-  return channels.filter(channel => channel.method === undefined || listed.includes(channel.method)).sort((a, b) => rank(a) - rank(b))
-}
-
 /** 缺省显示的方式：记住的那一种还在就用它，不然用排在第一的。 */
 export function defaultMethod(order: readonly LoginMethodId[], remembered: LoginMethodId | null): LoginMethodId | null {
   if (remembered !== null && order.includes(remembered)) return remembered

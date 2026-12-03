@@ -65,11 +65,11 @@ for (const variant of variants) {
       await shot(page, 'invalid-entry_zh')
 
       await openLogin(page)
-      await expect(page.getByLabel('用户名、手机号或邮箱')).toBeFocused()
+      await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeFocused()
       await shot(page, 'login_zh')
 
-      await page.getByTestId('identity-sso').click()
-      await expect(page.getByTestId('identity-connectors').getByRole('button', { name: 'Dex 本机身份源' })).toBeVisible()
+      await page.getByRole('button', { name: '企业 SSO' }).click()
+      await expect(page.getByLabel('企业域名', { exact: true })).toBeVisible()
       await shot(page, 'login-sso-panel_zh')
 
       await openLogin(page)
@@ -110,11 +110,12 @@ for (const variant of variants) {
 
       test(`英文 ${suffix}`, async ({ page }) => {
         await openLogin(page)
-        await expect(page.getByRole('heading', { name: 'Welcome to Jiangxin', exact: true })).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Sign in with password', exact: true })).toBeVisible()
         await shot(page, 'login_en')
 
         await page.getByLabel('Username, phone or email').fill('nobody')
         await fillSecret(page.getByLabel('Password', { exact: true }), temporaryPassword())
+        await page.getByRole('checkbox').check()
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByTestId('identity-login-error')).toHaveText('The account or password is incorrect.')
         await shot(page, 'error-wrong-password_en')
@@ -122,6 +123,7 @@ for (const variant of variants) {
         await openLogin(page)
         await page.getByLabel('Username, phone or email').fill(person('owner').username)
         await fillSecret(page.getByLabel('Password', { exact: true }), person('owner').password)
+        await page.getByRole('checkbox').check()
         await page.getByRole('button', { name: 'Sign in', exact: true }).click()
         await expect(page.getByRole('heading', { name: 'Choose a workspace', exact: true })).toBeVisible()
         await shot(page, 'select-workspace_en')

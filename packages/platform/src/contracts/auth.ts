@@ -61,7 +61,7 @@ export interface AuthWechatChallenge {
 
 /**
  * 微信扫码状态轮询结果。scanned 是「已经扫了、等手机上确认」：身份服务的契约里现在还没有这个状态，
- * 加上以后紧凑排版的扫码页就显示「扫码成功」，网页登录页照旧显示小程序码。
+ * 服务端返回这个状态时，登录卡片显示「扫码成功」，等待手机确认。
  */
 export type AuthWechatStatus<Ticket = unknown> =
   | AuthSignInOutcome<Ticket>
@@ -83,6 +83,13 @@ export interface AuthEnterprise {
 
 /** 身份服务登录方式目录里的编号：微信扫码、手机号、邮箱、企业 SSO、账号密码。 */
 export type AuthMethodId = 'wechat' | 'sms' | 'email' | 'sso' | 'password'
+
+/** 网页首屏优先选已开放的微信。旧目录只有开关，缺少显式顺序时保留账号密码回退。 */
+export function defaultWebLoginMethod(methods: readonly AuthMethodId[], legacyDirectory = false): AuthMethodId | undefined {
+  if (methods.includes('wechat')) return 'wechat'
+  if (legacyDirectory && methods.includes('password')) return 'password'
+  return methods[0]
+}
 
 /** 企业 SSO 的设置：默认企业域名（租户代码）、只用于显示的域名后缀、能不能按企业名称搜索。 */
 export interface AuthSsoSettings {
@@ -161,7 +168,7 @@ export interface AuthChannelViewProps {
   readonly onNotice: (error: unknown) => void
   readonly onBack: () => void
   readonly onClearNotice: () => void
-  /** 紧凑排版下内核给的东西；网页登录页是 null，渠道视图照原样画。 */
+  /** Web、桌面和弹窗登录卡片提供的共用控件。独立注册等完整页面传 null。 */
   readonly compact: AuthCompactProps | null
 }
 

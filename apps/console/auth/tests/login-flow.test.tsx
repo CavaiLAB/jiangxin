@@ -18,6 +18,7 @@ async function openLogin(api: ReturnType<typeof fakeApi>) {
 }
 
 async function signIn(user: ReturnType<typeof renderAt>['user'], identifier = 'demo', password = 'pw-1') {
+  await user.click(screen.getByRole('checkbox'))
   await user.type(screen.getByLabelText('用户名、手机号或邮箱'), identifier)
   await user.type(screen.getByLabelText('密码'), password)
   await user.click(screen.getByRole('button', { name: '登录' }))
@@ -27,7 +28,7 @@ describe('登录页的三种结果', () => {
   it('直接登录成功：回到授权请求', async () => {
     const api = fakeApi()
     const { user } = await openLogin(api)
-    expect(document.title).toBe('登录 · 匠心工业智能体平台')
+    expect(document.title).toBe('账号密码登录 · 匠心工业智能体平台')
     await signIn(user)
     expect(api.login).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: 'demo', password: 'pw-1' }, expect.anything())
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
@@ -99,6 +100,7 @@ describe('登录页的错误', () => {
   it('空着提交：就近提示，不发请求', async () => {
     const api = fakeApi()
     const { user } = await openLogin(api)
+    await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: '登录' }))
     expect(screen.getByText('请输入用户名、手机号或邮箱。')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByLabelText('用户名、手机号或邮箱'))
@@ -137,7 +139,7 @@ describe('登录页的错误', () => {
     await signIn(user)
     await user.click(await screen.findByRole('button', { name: '甲方科技' }))
     expect((await screen.findByTestId('identity-login-error')).textContent).toBe('登录已失效：停留得太久，或者已经在别处完成。请重新登录。')
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '欢迎登录匠心' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '账号密码登录' }))
     expect(nav.assign).not.toHaveBeenCalled()
   })
 
@@ -155,7 +157,7 @@ describe('登录页的错误', () => {
     const { user } = await openLogin(api)
     await signIn(user)
     await user.click(await screen.findByRole('button', { name: '返回登录' }))
-    expect(screen.getByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '账号密码登录' })).toBeTruthy()
     expect(screen.queryByTestId('identity-login-error')).toBeNull()
   })
 
@@ -165,10 +167,10 @@ describe('登录页的错误', () => {
     await signIn(user)
     await screen.findByTestId('identity-login-error')
     await user.click(screen.getByRole('button', { name: 'English' }))
-    expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Sign in with password' })).toBeTruthy()
     expect(screen.getByTestId('identity-login-error').textContent).toBe('The account or password is incorrect.')
     expect(document.documentElement.lang).toBe('en-US')
-    expect(document.title).toBe('Sign in · Jiangxin')
+    expect(document.title).toBe('Sign in with password · Jiangxin')
     expect(Object.keys(window.localStorage)).toEqual(['jx.auth.locale'])
     expect(window.sessionStorage.length).toBe(0)
   })
@@ -194,6 +196,7 @@ describe('票据和口令不出内存', () => {
     const { user } = await openLogin(api)
     const password = screen.getByLabelText('密码') as HTMLInputElement
     await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: '登录' }))
     expect(screen.getByText('请输入密码。')).toBeTruthy()
     expect(document.activeElement).toBe(password)

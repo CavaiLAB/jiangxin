@@ -35,13 +35,3 @@ export function TermsLinksText({ terms, linkClassName }: { terms: TermsLinks; li
     </>
   )
 }
-
-/** 网页登录页卡片底部的一行：登录即表示已阅读并同意……。链接一直带下划线，不只靠颜色和旁边的字区分。 */
-export function TermsNotice({ terms }: { terms: TermsLinks }) {
-  const { t } = useI18n()
-  return (
-    <p className="jx-terms">
-      {t('terms.lead')} <TermsLinksText terms={terms} linkClassName="jx-inline-link" />
-    </p>
-  )
-}

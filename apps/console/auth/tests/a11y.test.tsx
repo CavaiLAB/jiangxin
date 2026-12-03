@@ -30,14 +30,14 @@ beforeEach(() => {
 describe('认证页的无障碍自动检查（axe，零 serious、零 critical）', () => {
   it('登录页（中文）', async () => {
     renderAt(LOGIN_URL, fakeApi())
-    await screen.findByRole('heading', { name: '企业级的 AI 原生平台。' })
+    await screen.findByRole('heading', { name: '账号密码登录' })
     await screen.findByTestId('identity-login-form')
     expect(await blockingViolations()).toEqual([])
   })
 
   it('登录页（英文）', async () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
-    await screen.findByRole('heading', { name: 'Welcome to Jiangxin' })
+    await screen.findByRole('heading', { name: 'Sign in with password' })
     await screen.findByTestId('identity-login-form')
     expect(await blockingViolations()).toEqual([])
   })

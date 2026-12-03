@@ -40,7 +40,16 @@ beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEvent
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('登录方式页', () => {
-  it('每种方式一行：没配好的说清缺什么、去哪配；每一列第一个可用且打开的是首选，排序和开关跟着变；保存带修订号整份写回', async () => {
+  it('网页标出的首选与卡片一致：有微信时优先微信，关闭后回到排在前面的方式', async () => {
+    const { user } = setup(settings({ methods: [state('password', true, true), state('wechat', true, true)] }))
+    expect(preferredIn('微信扫码')).toBe(1)
+    expect(preferredIn('账号密码')).toBe(1)
+    await user.click(screen.getByRole('switch', { name: '在网页登录页显示微信扫码' }))
+    expect(preferredIn('微信扫码')).toBe(0)
+    expect(preferredIn('账号密码')).toBe(2)
+  })
+
+  it('每种方式一行：没配好的说清缺什么、去哪配；微信未就绪时按开放顺序选首选，排序和开关跟着变；保存带修订号整份写回', async () => {
     const data = settings()
     const { api, onChange, user } = setup(data)
     expect(screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual(['账号密码', '微信扫码', '手机号', '邮箱', '企业 SSO'])
