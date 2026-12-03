@@ -155,7 +155,7 @@ pick_port() {
   if [ -n "${wanted}" ]; then
     [[ "${wanted}" =~ ^[1-9][0-9]{0,4}$ ]] && [ "${wanted}" -le 65535 ] || die "端口无效（${name}）"
     case "${CHOSEN_PORTS}" in *" ${wanted} "*) die "端口 ${wanted} 已被另一个服务选用（${name}）" ;; esac
-    port_busy "${wanted}" && die "端口 ${wanted}（${name}）已经被占用，换一个"
+    port_busy "${wanted}" && die "端口 ${wanted}（${name}）已经被占用，请先释放该端口再启动"
     CHOSEN_PORTS="${CHOSEN_PORTS}${wanted} "
     printf '%s\n' "${wanted}"
     return 0
@@ -833,11 +833,17 @@ cmd_status() {
 
 # AppHost 负责容器和进程的整个生命周期。子进程都在前台运行，日志和退出码直接交给 Aspire。
 aspire_prepare() {
+  local login_port
+  login_port="$(cat "${HERE}/aspire/login-port")"
+  if [ -n "${JX_DEVENV_IDENTITY_PORT:-}" ] && [ "${JX_DEVENV_IDENTITY_PORT}" != "${login_port}" ]; then
+    die "Aspire 本机登录固定使用 127.0.0.1:${login_port}，请清除 JX_DEVENV_IDENTITY_PORT 后再启动"
+  fi
   check_prerequisites
   kun_paths
   mkdir -p "${STATE}"
   printf '%s\n' "${instance}" > "${STATE}/instance"
-  prepare_environment
+  # 显式指定后，旧 ports.env 或端口冲突都不会把登录带到另一处。
+  JX_DEVENV_IDENTITY_PORT="${login_port}" prepare_environment
 }
 
 aspire_service() {

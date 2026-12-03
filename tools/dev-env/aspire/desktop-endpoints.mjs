@@ -63,7 +63,15 @@ async function endpoints() {
 
 try {
   const pair = await endpoints()
-  if (pair) console.log(new URL(pair.issuer).href, new URL(pair.gateway).href)
+  if (pair) {
+    const issuer = new URL(pair.issuer).href
+    const port = readFileSync(new URL('./login-port', import.meta.url), 'utf8').trim()
+    const expected = `http://127.0.0.1:${port}/`
+    if (issuer !== expected) {
+      throw new Error(`当前 Aspire 发布的登录地址是 ${issuer}。请先运行 pnpm dev:stop，再运行 pnpm dev，以启用本机登录地址 ${expected}`)
+    }
+    console.log(issuer, new URL(pair.gateway).href)
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1
