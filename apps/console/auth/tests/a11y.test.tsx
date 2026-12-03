@@ -46,7 +46,7 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
     renderAt(LOGIN_URL, fakeApi({
       loginDirectory: async () => directory({ methods: ['sms', 'password', 'wechat', 'email', 'sso'], flags: { sms: true, wechat: true, email: true, registration: true }, terms: TERMS }),
     }))
-    await screen.findByRole('link', { name: '用户服务协议' })
+    await screen.findByRole('link', { name: '服务条款' })
     expect(await blockingViolations()).toEqual([])
   })
 

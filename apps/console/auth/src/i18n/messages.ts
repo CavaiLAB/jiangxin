@@ -225,7 +225,7 @@ export const zhCN = {
   'compact.discoveryFailed': '暂时无法读取登录方式，请重试。',
   'compact.noMethods': '这个应用暂时没有可用的登录方式，请联系企业管理员。',
   'terms.lead': '登录即表示已阅读并同意',
-  'terms.service': '用户服务协议',
+  'terms.service': '服务条款',
   'terms.privacy': '隐私政策',
   'terms.and': '和',
   'terms.agreeLead': '我已阅读并同意',

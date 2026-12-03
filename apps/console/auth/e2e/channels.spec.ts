@@ -243,7 +243,7 @@ test('网页登录页照后台配置：全开，按顺序排，底部有协议',
   await expect(page.getByRole('tab', { name: '手机号登录' })).toBeVisible()
   await expect(page.getByTestId('identity-sso')).toBeVisible()
   await expect(page.locator('.jx-social-btn')).toHaveText(['微信', '邮箱'])
-  await expect(page.getByRole('link', { name: '用户服务协议' })).toHaveAttribute('target', '_blank')
+  await expect(page.getByRole('link', { name: '服务条款' })).toHaveAttribute('target', '_blank')
   expect(directoryQueries).toEqual(['?client_id=jx-workspace'])
   await accessible(page)
   expect(csp).toEqual([])

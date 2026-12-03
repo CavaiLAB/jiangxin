@@ -91,6 +91,7 @@ describe('触发：授权请求带 display=popup', () => {
     const { user } = renderAt(COMPACT_LOGIN, api)
     await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
     await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
     await user.click(screen.getByRole('button', { name: '登录' }))
     await user.click(await screen.findByRole('button', { name: '甲方科技' }))
     expect(document.querySelector('.jx-compact-card')).toBeTruthy()
@@ -189,6 +190,7 @@ describe('方式与顺序', () => {
     await user.type(await screen.findByLabelText('手机号'), '13800138000')
     await user.click(screen.getByRole('button', { name: '获取验证码' }))
     await user.type(screen.getByLabelText('六位验证码'), '１２３４５６')
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
     await user.click(screen.getByRole('button', { name: '登录' }))
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(POPUP))
     expect(api.requestCode).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: '13800138000', channel: 'sms', purpose: 'login' }, expect.any(AbortSignal))
@@ -216,15 +218,15 @@ describe('协议勾选', () => {
     expect(screen.getByRole('button', { name: /秒后重发/ })).toHaveProperty('disabled', true)
     await user.type(screen.getByLabelText('六位验证码'), '012345')
     expect((submit as HTMLButtonElement).disabled).toBe(true)
-    const box = screen.getByRole('checkbox', { name: '我已阅读并同意 用户服务协议 和 隐私政策' })
+    const box = screen.getByRole('checkbox', { name: '我已阅读并同意 服务条款 和 隐私政策' })
     await user.click(box)
     expect((submit as HTMLButtonElement).disabled).toBe(false)
-    for (const name of ['用户服务协议', '隐私政策']) {
+    for (const name of ['服务条款', '隐私政策']) {
       const link = screen.getByRole('link', { name })
       expect(link.getAttribute('target')).toBe('_blank')
       expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
-    expect(screen.getByRole('link', { name: '用户服务协议' }).getAttribute('href')).toBe(TERMS.serviceUrl)
+    expect(screen.getByRole('link', { name: '服务条款' }).getAttribute('href')).toBe(TERMS.serviceUrl)
     // 回车提交也一样拦着：取消勾选以后按回车不提交。
     await user.click(box)
     await user.type(screen.getByLabelText('六位验证码'), '{Enter}')
@@ -236,20 +238,22 @@ describe('协议勾选', () => {
     const api = fakeApi({ loginDirectory: async () => directory({ methods: ['wechat'], flags: { wechat: true }, terms: TERMS }), startWechat: async () => QR })
     renderAt(COMPACT_LOGIN, api)
     await screen.findByRole('heading', { name: '微信扫码登录' })
-    expect(screen.getByText(/登录即表示已阅读并同意/).textContent).toBe('登录即表示已阅读并同意 用户服务协议 和 隐私政策')
+    expect(screen.getByText(/登录即表示已阅读并同意/).textContent).toBe('登录即表示已阅读并同意 服务条款 和 隐私政策')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
-  it('没配协议：没有勾选框，填好就能点；只配了一个协议时只显示那一个', async () => {
+  it('没配协议时回落默认服务条款与隐私政策；只配了一个协议时只显示那一个', async () => {
     const api = fakeApi({ loginDirectory: async () => directory({ methods: ['password'] }) })
     const first = renderAt(COMPACT_LOGIN, api)
     const submit = await screen.findByRole('button', { name: '登录' })
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByRole('checkbox', { name: '我已阅读并同意 服务条款 和 隐私政策' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '服务条款' }).getAttribute('href')).toBe('https://legal.deepsingularity.cn/legal/user-privacy-policy.html')
+    expect(screen.getByRole('link', { name: '隐私政策' }).getAttribute('href')).toBe('https://legal.deepsingularity.cn/legal/privacy-policy.html')
+    expect((submit as HTMLButtonElement).disabled).toBe(true)
     first.unmount()
     renderAt(COMPACT_LOGIN, fakeApi({ loginDirectory: async () => directory({ methods: ['password'], terms: { privacyUrl: TERMS.privacyUrl } }) }))
     expect(await screen.findByRole('checkbox', { name: '我已阅读并同意 隐私政策' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: '用户服务协议' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '服务条款' })).toBeNull()
   })
 })
 
@@ -307,6 +311,7 @@ describe('企业 SSO', () => {
     })
     const { user } = renderAt(COMPACT_LOGIN, api)
     await user.click(await screen.findByRole('tab', { name: '搜索企业域名' }))
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
     const query = screen.getByLabelText('企业名称')
     const go = screen.getByRole('button', { name: '前往企业登录页面' }) as HTMLButtonElement
     await user.type(query, '华辰')
@@ -346,7 +351,8 @@ describe('企业 SSO', () => {
       listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '华辰统一认证' }],
     })
     const { user } = renderAt(COMPACT_LOGIN, api)
-    await user.click(await screen.findByRole('button', { name: '前往企业登录页面' }))
+    await user.click(await screen.findByRole('checkbox', { name: /我已阅读并同意/ }))
+    await user.click(screen.getByRole('button', { name: '前往企业登录页面' }))
     expect(api.beginConnector).not.toHaveBeenCalled()
     await user.click(await screen.findByRole('button', { name: '华辰统一认证' }))
     await waitFor(() => expect(api.beginConnector).toHaveBeenCalledWith(expect.objectContaining({ connectorId: 'corp', tenant: 'huachen' }), expect.any(AbortSignal)))
@@ -359,6 +365,7 @@ describe('企业 SSO', () => {
     const go = await screen.findByRole('button', { name: '前往企业登录页面' })
     expect((go as HTMLButtonElement).disabled).toBe(true)
     await user.type(screen.getByLabelText('企业域名'), 'empty')
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
     await user.click(go)
     expect((await screen.findByRole('alert')).textContent).toContain('这个企业没有可用的单点登录方式')
     expect(api.listConnectors).toHaveBeenCalledWith('empty', expect.any(AbortSignal))

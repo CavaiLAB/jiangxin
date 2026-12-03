@@ -13,7 +13,7 @@ import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
 import { describeError, inspectAuthError } from '../lib/errors.ts'
 import { AuthLayout } from './auth-layout.tsx'
 import { BusyLine, ErrorAlert } from './feedback.tsx'
-import { hasTerms, TermsLinksText } from './terms.tsx'
+import { hasTerms, resolveTerms, TermsLinksText } from './terms.tsx'
 
 /** 登记了紧凑排版、也说了是哪种登录方式的渠道。 */
 type CompactChannel = AuthChannelDescriptor & {
@@ -159,7 +159,8 @@ function CompactMethod({
 }) {
   const { t } = useI18n()
   const method = channel.method
-  const termsShown = hasTerms(directory.terms)
+  const resolvedTerms = resolveTerms(directory.terms)
+  const termsShown = hasTerms(resolvedTerms)
   const backLabel = channel === defaultChannel ? null : t('compact.back', { method: defaultChannel.compact.label(translate) })
 
   const setDocumentTitle = useCallback((key: string) => {
@@ -178,8 +179,8 @@ function CompactMethod({
     brand: <BrandRow />,
     header: (title: string) => <CompactHeader title={title} backLabel={backLabel} onBack={onBack} lastUsed={lastUsed} />,
     otherMethods: ({ size, note }) => <OtherMethods channels={others} size={size} note={note} onSelect={onSelect} />,
-    terms: termsShown ? <TermsLine terms={directory.terms} /> : null,
-    agreement: termsShown ? <Agreement terms={directory.terms} checked={accepted} onChange={onAccept} /> : null,
+    terms: termsShown ? <TermsLine terms={resolvedTerms} /> : null,
+    agreement: termsShown ? <Agreement terms={resolvedTerms} checked={accepted} onChange={onAccept} /> : null,
     accepted: !termsShown || accepted,
     sso: directory.sso,
     browserLink: (
@@ -187,7 +188,7 @@ function CompactMethod({
         {t('compact.openInBrowser')}
       </a>
     ),
-  }), [lastUsed, backLabel, onBack, others, onSelect, termsShown, directory, accepted, onAccept, entry.returnUrl, t])
+  }), [lastUsed, backLabel, onBack, others, onSelect, termsShown, resolvedTerms, directory.sso, accepted, onAccept, entry.returnUrl, t])
 
   const props: AuthChannelViewProps = {
     clientId: entry.clientId,

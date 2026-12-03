@@ -15,7 +15,7 @@ import { navigation } from '../lib/navigation.ts'
 import { AuthLayout, ViewHeading } from './auth-layout.tsx'
 import { CompactLogin } from './compact-login.tsx'
 import { SignupLinks } from './signup-links.tsx'
-import { hasTerms, TermsNotice } from './terms.tsx'
+import { resolveTerms, TermsNotice } from './terms.tsx'
 
 function AccountTitle() {
   useDocumentTitle('login.heading')
@@ -140,7 +140,7 @@ function PageLoginForm({
 
   const methods = directory?.flags ?? null
   const loading = directory === null && !discoveryFailed
-  const terms = directory && hasTerms(directory.terms) ? directory.terms : null
+  const terms = resolveTerms(directory?.terms)
   const listed = useMemo(() => listedMethods(directory), [directory])
   const arranged = useMemo(() => arrangeChannels(channels, listed), [channels, listed])
 
