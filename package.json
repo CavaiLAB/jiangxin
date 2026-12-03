@@ -14,6 +14,9 @@
     "build": "pnpm -r --if-present run build",
     "versions:check": "node tools/check-versions.mjs",
     "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build",
+    "dev": "bash tools/dev-env/aspire/cli.sh run",
+    "dev:stop": "bash tools/dev-env/aspire/cli.sh stop",
+    "dev:desktop": "bash tools/dev-env/aspire/desktop.sh",
     "dev:plugin": "bash tools/plugin-dev/workspace.sh start",
     "dev:plugin:stop": "bash tools/plugin-dev/workspace.sh stop",
     "new:plugin": "node tools/plugin-dev/new-plugin.mjs"
