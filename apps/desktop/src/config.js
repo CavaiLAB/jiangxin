@@ -14,6 +14,16 @@ const PRODUCT_SHORT_NAME = '匠心';
 /** 英文与标识符。 */
 const PRODUCT_ID = 'jiangxin';
 
+/** 系统 URL 协议（仅用于浏览器登录完成后唤起客户端，不注册 dsh://）。 */
+const PROTOCOL_SCHEME = 'jiangxin';
+const PROTOCOL_OPEN_URL = `${PROTOCOL_SCHEME}://open`;
+
+/** 客户端欢迎页底部展示的默认服务条款与隐私政策（在系统浏览器里打开）。 */
+const LEGAL_LINKS = Object.freeze({
+  terms: 'https://legal.deepsingularity.cn/legal/user-privacy-policy.html',
+  privacy: 'https://legal.deepsingularity.cn/legal/privacy-policy.html',
+});
+
 /** 默认监听地址与端口。端口和 Web 端的默认端口（3180）错开。 */
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 3182;
@@ -62,6 +72,9 @@ module.exports = {
   PRODUCT_NAME,
   PRODUCT_SHORT_NAME,
   PRODUCT_ID,
+  PROTOCOL_SCHEME,
+  PROTOCOL_OPEN_URL,
+  LEGAL_LINKS,
   DEFAULT_HOST,
   DEFAULT_PORT,
   DSH_PACKAGE,

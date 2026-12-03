@@ -169,14 +169,17 @@ test('壳的补丁：把系统「文稿」目录换成自己管的目录', () =>
   assert.throws(() => renderShellOverlay({ documentsDir: 'relative' }), /绝对路径/);
 });
 
-test('壳里没有注册协议、开机启动、自动更新的调用', () => {
+test('壳里不注册 dsh://，也没有开机启动、自动更新的调用；只允许注册 jiangxin://', () => {
   const dir = path.resolve(__dirname, '..', 'src');
   const sources = fs.readdirSync(dir).filter((name) => name.endsWith('.js')).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
   // 只查真正的调用，注释里说明「不做什么」时会提到这些词。
   const code = sources.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  for (const forbidden of ['setAsDefaultProtocolClient', 'setLoginItemSettings', 'autoUpdater', 'electron-updater', 'registerSchemesAsPrivileged']) {
+  for (const forbidden of ['setLoginItemSettings', 'autoUpdater', 'electron-updater', 'registerSchemesAsPrivileged']) {
     assert.equal(code.includes(forbidden), false, `不应该调用 ${forbidden}`);
   }
+  const protocolCalls = [...code.matchAll(/setAsDefaultProtocolClient\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.deepEqual(protocolCalls, ['PROTOCOL_SCHEME']);
+  assert.equal(code.includes("'dsh'") || code.includes('"dsh"'), false, '不应该注册 dsh://');
   const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   assert.equal('electron-updater' in { ...manifest.dependencies, ...manifest.devDependencies }, false);
 });

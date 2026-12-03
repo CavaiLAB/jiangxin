@@ -5,11 +5,10 @@
  * 端到端验证，不开窗口：真的 Kun（tools/dev-env 起的本机联调环境）加真的 DSH（runtime/）加本机模型中转。
  *   1. 平台模式的补丁与环境变量和壳走同一段代码（planLaunch、attachModelBroker），DSH 用 Electron 自带的 Node 跑；
  *   2. 没登录：DSH 的模型目录是空的；
- *   3. 登录：缺省照窗口里的登录层走——授权地址带 display=popup，交给无头 Chromium（Playwright）的一个新的浏览器上下文
- *      （登录层每次打开都清 Cookie），User-Agent 和登录层的一样只含 ASCII，每一跳都按登录层的规则（src/login-layer.js 的
- *      classifyNavigation）核一遍；--via browser 照原来的「系统浏览器」走（不带 display，一直用同一个浏览器上下文）。
- *      在平台的登录页上用演示管理员的账号登录，在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
- *      平台的会话列表里桌面端单独一行；
+ *   3. 登录：照系统浏览器流程（不带 display），交给无头 Chromium（Playwright）。
+ *      在平台的登录页上用演示管理员的账号登录，在确认页上点「允许」，浏览器回到本机回调；
+ *      回调页显示「登录成功 / 请返回 匠心 继续使用 / 打开 匠心」，点击按钮通过本机唤起回客户端；
+ *      壳换码、核身份令牌、经网关问工作空间的名字；平台的会话列表里桌面端单独一行；
  *   4. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
  *   5. 建会话、发一句话，等假模型的答复出现在会话里；假模型收到的请求是平台转过来的（模型名是上游的名字，不带任何凭据）；
  *   6. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端那一行没了；目录又是空的；
@@ -25,7 +24,6 @@
  *   node scripts/e2e-dev-env.js                用 Electron 自带的 Node 跑 DSH（和壳一样）
  *   node scripts/e2e-dev-env.js --system-node  用当前这个 node 跑 DSH
  *   node scripts/e2e-dev-env.js --keep         跑完不删临时目录（看日志用）
- *   node scripts/e2e-dev-env.js --via browser  登录照「系统浏览器」的方式走（缺省是窗口里的登录层）
  * 输出一份 JSON 结果，里面没有票据、令牌、授权码、Cookie 和口令。
  */
 
@@ -38,14 +36,12 @@ const path = require('node:path');
 
 const { exchangeLaunchUrl } = require('../src/auth');
 const { callbackPageText } = require('../src/account/messages');
-const { platformUserAgent } = require('../src/account/platform-fetch');
 const { resolvePlatformConfig } = require('../src/account/platform-config');
 const { AccountSession } = require('../src/account/session');
 const { createTokenStore } = require('../src/account/token-store');
-const { ENV } = require('../src/config');
+const { ENV, PRODUCT_NAME, PRODUCT_SHORT_NAME } = require('../src/config');
 const { DshHost } = require('../src/host');
 const { planLaunch } = require('../src/launch');
-const { classifyNavigation, platformOrigins } = require('../src/login-layer');
 const { startModelBroker } = require('../src/model-broker');
 const { attachModelBroker } = require('../src/model-mode');
 const { fakeCipher } = require('../tests/helpers/local');
@@ -135,9 +131,6 @@ function loadPlaywright() {
 async function main() {
   const keep = process.argv.includes('--keep');
   const systemNode = process.argv.includes('--system-node');
-  const viaIndex = process.argv.indexOf('--via');
-  const via = viaIndex < 0 ? 'window' : process.argv[viaIndex + 1];
-  if (via !== 'window' && via !== 'browser') throw new Error(`--via 只认 window 或 browser：${String(via)}`);
   if (!systemNode && !fs.existsSync(ELECTRON)) throw new Error(`没有 Electron 的可执行文件：${ELECTRON}（先 npm ci、node node_modules/electron/install.js，或加 --system-node）`);
   const endpointsFile = path.join(DEV_ENV_STATE, 'endpoints.json');
   if (!fs.existsSync(endpointsFile)) throw new Error(`没找到本机联调环境（${endpointsFile}）：先 tools/dev-env/dev-env.sh up`);
@@ -176,7 +169,7 @@ async function main() {
   for (const dir of [homeDir, workspace, tmpDir]) fs.mkdirSync(dir, { recursive: true });
 
   /** @type {Record<string, unknown>} */
-  const result = { environment: { issuer: endpoints.issuer, gateway: endpoints.gateway }, via, stateDir: keep ? stateDir : '（跑完已删）' };
+  const result = { environment: { issuer: endpoints.issuer, gateway: endpoints.gateway }, stateDir: keep ? stateDir : '（跑完已删）' };
   /** @type {Array<{ id: string, title: string, ok: boolean, detail?: unknown }>} */
   const steps = [];
   const step = (/** @type {string} */ id, /** @type {string} */ title, /** @type {boolean} */ ok, /** @type {unknown} */ detail) => {
@@ -214,7 +207,7 @@ async function main() {
   let browser;
   /** @type {import('playwright').BrowserContext | undefined} */
   let context;
-  /** 用过的浏览器上下文（登录层的方式下每次登录一个），最后各自结束在平台上的登录。 */
+  /** 用过的浏览器上下文，最后各自结束在平台上的登录。 */
   /** @type {import('playwright').BrowserContext[]} */
   const contexts = [];
   /** @type {AccountSession | undefined} */
@@ -232,25 +225,17 @@ async function main() {
     if (config === null) throw new Error('环境的地址没有解析出来');
 
     browser = await chromium.launch({ headless: true });
-    const launched = browser;
     context = await browser.newContext({ locale: 'zh-CN' });
-    // 系统浏览器的方式一直用这一个；登录层的方式每次登录另开一个（见 openWindow）。
-    if (via === 'browser') contexts.push(context);
-    /** 最近一次登录用的浏览器上下文：查平台的会话列表要用它的登录。 */
-    let browserContext = context;
+    contexts.push(context);
+    const browserContext = context;
     /** 浏览器这一侧看到了什么（不记口令、授权码，地址不带查询串）。 */
     /** @type {Record<string, unknown>} */
     const seen = {};
     /** @type {Promise<void> | undefined} */
     let driving;
-    const origins = platformOrigins(config);
-    // 登录层的 User-Agent：只含 ASCII，和发往平台的后台请求同一个（src/account/platform-fetch.js）。
-    const layerUserAgent = platformUserAgent({
-      appVersion: readJson(path.join(APP_DIR, 'package.json')).version,
-      electronVersion: readJson(path.join(APP_DIR, 'node_modules', 'electron', 'package.json')).version,
-    });
+    let openAppClicks = 0;
     /**
-     * 照人那样在一个页面上走登录页和确认页，点「允许」以后等它回到本机回调。
+     * 照人那样在一个页面上走登录页和确认页，点「允许」以后等它回到本机回调，并验证登录成功卡片与「打开 匠心」按钮。
      * @param {import('playwright').Page} page
      */
     const drive = async (page) => {
@@ -269,11 +254,31 @@ async function main() {
       const back = new URL(page.url());
       const code = back.searchParams.get('code');
       if (code !== null) secrets.add(code);
-      seen.callback = { path: back.pathname, params: [...back.searchParams.keys()], heading: await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null) };
+      const heading = await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null);
+      const openLink = page.getByRole('link', { name: `打开 ${PRODUCT_SHORT_NAME}`, exact: true });
+      const openHref = await openLink.getAttribute('href').catch(() => null);
+      let openStatus = null;
+      if (openHref !== null && openHref.startsWith('/open?token=')) {
+        const token = new URL(openHref, back.origin).searchParams.get('token');
+        if (token !== null) secrets.add(token);
+        const [openResponse] = await Promise.all([
+          page.waitForResponse((res) => new URL(res.url()).pathname === '/open', { timeout: 10_000 }),
+          openLink.click({ noWaitAfter: true }),
+        ]);
+        openStatus = openResponse.status();
+      }
+      seen.callback = {
+        path: back.pathname,
+        params: [...back.searchParams.keys()],
+        heading,
+        hasOpenButton: openHref !== null,
+        openStatus,
+      };
     };
-    // 2. 登录状态机「打开系统浏览器」（--via browser）：换成无头 Chromium 在后台照人那样走登录页和确认页，
-    //    这里马上返回，状态机接着等回调。一直用同一个浏览器上下文（和系统浏览器一样记着平台上的登录）。
+    // 2. 登录状态机「打开系统浏览器」：换成无头 Chromium 在后台照人那样走登录页和确认页，
+    //    这里马上返回，状态机接着等回调。
     const openBrowser = (/** @type {string} */ url) => {
+      seen.authorizeHasDisplay = new URL(url).searchParams.has('display');
       driving = (async () => {
         const page = await browserContext.newPage();
         try {
@@ -287,44 +292,14 @@ async function main() {
         }
       })();
     };
-    // 2'. 窗口里的登录层（缺省）：授权地址带 display=popup；每次一个新的浏览器上下文（登录层每次打开都清 Cookie）；
-    //     User-Agent 和登录层的一样；主框架的每一跳（含重定向）都按登录层的规则核一遍，记下各跳的判断。
-    /** @type {import('../src/account/session').Opener} */
-    const openWindow = (url, { redirectUri }) => {
-      seen.authorizeDisplay = new URL(url).searchParams.get('display');
-      driving = (async () => {
-        const fresh = await launched.newContext({ locale: 'zh-CN', userAgent: layerUserAgent });
-        contexts.push(fresh);
-        browserContext = fresh;
-        const page = await fresh.newPage();
-        /** @type {string[]} */
-        const kinds = [];
-        page.on('request', (request) => {
-          if (!request.isNavigationRequest() || request.frame() !== page.mainFrame()) return;
-          const decision = classifyNavigation({ url: request.url(), origins, redirectUri });
-          kinds.push(decision.kind === 'block' ? `block:${decision.reason}` : decision.kind);
-        });
-        try {
-          await page.goto(url, { waitUntil: 'domcontentloaded' });
-          seen.userAgent = await page.evaluate(() => navigator.userAgent);
-          await drive(page);
-        } catch (error) {
-          seen.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
-          seen.stoppedAt = new URL(page.url()).origin + new URL(page.url()).pathname;
-        } finally {
-          seen.navigations = kinds;
-          await page.close().catch(() => {});
-        }
-      })();
-    };
-    const signInOptions = via === 'window' ? { display: /** @type {'popup'} */ ('popup'), open: openWindow } : {};
 
     const session = new AccountSession({
       config,
       store: createTokenStore({ file: path.join(stateDir, 'account', 'session.json'), cipher: fakeCipher().cipher, log }),
       fetch: recordingFetch,
       openBrowser,
-      pageText: callbackPageText('匠心工业智能体平台'),
+      pageText: callbackPageText(PRODUCT_NAME, PRODUCT_SHORT_NAME),
+      onOpenApp: () => { openAppClicks += 1; },
       log,
     });
     account = session;
@@ -385,7 +360,7 @@ async function main() {
     const signInStarted = Date.now();
     let signedIn;
     try {
-      signedIn = await session.signIn(signInOptions);
+      signedIn = await session.signIn();
     } catch (error) {
       await driving?.catch(() => {});
       step('sign-in', '在平台的登录页、确认页上登录，回到本机回调', false, { error: error instanceof Error ? error.message : String(error), browser: seen, shellLogs: shellLogs.slice(-5) });
@@ -393,17 +368,11 @@ async function main() {
     }
     await driving;
     const facts = Object.fromEntries(/** @type {Array<[string, string]>} */ (seen.consentFacts ?? []));
-    step('sign-in', '在平台的登录页、确认页上登录，回到本机回调', signedIn.status === 'signedIn' && seen.callback !== undefined, {
-      ms: Date.now() - signInStarted, browser: seen,
-    });
+    const cb = /** @type {{ heading?: string, hasOpenButton?: boolean, openStatus?: number | null } | undefined} */ (seen.callback);
+    step('sign-in', '在平台的登录页、确认页上登录，回到本机回调并显示登录成功卡片',
+      signedIn.status === 'signedIn' && seen.authorizeHasDisplay === false && cb?.heading === '登录成功' && cb?.hasOpenButton === true && cb?.openStatus === 204 && openAppClicks === 1,
+      { ms: Date.now() - signInStarted, openAppClicks, browser: seen });
     step('consent-page', '确认页上写着桌面端的名字、登录的人和工作空间', facts['应用'] === endpoints.clients.desktopName && facts['工作空间'] === endpoints.tenant.name, facts);
-    if (via === 'window') {
-      const kinds = /** @type {string[]} */ (seen.navigations ?? []);
-      step('layer-navigation', '登录层：授权地址带 display=popup，User-Agent 只含 ASCII，每一跳都是平台自己的页面，最后一跳是本机回调',
-        seen.authorizeDisplay === 'popup' && /^[\x20-\x7e]+$/.test(String(seen.userAgent)) && kinds.length >= 2
-          && kinds.slice(0, -1).every((kind) => kind === 'platform') && kinds[kinds.length - 1] === 'callback',
-        { display: seen.authorizeDisplay, userAgent: seen.userAgent, navigations: kinds });
-    }
     step('account-view', '壳里看到的是演示管理员和演示工作空间', signedIn.name !== null && signedIn.workspace === endpoints.tenant.name, { name: signedIn.name, workspace: signedIn.workspace, persisted: signedIn.persisted });
     const platformSessions = await sessionsInPlatform();
     // 列表里是这个人的全部会话：浏览器那份（由桌面端发起的登录，端类型取桌面端登记的）和桌面端自己那份（kind 是 client）。

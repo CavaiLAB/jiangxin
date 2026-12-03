@@ -131,7 +131,7 @@ async function discover({ issuer, fetch: fetchImpl, signal, timeoutMs }) {
  * @param {string} input.nonce
  * @param {string} input.challenge
  * @param {Display} [input.display] 登录页怎么排（OIDC Core 1.0 第 3.1.2.1 节的 display）。
- *   客户端窗口里的登录层给 popup：认证页按它排成透明底、卡片居中的紧凑版；系统浏览器里不带。
+ *   传 popup 时认证页可按紧凑排版显示；系统浏览器里不带。
  * @returns {string}
  */
 // 不带 resource：平台按客户端登记的那一个受众签发。带了而与登记值差一个字符（比如结尾的斜杠），身份服务停在自己的错误页上不回跳，

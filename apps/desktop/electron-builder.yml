@@ -32,7 +32,11 @@ afterPack: scripts/after-pack.js
 # 现在不发布、不做自动更新：不生成更新描述文件。
 publish: null
 
-# 有意没有 protocols 一节：不注册 dsh:// 或任何别的协议。
+# 仅注册 jiangxin:// 协议用于浏览器登录成功后的「打开 匠心」唤起；有意不注册 dsh://，免得与独立安装的 DSH 冲突。
+protocols:
+  - name: 匠心工业智能体平台
+    schemes:
+      - jiangxin
 
 mac:
   target:

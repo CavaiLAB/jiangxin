@@ -62,7 +62,10 @@ async function setup(options = {}) {
         opened.push(url);
         (options.openBrowser ?? browser.open)(url);
       },
-      pageText: callbackPageText('匠心工业智能体平台'),
+      pageText: callbackPageText('匠心工业智能体平台', '匠心'),
+      ...(sessionOptions.openAppUrl === undefined ? {} : { openAppUrl: sessionOptions.openAppUrl }),
+      ...(sessionOptions.onOpenApp === undefined ? {} : { onOpenApp: sessionOptions.onOpenApp }),
+      ...(sessionOptions.openGraceMs === undefined ? {} : { openGraceMs: sessionOptions.openGraceMs }),
       log: (line) => logs.push(line),
       ...(sessionOptions.now === undefined ? {} : { now: sessionOptions.now }),
       loginTimeoutMs: options.loginTimeoutMs ?? 5_000,
@@ -164,12 +167,12 @@ test('正常登录：浏览器回到本机回调，换到令牌，看得到是�
     assert.equal(exchange.redirect_uri, request.redirect_uri);
     assert.match(exchange.code_verifier, /^[A-Za-z0-9_-]{43,128}$/);
 
-    // 浏览器那一页：已登录。
+    // 浏览器那一页：登录成功卡片。
     const page = await env.browser.visits[0];
     assert.ok(!('error' in page), JSON.stringify(page));
     assert.equal(page.status, 200);
-    assert.match(page.text, /已登录/);
-    assert.match(page.text, /回到匠心工业智能体平台/);
+    assert.match(page.text, /登录成功/);
+    assert.match(page.text, /请返回 匠心 继续使用/);
 
     // 回调端口用完就关。
     assert.equal(await isListening(callbackPort(env.opened[0])), false);
@@ -898,6 +901,29 @@ test('给模型中转的访问令牌：续期被平台拒绝就回到未登录�
     assert.equal(fs.existsSync(env.file), false);
     assert.equal(await session.accessTokenForBroker(), null);
     env.assertNoSecretsInLogs();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('开发期登录成功页：点击本机 /open 唤起客户端，退出登录或 dispose 时关闭宽限端口', async () => {
+  const env = await setup();
+  try {
+    let opened = 0;
+    const { session } = env.createSession({ onOpenApp: () => { opened += 1; }, openGraceMs: 60_000 });
+    await session.signIn();
+    const port = callbackPort(env.opened[0]);
+    const page = await env.browser.visits[0];
+    assert.ok(!('error' in page));
+    const match = page.text.match(/href="(\/open\?token=[A-Za-z0-9_-]+)"/);
+    assert.ok(match, '开发期成功页应提供 /open 唤起链接');
+    const res = await fetch(`http://127.0.0.1:${String(port)}${match[1]}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+    assert.equal(res.status, 204);
+    assert.equal(opened, 1);
+    assert.equal(await isListening(port), true);
+    await session.signOut();
+    assert.equal(await isListening(port), false);
+    session.dispose();
   } finally {
     await env.cleanup();
   }

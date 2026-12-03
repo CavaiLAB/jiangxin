@@ -73,7 +73,7 @@ let captureRetries = 0;
 
 /**
  * 窗口没显示时，临时让它「显示」但完全透明、不接鼠标、不抢焦点，做完再藏起来。
- * 用在两处：叠在窗口上的视图（登录层）要有显示表面才截得到；窗口借过一次显示表面再藏起来以后，
+ * 用在两处：叠在窗口上的子视图要有显示表面才截得到；窗口借过一次显示表面再藏起来以后，
  * 隐藏窗口的 capturePage 可能一直不回（实测），只能再借一次。
  * @template T
  * @param {Electron.BrowserWindow} window
@@ -129,7 +129,7 @@ async function capture(window, file) {
 }
 
 /**
- * 截整个窗口：主窗口的页面，再把叠在上面的视图（登录层，透明底）按位置合上去。
+ * 截整个窗口：主窗口的页面，如有叠在上面的透明子视图再按位置合上去。
  * 各自用 capturePage 截，按透明度叠起来，和系统合成窗口时的结果一样。
  * @param {Electron.BrowserWindow} window
  * @param {Array<{ contents: Electron.WebContents, bounds: { x: number, y: number } }>} overlays
@@ -188,7 +188,7 @@ async function composeWindow(window, overlays, file) {
  * @param {() => Electron.BrowserWindow} input.openAbout
  * @param {Record<string, unknown>} input.facts
  * @param {(line: string) => void} input.log
- * @param {Record<string, unknown>} [input.shell] 交给界面操作脚本的壳的几个控制（欢迎页、登录层），见 main.js
+ * @param {Record<string, unknown>} [input.shell] 交给界面操作脚本的壳的几个控制（欢迎页、登录），见 main.js
  * @param {string} [input.stepsFile] 额外的界面操作脚本：导出一个 async 函数，返回的对象里 ok 为 false 表示没过
  * @param {() => ({ isEditable: boolean, hasSelection: boolean, labels: string[] } | undefined)} [input.takeContextMenu]
  *   取走壳最近一次算出来的右键菜单内容（自检时菜单不真的弹出）

@@ -3,12 +3,10 @@
 /*
  * 启动页的页面脚本：状态由地址里的参数给出（state=starting|failed|login、name、message，隐藏标题栏时 titlebar=inset）。
  *
- * 三种状态共用一套背景：网格、淡淡的代码与工业字符、角落里的神经网络连线（这里按固定的种子画，每次一样）。
+ * 三种状态共用一套背景：网格、淡淡的代码与工业字符、角落里的神经网络连线（按固定种子画，每次一样）。
  *
- * state=login 是没登录时的欢迎页：「登录」打开主窗口里的登录层，「先不登录，直接进入」照旧。
- * 登录层是叠在这一页上的另一个透明底的视图（src/login-view.js）；这一页画它底下的背景和顶部条，
- * 按主进程发来的状态（src/login-layer.js 的 shellLayerModel）切换：欢迎页的文字淡出、顶部条的标题与按钮、
- * 换令牌时的「正在登录…」、改在系统浏览器里登录时的说明。
+ * state=login 是没登录时的欢迎页：「登录」打开系统浏览器进行验证（与 Claude 等客户端流程一致），
+ * 登录期间显示等待提示与「取消」按钮；「先不登录，直接进入」照旧；底部展示服务条款与隐私政策链接。
  * 文字和登录状态都向主进程要（window.jxShell，见 preload.js）；页面只知道登录了没有，碰不到令牌。
  */
 
@@ -168,14 +166,22 @@
     byId('chip-improve').textContent = text.welcomeChipImprove;
     byId('sign-in').textContent = text.gateSignIn;
     byId('skip').textContent = text.gateSkip;
+    byId('waiting-text').textContent = text.gateWaiting;
+    byId('cancel').textContent = text.gateCancel;
+    byId('legal-lead').textContent = text.welcomeTermsLead;
+    byId('legal-terms').textContent = text.welcomeTermsService;
+    byId('legal-and').textContent = text.welcomeTermsAnd;
+    byId('legal-privacy').textContent = text.welcomeTermsPrivacy;
+    if (info.legal?.terms) byId('legal-terms').setAttribute('href', info.legal.terms);
+    if (info.legal?.privacy) byId('legal-privacy').setAttribute('href', info.legal.privacy);
 
-    /** 账号的原因（连不上平台、上次的登录已失效）；登录层没成的原因优先。 */
+    /** 账号的原因（连不上平台、上次的登录已失效）；最近一次登录失败的原因优先。 */
     let reasonNote = '';
     /** @type {string | null} */
-    let layerNote = null;
+    let gateNote = null;
     const showNote = () => {
       const note = byId('gate-note');
-      note.textContent = layerNote ?? reasonNote;
+      note.textContent = gateNote ?? reasonNote;
       note.hidden = note.textContent === '';
     };
     const renderAccount = (/** @type {{ reason: string | null }} */ view) => {
@@ -183,65 +189,38 @@
       showNote();
     };
 
-    let layerOpen = false;
+    let waiting = false;
     /** 程序里挪焦点不画焦点框（键盘用户按 Tab 时照常有）。 */
     const focusQuietly = (/** @type {HTMLElement} */ element) => {
       element.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }));
     };
-    /**
-     * 按登录层的状态画：欢迎页淡出、顶部条、正在登录、等系统浏览器。
-     * @param {{ faded: boolean, title: string | null, notice: string | null, close: boolean, closeLabel: string | null,
-     *   openInBrowser: string | null, status: string | null, waiting: { text: string, cancel: string } | null, note: string | null }} model
-     */
-    const renderLayer = (model) => {
-      const wasOpen = layerOpen;
-      layerOpen = model.close;
-      document.body.classList.toggle('faded', model.faded);
-      byId('welcome').hidden = model.status !== null || model.waiting !== null;
-      byId('welcome').inert = model.faded;
-
-      const center = byId('topbar-center');
-      const centerText = model.title ?? model.notice;
-      center.hidden = centerText === null;
-      center.classList.toggle('notice', model.title === null && model.notice !== null);
-      byId('topbar-icon').querySelector('use')?.setAttribute('href', model.title === null ? '#i-info' : '#i-sso');
-      byId('topbar-text').textContent = centerText ?? '';
-
-      const browser = byId('open-in-browser');
-      browser.hidden = model.openInBrowser === null;
-      byId('open-in-browser-text').textContent = model.openInBrowser ?? '';
-      const close = byId('close-layer');
-      close.hidden = !model.close;
-      close.setAttribute('aria-label', model.closeLabel ?? '');
-      close.title = model.closeLabel ?? '';
-
-      byId('completing').hidden = model.status === null;
-      byId('completing-text').textContent = model.status ?? '';
-      byId('waiting').hidden = model.waiting === null;
-      byId('waiting-text').textContent = model.waiting?.text ?? '';
-      byId('cancel').textContent = model.waiting?.cancel ?? '';
-
-      layerNote = model.note;
+    const renderGate = (/** @type {{ waiting: boolean, note: string | null }} */ model) => {
+      const wasWaiting = waiting;
+      waiting = model.waiting;
+      byId('welcome').hidden = waiting;
+      byId('waiting').hidden = !waiting;
+      byId('legal').hidden = waiting;
+      gateNote = model.note;
       showNote();
-      // 登录层开着：键盘在视图里（卡片），这一页不留焦点；关上了：焦点回到「登录」按钮。
-      if (model.faded && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      if (wasOpen && !model.faded) focusQuietly(byId('sign-in'));
+      if (wasWaiting && !waiting) focusQuietly(byId('sign-in'));
     };
 
-    byId('sign-in').addEventListener('click', () => { void shell.openLogin(); });
+    byId('sign-in').addEventListener('click', () => { void shell.signIn(); });
     byId('skip').addEventListener('click', () => { void shell.enter(); });
-    byId('close-layer').addEventListener('click', () => { void shell.closeLogin(); });
-    byId('open-in-browser').addEventListener('click', () => { void shell.openInBrowser(); });
     byId('cancel').addEventListener('click', () => { void shell.cancelSignIn(); });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && layerOpen) void shell.closeLogin();
+    byId('legal-terms').addEventListener('click', (event) => {
+      event.preventDefault();
+      void shell.openLegal('terms');
+    });
+    byId('legal-privacy').addEventListener('click', (event) => {
+      event.preventDefault();
+      void shell.openLegal('privacy');
     });
     shell.onAccountChange(renderAccount);
-    shell.onLayerChange(renderLayer);
-    byId('welcome').hidden = false;
+    shell.onGateChange(renderGate);
     renderAccount(info.view);
-    renderLayer(info.layer);
-    if (!info.layer.faded) focusQuietly(byId('sign-in'));
+    renderGate(info.gate);
+    if (!info.gate.waiting) focusQuietly(byId('sign-in'));
     // 给自检用：欢迎页已经画好。
     document.documentElement.dataset.ready = 'true';
   })();

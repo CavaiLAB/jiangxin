@@ -22,11 +22,11 @@ const MESSAGES = Object.freeze({
     gateCancel: '取消',
     gateOffline: '连不上平台，暂时没法确认登录状态。',
     gateExpired: '上次的登录已失效，请重新登录。',
-    // 主窗口里的登录层（顶部条与页面中间的状态）
-    layerClose: '关闭登录',
-    layerSsoTitle: '企业登录 · {host}',
-    layerOpenInBrowser: '在浏览器中登录',
-    layerCompleting: '正在登录…',
+    // 欢迎页底部的服务条款与隐私政策
+    welcomeTermsLead: '登录即表示已阅读并同意',
+    welcomeTermsService: '服务条款',
+    welcomeTermsAnd: '和',
+    welcomeTermsPrivacy: '隐私政策',
     // 应用菜单
     menuAccount: '账号',
     menuNotConfigured: '没有配置平台地址',
@@ -56,14 +56,16 @@ const MESSAGES = Object.freeze({
     errorRejected: '平台没有接受这次登录（{detail}）。',
     errorBadResponse: '平台的答复不完整，没能完成登录。',
     // 浏览器里的回调页
-    pageDoneTitle: '已登录',
-    pageDoneBody: '可以关掉这个页面，回到{product}。',
+    pageBrandName: '{shortProduct}',
+    pageDoneTitle: '登录成功',
+    pageDoneBody: '请返回 {shortProduct} 继续使用',
+    pageDoneOpen: '打开 {shortProduct}',
     pageFailedTitle: '登录没有成功',
-    pageFailedBody: '请回到{product}里重试。',
+    pageFailedBody: '请返回 {shortProduct} 重试。',
     pageDeniedTitle: '已拒绝这次登录',
-    pageDeniedBody: '{product}没有登录。可以关掉这个页面；要登录，请回到{product}里重新点「登录」。',
+    pageDeniedBody: '{shortProduct}没有登录。可以关掉这个页面；要登录，请返回{shortProduct}重新点「登录」。',
     pageStaleTitle: '这个登录请求已失效',
-    pageStaleBody: '请回到{product}里重新点「登录」。',
+    pageStaleBody: '请返回{shortProduct}重新点「登录」。',
   }),
   en: Object.freeze({
     welcomeTitle: 'Hi, I’m Jiangxin',
@@ -77,10 +79,10 @@ const MESSAGES = Object.freeze({
     gateCancel: 'Cancel',
     gateOffline: 'Cannot reach the platform, so your sign-in could not be confirmed.',
     gateExpired: 'Your previous sign-in has expired. Please sign in again.',
-    layerClose: 'Close sign-in',
-    layerSsoTitle: 'Company sign-in · {host}',
-    layerOpenInBrowser: 'Sign in with browser',
-    layerCompleting: 'Signing in…',
+    welcomeTermsLead: 'By signing in, you agree to the',
+    welcomeTermsService: 'Terms of Service',
+    welcomeTermsAnd: 'and',
+    welcomeTermsPrivacy: 'Privacy Policy',
     menuAccount: 'Account',
     menuNotConfigured: 'No platform address configured',
     menuSignIn: 'Sign In…',
@@ -105,14 +107,16 @@ const MESSAGES = Object.freeze({
     errorDenied: 'This sign-in was denied on the confirmation page. To sign in, sign in again and choose Allow on the confirmation page.',
     errorRejected: 'The platform did not accept this sign-in ({detail}).',
     errorBadResponse: 'The platform returned an incomplete response, so sign-in could not finish.',
+    pageBrandName: 'Jiangxin',
     pageDoneTitle: 'Signed in',
-    pageDoneBody: 'You can close this page and return to the app.',
+    pageDoneBody: 'Please return to Jiangxin to continue',
+    pageDoneOpen: 'Open Jiangxin',
     pageFailedTitle: 'Sign-in did not complete',
-    pageFailedBody: 'Please return to the app and try again.',
+    pageFailedBody: 'Please return to Jiangxin and try again.',
     pageDeniedTitle: 'Sign-in denied',
-    pageDeniedBody: 'The app was not signed in. You can close this page. To sign in, return to the app and choose “Sign in” again.',
+    pageDeniedBody: 'Jiangxin was not signed in. You can close this page. To sign in, return to Jiangxin and choose “Sign in” again.',
     pageStaleTitle: 'This sign-in request is no longer valid',
-    pageStaleBody: 'Please return to the app and choose “Sign in” again.',
+    pageStaleBody: 'Please return to Jiangxin and choose “Sign in” again.',
   }),
 });
 
@@ -184,13 +188,23 @@ function accountLine(lang, view) {
 /**
  * 浏览器回调页上的文字。
  * @param {string} productName
+ * @param {string} [shortProductName]
  * @returns {import('./loopback').PageText}
  */
-function callbackPageText(productName) {
+function callbackPageText(productName, shortProductName = '匠心') {
   return (kind, lang) => {
     const prefix = kind === 'done' ? 'pageDone' : kind === 'failed' ? 'pageFailed' : kind === 'denied' ? 'pageDenied' : 'pageStale';
-    const title = t(lang, /** @type {MessageKey} */ (`${prefix}Title`));
-    return { title: `${title} · ${productName}`, heading: title, body: t(lang, /** @type {MessageKey} */ (`${prefix}Body`), { product: productName }) };
+    const values = { product: productName, shortProduct: shortProductName };
+    const heading = t(lang, /** @type {MessageKey} */ (`${prefix}Title`), values);
+    const brand = t(lang, 'pageBrandName', values);
+    return {
+      kind,
+      brand,
+      title: `${heading} · ${lang === 'zh' ? productName : brand}`,
+      heading,
+      body: t(lang, /** @type {MessageKey} */ (`${prefix}Body`), values),
+      ...(kind === 'done' ? { openLabel: t(lang, 'pageDoneOpen', values) } : {}),
+    };
   };
 }
 

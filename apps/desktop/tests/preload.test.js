@@ -128,23 +128,23 @@ test('壳自己的启动页：有 jxShell，没有 account', async () => {
   const page = load({ protocol: 'file:' });
   assert.equal(page.exposed.jiangxinDesktop.account, undefined);
   const shell = page.exposed.jxShell;
-  assert.deepEqual(Object.keys(shell).sort(), ['cancelSignIn', 'closeLogin', 'enter', 'gate', 'onAccountChange', 'onLayerChange', 'openInBrowser', 'openLogin']);
+  assert.deepEqual(Object.keys(shell).sort(), ['cancelSignIn', 'enter', 'gate', 'onAccountChange', 'onGateChange', 'openLegal', 'signIn']);
   await shell.gate();
-  await shell.openLogin();
-  await shell.closeLogin();
-  await shell.openInBrowser();
+  await shell.signIn();
   await shell.cancelSignIn();
   await shell.enter();
+  await shell.openLegal('terms');
   assert.deepEqual(page.invoked.map((call) => call.channel), [
-    'jx-shell:gate', 'jx-shell:open-login', 'jx-shell:close-login', 'jx-shell:login-in-browser', 'jx-shell:cancel-sign-in', 'jx-shell:enter',
+    'jx-shell:gate', 'jx-shell:sign-in', 'jx-shell:cancel-sign-in', 'jx-shell:enter', 'jx-shell:open-legal',
   ]);
+  assert.deepEqual(page.invoked.at(-1)?.args, ['terms']);
   /** @type {unknown[]} */
-  const layers = [];
-  shell.onLayerChange((/** @type {unknown} */ value) => layers.push(value));
-  shell.onAccountChange((/** @type {unknown} */ value) => layers.push(['account', value]));
-  page.emit('jx-shell:layer', { faded: true });
+  const events = [];
+  shell.onGateChange((/** @type {unknown} */ value) => events.push(value));
+  shell.onAccountChange((/** @type {unknown} */ value) => events.push(['account', value]));
+  page.emit('jx-shell:gate-state', { waiting: true, note: null });
   page.emit('jx-shell:account-changed', { status: 'signedIn' });
-  assert.deepEqual(layers, [{ faded: true }, ['account', { status: 'signedIn' }]]);
+  assert.deepEqual(events, [{ waiting: true, note: null }, ['account', { status: 'signedIn' }]]);
 });
 
 test('账号行能看的只有三样，没登录时名字和工作空间都是空的', () => {

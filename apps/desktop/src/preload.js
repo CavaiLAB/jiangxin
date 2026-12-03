@@ -11,7 +11,7 @@
  * 两个动作（登录、退出登录）只在用户刚有过操作（navigator.userActivation.isActive）时才发给主进程，
  * 主进程再核一遍发送方是主窗口的主框架、页面是本机的 DSH（src/account/bridge.js）。
  *
- * 给壳自己的启动页（file: 协议）暴露 jxShell：欢迎页上的登录入口和登录层的顶部条用的几个调用。
+ * 给壳自己的启动页（file: 协议）暴露 jxShell：欢迎页上的登录入口、取消等待与打开服务条款/隐私政策用的几个调用。
  *
  * 注意：这里有意不去模仿上游桌面壳的预加载对象（dshDesktop 等）。那是上游内部接口，
  * 半套模仿会让 Web 客户端误以为自己在上游桌面壳里。
@@ -93,7 +93,7 @@ if ((location.protocol === 'http:' || location.protocol === 'https:') && readArg
 contextBridge.exposeInMainWorld('jiangxinDesktop', Object.freeze(desktop));
 
 /**
- * 启动页上的登录入口和登录层的顶部条用的几个调用。只在壳自己的页面（file: 协议的启动页）里才有；
+ * 启动页上的登录入口用的几个调用。只在壳自己的页面（file: 协议的启动页）里才有；
  * DSH 的界面里没有这个对象，主进程收到调用时也会再核一遍是不是启动页发的。
  * 页面拿到的只有展示用的信息（登录了没有、叫什么、哪个工作空间），拿不到任何令牌。
  */
@@ -107,21 +107,19 @@ if (location.protocol === 'file:') {
     ipcRenderer.on(channel, (_event, value) => listener(value));
   };
   contextBridge.exposeInMainWorld('jxShell', Object.freeze({
-    /** 文字、当前的登录状态和登录层的状态。 */
+    /** 文字、当前的登录状态和欢迎页状态。 */
     gate: () => ipcRenderer.invoke('jx-shell:gate'),
-    /** 打开登录层（窗口里的登录）。 */
-    openLogin: () => ipcRenderer.invoke('jx-shell:open-login'),
-    /** 关掉登录层：取消这次登录（顶部条的关闭按钮、Esc）。 */
-    closeLogin: () => ipcRenderer.invoke('jx-shell:close-login'),
-    /** 企业登录页在窗口里走不通时，改在系统浏览器里登录。 */
-    openInBrowser: () => ipcRenderer.invoke('jx-shell:login-in-browser'),
+    /** 打开系统浏览器登录。 */
+    signIn: () => ipcRenderer.invoke('jx-shell:sign-in'),
     /** 取消在系统浏览器里的那次登录。 */
     cancelSignIn: () => ipcRenderer.invoke('jx-shell:cancel-sign-in'),
     /** 先不登录，直接进入。 */
     enter: () => ipcRenderer.invoke('jx-shell:enter'),
+    /** 在系统浏览器里打开服务条款（'terms'）或隐私政策（'privacy'）。 */
+    openLegal: (/** @type {'terms' | 'privacy'} */ kind) => ipcRenderer.invoke('jx-shell:open-legal', kind),
     /** 登录状态变了的时候叫一声。 */
     onAccountChange: on('jx-shell:account-changed'),
-    /** 登录层的状态变了的时候叫一声（顶部条、欢迎页的文字要跟着变）。 */
-    onLayerChange: on('jx-shell:layer'),
+    /** 欢迎页等待/提示状态变了的时候叫一声。 */
+    onGateChange: on('jx-shell:gate-state'),
   }));
 }

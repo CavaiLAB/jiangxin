@@ -163,7 +163,7 @@
 
 压缩的行为检查（`distribution/tests/compaction-check.mjs`）里的假模型，按最后一条用户消息里有没有 `acting as a compaction engine`（DSH 压缩指令的原文，`@deepseek-ai/dsh-compaction-basic` 的 `src/summarizer.ts`）认摘要请求；上游改了这句话，检查会报「一直没有压缩」，这时照新的原文改。会话的工作区要在 git 仓库以外：DSH 以最近的 `.git` 为项目根，把根上的 `AGENTS.md` 装进会话（`@deepseek-ai/dsh-agent-instructions`，`projectRootMarkers` 缺省 `['.git']`）。
 
-自检的界面操作脚本（`apps/desktop/tests/steps/chat-roundtrip.js`）按界面文案和无障碍标签找元素：对话框里的「继续」、「选择模型」、「发送消息」、`[role="textbox"][contenteditable="true"]`。登录层那一份（`apps/desktop/tests/steps/login-layer.js`）找的是对话框里的「继续」和侧栏的收起、展开按钮（`[data-sidebar-toggle]`，找不到再按无障碍标签「收起侧边栏」「打开侧边栏」）；账号行按插件自己的 `data-jx-account` 找，认证页按匠心认证页的标签文字找。上游改了这些，脚本要跟着改，不影响应用本身。外联检查和反向代理验证的浏览器脚本也一样（输入框的无障碍名称、「继续」按钮、插件页的入口）。
+自检的界面操作脚本（`apps/desktop/tests/steps/chat-roundtrip.js`）按界面文案和无障碍标签找元素：对话框里的「继续」、「选择模型」、「发送消息」、`[role="textbox"][contenteditable="true"]`。登录与账号行那一份（`apps/desktop/tests/steps/login-layer.js`）找的是对话框里的「继续」和侧栏的收起、展开按钮（`[data-sidebar-toggle]`，找不到再按无障碍标签「收起侧边栏」「打开侧边栏」）；账号行按插件自己的 `data-jx-account` 找。上游改了这些，脚本要跟着改，不影响应用本身。外联检查和反向代理验证的浏览器脚本也一样（输入框的无障碍名称、「继续」按钮、插件页的入口）。
 
 ### 有意没碰的
 

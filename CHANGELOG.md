@@ -14,7 +14,7 @@
 
 ### 桌面端
 
-- 登录改在主窗口里完成：没登录时先看到欢迎页，同时弹出登录层，平台的认证页装在窗口里；关掉登录层回到欢迎页，可以先不登录、直接进入。企业单点登录在窗口里走不通时，可以改在浏览器里登录。（[#154](https://github.com/CavaiLAB/jiangxin/pull/154)）
+- 没登录时先看到欢迎页（带「登录」「先不登录，直接进入」与底部《服务条款》《隐私政策》链接）；点击「登录」跳转系统浏览器完成认证，成功后网页端展示「登录成功」引导页并通过 `jiangxin://open`（开发模式走本机回跳）拉回客户端。（[#154](https://github.com/CavaiLAB/jiangxin/pull/154)）
 - 侧栏底部多了账号行：显示登录的人和工作空间，菜单里能退出登录；没登录时是「未登录」和「登录」。要换工作空间，退出后重新登录时选。（[#154](https://github.com/CavaiLAB/jiangxin/pull/154)）
 - 登录平台以后，平台开放的模型列得出来、能对话了：以前发往平台的请求带着 Electron 缺省的、含中文应用名的 User-Agent，经平台网关转发时被整个拒掉（答 502）；现在一律是只含 ASCII 的 `JiangxinDesktop/<版本> Electron/<版本>`。（[#145](https://github.com/CavaiLAB/jiangxin/pull/145)）
 - 平台模式下只能使用平台开放的模型，别的路由的调用会被拒绝并提示；打包时预置了平台地址的安装包不再认 `JX_MODEL_BASE_URL`，照平台模式走，开发启动照旧认它。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）

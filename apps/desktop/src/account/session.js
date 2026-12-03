@@ -52,7 +52,7 @@ const RESTORE_STEP_TIMEOUT_MS = 8_000;
  *
  * @typedef {object} SignInOptions
  * @property {Opener} [open] 这一次怎么打开授权地址；不给就用系统浏览器（构造时的 openBrowser）
- * @property {import('./oidc').Display} [display] 授权地址里的 display（窗口里的登录层给 popup）
+ * @property {import('./oidc').Display} [display] 授权地址里的可选 display 参数（如 popup）
  */
 
 class AccountSession extends EventEmitter {
@@ -70,6 +70,14 @@ class AccountSession extends EventEmitter {
   #now;
   /** @type {import('./loopback').PageText} */
   #pageText;
+  /** @type {string | undefined} */
+  #openAppUrl;
+  /** @type {(() => void) | undefined} */
+  #onOpenApp;
+  /** @type {number | undefined} */
+  #openGraceMs;
+  /** @type {Awaited<ReturnType<typeof startLoopback>> | undefined} */
+  #handoff;
   /** @type {number} */
   #loginTimeoutMs;
   /** @type {{ set: (fn: () => void, ms: number) => unknown, clear: (handle: unknown) => void }} */
@@ -108,18 +116,24 @@ class AccountSession extends EventEmitter {
    * @param {typeof fetch} input.fetch
    * @param {Opener} input.openBrowser 用系统浏览器打开授权地址（signIn 不另给 open 时用它）
    * @param {import('./loopback').PageText} input.pageText 浏览器回调页上的文字
+   * @param {string} [input.openAppUrl] 打包版登录成功页上「打开客户端」按钮用的协议地址（如 jiangxin://open）
+   * @param {() => void} [input.onOpenApp] 开发期登录成功页上点「打开客户端」时的本机唤起回调
+   * @param {number} [input.openGraceMs] 开发期保留 /open 唤起端口的宽限时长（毫秒）
    * @param {(line: string) => void} [input.log]
    * @param {() => number} [input.now]
    * @param {number} [input.loginTimeoutMs]
    * @param {{ set: (fn: () => void, ms: number) => unknown, clear: (handle: unknown) => void }} [input.timers]
    */
-  constructor({ config, store, fetch: fetchImpl, openBrowser, pageText, log = () => {}, now = Date.now, loginTimeoutMs = LOGIN_TIMEOUT_MS, timers }) {
+  constructor({ config, store, fetch: fetchImpl, openBrowser, pageText, openAppUrl, onOpenApp, openGraceMs, log = () => {}, now = Date.now, loginTimeoutMs = LOGIN_TIMEOUT_MS, timers }) {
     super();
     this.#config = config;
     this.#store = store;
     this.#fetch = fetchImpl;
     this.#openBrowser = openBrowser;
     this.#pageText = pageText;
+    this.#openAppUrl = openAppUrl;
+    this.#onOpenApp = onOpenApp;
+    this.#openGraceMs = openGraceMs;
     this.#log = log;
     this.#now = now;
     this.#loginTimeoutMs = loginTimeoutMs;
@@ -364,7 +378,7 @@ class AccountSession extends EventEmitter {
    * 正在登录时再调用，拿到的是同一次登录的结果（这一次的选项不起作用）。
    *
    * 打开授权地址的方式按次选：不给 open 就用构造时给的 openBrowser（系统浏览器）；
-   * 客户端窗口里的登录层给自己的 open，并带 display: 'popup'。其余流程（PKCE、本机回调、换令牌、落盘）都一样。
+   * 也可按次传自定义 open 与 display。其余流程（PKCE、本机回调、换令牌、落盘）都一样。
    * 已经登录时什么都不做（要换工作空间就先退出，再登录时选）。
    * @param {SignInOptions} [options]
    * @returns {Promise<AccountView>}
@@ -410,7 +424,15 @@ class AccountSession extends EventEmitter {
         }
       }
 
-      loopback = await startLoopback({ ports: config.loopbackPorts, path: config.redirectPath, pageText: this.#pageText });
+      await this.#closeHandoff();
+      loopback = await startLoopback({
+        ports: config.loopbackPorts,
+        path: config.redirectPath,
+        pageText: this.#pageText,
+        openUrl: this.#openAppUrl,
+        onOpen: this.#onOpenApp,
+        openGraceMs: this.#openGraceMs,
+      });
       const pkce = createPkce();
       const state = randomToken();
       const nonce = randomToken();
@@ -427,7 +449,7 @@ class AccountSession extends EventEmitter {
       // 先开始等，再打开授权地址：回调来得再快也不会落空。
       const pending = loopback.waitForCallback({ state, timeoutMs: this.#loginTimeoutMs, signal });
       pending.catch(() => {});
-      this.#log(`登录：在本机 ${String(loopback.port)} 端口等回调，交给${open === this.#openBrowser ? '系统浏览器' : '窗口里的登录层'}`);
+      this.#log(`登录：在本机 ${String(loopback.port)} 端口等回调，交给${open === this.#openBrowser ? '系统浏览器' : '自定义打开方式'}`);
       await open(authorizeUrl, { redirectUri: loopback.redirectUri, signal });
 
       const callback = await pending;
@@ -453,9 +475,20 @@ class AccountSession extends EventEmitter {
       if (this.#status === 'signingIn') this.#become('signedOut', this.#refreshToken === undefined ? null : 'offline');
       throw failure;
     } finally {
-      // 不管成没成，本机的回调端口都关掉。
-      await loopback?.close();
+      if (loopback !== undefined && loopback.hasHandoff()) {
+        // 开发期成功页保留极短时间的本机 /open 唤起窗口；下次登录、退出或应用退出时立即关闭。
+        this.#handoff = loopback;
+      } else {
+        // 不管成没成（或打包版走 jiangxin://open），本机的回调端口都立即关掉。
+        await loopback?.close();
+      }
     }
+  }
+
+  async #closeHandoff() {
+    const previous = this.#handoff;
+    this.#handoff = undefined;
+    await previous?.close();
   }
 
   /**
@@ -496,6 +529,7 @@ class AccountSession extends EventEmitter {
     if (this.#config === null) return { revoked: false };
     this.cancelSignIn();
     await this.#signIn?.promise.catch(() => {});
+    await this.#closeHandoff();
     // 等在路上的续期落定：它可能刚换回一个新的刷新令牌，要吊销的是最新的那个。
     await this.#refreshing?.catch(() => {});
     const token = this.#refreshToken ?? this.#store.load(this.#owner) ?? undefined;
@@ -519,6 +553,7 @@ class AccountSession extends EventEmitter {
     this.#timers.clear(this.#timer);
     this.#timer = undefined;
     this.cancelSignIn();
+    void this.#closeHandoff();
   }
 }
 
