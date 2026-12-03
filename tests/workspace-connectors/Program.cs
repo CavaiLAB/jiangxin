@@ -136,12 +136,17 @@ try
     await Expect(members[1], HttpStatusCode.NotFound, "另一个成员的协议会话可用", header: "Mcp-Session-Id", val: handle);
     await Expect(members[2], HttpStatusCode.NotFound, "另一个租户的协议会话可用", header: "Mcp-Session-Id", val: handle);
     await Expect(members[0], HttpStatusCode.NotFound, "实例能直接使用外部会话标识", header: "Mcp-Session-Id", val: gateway.RemoteHandle);
-    using (var end = new HttpRequestMessage(HttpMethod.Delete, "http://127.0.0.1:" + broker + "/connectors/work-orders/mcp"))
+    async Task CloseProtocolSession(string currentHandle, HttpStatusCode expected)
     {
-        end.Headers.Authorization = new("Bearer", members[0].Ticket); end.Headers.Add("Mcp-Session-Id", handle);
-        using var ended = await browser.SendAsync(end); Check(ended.StatusCode == HttpStatusCode.NoContent, "无法结束本人的协议会话");
+        using var end = new HttpRequestMessage(HttpMethod.Delete, "http://127.0.0.1:" + broker + "/connectors/work-orders/mcp");
+        end.Headers.Authorization = new("Bearer", members[0].Ticket); end.Headers.Add("Mcp-Session-Id", currentHandle);
+        using var ended = await browser.SendAsync(end); Check(ended.StatusCode == expected, "结束协议会话的 HTTP 状态有误");
+        await Expect(members[0], HttpStatusCode.NotFound, "实例主动结束的协议会话仍能复用", header: "Mcp-Session-Id", val: currentHandle);
     }
-    await Expect(members[0], HttpStatusCode.NotFound, "已结束的协议会话仍能复用", header: "Mcp-Session-Id", val: handle);
+    await CloseProtocolSession(handle, HttpStatusCode.NoContent);
+    gateway.RefuseTermination = true;
+    await CloseProtocolSession(await OpenProtocolSession(), HttpStatusCode.MethodNotAllowed);
+    gateway.RefuseTermination = false;
     var previousHandle = await OpenProtocolSession();
     var before = gateway.Calls;
     await Expect(members[0], HttpStatusCode.BadRequest, "伪造身份头应拒绝", header: "X-Tenant-Id", val: members[2].Tenant.ToString());

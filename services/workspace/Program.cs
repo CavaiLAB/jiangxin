@@ -13,6 +13,9 @@ using StackExchange.Redis;
 using Yarp.ReverseProxy.Forwarder;
 
 var builder = WebApplication.CreateBuilder(args);
+// 浏览器登录回调包含一次性授权码，工作区 URL 也可能含运行时自己的临时参数。
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Yarp.ReverseProxy.Forwarder", LogLevel.Warning);
 var site = builder.Configuration.GetRequiredSection("Workspace").Get<WorkspaceOptions>()!;
 var origin = new Uri(site.Origin);
 var issuer = new Uri(site.Issuer);

@@ -13,7 +13,7 @@ internal sealed class Gateway : HttpMessageHandler
     internal TaskCompletionSource StreamClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int calls;
     internal int Calls => Volatile.Read(ref calls);
-    internal bool SseDirectory, Hidden, HopResponse, InvalidDirectory, IgnoreMessageEvents;
+    internal bool SseDirectory, Hidden, HopResponse, InvalidDirectory, IgnoreMessageEvents, RefuseTermination;
     internal int ModernPages;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -22,7 +22,7 @@ internal sealed class Gateway : HttpMessageHandler
             return new(HttpStatusCode.Unauthorized);
         if (request.Headers.TryGetValues("Mcp-Session-Id", out var handles) && handles.Single() != RemoteHandle)
             return new(HttpStatusCode.NotFound);
-        if (request.Method == HttpMethod.Delete) return new(HttpStatusCode.NoContent);
+        if (request.Method == HttpMethod.Delete) return new(RefuseTermination ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.NoContent);
         if (request.Method == HttpMethod.Get)
         {
             var pipe = new Pipe();

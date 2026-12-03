@@ -107,7 +107,8 @@ internal sealed partial class WorkspaceConnectors
                     responseHandle = access.Session.BeginProtocolSession(connectorId, upstream) ?? throw new WorkspaceMcp.Refused(429);
                 else throw new WorkspaceMcp.Refused(502);
             }
-            if (localSession != null && (reply.StatusCode == System.Net.HttpStatusCode.NotFound || HttpMethods.IsDelete(http.Request.Method) && reply.IsSuccessStatusCode))
+            if (localSession != null && (reply.StatusCode == System.Net.HttpStatusCode.NotFound ||
+                HttpMethods.IsDelete(http.Request.Method) && (reply.IsSuccessStatusCode || reply.StatusCode == System.Net.HttpStatusCode.MethodNotAllowed)))
                 access.Session.EndProtocolSession(connectorId, localSession);
             http.Response.StatusCode = (int)reply.StatusCode;
             if (!outgoingHop.Contains("Content-Type")) http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
