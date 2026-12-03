@@ -97,7 +97,7 @@ pnpm --filter @jx/console dev:auth
 | [`tools/mock-connector/`](tools/mock-connector/README.md) | 本机的假连接器：要 Bearer 令牌的最小 MCP 服务，顶替带登录的远程服务，数据是假的；可以挂上一个 MCP 界面夹具，也可以当 OAuth 的受保护资源 | 已有 |
 | [`tools/mock-oauth/`](tools/mock-oauth/README.md) | 本机的假授权服务器：预登记客户端的授权码流程，带允许/拒绝页和故障注入；和 OAuth 方式的假连接器一起，当连接器登录的端到端替身 | 已有，本机测试用；平台替用户授权、代持令牌是规划 |
 | [`tools/plugin-import/`](tools/plugin-import/README.md) | 插件导入器：把社区通行布局的插件转成 DSH 的技能目录和配置补丁，附凭据替身 | 已有，本机试用和自动化验证用；平台的社区组件导入是规划 |
-| [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：真的 Kun 平台宿主与网关加假模型上游，桌面端、管理端、认证页在本机对着它跑 | 已有 |
+| [`tools/dev-env/`](tools/dev-env/README.md) | 本机开发：在仓库根用 `pnpm dev` 启动 Aspire 17、Kun 和管理端，另一个终端用 `pnpm dev:desktop` 启动桌面端 | 已有 |
 | [`tools/plugin-dev/`](tools/plugin-dev/README.md) | 写插件用的两个脚本：一条命令起装好插件的本机工作区，从示例复制出新插件 | 已有 |
 | [`tools/check-shell-vars.mjs`](tools/check-shell-vars.mjs) | 查 shell 脚本里变量后面紧跟中文或全角标点的写法 | 已有；CI 的 `checks` 工作流每个 PR 都跑 |
 | [`tools/check-coverage.mjs`](tools/check-coverage.mjs) 与 [`tools/coverage-thresholds.json`](tools/coverage-thresholds.json) | 各包单测的覆盖率阈值与它的核对脚本 | 已有；CI 的 `frontend`、`desktop` 工作流跑 |

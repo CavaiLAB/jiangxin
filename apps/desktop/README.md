@@ -73,6 +73,10 @@ npm run icons
 
 ## 开发启动
 
+联调本机平台时，在仓库根用 `pnpm dev` 启动 Aspire 17，等 Dashboard 的 `seed` 完成，在另一个终端从仓库根运行 `pnpm dev:desktop`。也可以在首次启动平台前用 `pnpm dev:desktop` 单独打开桌面壳。平台就绪后重启客户端会自动读取本次地址，账号和证书说明见[本机联调环境](../../tools/dev-env/README.md)。
+
+在 `apps/desktop/` 下单独调试壳也可以运行：
+
 ```bash
 npm run dev
 ```

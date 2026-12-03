@@ -13,7 +13,30 @@
 - Kun 的源码检出。用环境变量 `JX_DEVENV_KUN_ROOT` 指过去；不设时找本仓库旁边的 `../kun`。脚本在里面构建平台宿主和网关，产物在它自己的 `bin/`、`obj/` 里，不改它的文件。
 - 仓库根装好依赖：`pnpm install --frozen-lockfile`。认证页和管理端还没构建时，`up` 会构建一次。
 
-## 用法
+## 用 Aspire 17 开发
+
+在 macOS 上启动 Docker，把 Kun 和匠心分别检出到同一目录下的 `kun/` 和 `jiangxin/`。也可以在启动前设置 `JX_DEVENV_KUN_ROOT`。需要 .NET 10 SDK（含 `dnx`）、仓库指定的 pnpm 和 Node 24.9 以上。在匠心仓库根运行：
+
+```bash
+pnpm dev
+```
+
+命令通过 .NET 运行项目钉住的 Aspire CLI 17.0.0。第一次会下载所需的工具和镜像、准备前端依赖并构建 Kun。终端给出本次 Dashboard 的登录链接。等 `seed` 成功退出，在 Dashboard 的 `gateway` 上点「管理端」，用平台运营账号 `ops` 登录。管理端使用本机网关的 HTTPS 证书，浏览器第一次访问会提示确认。AppHost 的项目格式见 [Aspire 官方 C# 示例](https://aspire.dev/get-started/aspire-sdk/)。
+
+需要联调桌面端时，在**另一个终端**的匠心仓库根运行：
+
+```bash
+pnpm dev:desktop
+```
+
+第一次运行会安装 Electron 与 DSH。已经启动过本机平台时，它读取同一实例的身份服务和网关地址。也可以在首次运行 `pnpm dev` 之前先单独打开桌面壳，平台就绪后重启客户端即可联调。用演示工作空间管理员 `demoadmin` 登录后可调用本机开放的模型。关闭或重启桌面窗口可继续使用同一套后端。连接另一套开发平台时，也可以显式传入 `JX_DESKTOP_PLATFORM_ISSUER` 和 `JX_DESKTOP_PLATFORM_GATEWAY` 两个地址。
+
+- Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 和 `seed` 是一次性任务。平台和网关的健康检查通过后才做种子数据。
+- `admin-watch` 和 `auth-watch` 监听两个前端入口。改完等对应资源打印构建完成，刷新管理端或认证页即可，经网关的登录、Cookie 和回调都使用本次实例的地址。
+- 默认状态目录是 `tools/dev-env/aspire/.dev/`。登录口令在该目录的 `accounts.json`，地址在 `endpoints.json`。端口选择规则见下表。如果自定义 `JX_DEVENV_STATE`，两个终端设置同一目录。
+- 在运行 `pnpm dev` 的终端按 Ctrl+C 停止这组服务。需要留在后台时用 `pnpm dev --detach` 启动，之后在同一检出目录运行 `pnpm dev:stop`。数据库卷和状态目录会保留，下次启动沿用已有账号和数据。下方后台脚本使用独立的默认目录和数据库卷。
+
+## 用后台脚本联调
 
 都在仓库根下执行。
 

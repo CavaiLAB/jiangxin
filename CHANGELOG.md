@@ -91,6 +91,7 @@
 
 ### 文档与工程
 
+- 仓库根的 `pnpm dev` 通过 Aspire 17 启动本机平台与管理端，管理端和认证页随源码重建，桌面端用 `pnpm dev:desktop` 单独启动。（[#162](https://github.com/CavaiLAB/jiangxin/pull/162)）
 - 开发者可以用一条命令，从成员登录到托管 DSH 的真实工具对话，复验两个工作空间的授权、撤权与凭据隔离。[本机验收](https://github.com/CavaiLAB/jiangxin/pull/159)
 
 - 《记忆》写上了在本机试出来的结果：缺省的压缩参数下，中文的会话在上下文 12.8 万及以下的模型上不正常；提议要改的数从两个变成三个，并对模型入口提了两条要求；都还没有实现。（[#140](https://github.com/CavaiLAB/jiangxin/pull/140)）
