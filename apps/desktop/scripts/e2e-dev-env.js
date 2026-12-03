@@ -9,9 +9,9 @@
  *   2. 请求头：用 platformFetch 照登录状态机和中转那样发两个请求到本机的回显服务，收到的请求头全是 ASCII
  *      （平台网关把请求转给后面的服务时只收 ASCII 的请求头，见到别的整个拒掉，答 502）；
  *   3. 没登录：DSH 的模型目录是空的；
- *   4. 登录：登录状态机打开「系统浏览器」的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
- *      在确认页上点「允许」，浏览器回到本机回调；壳换码、核身份令牌、经网关问工作空间的名字；
- *      平台的会话列表里桌面端自己单独一行（按身份令牌里的 sid 认，共用的环境里别人的会话不算）；
+ *   4. 登录：照系统浏览器流程（不带 display），把打开系统浏览器的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
+ *      在确认页上点「允许」，浏览器回到本机回调，回调页显示「登录成功 / 请返回 匠心 继续使用 / 打开 匠心」，点击按钮通过本机 /open 回跳；
+ *      壳换码、核身份令牌、经网关问工作空间的名字；平台的会话列表里桌面端自己单独一行（按身份令牌里的 sid 认，共用的环境里别人的会话不算）；
  *   5. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
  *   6. 建会话、发一句话，等假模型的答复出现在会话里；假模型收到的请求是平台转过来的（模型名是上游的名字，不带任何凭据）；
  *   7. 退出登录：平台吊销刷新令牌（再拿它续期被拒），会话列表里桌面端自己那一行没了、这次浏览器的登录还在；目录又是空的；
@@ -50,7 +50,7 @@ const { callbackPageText } = require('../src/account/messages');
 const { resolvePlatformConfig } = require('../src/account/platform-config');
 const { AccountSession } = require('../src/account/session');
 const { createTokenStore } = require('../src/account/token-store');
-const { ENV, PRODUCT_NAME } = require('../src/config');
+const { ENV, PRODUCT_NAME, PRODUCT_SHORT_NAME } = require('../src/config');
 const { DshHost, redact } = require('../src/host');
 const { planLaunch } = require('../src/launch');
 const { startModelBroker } = require('../src/model-broker');
@@ -511,28 +511,56 @@ async function run({ app, platformFetch, prepared, root, control }) {
     const seen = {};
     /** @type {Promise<void> | undefined} */
     let driving;
+    let openAppClicks = 0;
+    /**
+     * 照人那样在一个页面上走登录页和确认页，点「允许」以后等它回到本机回调，并验证登录成功卡片与「打开 匠心」按钮。
+     * @param {import('playwright').Page} page
+     */
+    const drive = async (page) => {
+      const identifier = page.getByLabel('用户名、手机号或邮箱', { exact: true });
+      await identifier.waitFor({ timeout: 30_000 });
+      seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
+      await identifier.fill(admin.username);
+      await page.getByLabel('密码', { exact: true }).fill(admin.password);
+      await page.getByRole('button', { name: '登录', exact: true }).click();
+      const consent = page.getByTestId('identity-consent');
+      await consent.waitFor({ timeout: 30_000 });
+      seen.consentPage = new URL(page.url()).origin + new URL(page.url()).pathname;
+      seen.consentFacts = await consent.locator('dl dt').evaluateAll((terms) => terms.map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]));
+      await page.getByRole('button', { name: '允许', exact: true }).click();
+      await page.waitForURL((target) => target.hostname === '127.0.0.1' && target.pathname === '/callback', { timeout: 30_000 });
+      const back = new URL(page.url());
+      const code = back.searchParams.get('code');
+      if (code !== null) secrets.add(code);
+      const heading = await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null);
+      const openLink = page.getByRole('link', { name: `打开 ${PRODUCT_SHORT_NAME}`, exact: true });
+      const openHref = await openLink.getAttribute('href').catch(() => null);
+      let openStatus = null;
+      if (openHref !== null && openHref.startsWith('/open?token=')) {
+        const token = new URL(openHref, back.origin).searchParams.get('token');
+        if (token !== null) secrets.add(token);
+        const [openResponse] = await Promise.all([
+          page.waitForResponse((res) => new URL(res.url()).pathname === '/open', { timeout: 10_000 }),
+          openLink.click({ noWaitAfter: true }),
+        ]);
+        openStatus = openResponse.status();
+      }
+      seen.callback = {
+        path: back.pathname,
+        params: [...back.searchParams.keys()],
+        heading,
+        hasOpenButton: openHref !== null,
+        openStatus,
+      };
+    };
     // 登录状态机「打开系统浏览器」：换成无头 Chromium 在后台照人那样走登录页和确认页，这里马上返回，状态机接着等回调。
     const openBrowser = (/** @type {string} */ url) => {
+      seen.authorizeHasDisplay = new URL(url).searchParams.has('display');
       driving = (async () => {
         const page = await browserContext.newPage();
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded' });
-          const identifier = page.getByLabel('用户名、手机号或邮箱', { exact: true });
-          await identifier.waitFor({ timeout: 30_000 });
-          seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
-          await identifier.fill(admin.username);
-          await page.getByLabel('密码', { exact: true }).fill(admin.password);
-          await page.getByRole('button', { name: '登录', exact: true }).click();
-          const consent = page.getByTestId('identity-consent');
-          await consent.waitFor({ timeout: 30_000 });
-          seen.consentPage = new URL(page.url()).origin + new URL(page.url()).pathname;
-          seen.consentFacts = await consent.locator('dl dt').evaluateAll((terms) => terms.map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]));
-          await page.getByRole('button', { name: '允许', exact: true }).click();
-          await page.waitForURL((target) => target.hostname === '127.0.0.1' && target.pathname === '/callback', { timeout: 30_000 });
-          const back = new URL(page.url());
-          const code = back.searchParams.get('code');
-          if (code !== null) secrets.add(code);
-          seen.callback = { path: back.pathname, params: [...back.searchParams.keys()], heading: await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null) };
+          await drive(page);
         } catch (error) {
           seen.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
           seen.stoppedAt = new URL(page.url()).origin + new URL(page.url()).pathname;
@@ -547,7 +575,8 @@ async function run({ app, platformFetch, prepared, root, control }) {
       store: createTokenStore({ file: path.join(stateDir, 'account', 'session.json'), cipher: fakeCipher().cipher, log }),
       fetch: recordingFetch,
       openBrowser,
-      pageText: callbackPageText(PRODUCT_NAME),
+      pageText: callbackPageText(PRODUCT_NAME, PRODUCT_SHORT_NAME),
+      onOpenApp: () => { openAppClicks += 1; },
       log,
     });
     account = session;
@@ -629,9 +658,10 @@ async function run({ app, platformFetch, prepared, root, control }) {
     }
     await driving;
     const facts = Object.fromEntries(/** @type {Array<[string, string]>} */ (seen.consentFacts ?? []));
-    step('sign-in', '在平台的登录页、确认页上登录，回到本机回调', signedIn.status === 'signedIn' && seen.callback !== undefined, {
-      ms: Date.now() - signInStarted, browser: seen,
-    });
+    const cb = /** @type {{ heading?: string, hasOpenButton?: boolean, openStatus?: number | null } | undefined} */ (seen.callback);
+    step('sign-in', '在平台的登录页、确认页上登录，回到本机回调并显示登录成功卡片',
+      signedIn.status === 'signedIn' && seen.authorizeHasDisplay === false && cb?.heading === '登录成功' && cb?.hasOpenButton === true && cb?.openStatus === 204 && openAppClicks === 1,
+      { ms: Date.now() - signInStarted, openAppClicks, browser: seen });
     step('consent-page', '确认页上写着桌面端的名字、登录的人和工作空间', facts['应用'] === endpoints.clients.desktopName && facts['工作空间'] === endpoints.tenant.name, facts);
     step('account-view', '壳里看到的是演示管理员和演示工作空间', signedIn.name !== null && signedIn.workspace === endpoints.tenant.name, { name: signedIn.name, workspace: signedIn.workspace, persisted: signedIn.persisted });
     const platformSessions = await sessionsInPlatform();

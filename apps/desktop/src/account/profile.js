@@ -36,16 +36,19 @@ function identityFromClaims(claims) {
  * @param {string} input.accessToken
  * @param {string | null} input.tenantId 身份令牌里的租户编号，答复里的要和它一致；null（平台一侧的账号）时不问
  * @param {typeof fetch} input.fetch
+ * @param {AbortSignal} [input.signal]
  * @returns {Promise<{ name: string | null, status: number | 'error' | 'no_tenant' }>} name 取不到时是 null；status 只用来写日志
  */
-async function fetchWorkspace({ gateway, accessToken, tenantId, fetch: fetchImpl }) {
+async function fetchWorkspace({ gateway, accessToken, tenantId, fetch: fetchImpl, signal }) {
   if (tenantId === null) return { name: null, status: 'no_tenant' };
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const combined = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
   let response;
   try {
     response = await fetchImpl(`${gateway}${CATALOG_PATH}`, {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
       redirect: 'manual',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: combined,
     });
   } catch {
     return { name: null, status: 'error' };

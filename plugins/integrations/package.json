@@ -2,7 +2,7 @@
   "name": "@jx/integrations",
   "version": "0.1.0",
   "private": true,
-  "description": "匠心集成中心页面插件（纯浏览器 Cordis 插件，统一 DSH 控件与 @jx/ui-kit）。",
+  "description": "匠心集成中心与登录方式页面插件（纯浏览器 Cordis 插件，统一 DSH 控件与 @jx/ui-kit）。",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -1,0 +1,12 @@
+# 由 distribution/scripts/vendor-packages.sh 从 @jx/desktop-account@0.1.0 的补丁生成，不要手改。
+# 要改就改 plugins/desktop-account/cordis.patch.yml，再跑一次脚本。
+# 客户端的账号行：侧栏底部显示登录的人和工作空间、退出登录。只在匠心客户端里显示，Web 端不注册任何东西。
+# 和包里原件的唯一区别：插件行的 name 从包名 '@jx/desktop-account' 改成了相对本文件的入口路径，
+# 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
+#
+# @jx/desktop-account 的补丁：往 DSH 的插件组合里加一行，把侧栏底部的账号行挂上。
+# 只有浏览器一半在做事；它只在匠心客户端里显示（页面上有客户端的预加载给的 jiangxinDesktop.account），
+# Web 端和托管实例里什么都不显示。
+- insert:
+    - id: jx-desktop-account
+      name: '../node_modules/@jx/desktop-account/lib/index.js'
