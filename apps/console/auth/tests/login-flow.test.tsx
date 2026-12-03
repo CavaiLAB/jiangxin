@@ -28,7 +28,7 @@ describe('登录页的三种结果', () => {
   it('直接登录成功：回到授权请求', async () => {
     const api = fakeApi()
     const { user } = await openLogin(api)
-    expect(document.title).toBe('账号密码登录 · 匠心工业智能体平台')
+    await waitFor(() => expect(document.title).toBe('账号密码登录 · 匠心工业智能体平台'))
     await signIn(user)
     expect(api.login).toHaveBeenCalledWith({ clientId: 'jx-shell', identifier: 'demo', password: 'pw-1' }, expect.anything())
     await waitFor(() => expect(nav.assign).toHaveBeenCalledWith(AUTHORIZE))
