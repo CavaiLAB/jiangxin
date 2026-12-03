@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
+import { accountConnectionsPlugin } from '@jx/connections/account'
 import { authCodePlugin } from '@jx/auth-code'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { authSsoPlugin } from '@jx/auth-sso'
@@ -18,6 +19,7 @@ export async function createAuthHost(options: {
     mountSprite: options.mountSprite ?? true,
   })
   await Promise.all([
+    host.ctx.plugin(accountConnectionsPlugin),
     host.ctx.plugin(authPasswordPlugin),
     host.ctx.plugin(authCodePlugin),
     host.ctx.plugin(authWechatPlugin),

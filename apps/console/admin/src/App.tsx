@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ConnectorWorkspace } from '@jx/connections/admin'
+import { ConnectionSessionChanged } from '@jx/connections/types'
 import { Boxes, CircleAlert, RefreshCw } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StandaloneHost } from '@jx/platform/standalone'
@@ -37,9 +39,12 @@ export function App({ host, api = defaultApi }: { host: StandaloneHost; api?: Co
 
   useEffect(() => host.pages.subscribe(() => setPages(host.pages.list())), [host.pages])
 
-  const activePage = pages.find(p => p.routes.includes(route)) ?? pages[0]
+  const member = auth.mode === 'ready' && auth.session.kind === 'user' && auth.session.tenantId && auth.session.membershipId
+  const visiblePages = member ? pages : pages.filter(p => p.id !== 'connectors')
+  const activePage = visiblePages.find(p => p.routes.includes(route)) ?? visiblePages[0]
   const handleAccessError = useCallback((error: unknown) => {
-    if (error instanceof RequestError && error.status === 401) expire()
+    if (error instanceof ConnectionSessionChanged) { setAuth({ mode: 'loading' }); retry(n => n + 1) }
+    else if (error instanceof RequestError && error.status === 401) expire()
   }, [expire])
   const handlePageNavigate = useCallback((next: string) => {
     navigate(next as ConsoleRoute)
@@ -83,8 +88,8 @@ export function App({ host, api = defaultApi }: { host: StandaloneHost; api?: Co
 
   if (auth.mode !== 'ready') return <main className="console-gate"><StatusPanel state={auth} retry={() => retry(n => n + 1)} /></main>
   const PageComponent = activePage?.Component
-  return <ConsoleShell pages={pages} activePage={activePage} navigate={navigate} session={auth.session} loggingOut={loggingOut} logout={() => void logout()}>
+  return <ConsoleShell pages={visiblePages} activePage={activePage} navigate={navigate} session={auth.session} loggingOut={loggingOut} logout={() => void logout()}>
     {logoutError && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{logoutError}</NoticeDescription></Notice>}
-    {PageComponent && <PageComponent key={activePage.id} route={route} navigate={handlePageNavigate} onAccessError={handleAccessError} />}
+    {PageComponent && <ConnectorWorkspace.Provider value={auth.session}><PageComponent key={activePage.id} route={route} navigate={handlePageNavigate} onAccessError={handleAccessError} /></ConnectorWorkspace.Provider>}
   </ConsoleShell>
 }

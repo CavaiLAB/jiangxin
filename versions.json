@@ -17,7 +17,7 @@
     {
       "id": "kun-workspace",
       "name": "Kun：工作区服务构建时用的提交",
-      "value": "dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4",
+      "value": "d3fb7d144cd49ed2cdccd43eb91a21df2f3d0078",
       "source": { "file": ".github/workflows/workspace.yml", "checkout": "CavaiLAB/kun" },
       "also": [
         { "file": "services/workspace/README.md", "contains": true }

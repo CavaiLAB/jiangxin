@@ -13,11 +13,14 @@ using StackExchange.Redis;
 using Yarp.ReverseProxy.Forwarder;
 
 var builder = WebApplication.CreateBuilder(args);
+// 浏览器登录回调包含一次性授权码，工作区 URL 也可能含运行时自己的临时参数。
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Yarp.ReverseProxy.Forwarder", LogLevel.Warning);
 var site = builder.Configuration.GetRequiredSection("Workspace").Get<WorkspaceOptions>()!;
 var origin = new Uri(site.Origin);
 var issuer = new Uri(site.Issuer);
 var gateway = new Uri(site.Gateway);
-if (new[] { origin, issuer, gateway }.Any(uri => uri.Scheme != "https" || uri.UserInfo.Length != 0 || uri.PathAndQuery != "/"))
+if (new[] { origin, issuer, gateway }.Any(uri => uri.Scheme != "https" || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 || uri.PathAndQuery != "/"))
     throw new InvalidOperationException("工作区、发行方与网关需要 HTTPS 源地址");
 const string secret = "secretRef://platform/identity/client-secret";
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -44,7 +47,11 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpForwarder();
 builder.Services.AddHttpClient("kun", c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromMinutes(10); })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
+builder.Services.AddHttpClient("kun-connectors", c => { c.BaseAddress = gateway; c.Timeout = Timeout.InfiniteTimeSpan; })
+    .RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, UseProxy = false, ActivityHeadersPropagator = null });
 builder.Services.AddSingleton(new WorkspaceInstances(site));
+builder.Services.AddSingleton(new WorkspaceConnectors(site.Connectors));
 var app = builder.Build();
 await using var loader = new PluginLoader(app.Services);
 await loader.MountAsync([
@@ -52,40 +59,7 @@ await loader.MountAsync([
     new(new PluginEntry("identity", "qian.identity.client", "1.1.0", ScopeKey.Global, 0,
         JsonSerializer.SerializeToElement(new { issuer = issuer.AbsoluteUri, clientId = site.ClientId, clientSecret = secret })), new IdentityClientPlugin(), [IdentityDefinition.Key])
 ], CancellationToken.None);
-app.UseForwardedHeaders();
-app.Use(async (http, next) =>
-{
-    var broker = http.Connection.LocalPort == site.BrokerPort;
-    if (broker != http.Request.Path.StartsWithSegments("/model") || !broker && http.Request.Host.Value != origin.Authority)
-    { http.Response.StatusCode = 404; return; }
-    if (!broker && http.Request.Path.StartsWithSegments("/auth") && !http.Request.IsHttps)
-    { http.Response.StatusCode = 400; return; }
-    await next();
-});
-app.UseRouting();
-app.UseWhen(http => http.Connection.LocalPort != site.BrokerPort, auth => auth.UseKunIdentityClient());
-app.UseAuthentication();
-app.UseAuthorization();
-app.UseWebSockets();
-app.MapKunIdentityClient();
-app.MapGet("/healthz", () => Results.Ok());
-app.MapMethods("/model/{**path}", ["GET", "POST"], (HttpContext h, string path, WorkspaceInstances instances) => instances.ModelAsync(h, path));
-app.MapFallback("/{**path}", async (HttpContext h, WorkspaceInstances instances, IHttpForwarder forwarder) =>
-{
-    if (h.User.Identity?.IsAuthenticated != true)
-    {
-        if (h.Request.Method == "GET" && h.Request.Path == "/") h.Response.Redirect("/auth/login");
-        else h.Response.StatusCode = 401;
-        return;
-    }
-    var instance = instances.ForUser(h.RequestServices.GetRequiredService<ICurrentUser>().Principal);
-    if (instance == null) { h.Response.StatusCode = 403; return; }
-    if (h.Request.Query.ContainsKey("token") || (h.WebSockets.IsWebSocketRequest || !HttpMethods.IsGet(h.Request.Method) && !HttpMethods.IsHead(h.Request.Method)) &&
-        h.Request.Headers.Origin.ToString() != origin.GetLeftPart(UriPartial.Authority)) { h.Response.StatusCode = 403; return; }
-    if (h.Request.Cookies["qian.sid"] is not { Length: > 0 } sid) { h.Response.StatusCode = 401; return; }
-    instance.BindSession(sid);
-    await instance.ProxyAsync(h, forwarder, origin, sid);
-}).DisableAntiforgery();
+WorkspaceEndpoints.Map(app, site);
 await app.RunAsync();
 
 internal sealed class WorkspaceOptions
@@ -99,10 +73,12 @@ internal sealed class WorkspaceOptions
     public required string SecretsRoot { get; init; }
     public required string ProtectionKeys { get; init; }
     public int BrokerPort { get; init; } = 8081;
+    public WorkspaceConnectorOptions[] Connectors { get; init; } = [];
     public required InstanceOptions[] Instances { get; init; }
 }
 
 internal sealed record InstanceOptions(Guid Tenant, Guid Subject, Uri Address, string TokenFile, string TicketFile);
+internal sealed record WorkspaceConnectorOptions(string Id, string[] ModelTools);
 
 
 internal sealed class WorkspaceSecretAudit(ILogger<WorkspaceSecretAudit> logger) : ISecretAccessObserver

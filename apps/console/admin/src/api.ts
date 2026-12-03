@@ -1,3 +1,5 @@
+import { connectionSessions, standardCsrfHeader, type CsrfReply } from '../../shared/connection-session.ts'
+import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport, type WorkspaceSession } from '@jx/connections/types'
 import type { Connection, DeliveryTemplate, Integrations, IntegrationsApi, Scene } from '@jx/integrations'
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
@@ -30,6 +32,9 @@ export type {
 
 export interface Session {
   subject: string
+  identityRevision?: number | null
+  kind?: string
+  membershipId?: string | null
   displayName?: string | null
   tenantId?: string | null
 }
@@ -37,7 +42,7 @@ export interface Session {
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
 const prefix = '/api/model-gateway'
 
-export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi {
+export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   session(signal?: AbortSignal): Promise<Session>
   logout(): Promise<string>
 }
@@ -51,14 +56,35 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     }
     return response.status === 204 ? undefined as T : await response.json() as T
   }
-  async function write(path: string, method: string, data?: unknown) {
-    const token = await request<{ headerName: string; token: string }>('/auth/csrf')
-    const headers: Record<string, string> = { [token.headerName]: token.token }
+  const session = (signal?: AbortSignal) => request<Session>('/auth/session', { signal })
+  const csrf = (signal?: AbortSignal) => request<CsrfReply>('/auth/csrf', { signal })
+  const snapshot = (current: WorkspaceSession) => ({ subject: current.subject, tenant: current.tenantId, member: current.membershipId, revision: current.identityRevision })
+  const views = connectionSessions(async signal => {
+    const current = await session(signal)
+    if (current.kind !== 'user' || !current.tenantId || !current.membershipId) throw new RequestError(403)
+    return snapshot(current)
+  }, csrf)
+  async function write<T = void>(path: string, method: string, data?: unknown, signal?: AbortSignal, bound?: Record<string, string>): Promise<T> {
+    const headers = bound ?? standardCsrfHeader(await csrf(signal))
     if (data !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID() }
-    await request<void>(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) })
+    return request<T>(path, { method, headers, signal, body: data === undefined ? undefined : JSON.stringify(data) })
   }
   return {
-    session: (signal?: AbortSignal) => request<Session>('/auth/session', { signal }),
+    session,
+    openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
+    tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
+    tenantConnectionUsage: signal => request<UsageReport>('/api/connections/admin/usage', { signal }),
+    memberGrants: (offset, limit, signal) => request<Grants>('/api/connections/admin/grants?offset=' + offset + '&limit=' + limit, { signal }),
+    async setConnectorEnabled(id, enabled, revision, view, operation) {
+      const path = '/api/connections/admin/connectors/' + connectorSegment(id)
+      const signal = AbortSignal.any([view.signal, operation])
+      return write(path, 'PUT', { enabled, expected_revision: revision }, signal, await views.authorize(view, signal))
+    },
+    async revokeConnection(id, view, operation) {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('成员连接编号无效')
+      const signal = AbortSignal.any([view.signal, operation])
+      return write<Revocation>('/api/connections/admin/grants/' + id + ':revoke', 'POST', undefined, signal, await views.authorize(view, signal))
+    },
     integrations: (signal?: AbortSignal) => request<Integrations>('/api/integrations/', { signal }),
     saveConnection: (connection: Connection, revision: number, accessId?: string, secret?: string) =>
       write('/api/integrations/connections/' + encodeURIComponent(connection.id), 'PUT', { connection, revision, accessId, secret }),
