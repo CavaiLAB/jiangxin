@@ -159,6 +159,7 @@ if (plan !== undefined) {
 
   // 单实例锁跟着用户数据目录走，和别的应用（包括用户自己的 DSH）互不影响。
   if (!app.requestSingleInstanceLock()) {
+    if (!app.isPackaged) console.info('桌面端已在运行。切换开发平台时请先完全退出桌面端，再运行 pnpm dev:desktop。');
     app.quit();
   } else {
     app.on('open-url', (event, url) => {

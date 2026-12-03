@@ -102,6 +102,7 @@
 
 ### 文档与工程
 
+- 本机桌面端跟随本次 Aspire 实例的身份服务和网关端口，并在终端显示两者的地址。Aspire 启动时会先构建当前检出的登录页和管理端。
 - 插件导入器能导入用命令启动的本机 MCP 服务（stdio）：用 `--stdio <服务名>` 点名放行，`--env` 给它设环境变量，插件目录复制到输出目录；没点名的照旧跳过。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
 - 桌面端的 `npm run e2e:dev-env` 改在 Electron 的主进程里跑，发往平台的请求和应用里一样走 Chromium 网络栈；多了两项核对：发出去的请求头只含 ASCII，经网关的请求没有被答 502；会话列表那两项只认这次自己的会话，别人同时登录同一个账号不再让它失败。（[#155](https://github.com/CavaiLAB/jiangxin/pull/155)）
 - 仓库根的 `pnpm dev` 通过 Aspire 17 启动本机平台与管理端，管理端和认证页随源码重建，桌面端用 `pnpm dev:desktop` 单独启动。（[#162](https://github.com/CavaiLAB/jiangxin/pull/162)）
