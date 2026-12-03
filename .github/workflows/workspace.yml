@@ -4,6 +4,8 @@ on:
     paths:
       - 'apps/web/**'
       - 'services/workspace/**'
+      - 'tests/workspace-connectors/**'
+      - 'tools/mock-connector/**'
       - 'distribution/**'
       - '.github/workflows/workspace.yml'
 permissions:
@@ -51,18 +53,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CavaiLAB/kun
-          ref: dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4
+          ref: d3fb7d144cd49ed2cdccd43eb91a21df2f3d0078
           path: kun-src
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet publish services/workspace -c Release -r linux-arm64 --self-contained false -p:KunRoot="$GITHUB_WORKSPACE/kun-src"
+      - name: 发布工作区门户
+        working-directory: kun-src
+        run: dotnet publish "$GITHUB_WORKSPACE/services/workspace" -c Release -r linux-arm64 --self-contained false -p:KunRoot="$PWD"
+      - name: 验证门户连接器与成员隔离
+        working-directory: kun-src
+        run: dotnet run --project "$GITHUB_WORKSPACE/tests/workspace-connectors/Workspace.Connector.Checks.csproj" -p:KunRoot="$PWD"
   runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f apps/web/managed/Dockerfile -t workspace-check .
-      - run: |
-          docker run --rm -i --read-only --tmpfs /tmp --tmpfs /state:exec,uid=1000,gid=1000,mode=700 \
-            --tmpfs /run/instance:uid=1000,gid=1000,mode=700 --entrypoint node workspace-check --input-type=module < apps/web/managed/smoke.mjs
+      - run: bash apps/web/managed/check-connectors.sh workspace-check

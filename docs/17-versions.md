@@ -6,13 +6,13 @@
 
 | 匠心 | Kun（契约） | Kun（工作区服务构建） | DSH | Node | pnpm | Electron | .NET |
 |---|---|---|---|---|---|---|---|
-| 未发布（主干） | `v2026.12.2` | 主干提交 `dceda2f` | `0.2.2-rc.5` | 发行目录与前端工作区 `>=24.9.0`；文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
+| 未发布（主干） | `v2026.12.2` | 主干提交 `d3fb7d1` | `0.2.2-rc.5` | 发行目录与前端工作区 `>=24.9.0`；文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
 
 匠心还没有发布过，表里只有主干这一行，写的是主干现在钉的版本。
 
 下面两处版本彼此不一致，照现状写：
 
-- **工作区服务用的 Kun 比契约的旧。** 契约取自 Kun 的发布标签 `v2026.12.2`；工作区服务构建时引用的 Kun 源码，是这个标签以前主干上的一个提交。工作区服务直接引用 Kun 的源码是临时做法，Kun 发版以后改回装发布的包，见[包与应用的去向](15-packages.md)第 2.1 节。
+- **工作区服务使用 Kun 的已验签会话接口。** 契约取自发布标签 `v2026.12.2`。工作区服务钉在含有成员验签与连接器代发的后续主干提交。Kun 发布对应软件包后改为引用发布包。见[包与应用的去向](15-packages.md)第 2.1 节。
 - **两个 pnpm 工作区的 pnpm 不是同一版。** 仓库根的前端工作区是 `11.5.3`，文档站是 `12.9.1`，各自写在自己的 `package.json` 里。
 
 ## 2 每一项从哪来
@@ -23,7 +23,7 @@
 |---|---|---|---|
 | Kun：契约取自的标签 | `v2026.12.2` | `contracts/kun/source.json` 的 `tag`，由同步命令写入 | 生成的类型的文件头 |
 | Kun：契约标签对应的提交 | `ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f` | `contracts/kun/source.json` 的 `commit` | 生成的类型的文件头 |
-| Kun：工作区服务构建时用的提交 | `dceda2f5c65f5c3b2cc5fd3ba7c0fdb715a665f4` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
+| Kun：工作区服务构建时用的提交 | `d3fb7d144cd49ed2cdccd43eb91a21df2f3d0078` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
 | DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench`、`examples/hello-plugin` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
 | Node：发行目录（运行 DSH）要求的版本 | `>=24.9.0` | `distribution/package.json` 的 `engines.node` | 发行目录的锁文件里 DSH 自己声明的 `engines.node` |
 | Node：前端工作区要求的版本 | `>=24.9.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json` 的 `engines.node` |

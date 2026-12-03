@@ -45,9 +45,9 @@ for (const match of html.matchAll(/\b(?:src|href)="([^"]+)"/g)) {
 const forbidden = [
   [/@cavailab\/qian/, '已归档的前端框架的包'],
   [/\/(?:Users|home)\/[A-Za-z0-9._-]+\//, '本机路径'],
-  [/\b(?:127\.0\.0\.1|localhost)(?::\d+)?\b/, '回环地址'],
+  [/(?:https?:\/\/|["'`])(?:127(?:\.\d{1,3}){3}|localhost|\[::1\])(?=[:/?#"`'])/i, '写死的回环部署地址'],
   [/data:image\//, 'data: 图片'],
-  [/\/api\/(?:model-gateway|integrations)\//, '管理端接口或插件代码'],
+  [/\/api\/(?:model-gateway|integrations|connections\/admin)\//, '管理端接口或插件代码'],
 ]
 for (const file of files) {
   if (!/\.(?:html|js|css)$/.test(file)) continue

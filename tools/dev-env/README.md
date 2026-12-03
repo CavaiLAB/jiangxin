@@ -150,6 +150,7 @@ docker exec -it jx-devenv-pg psql -U jx_admin -d jiangxin
 |---|---|---|
 | `JX_DEVENV_KUN_ROOT` | 本仓库旁边的 `../kun` | Kun 的源码检出 |
 | `JX_DEVENV_STATE` | `tools/dev-env/.dev` | 状态目录 |
+| `JX_DEVENV_INSTANCE` | 不设 | 独立实例的容器与卷名称包含实例名和状态路径摘要，同时指定新的 `JX_DEVENV_STATE`。首次启动后，状态目录会记住实例名。 |
 | `JX_DEVENV_*_PORT` | 见上表 | 指定端口 |
 | `JX_DEVENV_SKIP_BUILD` | 不设 | 设成 `1`：不构建 Kun，直接用已经构建好的宿主 |
 | `JX_DEVENV_BUILD_PAGES` | 不设 | 设成 `1`：重新构建认证页与管理端 |
@@ -165,6 +166,22 @@ docker exec -it jx-devenv-pg psql -U jx_admin -d jiangxin
 - **数据库的卷还在，状态目录没了**：口令对不上，`up` 会停下来，先 `down --purge`。
 - **端到端验证找不到浏览器**：在仓库根执行 `pnpm --filter @jx/console exec playwright install chromium`。
 - **网关为什么在它的构建目录里起**：网关宿主从当前目录读 `appsettings.json`（路由表在里面），所以脚本把工作目录设成它的 `bin/Release/net10.0/`。平台宿主从程序目录读，不受影响。
+
+## 托管连接器端到端验收
+
+在匠心检出目录安装本仓库锁定的 pnpm 依赖，准备 Docker 和 Kun 要求的 .NET 10 SDK。使用包含 S1-QA-035 和 S1-IDP-052 的 Kun 检出，最低已验证提交为 `d3fb7d144cd49ed2cdccd43eb91a21df2f3d0078`。
+
+```bash
+JX_DEVENV_KUN_ROOT=/path/to/kun bash tools/dev-env/test-hosted-connectors.sh
+```
+
+脚本构建 Kun 的平台与网关、工作区门户、托管 DSH 镜像和网页。验收容器在独立内网运行真实组件、PostgreSQL、Redis 及仓库的三个假服务。每位测试成员有自己的浏览器、DSH 实例和私网。登录服务、网关、门户及假授权页使用相互独立的源。浏览器和服务在本轮信任临时 CA，结束时回收测试容器、网络、数据库卷和临时目录。在本机已有同版构建时，可设 `JX_DEVENV_SKIP_BUILD=1` 复用托管程序和页面，设 `JX_HOSTED_DSH_IMAGE` 复用自行构建的同版 DSH 镜像。
+
+管理员在页面启用连接器，甲的两名成员及乙的同一自然人分别连接到三个假账号。每次工具对话都核对假模型发起的工具调用、假连接器实际认出的账号、模型收到的结果和对话结束。验收还会拒绝一次授权、令刷新端点暂时失败、在假授权服务器吊销令牌、从成员页断开，并停用甲的连接器后再调用乙。第一次代发与再次代发使用 Kun 维护的只读 SQL 核对专库读取审计。
+
+扫描器在验收进程内匹配本轮实际签发的访问令牌和刷新令牌，核对成员访问令牌的签名与归属。它读取实例可写文件、实际 DSH 进程环境、标准输出、标准错误和各次完整对话，并读取服务最终日志。阳性对照使用独立的普通标记。实例只拿自己的门户票据。
+
+本机已有依赖和镜像时，从构建到清理实测 89 秒，其中包括一次真实的 30 秒刷新冷却。第一次运行还需下载安装依赖及镜像。这条命令覆盖本机 Docker 与 Chromium。生产独立出口部署、其他浏览器、自动连接与托管交互界面各有单独的验收范围。
 
 ## 文件
 

@@ -39,7 +39,8 @@ describe('确认登录', () => {
     const api = fakeApi()
     const { user } = renderAt(CONSENT_URL, api)
     const view = await screen.findByTestId('identity-consent')
-    expect(document.activeElement).toBe(within(view).getByRole('heading', { level: 1, name: '确认登录' }))
+    const heading = within(view).getByRole('heading', { level: 1, name: '确认登录' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
     // 直接按回车、空格：什么都不提交。
     await user.keyboard('{Enter}')
     await user.keyboard(' ')

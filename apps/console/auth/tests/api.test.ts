@@ -19,7 +19,7 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 const problem = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ type: 'https://qian.dev/problems/protocol/X', title: 't', message: 'm', trace_id: '0'.repeat(32), status, ...body }), { status, headers: { 'Content-Type': 'application/problem+json', ...headers } })
-const csrf = (header = 'X-Jx-Probe-Header', token = 'anti-forgery-token') => json(200, { header, token })
+const csrf = (header = 'X-Jx-Probe-Header', token = 'anti-forgery-token') => json(200, { header, token, connection_context: crypto.randomUUID() })
 
 describe('POST 前先取防伪令牌，头名取响应里的', () => {
   it('登录：先 GET /csrf，再带着它给的头名 POST，请求体只有规定的字段', async () => {
@@ -29,6 +29,7 @@ describe('POST 前先取防伪令牌，头名取响应里的', () => {
     expect(calls.map(call => `${call.init.method} ${call.url}`)).toEqual(['GET /api/identity/csrf', 'POST /api/identity/login'])
     const post = calls[1]!.init
     expect(post.headers).toMatchObject({ RequestVerificationToken: 'tok-1', 'Content-Type': 'application/json', Accept: 'application/json' })
+    expect(new Headers(post.headers).has('X-Connection-Context')).toBe(false)
     expect(JSON.parse(String(post.body))).toEqual({ client_id: 'jx-shell', identifier: 'demo', password: 'pw', tenant_id: null })
     for (const call of calls) expect(call.init).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store' })
   })

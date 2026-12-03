@@ -20,6 +20,7 @@
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "e2e": "playwright test --project=flows",
+    "e2e:connections": "node ../../tools/dev-env/test-connections.mjs",
     "e2e:channels": "pnpm run build:auth && playwright test --project=channels",
     "e2e:compact": "pnpm run build:auth && playwright test --project=compact",
     "shots": "playwright test --project=shots"
@@ -31,6 +32,7 @@
     "@jx/auth-password": "workspace:*",
     "@jx/auth-sso": "workspace:*",
     "@jx/auth-wechat": "workspace:*",
+    "@jx/connections": "workspace:*",
     "@jx/integrations": "workspace:*",
     "@jx/model-services": "workspace:*",
     "@jx/platform": "workspace:*",

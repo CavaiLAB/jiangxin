@@ -8,6 +8,12 @@ type FakeApi = { [K in keyof IdentityApi]: Mock<IdentityApi[K]> }
 /** 单测用的接口替身：每个方法都是 vi.fn（传进来的实现也包成 vi.fn），用例按需改返回值。 */
 export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
   const defaults: IdentityApi = {
+    openAccountView: async signal => ({ signal, verify: async () => {} }),
+    myConnections: async () => ({ items: [] }),
+    myConnectionUsage: async () => ({ from: '2026-11-03', to: '2026-12-02', items: [] }),
+    connectionFlow: async () => { throw new Error('未设置') },
+    disconnectConnection: async () => ({ upstream_revocation: 'revoked' }),
+    beginConnection: async () => { throw new Error('未设置') },
     firstRun: async () => 'complete',
     createFirstOperator: async () => {},
     loginDirectory: async () => directory(),

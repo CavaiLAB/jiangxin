@@ -89,7 +89,7 @@ pnpm --filter @jx/console dev:auth
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | 原型 |
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的；在对话里显示 MCP 服务带的界面的 [`mcp-apps`](plugins/mcp-apps/README.md)，右栏另有一个显示最近一次界面的「界面」页签（试做），只在本机挂载试用、不进发行目录）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的；在对话里显示 MCP 服务带的界面的 [`mcp-apps`](plugins/mcp-apps/README.md)，右栏另有一个显示最近一次界面的「界面」页签（试做），只在本机挂载试用、不进发行目录）、管理端页面插件（`model-services`、`integrations`）、账号与管理端共用的连接器插件（`connections`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
 | [`examples/`](examples/hello-plugin/README.md) | 照着学的示例，不进发行目录：最小的 DSH 插件 `@jx/hello-plugin`（班次交接，自己的后端接口加一个整页面板，数据在内存里）；[`examples/plugins/`](examples/plugins/README.md) 下是社区通行布局的两个样板插件（GitHub、Excalidraw）和在本机跑通导入、凭据与界面整条链的脚本，Excalidraw 另有不出网构建的补丁和脚本 | 已有 |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有；CI 的 `egress` 工作流在改到发行目录的启动器、补丁、依赖或它本身时跑，和入库的基线比 |
@@ -158,11 +158,14 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 | [记忆](docs/19-memory.md) | 一次会话之内和跨会话的记忆各由谁管；Agent 能记什么、记到哪、谁批准；哪些已定、哪些还是提议 |
 | [DSH 与企业级平台的对接](docs/09-dsh-integration.md) | 登录、模型服务、权限、审计这些，谁提供、DSH 怎么用、现在到哪一步 |
 | [DSH 更新之后做什么](docs/10-dsh-upgrade.md) | 上游的 DSH 出了新版，什么时候升、改哪几处、过哪些检查 |
+| [接手指南](docs/21-handover.md) | 人或编码代理接手时从哪读起，一件活怎么接着做，组件、插件、连接器、客户端界面这几块关键设计各在哪 |
 | [快速上手](docs/18-quickstart.md) | 刚拿到仓库，怎么在本机起工作区、看到示例插件、做出自己的第一个插件 |
 | [在平台上做开发](docs/11-development.md) | 插件、页面、Kun 的组件、数据描述的应用各怎么做；开发者和 Agent 从哪里找组件、接口与示例 |
 | [包与应用的去向](docs/15-packages.md) | 仓库里每个应用、包、插件、目录现在到了哪一步、以后往哪去；认证页、管理端、工作区各放在哪 |
 | [设计规范](docs/16-design.md) | 匠心界面的设计规范，底稿：三类场景、基础层、组件、页面模板、可访问性、多语言 |
+| [客户端界面设计](docs/22-client-design.md) | 客户端界面的设计稿：侧栏、对话区、右侧区域、搜索、成果、日程、插件、设置、登录窗口；哪些已定、哪些是提议、从哪一块开始做 |
 | [遵循的标准](docs/12-standards.md) | 代码对着哪些国际标准，各做到哪一步 |
+| [插件标准：技能与连接器](docs/20-plugin-standard.md) | 写插件的人照着写：布局、清单、技能、连接器、怎么登录、带界面的连接器、交付前的清单；平台这一侧还没做的列在文末 |
 | [路线](docs/13-roadmap.md) | 里程碑与工作线，先做什么 |
 | [协作约定](docs/14-governance.md) | 多人和编码代理一起干活的规则；方向怎么定；还有哪些事待定 |
 | [版本矩阵](docs/17-versions.md) | 这一版匠心配哪一版 Kun、DSH 与工具链；每一项从哪来、怎么核对、升级时动哪里 |
