@@ -28,6 +28,7 @@ const TERMS = { service_url: 'https://legal.example.test/terms', privacy_url: 'h
 async function serve(page: Page, setup: Setup = {}) {
   const csp: string[] = []
   const writes: string[] = []
+  const methods = setup.methods ?? CLIENT_METHODS
   const code = await sampleWechatCode(page)
   await page.exposeFunction('recordCsp', (detail: string) => csp.push(detail))
   await page.addInitScript((lastMethod) => {
@@ -47,8 +48,8 @@ async function serve(page: Page, setup: Setup = {}) {
       case '/api/identity/login-methods':
         return route.fulfill({
           json: {
-            registration: false, email: true, sms: true, wechat: true, surface: 'desktop',
-            methods: setup.methods ?? CLIENT_METHODS,
+            registration: false, email: methods.includes('email'), sms: methods.includes('sms'), wechat: methods.includes('wechat'),
+            surface: 'desktop', methods,
             sso: { default_domain: 'huachen', domain_suffix: '.jiangxin.example', search_enabled: true, ...setup.sso },
             terms: setup.terms ?? TERMS,
           },
@@ -128,19 +129,39 @@ async function check(page: Page, name: string, csp: string[]) {
 
 test.use({ viewport: { width: 472, height: 640 } })
 
-test('系统浏览器里的桌面登录卡片有品牌和网格背景，可切换管理员开放的方式', async ({ page }) => {
-  await page.setViewportSize({ width: 1120, height: 720 })
-  const { csp } = await serve(page, { methods: ['password', 'wechat'] })
+function desktopLoginEntry() {
   const params = new URLSearchParams({
     client_id: 'jx-desktop', response_type: 'code', redirect_uri: 'http://127.0.0.1:53124/callback',
     state: 'sample', nonce: 'sample', scope: 'openid', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', display: 'page',
   })
-  await page.goto(origin + '/login?ReturnUrl=' + encodeURIComponent('/connect/authorize?' + params))
+  return origin + '/login?ReturnUrl=' + encodeURIComponent('/connect/authorize?' + params)
+}
+
+test('系统浏览器里的桌面登录卡片有工程网格和字符连线，可切换管理员开放的方式', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 })
+  const { csp } = await serve(page, { methods: ['password', 'wechat'] })
+  const [fieldResponse] = await Promise.all([
+    page.waitForResponse(/\/login\/assets\/engineering-field-[\w-]+\.svg$/),
+    page.goto(desktopLoginEntry()),
+  ])
+  expect(fieldResponse.ok()).toBe(true)
+  const artwork = await fieldResponse.text()
+  expect(artwork).toContain('WMS</text>')
+  expect(artwork).toContain('<path ')
   const shell = page.locator('.jx-compact-shell[data-layout="desktop"]')
   const brand = shell.getByText('匠心工业智能体平台', { exact: true })
   await expect(brand).toBeVisible()
   await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
-  await expect(shell).toHaveCSS('background-image', /linear-gradient/)
+  const layers = await shell.evaluate(el => ({
+    grid: getComputedStyle(el, '::before').backgroundImage,
+    fade: getComputedStyle(el, '::before').maskImage,
+    field: getComputedStyle(el, '::after').maskImage,
+    opacity: Number(getComputedStyle(el, '::after').opacity),
+  }))
+  expect(layers.grid).toContain('linear-gradient')
+  expect(layers.fade).toContain('radial-gradient')
+  expect(layers.field).toMatch(/\/login\/assets\/engineering-field-[\w-]+\.svg/)
+  expect(layers.opacity).toBeGreaterThan(0)
   await expect(page.locator('.jx-brand-panel, .jx-auth-header')).toHaveCount(0)
   mkdirSync(shots, { recursive: true })
   await page.screenshot({ path: join(shots, 'desktop-browser-password.png') })
@@ -151,10 +172,33 @@ test('系统浏览器里的桌面登录卡片有品牌和网格背景，可切�
   expect(csp).toEqual([])
 })
 
+test('桌面首次打开时微信排第一，卡片下方显示其余开放的方式', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 })
+  const { csp } = await serve(page)
+  await page.goto(desktopLoginEntry())
+  await expect(page.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
+  await expect(page.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['手机号', '邮箱', '企业 SSO'])
+  expect(csp).toEqual([])
+  mkdirSync(shots, { recursive: true })
+  await page.screenshot({ path: join(shots, 'desktop-default-wechat.png') })
+})
+
+test('桌面目录回退到唯一的账号密码方式时只显示密码表单', async ({ page }) => {
+  const { writes, csp } = await serve(page, { methods: ['password'] })
+  await page.goto(desktopLoginEntry())
+  await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' })).toHaveCount(0)
+  expect(writes).not.toContain('/api/identity/wechat/start')
+  expect(csp).toEqual([])
+})
+
 test('扫码页：缺省方式、上次登录的标、协议一行', async ({ page }) => {
   const { csp } = await serve(page, { lastMethod: 'wechat' })
   await page.goto(entry)
   await expect(page.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
+  const popup = page.locator('.jx-compact-shell[data-layout="popup"]')
+  expect(await popup.evaluate(el => getComputedStyle(el, '::after').maskImage)).toBe('none')
   await expect(page.getByText('上次登录')).toBeVisible()
   await expect(page.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
   await expect(page.locator('header, .jx-brand-panel, .jx-language')).toHaveCount(0)
