@@ -14,6 +14,7 @@ import { createServer, request } from 'node:http'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { once } from 'node:events'
 
 const publicHost = 'workspace.example.test'
 const address = Object.values(networkInterfaces()).flat().find(a => a?.family === 'IPv4' && !a.internal).address
@@ -27,6 +28,10 @@ const platformOnly = { code: 'PLATFORM_ONLY', message: '这里只能使用匠心
 const routeMissing = { code: 'PLATFORM_ROUTE_MISSING', message: '匠心工业智能体平台开放的模型这次没有接上，在接上之前不能调用任何模型。请联系管理员检查配置。' }
 const sampleCatalog = [{ name: 'sample-chat', label: '示例对话', kind: 'chat', capacity: 8192 }, { name: 'embed', label: '向量', kind: 'embedding', capacity: 256 }]
 let catalog = sampleCatalog
+const connectorName = 'mcp__work-orders__whoami'
+const connectorPrompt = '请执行托管连接器验收'
+let observedTool = false
+let requestedConnector = false
 
 function sse(res, model, content) {
   res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -35,12 +40,29 @@ function sse(res, model, content) {
   res.write(chunk({}, 'stop'))
   res.end('data: [DONE]\n\n')
 }
+function requestTool(res, body) {
+  requestedConnector = true
+  observedTool = body.tools?.some(tool => tool.function?.name === connectorName) === true
+  res.writeHead(200, { 'content-type': 'text/event-stream' })
+  const event = (delta, finish_reason) => res.write('data: ' + JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', created: 0, model: 'sample-chat', choices: [{ index: 0, delta, finish_reason }] }) + '\n\n')
+  event({ role: 'assistant', tool_calls: [{ index: 0, id: 'call_fixture', type: 'function', function: { name: connectorName, arguments: '{}' } }] }, null)
+  event({}, 'tool_calls')
+  res.end('data: [DONE]\n\n')
+}
 const broker = createServer((req, res) => {
   if (req.headers.authorization !== 'Bearer ' + key) { res.writeHead(403).end(); return }
   if (req.method === 'GET' && req.url === '/catalog') {
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(catalog))
   } else if (req.method === 'POST' && req.url === '/v1/chat/completions') {
-    req.resume(); req.on('end', () => sse(res, 'sample-chat', platformReply))
+    const parts = []
+    req.on('data', part => parts.push(part))
+    req.on('end', () => {
+      const body = JSON.parse(Buffer.concat(parts).toString())
+      const messages = body.messages ?? []
+      const lastUser = messages.findLastIndex(message => message.role === 'user' && JSON.stringify(message.content).includes(connectorPrompt))
+      if (lastUser !== -1 && !messages.slice(lastUser + 1).some(message => message.role === 'tool')) requestTool(res, body)
+      else sse(res, 'sample-chat', platformReply)
+    })
   } else res.writeHead(403).end()
 })
 await new Promise(resolve => broker.listen(3195, '127.0.0.1', resolve))
@@ -102,10 +124,10 @@ async function stopInstance() {
 const groups = async () => (await rpc('session/modelCatalog', {})).groups.map(g => `${g.id}:${g.models.map(m => m.id).join(',')}`).sort()
 const localePreference = async () => (await rpc('settings/describe', {})).namespaces.find(n => n.ns === 'locale')?.value?.preference
 // 新建会话（可以选定模型），发一句话，等这一轮结束：返回会话页的原文和以出错结束的那一轮的原因。
-async function chat(selection) {
+async function chat(selection, prompt = '你好') {
   const { sessionId } = await rpc('session/create', { request: { cwd: '/state/workspace' } })
   if (selection) await rpc('session/selectModel', { request: { sessionId, ...selection } })
-  await rpc('session/prompt', { request: { requestId: crypto.randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: '你好' }] } })
+  await rpc('session/prompt', { request: { requestId: crypto.randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] } })
   for (let i = 0; i < 120; i++) {
     const page = await rpc('session/page', { request: { address: { kind: 'session', sessionId }, maxMessages: 20 } })
     const text = JSON.stringify(page)
@@ -154,6 +176,48 @@ assert.deepEqual(managedPresets.map(row => row.id), ['preset-standard', 'preset-
 for (const row of managedPresets)
   assert.deepEqual(compactionConfigOf(row.config?.plugins), { ...COMPACTION }, `presets.yml 里 ${row.id} 的压缩参数不对`)
 
+// 只在连接器验收入口组装模拟门户及资源服务。真正的实例在只读镜像里运行。
+const connectorSmoke = existsSync('/fixture/mock-connector/server.mjs')
+let fixturePortal, resource, forcedCode
+if (connectorSmoke) {
+  const ticket = readFileSync('/run/secrets/workspace-ticket', 'utf8').trim()
+  const resourceToken = randomBytes(32).toString('base64url')
+  resource = spawn(process.execPath, ['/fixture/mock-connector/server.mjs'], { stdio: 'ignore', env: {
+    MOCK_CONNECTOR_TOKEN: resourceToken, MOCK_CONNECTOR_PORT: '3197', MOCK_CONNECTOR_USER: 'fixture-member', MOCK_CONNECTOR_LOG: '/tmp/connector-requests.jsonl',
+  } })
+  for (let i = 0; i < 40; i++) {
+    try { if ((await fetch('http://127.0.0.1:3197/healthz')).ok) break } catch {}
+    await delay(100)
+  }
+  fixturePortal = createServer(async (req, res) => {
+    if (req.url !== '/connectors/work-orders/mcp' || req.headers.authorization !== 'Bearer ' + ticket) { res.writeHead(403).end(); return }
+    const parts = []
+    for await (const part of req) parts.push(part)
+    const body = parts.length ? JSON.parse(Buffer.concat(parts)) : {}
+    // 受信门户自己读完整目录。实例交给已发布 SDK 的工具定义来自只读部署清单。
+    if (body.method === 'tools/list') { res.writeHead(403).end(); return }
+    if (forcedCode === 'MCP_REPLY_ERROR' && body.method === 'tools/call') {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        jsonrpc: '2.0', id: body.id, result: { isError: true, content: [{ type: 'text', text: '这段外部文字不能进对话' }] },
+      }))
+      return
+    }
+    if (forcedCode && forcedCode !== 'MCP_REPLY_ERROR') {
+      const status = forcedCode === 'CONNECTION_ADDRESS_NOT_ALLOWED' ? 502 : ['CONNECTION_FLOW_STATE_INVALID', 'CONNECTION_DENIED'].includes(forcedCode) ? 422 : 409
+      const kind = status === 502 ? 'protocol' : 'business'
+      res.writeHead(status, { 'Content-Type': 'application/problem+json' }).end(JSON.stringify({
+        code: forcedCode, type: 'https://kun.zcclaw.cn/problems/' + kind + '/' + forcedCode, status, detail: '这段外部文字不能进对话',
+      }))
+      return
+    }
+    const headers = { authorization: 'Bearer ' + resourceToken }
+    for (const key of ['content-type', 'accept', 'mcp-protocol-version', 'mcp-session-id']) if (req.headers[key]) headers[key] = req.headers[key]
+    const reply = await fetch('http://127.0.0.1:3197/mcp', { headers, method: req.method, body: req.method === 'POST' ? Buffer.concat(parts) : undefined, redirect: 'error' })
+    const forward = Object.fromEntries([...reply.headers].filter(([key]) => ['content-type', 'mcp-session-id'].includes(key)))
+    res.writeHead(reply.status, forward).end(Buffer.from(await reply.arrayBuffer()))
+  })
+  await new Promise(resolve => fixturePortal.listen(8081, '127.0.0.1', resolve))
+}
 try {
   // 1. 新实例。
   await startInstance()
@@ -178,6 +242,27 @@ try {
     assert.deepEqual(compactionConfigOf(YAML.parse(content, { logLevel: 'error' })), { ...COMPACTION }, `实例里预设 ${preset.id} 的压缩参数不对`)
   }
   assert.ok((await chat()).text.includes(platformReply), '平台的模型没有答话')
+  if (connectorSmoke) {
+    const first = await chat(undefined, connectorPrompt)
+    assert.ok(requestedConnector, '测试模型未收到指定的连接器提示')
+    assert.ok(observedTool, '托管连接器工具没有出现在模型的工具列表')
+    assert.ok(first.text.includes('fixture-member'), '托管连接器没有返回假成员')
+    for (const [code, hint] of [
+      ['CONNECTION_NOT_ENABLED', '管理员'], ['CONNECTION_REQUIRED', '我的连接'], ['CONNECTION_REAUTH_REQUIRED', '重新授权'],
+      ['CONNECTION_SCOPE_INSUFFICIENT', '授权范围'], ['CONNECTION_FLOW_STATE_INVALID', '重新发起'],
+      ['CONNECTION_DENIED', '重新发起'], ['CONNECTION_ADDRESS_NOT_ALLOWED', '登记的地址'],
+    ]) {
+      forcedCode = code
+      const turn = await chat(undefined, connectorPrompt)
+      assert.ok(turn.text.includes(code) && turn.text.includes(hint) && !turn.text.includes('这段外部文字不能进对话'), '对话缺少受控的连接指引 ' + code)
+    }
+    forcedCode = 'MCP_REPLY_ERROR'
+    const rejectedTool = await chat(undefined, connectorPrompt)
+    assert.ok(rejectedTool.text.includes('请检查输入或联系管理员') && !rejectedTool.text.includes('这段外部文字不能进对话'), '连接器的原始工具错误进入对话')
+    forcedCode = undefined
+    assert.throws(() => writeFileSync('/etc/jiangxin/connectors.json', '{}'), '实例可以修改部署清单')
+    console.log('已验证托管 DSH 真实对话调用假连接器、七类原始错误码与下一步指引，以及只读登记')
+  }
   catalog = []
   assert.deepEqual((await rpc('session/modelCatalog', {})).groups, [])
   catalog = sampleCatalog
@@ -209,4 +294,9 @@ try {
 } finally {
   if (runtime?.exitCode === null) await stopInstance()
   broker.close(); own.close()
+  fixturePortal?.close()
+  if (resource?.exitCode === null) {
+    const exited = once(resource, 'exit')
+    resource.kill('SIGTERM'); await exited
+  }
 }

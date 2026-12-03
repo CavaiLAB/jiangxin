@@ -60,8 +60,17 @@ internal sealed partial class WorkspaceConnectors
         {
             using var request = new HttpRequestMessage(new HttpMethod(http.Request.Method), "/api/connections/" + connectorId + "/mcp");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access.Token);
+            string? localSession = null, remoteSession = null;
+            if (!incomingHop.Contains("Mcp-Session-Id") && http.Request.Headers.TryGetValue("Mcp-Session-Id", out var offered))
+            {
+                if (offered.Count != 1 || offered[0] is not { Length: 64 } handle ||
+                    (remoteSession = access.Session.ResolveProtocolSession(connectorId, handle)) == null) throw new WorkspaceMcp.Refused(404);
+                localSession = handle;
+                request.Headers.Add("Mcp-Session-Id", remoteSession);
+            }
             foreach (var (name, values) in http.Request.Headers)
-                if (IsProtocolHeader(name) && !incomingHop.Contains(name)) request.Headers.TryAddWithoutValidation(name, values.AsEnumerable());
+                if (IsProtocolHeader(name) && !incomingHop.Contains(name) && !name.Equals("Mcp-Session-Id", StringComparison.OrdinalIgnoreCase))
+                    request.Headers.TryAddWithoutValidation(name, values.AsEnumerable());
             WorkspaceMcp.Message? message = null;
             if (HttpMethods.IsPost(http.Request.Method))
             {
@@ -84,10 +93,25 @@ internal sealed partial class WorkspaceConnectors
             var reply = refused ?? forwarded!;
             if ((int)reply.StatusCode is >= 300 and < 400) { http.Response.StatusCode = 502; return; }
             var outgoingHop = WorkspaceMcp.HopHeaders(reply.Headers.Connection);
+            string? responseHandle = null;
+            if (reply.IsSuccessStatusCode && !outgoingHop.Contains("Mcp-Session-Id") && reply.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
+            {
+                var incoming = sessions.ToArray();
+                if (incoming is not [{ Length: > 0 and <= 512 } upstream] || upstream.Any(c => c is < '!' or > '~')) throw new WorkspaceMcp.Refused(502);
+                if (remoteSession != null)
+                {
+                    if (remoteSession != upstream) throw new WorkspaceMcp.Refused(502);
+                    responseHandle = localSession;
+                }
+                else if (message?.Method is "initialize" or "server/discover")
+                    responseHandle = access.Session.BeginProtocolSession(connectorId, upstream) ?? throw new WorkspaceMcp.Refused(429);
+                else throw new WorkspaceMcp.Refused(502);
+            }
+            if (localSession != null && (reply.StatusCode == System.Net.HttpStatusCode.NotFound || HttpMethods.IsDelete(http.Request.Method) && reply.IsSuccessStatusCode))
+                access.Session.EndProtocolSession(connectorId, localSession);
             http.Response.StatusCode = (int)reply.StatusCode;
             if (!outgoingHop.Contains("Content-Type")) http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
-            if (!outgoingHop.Contains("Mcp-Session-Id") && reply.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
-                http.Response.Headers["Mcp-Session-Id"] = sessions.ToArray();
+            if (responseHandle != null) http.Response.Headers["Mcp-Session-Id"] = responseHandle;
             if (!outgoingHop.Contains("Retry-After") && reply.Headers.RetryAfter is { } retry) http.Response.Headers.RetryAfter = retry.ToString();
             if (!outgoingHop.Contains("Content-Type") && reply.Content.Headers.ContentType?.MediaType == "text/event-stream")
             {

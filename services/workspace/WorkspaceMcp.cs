@@ -24,7 +24,8 @@ internal static class WorkspaceMcp
         {
             using var json = JsonDocument.Parse(body, Strict);
             var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Text(root, "jsonrpc") != "2.0") throw new Refused(400);
+            if (root.ValueKind != JsonValueKind.Object || Text(root, "jsonrpc") != "2.0" ||
+                root.TryGetProperty("result", out _) || root.TryGetProperty("error", out _)) throw new Refused(400);
             var method = Text(root, "method");
             // 实例由只读清单登记工具；带 app-only 条目的上游目录只供门户自己的核对请求读取。
             if (method is not ("initialize" or "server/discover" or "notifications/initialized" or "notifications/cancelled" or "ping" or "tools/call"))

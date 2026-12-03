@@ -120,7 +120,14 @@ async function call(entry, args, signal, ticket, account) {
   } catch {
     timeout.throwIfAborted()
     throw new Error(failure ?? '连接器没有完成本次调用，请稍后重试或联系管理员。')
-  } finally { await client.close().catch(() => {}); clearTimeout(timer) }
+  } finally {
+    if (transport.sessionId && !timeout.aborted) {
+      const deadline = setTimeout(() => idle.abort(), 1500)
+      try { await transport.terminateSession().catch(() => {}) } finally { clearTimeout(deadline) }
+    }
+    await client.close().catch(() => {})
+    clearTimeout(timer)
+  }
 }
 
 export function apply(ctx) {

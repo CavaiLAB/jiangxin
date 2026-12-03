@@ -96,10 +96,41 @@ internal sealed record WorkspaceMember(string Issuer, string Tenant, string Subj
 internal sealed class WorkspaceBinding(string browserSession, WorkspaceMember member)
 {
     private readonly CancellationTokenSource revoked = new();
+    private readonly Dictionary<(string Connector, string Handle), (string Upstream, DateTimeOffset LastUsed)> protocolSessions = new();
     internal string BrowserSession { get; } = browserSession;
     internal WorkspaceMember Member { get; } = member;
     internal CancellationToken Revoked => revoked.Token;
     internal void Revoke() => revoked.Cancel();
+
+    internal string? BeginProtocolSession(string connector, string upstream)
+    {
+        lock (protocolSessions)
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var pair in protocolSessions.Where(item => now - item.Value.LastUsed >= TimeSpan.FromHours(1)).ToArray())
+                protocolSessions.Remove(pair.Key);
+            if (Revoked.IsCancellationRequested || protocolSessions.Count >= 128) return null;
+            var handle = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            protocolSessions.Add((connector, handle), (upstream, now));
+            return handle;
+        }
+    }
+    internal string? ResolveProtocolSession(string connector, string handle)
+    {
+        lock (protocolSessions)
+        {
+            var key = (connector, handle);
+            var now = DateTimeOffset.UtcNow;
+            if (Revoked.IsCancellationRequested || !protocolSessions.TryGetValue(key, out var item)) return null;
+            if (now - item.LastUsed >= TimeSpan.FromHours(1)) { protocolSessions.Remove(key); return null; }
+            protocolSessions[key] = (item.Upstream, now);
+            return item.Upstream;
+        }
+    }
+    internal void EndProtocolSession(string connector, string handle)
+    {
+        lock (protocolSessions) protocolSessions.Remove((connector, handle));
+    }
 }
 
 internal sealed class WorkspaceInstance
@@ -178,19 +209,24 @@ internal sealed class WorkspaceInstance
     }
     internal async Task<string?> GetBoundTokenAsync(IServiceProvider services, WorkspaceBinding binding, CancellationToken ct)
     {
-        if (RefreshTicket() is null || Session != binding) return null;
+        if (!IsCurrent(binding)) return null;
         var owner = new DefaultHttpContext { RequestServices = services, RequestAborted = ct };
         owner.Request.Headers.Cookie = "qian.sid=" + binding.BrowserSession;
         try
         {
             var access = await services.GetRequiredService<IdentitySessionTokens>().GetValidatedAccessAsync(owner, ct);
-            if (access is not null && WorkspaceMember.From(access.Principal) == binding.Member && Session == binding)
+            if (access is not null && WorkspaceMember.From(access.Principal) == binding.Member && IsCurrent(binding))
                 return access.AccessToken;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { /* 会话存储、验签或解码出错都关闭这一绑定，其它用户的会话不受影响。 */ }
         Revoke(binding);
         return null;
+    }
+
+    private bool IsCurrent(WorkspaceBinding binding)
+    {
+        lock (bindingLock) return RefreshTicket() != null && Session == binding;
     }
 
     internal async Task ProxyAsync(HttpContext http, IHttpForwarder forwarder, Uri origin, WorkspaceBinding binding)
