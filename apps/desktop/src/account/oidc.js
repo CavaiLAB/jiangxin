@@ -13,6 +13,13 @@ const { AccountError } = require('./errors');
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
+ * OIDC 的 display 能取的值（OIDC Core 1.0 第 3.1.2.1 节）。
+ * @typedef {'page' | 'popup' | 'touch' | 'wap'} Display
+ */
+/** @type {readonly Display[]} */
+const DISPLAY_VALUES = Object.freeze(['page', 'popup', 'touch', 'wap']);
+
+/**
  * 去掉结尾的斜杠再比：发行方配成 https://id.example.com 和 https://id.example.com/ 是同一个。
  * @param {string} value
  * @returns {string}
@@ -123,11 +130,14 @@ async function discover({ issuer, fetch: fetchImpl, signal, timeoutMs }) {
  * @param {string} input.state
  * @param {string} input.nonce
  * @param {string} input.challenge
+ * @param {Display} [input.display] 登录页怎么排（OIDC Core 1.0 第 3.1.2.1 节的 display）。
+ *   传 popup 时认证页可按紧凑排版显示；系统浏览器里不带。
  * @returns {string}
  */
 // 不带 resource：平台按客户端登记的那一个受众签发。带了而与登记值差一个字符（比如结尾的斜杠），身份服务停在自己的错误页上不回跳，
 // 壳只能干等到超时（2026-12-01 与真实平台联调实测）。
-function buildAuthorizeUrl({ metadata, clientId, redirectUri, scopes, state, nonce, challenge }) {
+function buildAuthorizeUrl({ metadata, clientId, redirectUri, scopes, state, nonce, challenge, display }) {
+  if (display !== undefined && !DISPLAY_VALUES.includes(display)) throw new TypeError(`display 只能是 ${DISPLAY_VALUES.join('、')} 之一`);
   const url = new URL(metadata.authorizationEndpoint);
   for (const [name, value] of [
     ['response_type', 'code'],
@@ -138,6 +148,7 @@ function buildAuthorizeUrl({ metadata, clientId, redirectUri, scopes, state, non
     ['nonce', nonce],
     ['code_challenge', challenge],
     ['code_challenge_method', 'S256'],
+    ...(display === undefined ? [] : [['display', display]]),
   ]) {
     url.searchParams.set(name, value);
   }
@@ -310,4 +321,4 @@ function readIdToken(idToken, { issuer, clientId, nonce, now }) {
   return payload;
 }
 
-module.exports = { discover, buildAuthorizeUrl, readCallback, exchangeCode, refreshTokens, revokeToken, readIdToken, trimSlash };
+module.exports = { DISPLAY_VALUES, discover, buildAuthorizeUrl, readCallback, exchangeCode, refreshTokens, revokeToken, readIdToken, trimSlash };

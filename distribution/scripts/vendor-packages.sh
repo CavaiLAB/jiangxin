@@ -31,6 +31,7 @@ vendor="$dist/vendor"
 # 包名 | 源码目录 | 抄进 patches/ 的文件名（数字决定叠加顺序）| 说明（写进生成的补丁开头）
 packages=(
   "@jx/brand-theme|plugins/brand-theme|70-jx-brand-theme.yml|品牌包：名称、标志、主题色、界面文案。"
+  "@jx/desktop-account|plugins/desktop-account|76-jx-desktop-account.yml|客户端的账号行：侧栏底部显示登录的人和工作空间、退出登录。只在匠心客户端里显示，Web 端不注册任何东西。"
   "@jx/enterprise-workbench|plugins/enterprise-workbench|80-sample-jx-enterprise-workbench.yml|样板插件：演示企业插件怎么做，台账数据是假的。正式发行前删掉这个文件，并从 package.json 里去掉 @jx/enterprise-workbench。"
 )
 

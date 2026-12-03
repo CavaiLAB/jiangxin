@@ -14,7 +14,7 @@ const { MESSAGES, pickLang, t, errorText, accountLine, callbackPageText } = requ
 test('界面文字：中文、英文两套的键一一对应，占位符也一致', () => {
   assert.deepEqual(Object.keys(MESSAGES.en).sort(), Object.keys(MESSAGES.zh).sort());
   for (const key of /** @type {Array<keyof typeof MESSAGES.zh>} */ (Object.keys(MESSAGES.zh))) {
-    const holes = (/** @type {string} */ text) => (text.match(/\{\w+\}/g) ?? []).filter((hole) => hole !== '{product}').sort();
+    const holes = (/** @type {string} */ text) => (text.match(/\{\w+\}/g) ?? []).filter((hole) => hole !== '{product}' && hole !== '{shortProduct}').sort();
     assert.deepEqual(holes(MESSAGES.en[key]), holes(MESSAGES.zh[key]), key);
     assert.notEqual(MESSAGES.en[key].trim(), '', key);
   }
@@ -30,16 +30,38 @@ test('界面文字：按系统语言挑；错误码各有一句话', () => {
   assert.equal(errorText('zh', new AccountError('timeout', 'x')), MESSAGES.zh.errorTimeout);
   assert.equal(errorText('en', new AccountError('rejected', 'x', { detail: 'invalid_scope' })), 'The platform did not accept this sign-in (invalid_scope).');
   assert.equal(errorText('zh', new Error('别的错误')), MESSAGES.zh.errorUnavailable);
-  const page = callbackPageText('匠心工业智能体平台');
-  assert.deepEqual(page('done', 'zh'), { title: '已登录 · 匠心工业智能体平台', heading: '已登录', body: '可以关掉这个页面，回到匠心工业智能体平台。' });
+  const page = callbackPageText('匠心工业智能体平台', '匠心');
+  assert.deepEqual(page('done', 'zh'), {
+    kind: 'done',
+    brand: '匠心',
+    title: '登录成功 · 匠心工业智能体平台',
+    heading: '登录成功',
+    body: '请返回 匠心 继续使用',
+    openLabel: '打开 匠心',
+  });
+  assert.deepEqual(page('done', 'en'), {
+    kind: 'done',
+    brand: 'Jiangxin',
+    title: 'Signed in · Jiangxin',
+    heading: 'Signed in',
+    body: 'Please return to Jiangxin to continue',
+    openLabel: 'Open Jiangxin',
+  });
   assert.equal(page('stale', 'en').heading, 'This sign-in request is no longer valid');
   // 人在浏览器的确认页上点了「拒绝」：回调页照实说已拒绝，壳里的提示说清怎么再登录。
   assert.deepEqual(page('denied', 'zh'), {
-    title: '已拒绝这次登录 · 匠心工业智能体平台', heading: '已拒绝这次登录',
-    body: '匠心工业智能体平台没有登录。可以关掉这个页面；要登录，请回到匠心工业智能体平台里重新点「登录」。',
+    kind: 'denied',
+    brand: '匠心',
+    title: '已拒绝这次登录 · 匠心工业智能体平台',
+    heading: '已拒绝这次登录',
+    body: '匠心没有登录。可以关掉这个页面；要登录，请返回匠心重新点「登录」。',
   });
   assert.equal(page('denied', 'en').heading, 'Sign-in denied');
-  assert.equal(errorText('zh', new AccountError('denied', 'x')), '这次登录在浏览器里被拒绝了。要登录，请重新点「登录」，并在浏览器里点「允许」。');
+  assert.equal(errorText('zh', new AccountError('denied', 'x')), '这次登录在确认页上被拒绝了。要登录，请重新登录，并在确认页上点「允许」。');
+  // 欢迎页的文字与法务条款文案。
+  assert.equal(MESSAGES.zh.welcomeLead, '企业级的 AI 原生平台');
+  assert.equal(MESSAGES.zh.welcomeTermsService, '服务条款');
+  assert.equal(MESSAGES.zh.welcomeTermsPrivacy, '隐私政策');
   assert.match(MESSAGES.zh.gateWaiting, /在浏览器里登录并点「允许」/);
   assert.match(MESSAGES.en.gateWaiting, /choose Allow/);
 });
@@ -73,7 +95,7 @@ test('账号菜单：没登录给「登录…」，已登录显示名字、工�
   assert.deepEqual(labels(build({ reason: 'expired' })), ['上次的登录已失效，请重新登录。', '登录…']);
 
   const busy = build({ status: 'signingIn' });
-  assert.deepEqual(labels(busy), ['正在浏览器里登录…', '取消登录']);
+  assert.deepEqual(labels(busy), ['正在登录…', '取消登录']);
   assert.equal(busy[0].enabled, false);
   busy[1].click?.();
 
@@ -89,4 +111,18 @@ test('账号菜单：没登录给「登录…」，已登录显示名字、工�
   );
   assert.deepEqual(labels(build({ status: 'signedIn', name: 'Zhang San', workspace: 'Demo', persisted: true }, 'en')), ['Zhang San', 'Workspace: Demo', 'separator', 'Sign Out']);
   assert.deepEqual(calls, ['signIn', 'cancel', 'signOut']);
+});
+
+test('账号菜单：和侧栏一样不放「切换工作空间」「打开管理端」，给了多余的回调也不出现', () => {
+  /** @type {string[]} */
+  const calls = [];
+  const view = { ...signedOut, status: /** @type {const} */ ('signedIn'), name: '张三', workspace: '示例工作空间', persisted: true };
+  const common = { signIn: () => calls.push('signIn'), cancelSignIn: () => calls.push('cancel'), signOut: () => calls.push('signOut') };
+  const labels = (/** @type {ReturnType<typeof accountMenuTemplate>} */ items) => items.map((item) => item.type ?? item.label);
+  // 要换工作空间就退出后重新登录时选：菜单里只有名字、工作空间、退出登录。
+  const extra = /** @type {Parameters<typeof accountMenuTemplate>[0]} */ ({ view, lang: 'zh', ...common, switchWorkspace: () => calls.push('switch'), openAdmin: () => calls.push('admin') });
+  const items = accountMenuTemplate(extra);
+  assert.deepEqual(labels(items), ['张三', '工作空间：示例工作空间', 'separator', '退出登录']);
+  for (const item of items) item.click?.();
+  assert.deepEqual(calls, ['signOut']);
 });

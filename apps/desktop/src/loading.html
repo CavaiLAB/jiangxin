@@ -5,64 +5,229 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
 <title>正在启动</title>
 <style>
-  :root { color-scheme: light dark; --bg: #ffffff; --fg: #16181d; --muted: #5b616e; --line: #e3e5ea; --panel: #f6f7f9; --accent: #c8402b; }
+  /* 启动页：正在启动、启动失败、欢迎页（没登录时）三种状态共用一套科技感背景。
+     点「登录」在系统浏览器里验证，完成后浏览器显示登录成功卡片并唤起客户端回到工作台。
+     内容安全策略只放行内联样式和本目录的脚本，所以样式都写在这里，背景里的字符和连线由 loading.js 画。 */
+  :root {
+    color-scheme: light dark;
+    --l1: #0F1115; --l2: #43454A; --l3: #61666B; --l4: #8A9099;
+    --accent: #1664FF; --accent-2: #2B78FF; --accent-3: #14A6E0; --cyan: #12B8D0; --cyan-2: #2FD4C8;
+    --danger: #D92D20;
+    --bg-1: #FFFFFF; --bg-2: #F7FAFF; --bg-3: #EDF6FF;
+    --glow-a: rgba(47, 212, 200, 0.22); --glow-b: rgba(22, 100, 255, 0.13); --glow-c: rgba(18, 184, 208, 0.12);
+    --grid: rgba(22, 100, 255, 0.06);
+    --glyph-blue: 22 100 255; --glyph-cyan: 16 170 196; --glyph-scale: 1;
+    --net-line: rgba(22, 100, 255, 0.16); --net-dot: rgba(22, 100, 255, 0.35); --net-hub: rgba(47, 212, 200, 0.65);
+    --chip-bg: rgba(255, 255, 255, 0.78); --chip-line: rgba(22, 100, 255, 0.14); --chip-shadow: 0 8px 20px rgba(22, 100, 255, 0.10);
+    --panel: rgba(255, 255, 255, 0.82); --line: rgba(0, 0, 0, 0.08);
+    --mascot-shadow: drop-shadow(0 16px 22px rgba(16, 40, 90, 0.16));
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: "SF Mono", Menlo, Consolas, monospace;
+  }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1b1b1c; --fg: #f1f2f4; --muted: #a3a8b3; --line: #34363b; --panel: #242528; --accent: #f0735e; }
+    :root {
+      --l1: #F1F2F4; --l2: #C9CCD2; --l3: #A3A8B3; --l4: #7D838E;
+      --accent: #4C8DFF; --accent-2: #3A7BFF; --accent-3: #1FB5E8; --cyan: #2CC6DB; --cyan-2: #3FE0D4;
+      --danger: #FF7A6E;
+      --bg-1: #151517; --bg-2: #16191E; --bg-3: #13202A;
+      --glow-a: rgba(47, 212, 200, 0.14); --glow-b: rgba(76, 141, 255, 0.16); --glow-c: rgba(18, 184, 208, 0.10);
+      --grid: rgba(120, 160, 255, 0.07);
+      --glyph-blue: 110 160 255; --glyph-cyan: 63 224 212; --glyph-scale: 0.8;
+      --net-line: rgba(110, 160, 255, 0.20); --net-dot: rgba(110, 160, 255, 0.45); --net-hub: rgba(63, 224, 212, 0.70);
+      --chip-bg: rgba(27, 27, 28, 0.78); --chip-line: rgba(110, 160, 255, 0.22); --chip-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      --panel: rgba(27, 27, 28, 0.86); --line: rgba(255, 255, 255, 0.10);
+      --mascot-shadow: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.45));
+    }
   }
-  html, body { height: 100%; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   body {
-    background: var(--bg); color: var(--fg);
-    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-    -webkit-app-region: drag;
+    background: var(--bg-1); color: var(--l1);
+    font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased;
+    -webkit-app-region: drag; user-select: none; -webkit-user-select: none;
   }
-  img { width: 120px; height: 120px; }
-  h1 { font-size: 20px; font-weight: 600; margin: 4px 0 0; }
-  p { margin: 0; color: var(--muted); }
+  button, a { font: inherit; color: inherit; cursor: pointer; -webkit-app-region: no-drag; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  [hidden] { display: none !important; }
+
+  /* 背景：浅底、网格、淡淡的代码与工业字符、角落里的神经网络连线、两团光。 */
+  .tech {
+    position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(680px 400px at 90% 106%, var(--glow-a), transparent 70%),
+      radial-gradient(560px 360px at 4% -8%, var(--glow-b), transparent 70%),
+      radial-gradient(1000px 560px at 50% 125%, var(--glow-c), transparent 70%),
+      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 58%, var(--bg-3) 100%);
+  }
+  .tech::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 36px 36px;
+    -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 46%, transparent 34%, #000 82%);
+    mask-image: radial-gradient(ellipse 72% 68% at 50% 46%, transparent 34%, #000 82%);
+  }
+  .glyphs { position: absolute; inset: 0; }
+  .glyphs span { position: absolute; font-family: var(--mono); white-space: nowrap; letter-spacing: 0.3px; }
+  .glyphs span.blue { color: rgb(var(--glyph-blue) / calc(var(--a) * var(--glyph-scale))); }
+  .glyphs span.cyan { color: rgb(var(--glyph-cyan) / calc(var(--a) * var(--glyph-scale))); }
+  .glyphs span.soft { filter: blur(0.7px); }
+  .net { position: absolute; }
+  .net line { stroke: var(--net-line); stroke-width: 1; }
+  .net circle { fill: var(--net-dot); }
+  .net circle.hub { fill: var(--net-hub); }
+  .net-a { right: 26px; top: 36px; }
+  .net-b { left: 22px; bottom: 30px; }
+
+  .stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 36px 24px 44px; }
+  body.inset .stage { padding-top: 52px; }
+
+  /* 正在启动、启动失败。 */
+  .boot { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .boot img { width: 120px; height: 120px; filter: var(--mascot-shadow); }
+  .boot h1 { font-size: 20px; font-weight: 600; margin: 4px 0 0; }
+  .boot p { margin: 0; color: var(--l3); }
   .bar { width: 160px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 8px; }
-  .bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--accent); border-radius: 2px; animation: slide 1.2s ease-in-out infinite; }
+  .bar::after { content: ""; display: block; width: 40%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan-2)); border-radius: 2px; animation: slide 1.2s ease-in-out infinite; }
   @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
-  @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: 0.5; } }
   pre {
     max-width: min(720px, 86vw); max-height: 38vh; overflow: auto; margin: 10px 0 0; padding: 10px 12px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-align: left;
-    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-align: left; color: var(--l2);
+    font: 12px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
     -webkit-app-region: no-drag; user-select: text; -webkit-user-select: text;
   }
-  .gate { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 10px; -webkit-app-region: no-drag; }
-  .gate p { max-width: min(420px, 86vw); text-align: center; }
-  .gate .note { color: var(--accent); }
-  .actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; margin: 4px 0; }
-  button {
-    font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
-    border-radius: 6px; padding: 6px 16px; cursor: pointer;
+
+  /* 欢迎页。 */
+  .welcome { display: flex; flex-direction: column; align-items: center; padding-bottom: 12px; }
+  .hero { position: relative; width: 360px; height: 292px; }
+  .hero .holo { position: absolute; left: 0; top: 0; width: 360px; height: 360px; overflow: visible; }
+  .hero .mascot { position: absolute; left: 62px; top: 2px; width: 236px; height: 236px; filter: var(--mascot-shadow); }
+  .chip {
+    position: absolute; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px;
+    background: var(--chip-bg); border: 1px solid var(--chip-line); box-shadow: var(--chip-shadow);
+    font-size: 12px; color: var(--l2); white-space: nowrap; backdrop-filter: blur(6px);
   }
-  button:hover { border-color: var(--muted); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
-  button.primary:hover { filter: brightness(1.06); }
-  @media (prefers-color-scheme: dark) { button.primary { color: #1b1b1c; } }
-  [hidden] { display: none !important; }
+  .chip svg { width: 14px; height: 14px; color: var(--accent); }
+  .chip-ask { left: -74px; top: 62px; }
+  .chip-build { right: -92px; top: 116px; }
+  .chip-improve { left: -52px; top: 192px; }
+  .welcome h1 { margin: 6px 0 0; font-size: 30px; font-weight: 700; letter-spacing: 0.6px; }
+  .lead { margin: 8px 0 0; font-size: 15px; color: var(--l3); display: flex; align-items: center; gap: 2px; }
+  .caret { display: inline-block; width: 2px; height: 17px; background: var(--accent); margin-left: 3px; border-radius: 1px; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .note { margin: 14px 0 -8px; max-width: min(440px, 86vw); text-align: center; font-size: 13px; color: var(--danger); }
+  .pill {
+    margin-top: 28px; min-width: 220px; height: 44px; border: 0; border-radius: 22px; color: #FFFFFF;
+    font-size: 15px; font-weight: 600; letter-spacing: 2px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 55%, var(--accent-3) 100%);
+    box-shadow: 0 10px 24px rgba(22, 100, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .pill:hover { filter: brightness(1.05); }
+  .ghost { margin-top: 12px; border: 0; background: none; font-size: 13px; color: var(--l3); }
+  .ghost:hover { color: var(--accent); }
+
+  /* 欢迎页底部的服务条款与隐私政策。 */
+  .legal {
+    position: fixed; left: 0; right: 0; bottom: 18px; z-index: 2;
+    margin: 0; padding: 0 24px; text-align: center; font-size: 12px; color: var(--l3);
+  }
+  .legal a { color: var(--l2); text-decoration: underline; text-underline-offset: 2px; }
+  .legal a:hover { color: var(--accent); }
+
+  /* 已在系统浏览器里打开登录页，等它回来。 */
+  .waiting { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: min(440px, 86vw); text-align: center; color: var(--l2); }
+  .spinner { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .waiting p { margin: 0; }
+  .waiting button { height: 34px; padding: 0 18px; border-radius: 17px; border: 1px solid var(--line); background: var(--panel); color: var(--l1); }
+  .waiting button:hover { border-color: var(--accent); color: var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caret, .bar::after, .spinner { animation: none; }
+    .bar::after { width: 100%; opacity: 0.5; }
+  }
 </style>
 </head>
-<body>
-  <img src="../assets/icon-256.png" alt="">
-  <h1 id="name"></h1>
-  <p id="status">正在启动…</p>
-  <div class="bar" id="bar"></div>
-  <pre id="detail" hidden></pre>
-  <div class="gate" id="gate" hidden>
-    <p class="note" id="gate-note" role="status" hidden></p>
-    <div class="actions">
-      <button class="primary" id="sign-in"></button>
-      <button id="skip"></button>
-    </div>
-    <p id="gate-hint"></p>
+<body data-state="starting">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6-5.6-2L10.1 9z"/></symbol>
+      <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="tech" aria-hidden="true">
+    <div class="glyphs" id="glyphs"></div>
+    <svg class="net net-a" id="net-a"></svg>
+    <svg class="net net-b" id="net-b"></svg>
   </div>
-  <div class="gate" id="waiting" hidden>
-    <p id="waiting-text" role="status"></p>
-    <button id="cancel"></button>
-  </div>
+
+  <main class="stage">
+    <section class="boot" id="boot">
+      <img src="../assets/icon-256.png" alt="">
+      <h1 id="name"></h1>
+      <p id="status">正在启动…</p>
+      <div class="bar" id="bar"></div>
+      <pre id="detail" hidden></pre>
+    </section>
+
+    <section class="welcome" id="welcome" hidden>
+      <div class="hero">
+        <svg class="holo" id="holo" viewBox="0 0 360 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="jx-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2FD4C8" stop-opacity=".30"/><stop offset="1" stop-color="#1664FF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="jx-disc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2FD4C8" stop-opacity=".42"/><stop offset=".6" stop-color="#12B8D0" stop-opacity=".14"/><stop offset="1" stop-color="#12B8D0" stop-opacity="0"/></radialGradient>
+            <linearGradient id="jx-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1664FF"/><stop offset="1" stop-color="#2FD4C8"/></linearGradient>
+            <filter id="jx-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <polygon points="98,246 262,246 222,26 138,26" fill="url(#jx-beam)"/>
+          <ellipse cx="180" cy="148" rx="168" ry="50" transform="rotate(-12 180 148)" fill="none" stroke="#1664FF" stroke-opacity=".20" stroke-width="1"/>
+          <ellipse cx="180" cy="148" rx="150" ry="40" transform="rotate(10 180 148)" fill="none" stroke="#12B8D0" stroke-opacity=".22" stroke-width="1" stroke-dasharray="2 6"/>
+          <ellipse cx="180" cy="248" rx="128" ry="26" fill="url(#jx-disc)"/>
+          <ellipse cx="180" cy="248" rx="128" ry="26" fill="none" stroke="url(#jx-ring)" stroke-opacity=".55" stroke-width="1.3"/>
+          <ellipse cx="180" cy="248" rx="98" ry="19" fill="none" stroke="url(#jx-ring)" stroke-opacity=".45" stroke-width="1.2"/>
+          <ellipse cx="180" cy="248" rx="68" ry="12.5" fill="none" stroke="url(#jx-ring)" stroke-opacity=".38" stroke-width="1.1"/>
+          <ellipse cx="180" cy="248" rx="150" ry="31" fill="none" stroke="#1664FF" stroke-opacity=".18" stroke-width="1" stroke-dasharray="1.5 7"/>
+          <g filter="url(#jx-glow)">
+            <circle cx="26" cy="168" r="3.4" fill="#1664FF"/>
+            <circle cx="334" cy="116" r="3" fill="#2FD4C8"/>
+            <circle cx="300" cy="250" r="2.6" fill="#12B8D0"/>
+            <circle cx="58" cy="246" r="2.2" fill="#1664FF" fill-opacity=".7"/>
+          </g>
+          <g fill="#12B8D0" fill-opacity=".55">
+            <path d="M52 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+            <path d="M314 46l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#1664FF" fill-opacity=".45"/>
+          </g>
+          <circle id="orbit-dot" r="3" fill="#2FD4C8" filter="url(#jx-glow)">
+            <animateMotion dur="9s" repeatCount="indefinite" path="M12,183 a168,50 -12 1,0 336,-70 a168,50 -12 1,0 -336,70"/>
+          </circle>
+        </svg>
+        <img class="mascot" src="../assets/icon-512.png" alt="">
+        <span class="chip chip-ask"><svg class="ic"><use href="#i-spark"/></svg><span id="chip-ask"></span></span>
+        <span class="chip chip-build"><svg class="ic"><use href="#i-cube"/></svg><span id="chip-build"></span></span>
+        <span class="chip chip-improve"><svg class="ic"><use href="#i-loop"/></svg><span id="chip-improve"></span></span>
+      </div>
+      <h1 id="welcome-title"></h1>
+      <p class="lead"><span id="welcome-lead"></span><span class="caret" aria-hidden="true"></span></p>
+      <p class="note" id="gate-note" role="status" hidden></p>
+      <button class="pill" id="sign-in"></button>
+      <button class="ghost" id="skip"></button>
+    </section>
+
+    <section class="waiting" id="waiting" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <p id="waiting-text" role="status"></p>
+      <button id="cancel"></button>
+    </section>
+  </main>
+
+  <footer class="legal" id="legal" hidden>
+    <span id="legal-lead"></span>
+    <a id="legal-terms" href="https://legal.deepsingularity.cn/legal/user-privacy-policy.html" target="_blank" rel="noopener noreferrer"></a>
+    <span id="legal-and"></span>
+    <a id="legal-privacy" href="https://legal.deepsingularity.cn/legal/privacy-policy.html" target="_blank" rel="noopener noreferrer"></a>
+  </footer>
   <script src="loading.js"></script>
 </body>
 </html>

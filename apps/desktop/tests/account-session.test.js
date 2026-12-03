@@ -57,12 +57,15 @@ async function setup(options = {}) {
     const session = new AccountSession({
       config,
       store: createTokenStore({ file, cipher, log: (line) => logs.push(line) }),
-      fetch,
+      fetch: sessionOptions.fetch ?? fetch,
       openBrowser: (url) => {
         opened.push(url);
         (options.openBrowser ?? browser.open)(url);
       },
-      pageText: callbackPageText('匠心工业智能体平台'),
+      pageText: callbackPageText('匠心工业智能体平台', '匠心'),
+      ...(sessionOptions.openAppUrl === undefined ? {} : { openAppUrl: sessionOptions.openAppUrl }),
+      ...(sessionOptions.onOpenApp === undefined ? {} : { onOpenApp: sessionOptions.onOpenApp }),
+      ...(sessionOptions.openGraceMs === undefined ? {} : { openGraceMs: sessionOptions.openGraceMs }),
       log: (line) => logs.push(line),
       ...(sessionOptions.now === undefined ? {} : { now: sessionOptions.now }),
       loginTimeoutMs: options.loginTimeoutMs ?? 5_000,
@@ -164,12 +167,12 @@ test('正常登录：浏览器回到本机回调，换到令牌，看得到是�
     assert.equal(exchange.redirect_uri, request.redirect_uri);
     assert.match(exchange.code_verifier, /^[A-Za-z0-9_-]{43,128}$/);
 
-    // 浏览器那一页：已登录。
+    // 浏览器那一页：登录成功卡片。
     const page = await env.browser.visits[0];
     assert.ok(!('error' in page), JSON.stringify(page));
     assert.equal(page.status, 200);
-    assert.match(page.text, /已登录/);
-    assert.match(page.text, /回到匠心工业智能体平台/);
+    assert.match(page.text, /登录成功/);
+    assert.match(page.text, /请返回 匠心 继续使用/);
 
     // 回调端口用完就关。
     assert.equal(await isListening(callbackPort(env.opened[0])), false);
@@ -206,6 +209,92 @@ test('正在登录时再点登录：还是同一次，不开第二个浏览器�
     assert.deepEqual(first, second);
     assert.equal(env.opened.length, 1);
     assert.equal(env.platform.record.tokenRequests.length, 1);
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('窗口里的登录层：这一次用传进来的打开方式，授权地址带 display=popup，其余流程照旧', async () => {
+  const env = await setup();
+  try {
+    const { session, changes } = env.createSession();
+    /** @type {Array<{ url: string, redirectUri: string, aborted: boolean }>} */
+    const viewOpens = [];
+    const view = await session.signIn({
+      display: 'popup',
+      open: (url, info) => {
+        viewOpens.push({ url, redirectUri: info.redirectUri, aborted: info.signal.aborted });
+        env.browser.open(url);
+      },
+    });
+    assert.equal(view.status, 'signedIn');
+    assert.deepEqual(changes.map((change) => change.status), ['signingIn', 'signedIn']);
+    // 系统浏览器没被叫；登录层拿到的是带 display=popup 的授权地址和这次的回调地址。
+    assert.equal(env.opened.length, 0);
+    assert.equal(viewOpens.length, 1);
+    assert.equal(new URL(viewOpens[0].url).searchParams.get('display'), 'popup');
+    assert.equal(new URL(viewOpens[0].url).searchParams.get('redirect_uri'), viewOpens[0].redirectUri);
+    assert.equal(viewOpens[0].aborted, false);
+    assert.equal(env.platform.record.authorizeRequests[0].display, 'popup');
+    // 不给 open：还是系统浏览器，不带 display。
+    await session.signOut();
+    await session.signIn();
+    assert.equal(env.opened.length, 1);
+    assert.equal(new URL(env.opened[0]).searchParams.has('display'), false);
+    env.assertNoSecretsInLogs();
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('打开授权地址的那一步出错：这次登录没成，回调端口关掉', async () => {
+  const env = await setup();
+  try {
+    const { session, changes } = env.createSession();
+    /** @type {string[]} */
+    const urls = [];
+    await assert.rejects(session.signIn({ open: (url) => { urls.push(url); throw new Error('视图打不开'); } }), { code: 'unavailable' });
+    assert.deepEqual(changes.map((change) => change.status), ['signingIn', 'signedOut']);
+    assert.equal(await isListening(callbackPort(urls[0])), false);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('取消登录时，交给打开方式的 signal 跟着触发', async () => {
+  const env = await setup();
+  try {
+    const { session } = env.createSession();
+    /** @type {AbortSignal | undefined} */
+    let signal;
+    const pending = session.signIn({ open: (_url, info) => { signal = info.signal; } });
+    await settle(session);
+    assert.ok(signal !== undefined && !signal.aborted);
+    session.cancelSignIn();
+    await assert.rejects(pending, { code: 'cancelled' });
+    assert.equal(signal.aborted, true);
+    assert.equal(session.view.status, 'signedOut');
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('已经登录时再调用登录（哪怕给了打开方式）：什么都不做，令牌不动；要换工作空间是先退出再登录', async () => {
+  const env = await setup();
+  try {
+    const { session, changes } = env.createSession();
+    const before = await session.signIn();
+    const oldToken = env.storedToken();
+    changes.length = 0;
+    /** @type {string[]} */
+    const urls = [];
+    assert.deepEqual(await session.signIn({ display: 'popup', open: (url) => { urls.push(url); } }), before);
+    assert.deepEqual(urls, []);
+    assert.deepEqual(changes, []);
+    assert.equal(env.storedToken(), oldToken);
+    assert.deepEqual(env.platform.record.revoked, []);
     session.dispose();
   } finally {
     await env.cleanup();
@@ -812,6 +901,118 @@ test('给模型中转的访问令牌：续期被平台拒绝就回到未登录�
     assert.equal(fs.existsSync(env.file), false);
     assert.equal(await session.accessTokenForBroker(), null);
     env.assertNoSecretsInLogs();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('开发期登录成功页：点击本机 /open 唤起客户端，退出登录或 dispose 时关闭宽限端口', async () => {
+  const env = await setup();
+  try {
+    let opened = 0;
+    const { session } = env.createSession({ onOpenApp: () => { opened += 1; }, openGraceMs: 60_000 });
+    await session.signIn();
+    const port = callbackPort(env.opened[0]);
+    const page = await env.browser.visits[0];
+    assert.ok(!('error' in page));
+    const match = page.text.match(/href="(\/open\?token=[A-Za-z0-9_-]+)"/);
+    assert.ok(match, '开发期成功页应提供 /open 唤起链接');
+    const res = await fetch(`http://127.0.0.1:${String(port)}${match[1]}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+    assert.equal(res.status, 204);
+    assert.equal(opened, 1);
+    assert.equal(await isListening(port), true);
+    await session.signOut();
+    assert.equal(await isListening(port), false);
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('登录状态机并发边界：change 监听里同步取消或重入不发二次登录、不开浏览器', async () => {
+  const env = await setup();
+  try {
+    const { session } = env.createSession();
+    /** @type {Promise<unknown> | undefined} */
+    let reentrant;
+    let firstPromise;
+    session.once('change', (view) => {
+      if (view.status === 'signingIn') {
+        reentrant = session.signIn();
+        session.cancelSignIn();
+      }
+    });
+    firstPromise = session.signIn();
+    assert.equal(reentrant, firstPromise, '同步重入应返回同一次 signIn 的 Promise');
+    await assert.rejects(firstPromise, { code: 'cancelled' });
+    assert.equal(env.opened.length, 0, '同步取消后不应打开浏览器');
+    assert.equal(session.view.status, 'signedOut');
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('登录状态机销毁边界：获取工作空间期间 dispose 立即关闭开发期 /open 端口且不重设续期定时器', async () => {
+  const env = await setup();
+  try {
+    /** @type {() => void} */
+    let releaseWorkspace = () => {};
+    let workspaceStarted = false;
+    const baseFetch = globalThis.fetch;
+    const slowWorkspaceFetch = /** @type {typeof fetch} */ (async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/api/capabilities/shell')) {
+        workspaceStarted = true;
+        await new Promise((resolve) => {
+          releaseWorkspace = () => resolve(undefined);
+          init?.signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+        });
+        if (init?.signal?.aborted) throw new Error('aborted');
+      }
+      return baseFetch(input, init);
+    });
+    const { session, pendingTimer } = env.createSession({ fetch: slowWorkspaceFetch, onOpenApp: () => {}, openGraceMs: 60_000 });
+    const signing = session.signIn();
+    while (!workspaceStarted) await new Promise((resolve) => setTimeout(resolve, 10));
+    const port = callbackPort(env.opened[0]);
+    session.dispose();
+    releaseWorkspace();
+    await signing.catch(() => {});
+    assert.equal(await isListening(port), false, 'dispose 后开发期 /open 端口必须已关闭');
+    assert.equal(pendingTimer(), undefined, 'dispose 后不得重新设置续期定时器');
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('退出登录：onLocalSignedOut 在本机清完后立即触发，不等远端吊销耗时', async () => {
+  const env = await setup();
+  try {
+    let releaseRevoke = () => {};
+    const baseFetch = globalThis.fetch;
+    const slowRevokeFetch = /** @type {typeof fetch} */ (async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/connect/revocation')) {
+        await new Promise((resolve) => { releaseRevoke = () => resolve(undefined); });
+      }
+      return baseFetch(input, init);
+    });
+    const { session } = env.createSession({ fetch: slowRevokeFetch });
+    await session.signIn();
+    let localCleared = false;
+    let revokeDone = false;
+    const signOutPromise = session.signOut({ onLocalSignedOut: () => { localCleared = true; } }).then((res) => {
+      revokeDone = true;
+      return res;
+    });
+    while (!localCleared) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(session.view.status, 'signedOut');
+    assert.equal(revokeDone, false, '本机清完时远端吊销尚未结束');
+    releaseRevoke();
+    const res = await signOutPromise;
+    assert.equal(res.revoked, true);
+    session.dispose();
   } finally {
     await env.cleanup();
   }
