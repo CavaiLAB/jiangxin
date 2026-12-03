@@ -25,7 +25,7 @@
 | `system-prompt`（品牌包） | `includeHarnessIdentity`、`personaPrefix`（照抄 DSH 的 `web` 组合里的原文） |
 | `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis`（补丁 90） | 整个 `config` 照抄 `@deepseek-ai/dsh-web-app` 的 `presets/*.patch.yml` 里插入的那一行（由 `scripts/gen-presets-patch.mjs` 生成），只改 `config.plugins` 里 `compaction` 分组下 `compaction-basic` 的 `config`：`headroomTokens`、`thresholdRatio`、`retainRatio`。哪几个预设、什么顺序，取自 `@deepseek-ai/dsh-web-app` 的 `package.json` 里 `dsh.bundle.patch` |
 | 只关掉（`disabled: true`） | `llm-deepseek`、`llm-deepseek-account`、`plugin-package-inventory-deepseek`、`desktop-product-telemetry`、`product-analytics`、`deepseek-account`、`ui-settings-account`、`ui-account-notifications`、`web-search-deepseek`、`web-deepseek-api`、`web-fetch-http`、`harness-dev-context`、`ui-settings-session-log`、`ui-brand-official`（品牌包） |
-| 插入（`insert`） | `jx-brand-theme`、`jx-enterprise-workbench` |
+| 插入（`insert`） | `jx-brand-theme`、`jx-desktop-account`、`jx-enterprise-workbench` |
 
 读过、没改的：`plugin-manager.detailNpmFileSources`（不能为空列表）；各预设行里嵌套的 `tool-web`（`web_search`、`web_fetch` 还在工具列表里的原因）；`locale.preference`（品牌包推断语言是否被锁住时用）；顶层的 `compaction-basic`（Web 组合把它停用了，起作用的是预设里的那一份），它的配置键与缺省值见 `@deepseek-ai/dsh-compaction-basic` 的 `src/config.ts`，算开始压缩的位置的算式见同一个包的说明。
 
@@ -76,7 +76,7 @@
 
 ## 2 插件包与独立前端宿主
 
-`plugins/brand-theme/`、`plugins/enterprise-workbench/`、不进发行目录的 `plugins/dev-tasks/`，以及管理端/认证页的独立宿主 `packages/platform/` 与 `apps/console/`。
+`plugins/brand-theme/`、`plugins/desktop-account/`、`plugins/enterprise-workbench/`、不进发行目录的 `plugins/dev-tasks/`，以及管理端/认证页的独立宿主 `packages/platform/` 与 `apps/console/`。
 
 ### 宿主一半
 
@@ -102,6 +102,8 @@
 | 插槽名 | `sidebar.brand.mark`、`sidebar.brand.name`、`conversation.hero.brand.mark` | 侧栏、首页的标志和名称 | 公开 |
 | 同上 | `settings.general.item`，id `language`（order 0）、`current-version`（order 100） | 设置里的语言行和版本行 | 插槽公开，id 摸出来的 |
 | 同上 | `sidebar.panellist` 加 `main`（类型 `MainPanelId` 来自 `dsh-client-ui-layout`） | 插件样板的侧栏入口与整页面板 | 公开 |
+| 同上 | `sidebar.footer.action`，插槽给的 `wide`（侧栏展开还是收起成窄栏） | 客户端的账号行（`@jx/desktop-account`），排在「设置」上面 | 公开；「DSH 自己不往这个插槽里放东西」是看出来的 |
+| `@deepseek-ai/dsh-client-ui-theme` | `--dsw-alias-*`、`--dsw-elevation-prominent`、`--dsw-elevation-stroke-color`、`--dsw-specific-menu`、`--dsw-menu-backdrop-filter`、`--dsw-focus-ring-width` | 客户端账号行和它的菜单的颜色、投影、毛玻璃 | 变量名摸出来的 |
 | `@deepseek-ai/dsh-client-ui-theme` | `ctx.theme.overrideTokens(source, tokens)`；18 个变量名（`--dsw-alias-*`、`--dsw-specific-*`） | 主题色 | 方法公开，变量名摸出来的 |
 | `@deepseek-ai/dsh-client-locale` | `addLanguage`、`register`、`setLocale`、`getSnapshot`、`subscribe`；被覆盖的 11 个命名空间、48 个键 | 文案、语言 | 接口公开，键名摸出来的 |
 | 同上 | 私有字段 `dicts` | 文案审计（只在开发时用） | 内部 |
@@ -166,7 +168,7 @@
 
 压缩的行为检查（`distribution/tests/compaction-check.mjs`）里的假模型，按最后一条用户消息里有没有 `acting as a compaction engine`（DSH 压缩指令的原文，`@deepseek-ai/dsh-compaction-basic` 的 `src/summarizer.ts`）认摘要请求；上游改了这句话，检查会报「一直没有压缩」，这时照新的原文改。会话的工作区要在 git 仓库以外：DSH 以最近的 `.git` 为项目根，把根上的 `AGENTS.md` 装进会话（`@deepseek-ai/dsh-agent-instructions`，`projectRootMarkers` 缺省 `['.git']`）。
 
-自检的界面操作脚本（`apps/desktop/tests/steps/chat-roundtrip.js`）按界面文案和无障碍标签找元素：对话框里的「继续」、「选择模型」、「发送消息」、`[role="textbox"][contenteditable="true"]`。上游改了这些，脚本要跟着改，不影响应用本身。外联检查和反向代理验证的浏览器脚本也一样（输入框的无障碍名称、「继续」按钮、插件页的入口）。
+自检的界面操作脚本（`apps/desktop/tests/steps/chat-roundtrip.js`）按界面文案和无障碍标签找元素：对话框里的「继续」、「选择模型」、「发送消息」、`[role="textbox"][contenteditable="true"]`。登录与账号行那一份（`apps/desktop/tests/steps/login-layer.js`）找的是对话框里的「继续」和侧栏的收起、展开按钮（`[data-sidebar-toggle]`，找不到再按无障碍标签「收起侧边栏」「打开侧边栏」）；账号行按插件自己的 `data-jx-account` 找。上游改了这些，脚本要跟着改，不影响应用本身。外联检查和反向代理验证的浏览器脚本也一样（输入框的无障碍名称、「继续」按钮、插件页的入口）。
 
 ### 有意没碰的
 

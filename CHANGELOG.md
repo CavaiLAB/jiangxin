@@ -14,6 +14,8 @@
 
 ### 桌面端
 
+- 没登录时先看到欢迎页（带「登录」「先不登录，直接进入」与底部《服务条款》《隐私政策》链接）；点击「登录」跳转系统浏览器完成认证，成功后网页端展示「登录成功」引导页并通过 `jiangxin://open`（开发模式走本机回跳）拉回客户端。（[#154](https://github.com/CavaiLAB/jiangxin/pull/154)）
+- 侧栏底部多了账号行：显示登录的人和工作空间，菜单里能退出登录；没登录时是「未登录」和「登录」。要换工作空间，退出后重新登录时选。（[#154](https://github.com/CavaiLAB/jiangxin/pull/154)）
 - 登录平台以后，平台开放的模型列得出来、能对话了：以前发往平台的请求带着 Electron 缺省的、含中文应用名的 User-Agent，经平台网关转发时被整个拒掉（答 502）；现在一律是只含 ASCII 的 `JiangxinDesktop/<版本> Electron/<版本>`。（[#145](https://github.com/CavaiLAB/jiangxin/pull/145)）
 - 平台模式下只能使用平台开放的模型，别的路由的调用会被拒绝并提示；打包时预置了平台地址的安装包不再认 `JX_MODEL_BASE_URL`，照平台模式走，开发启动照旧认它。（[#132](https://github.com/CavaiLAB/jiangxin/pull/132)）
 - 登录以后，桌面端里的 DSH 改用平台开放给这个人的模型，经壳在本机起的模型中转调用，访问令牌不出壳的主进程；没配平台地址时照旧用本机的假模型。这是原型，还没有连部署好的平台验过。（[#120](https://github.com/CavaiLAB/jiangxin/pull/120)）
@@ -37,9 +39,9 @@
 
 ### 管理端与认证页
 
+- 管理端新增「登录方式」页：平台超管设置五种登录方式在网页登录页与客户端上开不开、排什么顺序，看得到每种方式缺什么配置；企业 SSO 的默认企业域名、按企业名称搜索，以及用户服务协议与隐私政策的链接也在这里配。要配合 Kun 带登录方式设置的版本。（[#152](https://github.com/CavaiLAB/jiangxin/pull/152)）
 - 使用账号 Cookie 修改连接器设置或个人连接时，页面同时提交当前视图取得的防伪令牌与连接上下文。缺少上下文的部署仍可查看连接。
 - 成员可以在身份服务的「我的连接」页授权、重新授权、断开并查看本人的用量。工作空间管理员可管理连接器、收回成员连接并查看用量合计。两个工作空间的授权和用量已通过真实 Kun 与本机假第三方服务的联调。[页面验收](https://github.com/CavaiLAB/jiangxin/pull/157)
-
 - 管理端「添加供应商」的弹窗不再超出窗口：标题一直看得见，供应商列表在弹窗里滚动；集成中心添加云供应商配置的弹窗在矮窗口里也收进窗口，表单在里面滚动。（[#143](https://github.com/CavaiLAB/jiangxin/pull/143)）
 - 管理端侧栏底部的账号菜单贴着按钮往上弹出，不再跑到页面上方；侧栏顶部的工作空间卡片去掉，切换工作空间从账号菜单进；悬浮和标准两种侧栏样式在浅色下改用白色页面底；菜单、弹窗等浮层补上了描边与投影。（[#142](https://github.com/CavaiLAB/jiangxin/pull/142)）
 - 缺省主色换成蓝色，匠心红留作管理端可选的主题色；管理端和认证页用浅灰底加白卡片，以前存过主题设置的浏览器回到新的缺省一次。（[#116](https://github.com/CavaiLAB/jiangxin/pull/116)）
@@ -65,6 +67,7 @@
 ### 插件与共享库
 
 - 新增 `@jx/dev-tasks`「开发任务」：侧栏入口加整页看板，读写工作区仓库里 `pm/tasks/` 下的任务文件（匠心和 Kun 的都认），能认领、改状态、写进度、勾验收、新建，任务上的「交给 Agent」在那个仓库的工作区开一个带好提示词的新会话；同一个插件目录带一个本机连接器（stdio 的 MCP 服务）和「开发任务」技能，用插件导入器导入。不进发行目录。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
+- 新增 `@jx/desktop-account`：匠心客户端侧栏底部的账号行，只在客户端里显示，Web 端不注册任何东西。
 - `@jx/mcp-apps` 试做右栏的「界面」页签：一轮折叠以后，这个会话最近一次带界面的调用仍显示在右栏，当场的调用自动打开它（窗口窄于 768px 或配置 `panel.autoOpen: false` 时不开；用户在这个会话里自己收起右栏或关掉页签以后不再自动开，点「在右侧打开」或自己打开以后恢复；右栏开着时不把用户切走的页签抢回来），标题上的「在右侧打开」能把历史里的调用放过去，右栏里是和对话里那一条同样把关的另一个独立实例。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增 `@jx/mcp-apps`：模型调用带界面的 MCP 工具时，对话里这一条调用显示成服务提供的界面（比如 Excalidraw 的图，模型写入参时就能看到画的过程）；界面放进沙箱，能调的工具由宿主把关。只在本机挂载试用，不进发行目录。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
 - 新增 `@jx/contracts`：按 Kun 的发布标签收进登录渠道的契约，生成 TypeScript 类型；认证页手写的类型和组的请求体，对着它在编译期核对。（[#124](https://github.com/CavaiLAB/jiangxin/pull/124)）
@@ -79,6 +82,7 @@
 
 ### 发行目录
 
+- 发行目录装上客户端的账号行插件（补丁 `76-jx-desktop-account.yml`）。
 - 自动压缩在上下文短的模型和中文会话上也能正常工作：四个会话预设都改成留给摘要 4096 个 token、用到 75% 开始压缩、原样保留 5%，Web 端和桌面端一起生效，上下文 32000 的模型上中文会话在 75% 上下开始压缩、压完降到一半左右；这三个数只写在 `distribution/scripts/preset-rows.mjs`，整行抄来的预设补丁和钉住的 DSH 对不上、或者压缩的效果变了，CI 的 `distribution` 工作流会失败。（[#141](https://github.com/CavaiLAB/jiangxin/pull/141)）
 - 升级 DSH 前后要对照的几样有了入库的基线：合成配置、设置锁定、外联检查、反向代理验证、品牌回归，各一条命令重新生成并比较，不一致就失败；换 DSH 版本时要跟着改的地方有了清单和核对脚本 `distribution/scripts/check-dsh-version.mjs`；设置锁定验证在现在的发行补丁下 profile 层结果不对的问题修好了。（[#128](https://github.com/CavaiLAB/jiangxin/pull/128)）
 - 在同一台机器上用同一份源码重跑 `scripts/vendor-packages.sh`，打出的 tarball 和锁文件里的校验值逐字节相同。（[#123](https://github.com/CavaiLAB/jiangxin/pull/123)）
@@ -93,6 +97,7 @@
 ### 文档与工程
 
 - 插件导入器能导入用命令启动的本机 MCP 服务（stdio）：用 `--stdio <服务名>` 点名放行，`--env` 给它设环境变量，插件目录复制到输出目录；没点名的照旧跳过。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
+- 仓库根的 `pnpm dev` 通过 Aspire 17 启动本机平台与管理端，管理端和认证页随源码重建，桌面端用 `pnpm dev:desktop` 单独启动。（[#162](https://github.com/CavaiLAB/jiangxin/pull/162)）
 - 开发者可以用一条命令，从成员登录到托管 DSH 的真实工具对话，复验两个工作空间的授权、撤权与凭据隔离。[本机验收](https://github.com/CavaiLAB/jiangxin/pull/159)
 - 《记忆》写上了在本机试出来的结果：缺省的压缩参数下，中文的会话在上下文 12.8 万及以下的模型上不正常；提议要改的数从两个变成三个，并对模型入口提了两条要求；都还没有实现。（[#140](https://github.com/CavaiLAB/jiangxin/pull/140)）
 - 新增本机的假授权服务器 `tools/mock-oauth`（预登记客户端的授权码流程，带允许/拒绝页和故障注入），假连接器多了 OAuth 方式（`MOCK_CONNECTOR_AUTH=oauth`，原来的固定令牌方式不变）：两者连起来当连接器登录的端到端替身，不用真的令牌和账号。（[#139](https://github.com/CavaiLAB/jiangxin/pull/139)）

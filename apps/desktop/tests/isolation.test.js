@@ -169,14 +169,27 @@ test('壳的补丁：把系统「文稿」目录换成自己管的目录', () =>
   assert.throws(() => renderShellOverlay({ documentsDir: 'relative' }), /绝对路径/);
 });
 
-test('壳里没有注册协议、开机启动、自动更新的调用', () => {
-  const dir = path.resolve(__dirname, '..', 'src');
-  const sources = fs.readdirSync(dir).filter((name) => name.endsWith('.js')).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
+test('壳里不注册 dsh://，也没有开机启动、自动更新的调用；只允许注册 jiangxin://', () => {
+  const root = path.resolve(__dirname, '..', 'src');
+  /** @param {string} current @returns {string[]} */
+  const listJs = (current) => fs.readdirSync(current, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(current, entry.name);
+    if (entry.isDirectory()) return listJs(full);
+    return entry.name.endsWith('.js') ? [full] : [];
+  });
+  const sources = listJs(root).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
   // 只查真正的调用，注释里说明「不做什么」时会提到这些词。
   const code = sources.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  for (const forbidden of ['setAsDefaultProtocolClient', 'setLoginItemSettings', 'autoUpdater', 'electron-updater', 'registerSchemesAsPrivileged']) {
+  for (const forbidden of ['setLoginItemSettings', 'autoUpdater', 'electron-updater', 'registerSchemesAsPrivileged']) {
     assert.equal(code.includes(forbidden), false, `不应该调用 ${forbidden}`);
   }
+  const protocolCalls = [...code.matchAll(/setAsDefaultProtocolClient\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.deepEqual(protocolCalls, ['PROTOCOL_SCHEME']);
+  assert.equal(code.includes("'dsh'") || code.includes('"dsh"'), false, '不应该注册 dsh://');
+  const builderYml = fs.readFileSync(path.resolve(__dirname, '..', 'electron-builder.yml'), 'utf8').replace(/^\s*#.*$/gm, '');
+  const schemes = [...builderYml.matchAll(/schemes:\s*\n((?:\s+-\s+\S+\n?)+)/g)]
+    .flatMap((m) => [...m[1].matchAll(/-\s+(\S+)/g)].map((s) => s[1].replace(/^['"]|['"]$/g, '')));
+  assert.deepEqual(schemes, ['jiangxin'], 'electron-builder.yml 只允许声明 jiangxin 协议，严禁声明 dsh');
   const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   assert.equal('electron-updater' in { ...manifest.dependencies, ...manifest.devDependencies }, false);
 });

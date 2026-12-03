@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Integrations } from '@jx/integrations'
+import type { Integrations, LoginMethodSettings } from '@jx/integrations'
 import { App } from '../src/App'
 import { createApi, RequestError, type Catalog } from '../src/api'
 import { signInPath } from '../src/console-route'
@@ -12,10 +12,16 @@ const integrations: Integrations = {
   revision: 1, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null },
 }
 const emptyCatalog: Catalog = { upstreams: [], models: [] }
+const loginSettings: LoginMethodSettings = {
+  revision: 0,
+  methods: (['password', 'wechat', 'sms', 'email', 'sso'] as const).map(id => ({ id, web: true, desktop: id !== 'password', available: id === 'password', reason: null })),
+  sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false, defaultDomainStatus: 'none' },
+  terms: { serviceUrl: null, privacyUrl: null },
+}
 function testApi() {
   return {
     ...createApi(), session: vi.fn(async () => ({ subject: 'operator', displayName: '管理员' })),
-    catalog: vi.fn(async () => emptyCatalog), integrations: vi.fn(async () => integrations),
+    catalog: vi.fn(async () => emptyCatalog), integrations: vi.fn(async () => integrations), loginMethods: vi.fn(async () => loginSettings),
   }
 }
 beforeEach(() => {
@@ -108,5 +114,27 @@ it('旧的集成中心与添加供应商书签仍然有效，退出后重新登�
   expect((await screen.findByRole('link', { name: '登录管理端' })).getAttribute('href')).toBe('/auth/login?returnTo=%2Fadmin%2F%3Fsection%3Dintegrations')
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
   expect(api.session).toHaveBeenCalledTimes(2)
+  host.dispose()
+})
+
+it('「登录方式」排在集成中心后面，地址可以直接打开；没有平台管理权限时与集成中心的提示一致', async () => {
+  const user = userEvent.setup()
+  const api = testApi()
+  const host = await createConsoleHost(api)
+  const first = render(<App host={host} api={api} />)
+  const nav = await screen.findByRole('navigation', { name: '管理端导航' })
+  const labels = within(nav).getAllByRole('link').map(link => link.getAttribute('aria-label'))
+  expect(labels.indexOf('登录方式')).toBe(labels.indexOf('集成中心') + 1)
+  await user.click(within(nav).getByRole('link', { name: '登录方式' }))
+  await screen.findByRole('heading', { name: '登录方式', level: 1 })
+  expect(location.search).toBe('?section=login-methods')
+  expect(within(nav).getByRole('link', { name: '登录方式' }).getAttribute('href')).toBe('/admin/?section=login-methods')
+  expect(document.title).toBe('登录方式 · 匠心管理端')
+  first.unmount()
+  api.loginMethods.mockRejectedValueOnce(new RequestError(403))
+  render(<App host={host} api={api} />)
+  await screen.findByRole('heading', { name: '需要平台管理权限' })
+  expect(screen.getByRole('alert').textContent).toBe('此账号没有平台管理权限。')
+  expect(api.loginMethods).toHaveBeenCalledTimes(2)
   host.dispose()
 })

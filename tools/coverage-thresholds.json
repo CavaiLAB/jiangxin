@@ -6,6 +6,7 @@
     { "id": "packages/platform", "group": "frontend", "dir": "packages/platform", "runner": "vitest", "include": ["src/**"], "thresholds": { "lines": 48, "branches": 27, "functions": 31 } },
     { "id": "packages/plugin-build", "group": "frontend", "dir": "packages/plugin-build", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 76, "branches": 60, "functions": 68 } },
     { "id": "plugins/brand-theme", "group": "frontend", "dir": "plugins/brand-theme", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 87, "branches": 94, "functions": 64 } },
+    { "id": "plugins/desktop-account", "group": "frontend", "dir": "plugins/desktop-account", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 92, "functions": 98 } },
     { "id": "plugins/enterprise-workbench", "group": "frontend", "dir": "plugins/enterprise-workbench", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 90, "functions": 98 } },
     { "id": "plugins/mcp-apps", "group": "frontend", "dir": "plugins/mcp-apps", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 93, "branches": 88, "functions": 84 } },
     { "id": "plugins/dev-tasks（node:test）", "group": "frontend", "dir": "plugins/dev-tasks", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 96, "branches": 84, "functions": 90 } },

@@ -113,6 +113,7 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 | `70-jx-brand-theme.yml` | 关掉 `ui-brand-official`；改写 `system-prompt`；插入 `jx-brand-theme` | 品牌包。由 `scripts/vendor-packages.sh` 从 `plugins/brand-theme/cordis.patch.yml` 生成，不要手改 |
 | `72-no-dsh-dev-context.yml` | 关掉 `harness-dev-context` | 这一行会把上游的产品名和 DSH 的安装目录写进模型的上下文。DSH 的说明里写明，不想让模型知道这些时关掉它 |
 | `74-no-session-log-setting.yml` | 关掉 `ui-settings-session-log` | 去掉设置里已经没有意义的「上传会话日志」开关（补丁 10、20 之后它只显示成锁定） |
+| `76-jx-desktop-account.yml` | 插入 `jx-desktop-account` | 客户端侧栏底部的账号行（登录的人、工作空间、退出登录）。只在匠心客户端里显示：页面上有客户端的预加载给的账号接口才注册，Web 端和托管实例里什么都不做。由 `scripts/vendor-packages.sh` 从 `plugins/desktop-account/cordis.patch.yml` 生成，不要手改 |
 | `80-sample-jx-enterprise-workbench.yml` | 插入 `jx-enterprise-workbench` | 企业插件的样板，台账数据是假的。由 `scripts/vendor-packages.sh` 生成。正式发行前删掉这个文件，并从 `package.json` 里去掉 `@jx/enterprise-workbench` |
 | `90-presets.yml` | 整行重写 `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis` | 会话预设里自动压缩的参数：`compaction` 分组下 `compaction-basic` 的配置写成余量 4096、触发比例 0.75、原样保留 5%，其余和上游的预设一样。上游的缺省按很长的上下文定，上下文短的模型不自动压缩，中文会话压完也降不下来。由 `scripts/gen-presets-patch.mjs` 从钉住的 DSH 自带的预设生成，不要手改，见下面「会话预设里的压缩参数」。排在最后：整行重写的这一份不该被别的补丁再盖掉 |
 
@@ -151,10 +152,10 @@ DSH 的配置是一层层叠出来的，后面的层按行覆盖前面的：
 
 `scripts/vendor-packages.sh` 做四件事（要 pnpm 和 npm，会联网）：
 
-1. 对 `packages/ui-kit` 和 `packages/plugin-build` 做检查；对 `plugins/brand-theme`、`plugins/enterprise-workbench` 做类型检查、单测、构建。
+1. 对 `packages/ui-kit` 和 `packages/plugin-build` 做检查；对 `plugins/brand-theme`、`plugins/desktop-account`、`plugins/enterprise-workbench` 做类型检查、单测、构建。
 2. `pnpm pack` 成 tarball，放进 `vendor/`。
 3. 改 `package.json` 的依赖指向这些 tarball；先把这几个包从 `node_modules` 和锁文件里拿掉，再 `npm install`。tarball 内容变了而版本号没变时，npm 会认为已经装好，既不重装也不刷新锁文件里的校验值（实测），所以要先拿掉。
-4. 核对装出来的是真实目录、版本对得上，再把包里的 `cordis.patch.yml` 抄成 `patches/70-…`、`80-…`，插件行的 `name` 改成相对补丁文件的入口路径。
+4. 核对装出来的是真实目录、版本对得上，再把包里的 `cordis.patch.yml` 抄成 `patches/70-…`、`76-…`、`80-…`，插件行的 `name` 改成相对补丁文件的入口路径。
 
 两条要紧的规则，都是实测踩出来的：
 

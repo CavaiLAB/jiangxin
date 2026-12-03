@@ -1354,6 +1354,9 @@
   config:
     version: !!js process.env.JX_PRODUCT_VERSION
     commit: !!js process.env.JX_PRODUCT_COMMIT
+# == <发行目录>/patches/76-jx-desktop-account.yml
+- id: jx-desktop-account
+  name: file://<发行目录>/node_modules/@jx/desktop-account/lib/index.js
 # == <发行目录>/patches/80-sample-jx-enterprise-workbench.yml
 - id: jx-enterprise-workbench
   name: file://<发行目录>/node_modules/@jx/enterprise-workbench/lib/index.js
