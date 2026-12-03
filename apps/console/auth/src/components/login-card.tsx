@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { AuthChannelApi, AuthChannelDescriptor, AuthChannelViewProps, AuthCompactProps, AuthSignInOutcome } from '@jx/platform/contracts'
+import { defaultWebLoginMethod, type AuthChannelApi, type AuthChannelDescriptor, type AuthChannelViewProps, type AuthCompactProps, type AuthSignInOutcome } from '@jx/platform/contracts'
 import { useAuthHost } from '../host.tsx'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
@@ -287,14 +287,8 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
       </CompactStatus>
     )
   }
-  // 网页优先扫码。旧目录没有显式顺序时，未开通扫码的网页继续使用账号密码。
   const order = shown.map(c => c.method)
-  let preferred = remembered
-  if (web) {
-    preferred = directory.methods === null ? 'password' : null
-    if (order.includes('wechat')) preferred = 'wechat'
-  }
-  const defaultId = defaultMethod(order, preferred)
+  const defaultId = web ? defaultWebLoginMethod(order, directory.methods === null) : defaultMethod(order, remembered)
   const defaultChannel = shown.find(c => c.method === defaultId)
   const active = shown.find(c => c.method === (selected ?? defaultId)) ?? defaultChannel
   if (!active || !defaultChannel) {

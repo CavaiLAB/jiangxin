@@ -92,7 +92,7 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
       const element = document.activeElement as HTMLElement | null
       if (!element || element === document.body) return null
       const own = getComputedStyle(element)
-      const holder = own.outlineStyle === 'none' && element.closest('li') ? element.closest('li')! : element
+      const holder = own.outlineStyle === 'none' ? element.closest('.jx-cc-input, li') ?? element : element
       const style = getComputedStyle(holder)
       const focus = getComputedStyle(document.body).getPropertyValue('--dsw-alias-state-business-primary').trim()
       const probe = document.createElement('span')
@@ -118,9 +118,9 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
 
 /** 账号密码表单（登录页和单点登录落点的验证共用）。 */
 export async function fillLogin(scope: Page | ReturnType<Page['getByTestId']>, account: { username: string; password: string }): Promise<void> {
+  await scope.getByLabel('用户名、手机号或邮箱').fill(account.username)
   const agreement = scope.getByRole('checkbox')
   if (await agreement.count()) await agreement.check()
-  await scope.getByLabel('用户名、手机号或邮箱').fill(account.username)
   await fillSecret(scope.getByLabel('密码', { exact: true }), account.password)
   await expect(scope.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'password')
   await scope.getByRole('button', { name: '登录', exact: true }).click()

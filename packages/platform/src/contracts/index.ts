@@ -6,6 +6,7 @@ import type { JxSessionService } from './session.ts'
 
 export { JxRequestError, RequestError, type JxApiService, type JxRequestOptions } from './api.ts'
 export {
+  defaultWebLoginMethod,
   type AuthChannelApi,
   type AuthChannelCompact,
   type AuthChannelDescriptor,

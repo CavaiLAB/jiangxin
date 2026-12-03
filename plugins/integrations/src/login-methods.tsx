@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Button, Input, Modal, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import {
   loginMethodNames, sceneNames, surfaceNames,
@@ -98,9 +98,10 @@ export function loginMethodsError(e: unknown): string {
   return e.status === 400 ? '请核对填写的设置。' : '登录方式设置暂时不可用，请稍后重试。'
 }
 
-/** 某个入口上的首选：顺序里第一个能用且在这个入口打开的方式。 */
+/** 按登录卡片的规则预览这个入口首次打开时显示的方式。 */
 export function preferred(draft: Draft, data: LoginMethodSettings, surface: LoginSurface): LoginMethodId | undefined {
-  return draft.methods.find((m) => m[surface] && data.methods.some((s) => s.id === m.id && s.available))?.id
+  const enabled = draft.methods.filter(m => m[surface] && data.methods.some(s => s.id === m.id && s.available)).map(m => m.id)
+  return surface === 'web' ? defaultWebLoginMethod(enabled) : enabled[0]
 }
 
 function MethodState({ state, id }: { state: LoginMethodState | undefined; id: LoginMethodId }) {
@@ -196,7 +197,7 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError }: {
     {notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
 
     <section className="integration-panel"><div className="section-heading"><div><h2>方式与顺序</h2>
-      <p>顺序就是登录页上的顺序；每一列第一个可用且打开的方式是首选。没配好的方式打开了也不显示。</p></div></div>
+      <p>网页优先显示已开放的微信扫码，其他方式按此顺序排列。客户端首次使用排在最前的可用方式，以后优先使用上次登录方式。</p></div></div>
       {empty.length > 0 && <div className="panel-notice"><Notice tone="warning" role="status"><TriangleAlert aria-hidden="true" />
         <NoticeDescription>{fallback(empty)}现在没有可用且打开的方式，登录页会回退成账号密码。</NoticeDescription></Notice></div>}
       <div className="console-table-wrap"><table className="console-table login-methods-table"><thead><tr>
