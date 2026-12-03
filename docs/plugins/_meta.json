@@ -1,5 +1,4 @@
 [
-  {"type": "file", "name": "index", "label": "插件目录"},
   {"type": "section-header", "label": "登录与账号"},
   "login-card",
   "auth-wechat",
