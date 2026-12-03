@@ -12,6 +12,9 @@ COPY apps/web/managed/presets.mjs /opt/jx/apps/web/managed/presets.mjs
 RUN node /opt/jx/apps/web/managed/presets.mjs managed/presets.yml
 COPY apps/web/managed/adapter.mjs /opt/jx/distribution/managed-src/adapter.mjs
 RUN npm exec --yes --package=esbuild@0.25.12 -- esbuild managed-src/adapter.mjs --bundle --platform=node --format=esm --packages=external --alias:@jx/pinned-profile=./node_modules/@deepseek-ai/dsh-llm-pi-ai/src/config.ts --outfile=managed/adapter.mjs
+COPY apps/web/managed/connectors.mjs /opt/jx/apps/web/managed/connectors.mjs
+COPY plugins/mcp-apps/src/host/tool-names.ts /opt/jx/plugins/mcp-apps/src/host/tool-names.ts
+RUN npm exec --yes --package=esbuild@0.25.12 -- esbuild /opt/jx/apps/web/managed/connectors.mjs --bundle --platform=node --format=esm --packages=external --outfile=managed/connectors.mjs
 FROM dependencies
 COPY --from=build /opt/jx/distribution/managed /opt/jx/distribution/managed
 COPY distribution/bin ./bin
@@ -20,5 +23,6 @@ COPY distribution/patches ./patches
 COPY distribution/scripts/preset-rows.mjs ./scripts/preset-rows.mjs
 COPY apps/web/start.sh /opt/jx/apps/web/start.sh
 COPY apps/web/managed/host.yml apps/web/managed/start.mjs /opt/jx/distribution/managed/
+RUN mkdir -p /etc/jiangxin && echo '{"connectors":[]}' > /etc/jiangxin/connectors.json
 USER node
 ENTRYPOINT ["node", "/opt/jx/distribution/managed/start.mjs"]
