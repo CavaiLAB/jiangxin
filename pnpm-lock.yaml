@@ -15,6 +15,9 @@ catalogs:
     '@deepseek-ai/dsh-client-locale':
       specifier: 0.2.2-rc.5
       version: 0.2.2-rc.5
+    '@deepseek-ai/dsh-client-shortcuts':
+      specifier: 0.2.2-rc.5
+      version: 0.2.2-rc.5
     '@deepseek-ai/dsh-client-store':
       specifier: 0.2.2-rc.5
       version: 0.2.2-rc.5
@@ -670,6 +673,9 @@ importers:
       '@deepseek-ai/dsh-client-locale':
         specifier: 'catalog:'
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@deepseek-ai/dsh-client-shortcuts':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: 'catalog:'
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
@@ -694,6 +700,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 18.3.7(@types/react@18.3.31)
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.0.0
       react:
         specifier: 'catalog:'
         version: 18.3.1
@@ -1065,6 +1074,11 @@ packages:
 
   '@deepseek-ai/dsh-client-locale@0.2.2-rc.5':
     resolution: {integrity: sha512-4fz84aGUv2U7300PxkrKOu8lBKDlF88dan2icBtUcmDCIGrUL2UKGjDZYHv5gSQLNGvCjlecDcPPJ6IcPYeObQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.1.0
+
+  '@deepseek-ai/dsh-client-shortcuts@0.2.2-rc.5':
+    resolution: {integrity: sha512-Ttno0XHbyUL1DY4C1y0KHLa6lXzNTj3NjxyQVn0FGa0cPQdldzqoaSHFZ2xRUHh/+oEBVfcxNn6Uf8FFirwm+g==}
     peerDependencies:
       '@deepseek-ai/cordis': ~4.1.0
 
@@ -2619,6 +2633,13 @@ snapshots:
   '@deepseek-ai/dsh-client-locale@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)':
     dependencies:
       '@deepseek-ai/cordis': 4.1.0
+      '@deepseek-ai/schemastery': 3.19.0
+
+  '@deepseek-ai/dsh-client-shortcuts@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)':
+    dependencies:
+      '@deepseek-ai/cordis': 4.1.0
+      '@deepseek-ai/dsh-util-crypto': 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@deepseek-ai/dsh-util-values': 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.19.0
 
   '@deepseek-ai/dsh-client-store@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)':

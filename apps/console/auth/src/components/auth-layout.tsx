@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Boxes, Building2, Fingerprint, Globe, Workflow } from 'lucide-react'
 import logoUrl from '../../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import workcellUrl from '../assets/workcell.webp'
+import type { CompactLayout } from '../lib/entry.ts'
 import { useI18n } from '../i18n/i18n.tsx'
 
 const features = [
@@ -13,27 +14,34 @@ const features = [
 
 type LayoutWidth = 'form' | 'wide' | 'focused'
 
-/**
- * 认证页的外壳。compact 是紧凑排版（授权请求带 display=popup，客户端登录窗口里用）：整页透明、没有页头、品牌栏和
- * 语言切换，只有一张居中的卡片；卡片里不放关闭按钮，关闭由客户端在窗口顶部提供。
- */
-export function AuthLayout({ children, width = 'form', compact = false }: { children: ReactNode; width?: LayoutWidth; compact?: boolean }) {
-  return compact ? <CompactShell width={width}>{children}</CompactShell> : <PageShell width={width}>{children}</PageShell>
+/** 桌面登录与嵌入式窗口共用卡片，独立浏览器页面自行绘制品牌背景。 */
+export function AuthLayout({ children, width = 'form', compact = false }: { children: ReactNode; width?: LayoutWidth; compact?: CompactLayout }) {
+  return compact ? <CompactShell width={width} layout={compact}>{children}</CompactShell> : <PageShell width={width}>{children}</PageShell>
 }
 
-/**
- * 紧凑排版：html 上挂 jx-compact，html 与 body 透明，客户端在底下画背景。卡片 400 宽，在视口里水平垂直居中；
- * 视口比卡片矮时整页滚动。登录用的卡片有最小高度，换登录方式时卡片不跳；选择工作空间、确认登录的卡片随内容高矮。
- */
-function CompactShell({ children, width }: { children: ReactNode; width: LayoutWidth }) {
+/** 品牌行：标志加产品名。 */
+export function BrandRow() {
+  const { t } = useI18n()
+  return (
+    <div className="jx-cc-brand">
+      <img src={logoUrl} alt="" width={34} height={34} />
+      <span>{t('product.name')}</span>
+    </div>
+  )
+}
+
+function CompactShell({ children, width, layout }: { children: ReactNode; width: LayoutWidth; layout: 'popup' | 'desktop' }) {
   useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('jx-compact')
     return () => root.classList.remove('jx-compact')
   }, [])
   return (
-    <div className="jx-compact-shell">
-      <main className={'jx-compact-card' + (width === 'form' ? ' jx-compact-login' : '')}>{children}</main>
+    <div className="jx-compact-shell" data-layout={layout}>
+      <main className={'jx-compact-card' + (width === 'form' ? ' jx-compact-login' : '')}>
+        {layout === 'desktop' && <BrandRow />}
+        {children}
+      </main>
     </div>
   )
 }

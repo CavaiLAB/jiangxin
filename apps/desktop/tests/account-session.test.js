@@ -237,11 +237,11 @@ test('窗口里的登录层：这一次用传进来的打开方式，授权地�
     assert.equal(new URL(viewOpens[0].url).searchParams.get('redirect_uri'), viewOpens[0].redirectUri);
     assert.equal(viewOpens[0].aborted, false);
     assert.equal(env.platform.record.authorizeRequests[0].display, 'popup');
-    // 不给 open：还是系统浏览器，不带 display。
+    // 不给 open：系统浏览器打开桌面专用页面。
     await session.signOut();
     await session.signIn();
     assert.equal(env.opened.length, 1);
-    assert.equal(new URL(env.opened[0]).searchParams.has('display'), false);
+    assert.equal(new URL(env.opened[0]).searchParams.get('display'), 'page');
     env.assertNoSecretsInLogs();
     session.dispose();
   } finally {

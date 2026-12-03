@@ -5,6 +5,7 @@
 # 产物：
 #   build/icon.icns         打包用的应用图标（electron-builder 的 mac.icon）
 #   build/icon.png          1024 像素，Windows/Linux 打包时由 electron-builder 自己转
+#   assets/icon-64.png      浏览器登录回调页内嵌的 logo
 #   assets/icon-256.png     关于窗口、启动页里显示的 logo
 #   assets/icon-512.png     开发时设程序坞图标用
 set -euo pipefail
@@ -45,8 +46,9 @@ cp "$SOURCE" "$ICONSET/icon_512x512@2x.png"
 
 iconutil --convert icns --output "$DESKTOP_DIR/build/icon.icns" "$ICONSET"
 cp "$SOURCE" "$DESKTOP_DIR/build/icon.png"
+cp "$ICONSET/icon_32x32@2x.png" "$DESKTOP_DIR/assets/icon-64.png"
 resize 256 "$DESKTOP_DIR/assets/icon-256.png"
 resize 512 "$DESKTOP_DIR/assets/icon-512.png"
 
 echo "make-icons: 已生成"
-ls -l "$DESKTOP_DIR/build/icon.icns" "$DESKTOP_DIR/build/icon.png" "$DESKTOP_DIR/assets/icon-256.png" "$DESKTOP_DIR/assets/icon-512.png"
+ls -l "$DESKTOP_DIR/build/icon.icns" "$DESKTOP_DIR/build/icon.png" "$DESKTOP_DIR/assets/icon-64.png" "$DESKTOP_DIR/assets/icon-256.png" "$DESKTOP_DIR/assets/icon-512.png"

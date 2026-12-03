@@ -9,9 +9,11 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { AccountFooter, type AccountFooterInjected } from './AccountFooter.tsx'
+import { installGuestGate } from './guest-gate.ts'
 import { NS, en, zh } from './locales.ts'
 import { desktopAccount } from './model.ts'
 
@@ -19,7 +21,7 @@ import { desktopAccount } from './model.ts'
 export const name = 'jx-desktop-account'
 
 /** 用到的服务：插槽登记表、文案。 */
-export const inject = ['slots', 'locale']
+export const inject = ['slots', 'locale', 'shortcuts']
 
 /** 插槽里的位置：DSH 自己没有往这个插槽里放东西；排在前面，紧挨着「设置」的上面就是它。 */
 const ORDER = 0
@@ -32,6 +34,8 @@ export function apply(ctx: ClientContext): void {
   const account = desktopAccount(globalThis)
   if (account === null) return
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'jx-desktop-account: dictionaries')
+  const settingsText = ctx.locale.bind('settings.models')
+  ctx.effect(() => installGuestGate(window, account, () => settingsText('welcomeTitle'), ctx.shortcuts.catalog), 'jx-desktop-account: guest actions')
   const injected: AccountFooterInjected = { account }
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
     name: 'sidebar.footer.action',

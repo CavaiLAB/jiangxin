@@ -287,7 +287,7 @@ export function SsoCompact({
       </form>
       {compact.agreement}
       {tab === 'domain'
-        ? compact.otherMethods({ size: 'small', note: <>{t('compact.sso.browserLead')}{compact.browserLink}</> })
+        ? compact.otherMethods({ size: 'small', note: compact.browserLink && <>{t('compact.sso.browserLead')}{compact.browserLink}</> })
         : <p className="jx-cc-note jx-cc-note-end">{t('compact.sso.searchNote')}</p>}
     </section>
   )

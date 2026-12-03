@@ -8,8 +8,8 @@
  *
  * 别的任何值（跨源、别的路径、带令牌参数、重复的参数）都当作无效入口，页面不渲染表单，也就不存在开放重定向。
  *
- * 授权请求带 OIDC 的 display=popup 时，整条流程（登录、选择工作空间、确认登录）用紧凑排版：客户端登录窗口里的一张卡片。
- * 另有两种只当普通链接用的地址，不经顶层跳转：BrowserLoginUrl（同一个授权请求去掉 display，在新窗口打开）与
+ * 桌面端的系统浏览器授权用带品牌背景的紧凑卡片，display=popup 的嵌入式登录窗口用透明背景的卡片。
+ * 另有两种只当普通链接用的地址，不经顶层跳转：BrowserLoginUrl（同一个授权请求在系统浏览器里打开）与
  * 协议链接（validateLinkUrl）。
  */
 
@@ -29,16 +29,17 @@ export type AuthorizeUrl = Branded<string, 'AuthorizeUrl'>
 export type LoginPageUrl = Branded<string, 'LoginPageUrl'>
 /** 校验过的上游身份源地址（绝对地址）。 */
 export type UpstreamUrl = Branded<string, 'UpstreamUrl'>
-/** 同一个授权请求去掉 display，给「在浏览器中登录」的链接用（新窗口打开，不经顶层跳转）。 */
+/** 同一个授权请求，给「在浏览器中登录」的链接用（新窗口打开，不经顶层跳转）。 */
 export type BrowserLoginUrl = Branded<string, 'BrowserLoginUrl'>
 /** 校验过的协议链接：https 的绝对地址，或者同源的路径。 */
 export type LinkUrl = Branded<string, 'LinkUrl'>
 
+export type CompactLayout = false | 'popup' | 'desktop'
+
 export interface AuthorizeEntry {
   returnUrl: AuthorizeUrl
   clientId: string
-  /** 授权请求带 display=popup：用紧凑排版。 */
-  compact: boolean
+  compact: CompactLayout
 }
 
 const MAX_URL_LENGTH = 8192
@@ -50,6 +51,18 @@ const CLIENT_ID = /^[A-Za-z0-9._:-]{1,200}$/
 
 function hasTokenParameter(url: URL): boolean {
   return [...url.searchParams.keys()].some(key => TOKEN_PARAMETER.test(key))
+}
+
+/** 桌面壳用公共客户端的授权码流程和本机临时端口，部署方可以自定 client_id、端口和回调路径。 */
+function isDesktopAuthorization(params: URLSearchParams): boolean {
+  const single = (name: string) => {
+    const values = params.getAll(name)
+    return values.length === 1 ? values[0] : undefined
+  }
+  if (single('response_type') !== 'code' || single('code_challenge_method') !== 'S256') return false
+  if (!/^[A-Za-z0-9_-]{43}$/.test(single('code_challenge') ?? '')) return false
+  const redirect = single('redirect_uri') ?? ''
+  return /^http:\/\/127\.0\.0\.1:\d{1,5}\/[A-Za-z0-9._~/-]*$/.test(redirect) && URL.canParse(redirect)
 }
 
 /**
@@ -73,16 +86,18 @@ export function validateReturnUrl(raw: string, origin: string): AuthorizeEntry |
   const clientId = clientIds[0]
   if (clientIds.length !== 1 || clientId === undefined || !CLIENT_ID.test(clientId)) return null
   const displays = url.searchParams.getAll('display')
-  return { returnUrl: `${url.pathname}${url.search}` as AuthorizeUrl, clientId, compact: displays.length === 1 && displays[0] === 'popup' }
+  const display = displays.length === 1 ? displays[0] : undefined
+  const compact = display === 'popup' ? 'popup' : display === 'page' && isDesktopAuthorization(url.searchParams) ? 'desktop' : false
+  return { returnUrl: `${url.pathname}${url.search}` as AuthorizeUrl, clientId, compact }
 }
 
 /**
- * 「在浏览器中登录」：同一个授权请求去掉 display 参数。在新窗口里打开时走网页登录页，登录结果照样回到发起登录的应用
- * （回调地址、state、PKCE 都在授权请求里，没有改）。
+ * 嵌入式窗口改用系统浏览器时保留回调地址、state 和 PKCE。桌面授权请求随之换到带品牌背景的卡片。
  */
 export function browserLoginUrl(returnUrl: AuthorizeUrl, origin: string): BrowserLoginUrl {
   const url = new URL(returnUrl, origin)
-  url.searchParams.delete('display')
+  if (isDesktopAuthorization(url.searchParams)) url.searchParams.set('display', 'page')
+  else url.searchParams.delete('display')
   return `${url.pathname}${url.search}` as BrowserLoginUrl
 }
 

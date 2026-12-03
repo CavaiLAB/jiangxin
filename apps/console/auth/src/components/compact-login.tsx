@@ -2,16 +2,15 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AuthChannelApi, AuthChannelDescriptor, AuthChannelViewProps, AuthCompactProps, AuthSignInOutcome } from '@jx/platform/contracts'
-import logoUrl from '../../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import { useAuthHost } from '../host.tsx'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useApi } from '../lib/api-context.tsx'
 import type { LoginDirectory, LoginMethodId, SignInOutcome, TermsLinks } from '../lib/api.ts'
 import { defaultMethod, orderedMethods, recallMethod, rememberMethod } from '../lib/compact.ts'
-import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
+import { browserLoginUrl, type AuthorizeEntry, type CompactLayout } from '../lib/entry.ts'
 import { describeError, inspectAuthError } from '../lib/errors.ts'
-import { AuthLayout } from './auth-layout.tsx'
+import { AuthLayout, BrandRow } from './auth-layout.tsx'
 import { BusyLine, ErrorAlert } from './feedback.tsx'
 import { hasTerms, resolveTerms, TermsLinksText } from './terms.tsx'
 
@@ -23,17 +22,6 @@ type CompactChannel = AuthChannelDescriptor & {
 
 function hasCompact(channel: AuthChannelDescriptor): channel is CompactChannel {
   return channel.compact !== undefined && channel.method !== undefined
-}
-
-/** 品牌行：标志加产品名。 */
-function BrandRow() {
-  const { t } = useI18n()
-  return (
-    <div className="jx-cc-brand">
-      <img src={logoUrl} alt="" width={34} height={34} />
-      <span>{t('product.name')}</span>
-    </div>
-  )
 }
 
 /** 扫码页底部的一行：登录即表示已阅读并同意……。 */
@@ -118,13 +106,13 @@ function CompactHeader({ title, backLabel, onBack, lastUsed }: {
 }
 
 /** 目录还没读到、读不到、或者一种方式都没有时的卡片。 */
-function CompactStatus({ children }: { children: ReactNode }) {
+function CompactStatus({ children, layout }: { children: ReactNode; layout: CompactLayout }) {
   const { t } = useI18n()
   useDocumentTitle('login.heading')
   return (
-    <AuthLayout compact>
+    <AuthLayout compact={layout}>
       <section className="jx-cc-status" aria-labelledby="compact-status-heading">
-        <BrandRow />
+        {layout === 'popup' && <BrandRow />}
         <h1 id="compact-status-heading" className="jx-cc-title">{t('welcome.heading')}</h1>
         {children}
       </section>
@@ -176,19 +164,19 @@ function CompactMethod({
 
   const compact = useMemo<AuthCompactProps>(() => ({
     lastUsed,
-    brand: <BrandRow />,
+    brand: entry.compact === 'popup' ? <BrandRow /> : null,
     header: (title: string) => <CompactHeader title={title} backLabel={backLabel} onBack={onBack} lastUsed={lastUsed} />,
     otherMethods: ({ size, note }) => <OtherMethods channels={others} size={size} note={note} onSelect={onSelect} />,
     terms: termsShown ? <TermsLine terms={resolvedTerms} /> : null,
     agreement: termsShown ? <Agreement terms={resolvedTerms} checked={accepted} onChange={onAccept} /> : null,
     accepted: !termsShown || accepted,
     sso: directory.sso,
-    browserLink: (
+    browserLink: entry.compact !== 'popup' ? null : (
       <a className="jx-cc-link" href={browserLoginUrl(entry.returnUrl, window.location.origin)} target="_blank" rel="noopener noreferrer">
         {t('compact.openInBrowser')}
       </a>
     ),
-  }), [lastUsed, backLabel, onBack, others, onSelect, termsShown, resolvedTerms, directory.sso, accepted, onAccept, entry.returnUrl, t])
+  }), [lastUsed, backLabel, onBack, others, onSelect, termsShown, resolvedTerms, directory.sso, accepted, onAccept, entry.returnUrl, entry.compact, t])
 
   const props: AuthChannelViewProps = {
     clientId: entry.clientId,
@@ -209,14 +197,14 @@ function CompactMethod({
   }
   const View = channel.View
   return (
-    <AuthLayout compact>
+    <AuthLayout compact={entry.compact}>
       <View {...props} />
     </AuthLayout>
   )
 }
 
 /**
- * 紧凑排版的登录：客户端登录窗口里的一张卡片，授权请求带 display=popup 时用。
+ * 系统浏览器中的桌面授权与嵌入式登录窗口共用一组紧凑渠道视图。
  *
  *   - 显示哪些方式、排什么顺序照登录方式目录（带 client_id 读，身份服务按这个客户端的形态回）；目录还没有新字段时按四个开关推；
  *   - 缺省显示本机记住的上次登录成功用的方式，它不可用时显示排在第一的；记住的那一种标「上次登录」；
@@ -282,7 +270,7 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
 
   if (failed) {
     return (
-      <CompactStatus>
+      <CompactStatus layout={entry.compact}>
         <ErrorAlert message={t('compact.discoveryFailed')} />
         <Button variant="primary" className="jx-cc-primary" onClick={() => setLookup(n => n + 1)}>{t('method.reload')}</Button>
       </CompactStatus>
@@ -290,7 +278,7 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
   }
   if (!directory) {
     return (
-      <CompactStatus>
+      <CompactStatus layout={entry.compact}>
         <BusyLine message={t('method.loading')} />
       </CompactStatus>
     )
@@ -300,7 +288,7 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
   const active = shown.find(c => c.method === (selected ?? defaultId)) ?? defaultChannel
   if (!active || !defaultChannel) {
     return (
-      <CompactStatus>
+      <CompactStatus layout={entry.compact}>
         <p className="jx-cc-hint">{t('compact.noMethods')}</p>
       </CompactStatus>
     )

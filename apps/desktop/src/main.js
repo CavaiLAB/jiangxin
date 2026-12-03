@@ -660,7 +660,7 @@ let openingLogin = false;
 
 /**
  * 登录状态变了：菜单跟着变；启动页开着就告诉它；DSH 的界面开着就告诉侧栏的账号行。
- * 启动时的登录入口由 goToDsh() 在拉回前台和提示钥匙串状态之后离开，不在这里提前放行。
+ * 启动时的登录入口由 goToDsh() 在登录完成后离开。
  * 平台模式下 DSH 的界面开着时刚登录上，重新载入一次界面，模型选择里才列得出平台开放的模型（见 reloadAfterSignIn）。
  * @param {import('./account/session').AccountView} view
  */
@@ -760,7 +760,7 @@ async function showWelcome({ startSignIn = false } = {}) {
 
 /**
  * 在系统浏览器里完成登录（授权码 + PKCE + 本机回环回调）。
- * 登录成功后浏览器展示「登录成功 / 请返回 匠心 继续使用 / 打开 匠心」，主进程把窗口拉回前台并进入 DSH。
+ * 登录成功后浏览器显示确认页，主窗口在后台进入 DSH；用户点击「打开 匠心」时再回到前台。
  */
 async function startBrowserSignIn() {
   if (account === undefined || waitingForBrowser || hostFailed) return;
@@ -778,9 +778,15 @@ async function startBrowserSignIn() {
     return;
   }
   if (seq !== attemptSeq) return;
-  focusApp();
-  if (!view.persisted && selftestDir === undefined) {
-    void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+  const window = mainWindow;
+  if (!view.persisted && selftestDir === undefined && window !== undefined && !window.isDestroyed()) {
+    // 钥匙串不可用时，等用户回到客户端再提醒，不让系统弹窗盖住浏览器里的登录成功页。
+    const showNotice = () => {
+      if (seq !== attemptSeq || account?.view.status !== 'signedIn') return;
+      void dialog.showMessageBox(window, { type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+    };
+    if (window.isFocused()) showNotice();
+    else window.once('focus', showNotice);
   }
   try {
     await goToDsh();

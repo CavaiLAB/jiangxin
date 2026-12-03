@@ -56,7 +56,7 @@ const MESSAGES = Object.freeze({
     errorRejected: '平台没有接受这次登录（{detail}）。',
     errorBadResponse: '平台的答复不完整，没能完成登录。',
     // 浏览器里的回调页
-    pageBrandName: '{shortProduct}',
+    pageBrandName: '{product}',
     pageDoneTitle: '登录成功',
     pageDoneBody: '请返回 {shortProduct} 继续使用',
     pageDoneOpen: '打开 {shortProduct}',
