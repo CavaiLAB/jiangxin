@@ -21,7 +21,7 @@
 | 插件布局与校验 | 导入器 `tools/plugin-import/`：校验清单、技能、远程服务，生成 DSH 的配置补丁 | 清单里自定义组件位置的字段；一次导入多份补丁 |
 | 技能 | 导入后 DSH 把技能目录列给模型，模型按需读正文 | 技能的市场上架与审核 |
 | 连接器：不用登录、固定令牌 | 本机的 DSH 里可用；令牌放 DSH 的凭据库，配置里只写引用 | — |
-| 连接器：平台代持授权 | Kun 提供授权、凭据库、代发与用量。匠心已接成员的「我的连接」及管理页，托管工作区用登记的工具按成员代发 | 两个假服务、真实 Kun 和托管工作区的整条对话验收，见第 10 节 |
+| 连接器：平台代持授权 | Kun 提供授权、凭据库、代发与用量。匠心已接成员的「我的连接」及管理页，托管工作区用登记的工具按成员代发 | 两租户的真实托管对话与撤权验收见第 10 节 |
 | 连接器：自动连接 | 只有方向（ADR-025 第 9 节） | 全部 |
 | 带界面的连接器 | `plugins/mcp-apps/`：对话里行内显示、右栏的「界面」页签（试做）；本机的 DSH 里可用 | 界面往对话里发消息、打开链接；代理页放到另一个源上 |
 | 托管工作区里用连接器 | 部署人员只读登记模型工具。门户核验实例票据、成员会话与实时工具目录，通过 Kun 代发 | 托管界面还需要按成员核准的资源与界面工具入口 |
@@ -219,7 +219,7 @@ node tools/plugin-import/import.mjs --out distribution/.dev/imported \
 
 ## 10 还没做的（接手的人看这里）
 
-平台这一侧到 2026-12-03 的进度。任务文件里有背景与验收；Kun 的任务在 Kun 仓库的 `pm/tasks/`。
+下表列出截至 2026-12-03 已落地的连接器登录链路。仍待接入的能力列在表后。任务卡记录具体验收，Kun 的任务位于该仓库的 `pm/tasks/`。
 
 | 顺序 | 做什么 | 在哪 | 状态 |
 |---|---|---|---|
@@ -229,7 +229,7 @@ node tools/plugin-import/import.mjs --out distribution/.dev/imported \
 | 4 | 整套安全与跨租户的用例 | Kun，S1-QA-035 | 隔离、密钥审计及真实网关长流验收已合入主干。[Kun #212](https://github.com/CavaiLAB/kun/pull/212) |
 | 5 | 托管工作区经门户用当前成员的会话向 Kun 代发 | 匠心，[JX-PKG-032](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-032.md) | 实例按只读清单登记模型工具。托管 DSH 已用假连接器验证实际对话与七类错误，真实门户另验签名成员与租户隔离。托管交互界面需要额外的只读登记、按成员核准的资源及界面代调入口。[工作区服务说明](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md) |
 | 6 | 「我的连接」页：成员连接、断开；管理端按连接器开关 | 匠心，[JX-PKG-033](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-033.md) | 两页与写操作的会话绑定已合入。真实 Kun 上甲的两位成员分别为 1、2 次，管理员合计 3 次。同一人到乙授权给另一个假账号后，个人与管理端均为 4 次。甲停用后乙的连接与计数仍正确。[匠心 #157](https://github.com/CavaiLAB/jiangxin/pull/157) |
-| 7 | 端到端：假授权服务器、假连接器、真的 Kun、托管实例 | 匠心，[JX-PKG-034](https://github.com/CavaiLAB/jiangxin/blob/main/pm/tasks/JX-PKG-034.md) | 没有开工 |
+| 7 | 假授权服务器、假连接器、真实 Kun 和托管实例的端到端验收 | 匠心，JX-PKG-034 | 两个租户、三个独立浏览器与实例验证授权、工具结果、撤权和凭据隔离，重跑入口见[本机验收说明](https://github.com/CavaiLAB/jiangxin/blob/main/tools/dev-env/README.md#托管连接器端到端验收)。 |
 
 另外几件：
 
