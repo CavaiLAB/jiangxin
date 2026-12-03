@@ -137,14 +137,15 @@ export interface Observed {
   calls: { method: string; path: string; body: Record<string, unknown> | null }[]
   /** 主框架和子资源请求过的全部地址。 */
   urls: string[]
-  /** 两个源上的 JSON 响应体。 */
-  bodies: string[]
+  /** 只记录 JSON 响应的检查结果，失败时不会打印包含防伪凭据的响应体。 */
+  responseContainsToken: boolean
+  connectionContexts: Set<string>
   /** 身份服务发过的登录票据（只用来证明它们没有进存储和地址）。 */
   tickets: Set<string>
 }
 
 export function observe(page: Page): Observed {
-  const observed: Observed = { calls: [], urls: [], bodies: [], tickets: new Set() }
+  const observed: Observed = { calls: [], urls: [], responseContainsToken: false, connectionContexts: new Set(), tickets: new Set() }
   page.on('request', request => {
     observed.urls.push(request.url())
     const url = new URL(request.url())
@@ -166,8 +167,10 @@ export function observe(page: Page): Observed {
     if (!(response.headers()['content-type'] ?? '').includes('json')) return
     try {
       const text = await response.text()
-      observed.bodies.push(text)
-      const data = JSON.parse(text) as { ticket?: unknown }
+      observed.responseContainsToken ||= tokenLike.test(text)
+      const data = JSON.parse(text) as { ticket?: unknown; connection_context?: unknown }
+      if (['/api/identity/csrf', '/auth/csrf'].includes(url.pathname) && typeof data.connection_context === 'string' && data.connection_context)
+        observed.connectionContexts.add(data.connection_context)
       if (typeof data.ticket === 'string') observed.tickets.add(data.ticket)
     } catch {
       // 跳转或已取消的响应没有可读的体。
@@ -213,12 +216,16 @@ export async function noLeak(page: Page, step: string, observed: Observed): Prom
     session: JSON.stringify({ ...sessionStorage }),
   }))
   const text = JSON.stringify(exposed)
-  expect(text, `${step}：存储、Cookie 与地址`).not.toMatch(tokenLike)
+  expect(tokenLike.test(text), `${step}：存储、Cookie 与地址出现令牌`).toBe(false)
   for (const ticket of observed.tickets) {
     expect(text.includes(ticket), `${step}：登录票据进了存储或地址`).toBe(false)
     expect(observed.urls.some(url => url.includes(ticket) || url.includes(encodeURIComponent(ticket))), `${step}：登录票据进了请求地址`).toBe(false)
   }
-  for (const body of observed.bodies) expect(body, `${step}：响应体`).not.toMatch(tokenLike)
+  for (const context of observed.connectionContexts) {
+    expect(text.includes(context), `${step}：连接上下文进了存储或地址`).toBe(false)
+    expect(observed.urls.some(url => url.includes(context) || url.includes(encodeURIComponent(context))), `${step}：连接上下文进了请求地址`).toBe(false)
+  }
+  expect(observed.responseContainsToken, `${step}：响应体出现令牌`).toBe(false)
   // 认证页在身份服务的源上只记住语言这一项。
   if (new URL(exposed.url).origin === identity) {
     expect(Object.keys(JSON.parse(exposed.local) as object).filter(key => key !== 'jx.auth.locale'), `${step}：本机存储`).toEqual([])

@@ -6,6 +6,7 @@
  * 英文的定位句是整理时的译文，还没有定。
  */
 export const zhCN = {
+  'connections.title': '我的连接',
   'setup.title': '创建超级管理员',
   'setup.intro': '这是匠心的首次设置。用这个账号登录管理端，即可配置租户和平台服务。',
   'setup.progress': '首次设置进度',
@@ -224,6 +225,7 @@ export type MessageKey = keyof typeof zhCN
 export type Messages = Record<MessageKey, string>
 
 export const enUS: Messages = {
+  'connections.title': 'My connections',
   'setup.title': 'Create the super administrator',
   'setup.intro': 'Set up Jiangxin for the first time. This account manages tenants and platform services.',
   'setup.progress': 'Initial setup progress',

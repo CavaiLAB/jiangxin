@@ -28,6 +28,51 @@ PORTS_FILE="${STATE}/ports.env"
 
 # 容器、卷一律以 jx-devenv- 开头，带同一个标签；停和删只认这几个名字。
 PREFIX="jx-devenv"
+instance="${JX_DEVENV_INSTANCE:-}"
+if [ -f "${STATE}/instance" ]; then
+  recorded_instance="$(cat "${STATE}/instance")"
+  if [ -n "${instance}" ] && [ "${instance}" != "${recorded_instance}" ]; then printf '%s\n' '状态目录属于另一个本机实例' >&2; exit 2; fi
+  instance="${recorded_instance}"
+elif [ -n "${instance}" ] && [ -f "${PORTS_FILE}" ]; then
+  printf '%s\n' '请为独立实例使用新的状态目录' >&2; exit 2
+fi
+if [ -n "${instance}" ]; then
+  case "${instance}" in
+    *[!a-z0-9-]*) printf '%s\n' 'JX_DEVENV_INSTANCE 只能用小写字母、数字或短横线' >&2; exit 2 ;;
+  esac
+  [ -n "${JX_DEVENV_STATE:-}" ] || { printf '%s\n' '独立实例需要指定自己的 JX_DEVENV_STATE' >&2; exit 2; }
+  if [ ! -f "${STATE}/instance" ]; then
+    case "${1:-}" in
+      up)
+        if [ -e "${STATE}" ] && { [ ! -d "${STATE}" ] || [ -n "$(find "${STATE}" -mindepth 1 -maxdepth 1 -print -quit)" ]; }; then
+          printf '%s\n' '独立实例首次启动需要新的空状态目录' >&2
+          exit 2
+        fi ;;
+      *) printf '%s\n' '状态目录未登记这个独立实例' >&2; exit 2 ;;
+    esac
+  fi
+  # 独立验收的控制参数只给本脚本。Docker 的 socket/配置只交给 Docker CLI。
+  for option in JX_DEVENV_STATE JX_DEVENV_INSTANCE JX_DEVENV_KUN_ROOT JX_DEVENV_SKIP_BUILD JX_DEVENV_BUILD_PAGES JX_DEVENV_IDENTITY_PORT JX_DEVENV_DOCKER_ENDPOINT JX_DEVENV_DOCKER_CONFIG JX_DEVENV_PG_IMAGE JX_DEVENV_REDIS_IMAGE; do
+    export -n "${option}"
+  done
+  if [ -n "${JX_DEVENV_DOCKER_ENDPOINT:-}" ]; then
+    case "${JX_DEVENV_DOCKER_ENDPOINT}" in unix:///*) ;; *) printf '%s\n' '验收只使用本机 Docker socket' >&2; exit 2 ;; esac
+    docker() {
+      if [ -n "${JX_DEVENV_DOCKER_CONFIG:-}" ]; then
+        DOCKER_CONFIG="${JX_DEVENV_DOCKER_CONFIG}" command docker --host "${JX_DEVENV_DOCKER_ENDPOINT}" "$@"
+      else
+        command docker --host "${JX_DEVENV_DOCKER_ENDPOINT}" "$@"
+      fi
+    }
+  fi
+  state_id="$(printf '%s' "${STATE}" | shasum -a 256 | cut -c1-12)"
+  PREFIX="${PREFIX}-${instance}-${state_id}"
+fi
+HOSTED_RUNNER="${JX_DEVENV_HOSTED_RUNNER:-}"
+if [ -n "${HOSTED_RUNNER}" ]; then
+  [[ "${HOSTED_RUNNER}" =~ ^jx-hosted-[0-9a-f]{16}$ ]] && [ -n "${instance}" ] && [ "$(hostname)" = "${HOSTED_RUNNER}" ] || { echo '托管验收须在本轮独立容器内运行' >&2; exit 2; }
+  export -n JX_DEVENV_HOSTED_RUNNER
+fi
 PG_CONTAINER="${PREFIX}-pg"
 REDIS_CONTAINER="${PREFIX}-redis"
 PG_VOLUME="${PREFIX}-pgdata"
@@ -85,6 +130,10 @@ kun_root() {
 
 port_busy() {
   local port="$1"
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    node -e 'const s=require("node:net").createServer();s.on("error",()=>process.exit(0));s.listen(Number(process.argv[1]),"127.0.0.1",()=>s.close(()=>process.exit(1)))' "$port"
+    return $?
+  fi
   if lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1; then return 0; fi
   if nc -z -G 1 127.0.0.1 "${port}" >/dev/null 2>&1; then return 0; fi
   return 1
@@ -152,6 +201,7 @@ endpoints() {
   GATEWAY="http://127.0.0.1:${GATEWAY_PORT}"
   GATEWAY_TLS="https://localhost:${GATEWAY_TLS_PORT}"
   MODEL_BASE="http://127.0.0.1:${MODEL_PORT}/v1"
+  if [ -n "${HOSTED_RUNNER}" ]; then ISSUER='https://127.0.0.1:47916/'; AUDIENCE="${GATEWAY_TLS}"; fi
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -246,16 +296,23 @@ remove_container() {
     warn "  容器 ${name} 不带这套环境的标签，不动它"
     return 0
   fi
-  docker rm -f "${name}" >/dev/null
+  if [ -n "${HOSTED_RUNNER}" ]; then docker rm -fv "${name}" >/dev/null; else docker rm -f "${name}" >/dev/null; fi
   info "  已删除容器 ${name}"
 }
 
 start_containers() {
   info "起数据库与缓存（${PG_IMAGE} 在 127.0.0.1:${PG_PORT}，${REDIS_IMAGE} 在 127.0.0.1:${REDIS_PORT}）"
-  docker run -d --name "${PG_CONTAINER}" --label "${LABEL}" -p "127.0.0.1:${PG_PORT}:5432" \
-    --env-file "${SECRETS}/pg.env" -v "${PG_VOLUME}:/var/lib/postgresql/data" "${PG_IMAGE}" >/dev/null
-  docker run -d --name "${REDIS_CONTAINER}" --label "${LABEL}" -p "127.0.0.1:${REDIS_PORT}:6379" \
-    "${REDIS_IMAGE}" redis-server --save "" --appendonly no >/dev/null
+  local pg_net=(-p "127.0.0.1:${PG_PORT}:5432") redis_net=(-p "127.0.0.1:${REDIS_PORT}:6379")
+  local pg_server=() redis_bind=()
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    pg_net=(--network "container:${HOSTED_RUNNER}" --label "cn.jiangxin.hosted=${HOSTED_RUNNER}"); redis_net=("${pg_net[@]}")
+    docker volume create --label "${LABEL}" --label "cn.jiangxin.hosted=${HOSTED_RUNNER}" "${PG_VOLUME}" >/dev/null
+    pg_server=(postgres -c listen_addresses=127.0.0.1); redis_bind=(--bind 127.0.0.1)
+  fi
+  docker run -d --name "${PG_CONTAINER}" --label "${LABEL}" "${pg_net[@]}" \
+    --env-file "${SECRETS}/pg.env" -v "${PG_VOLUME}:/var/lib/postgresql/data" "${PG_IMAGE}" ${pg_server[@]+"${pg_server[@]}"} >/dev/null
+  docker run -d --name "${REDIS_CONTAINER}" --label "${LABEL}" "${redis_net[@]}" \
+    "${REDIS_IMAGE}" redis-server ${redis_bind[@]+"${redis_bind[@]}"} --save "" --appendonly no >/dev/null
   local i
   for i in $(seq 1 90); do
     if docker exec "${PG_CONTAINER}" pg_isready -U "${PG_ADMIN}" -d "${PG_DATABASE}" -h 127.0.0.1 >/dev/null 2>&1; then break; fi
@@ -388,10 +445,11 @@ build_kun() {
     [ -f "${PLATFORM_DLL}" ] && [ -f "${GATEWAY_DLL}" ] || die "JX_DEVENV_SKIP_BUILD=1，可还没有构建好的宿主：${PLATFORM_DLL}"
     return 0
   fi
+  # 这里通过 dotnet 运行网关 DLL。仅构建托管目标，原生发布使用 Kun 自己的发布流程。
   info "构建 Kun 的平台宿主与网关（Release，第一次要几分钟）"
   (umask "${ORIGINAL_UMASK}" && cd "${KUN_ROOT}" && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     dotnet build hosts/Kun.Platform.Host/Kun.Platform.Host.csproj -c Release -nologo -v quiet >"${LOGS}/build-kun.log" 2>&1 \
-    && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj -c Release -nologo -v quiet >>"${LOGS}/build-kun.log" 2>&1) \
+    && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj -c Release -p:PublishAot=false -nologo -v quiet >>"${LOGS}/build-kun.log" 2>&1) \
     || { tail -n 30 "${LOGS}/build-kun.log" >&2; die "构建 Kun 失败，看 ${LOGS}/build-kun.log"; }
 }
 
@@ -413,7 +471,7 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
-  clients: { desktop, desktopName, seed, gateway: gatewayClient },
+  clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
   tenant: { code: tenantCode, name: tenantName },
   operator: { username: operator, displayName: operatorName },
   demoAdmin: { username: admin, displayName: adminName },
@@ -471,6 +529,13 @@ platform_args() {
     "--Identity:Clients:2:RedirectUri=http://127.0.0.1/callback"
     "--Identity:Clients:2:Resource=${AUDIENCE}"
   )
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    PLATFORM_ARGS+=("--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${IDENTITY_PORT}"
+      "--Kestrel:Endpoints:Https:Url=${ISSUER}" "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
+      "--Kestrel:Endpoints:Https:Certificate:KeyPath=${SECRETS}/gateway-tls.key"
+      "--Identity:Clients:3:ClientId=jx-hosted-workspace" "--Identity:Clients:3:SecretFile=${SECRETS}/workspace-mount/qian/identity/client-secret"
+      "--Identity:Clients:3:RedirectUri=https://127.0.0.2:47917/auth/callback" "--Identity:Clients:3:Resource=${AUDIENCE}")
+  fi
 }
 
 run_job() { # 名字 说明 Job 开关 额外参数...
@@ -542,8 +607,7 @@ cmd_up() {
   need dotnet "装 .NET SDK 10.0.100 以上（版本见 Kun 的 global.json）"
   need openssl "系统自带"
   need curl "系统自带"
-  need nc "系统自带"
-  need lsof "系统自带"
+  if [ -z "${HOSTED_RUNNER}" ]; then need nc "系统自带"; need lsof "系统自带"; fi
   docker info >/dev/null 2>&1 || die "Docker 引擎没有运行"
   dotnet --list-sdks 2>/dev/null | grep -q '^10\.' || die "没有 .NET 10 的 SDK（Kun 的 global.json 要 10.0.100 以上），先装好或把它放进 PATH"
   KUN_ROOT="$(kun_root)"
@@ -554,6 +618,7 @@ cmd_up() {
     die "这套环境已经有东西在运行（看 dev-env.sh status）；要重起先 dev-env.sh down"
   fi
   mkdir -p "${STATE}" "${RUN}" "${LOGS}/jobs"
+  if [ -n "${instance}" ]; then printf '%s\n' "${instance}" > "${STATE}/instance"; fi
   chmod 700 "${STATE}"
   trap 'on_up_exit $?' EXIT
   # 上次没停干净留下的、已经不在运行的容器（比如重启过机器）：是这套环境的就删掉重建，数据在卷里。
@@ -576,11 +641,25 @@ cmd_up() {
   create_roles
 
   platform_args
+  local vault_migration_arg="" arg
+  local vault_args=()
+  if [ -f "${SECRETS}/connections-host.args" ]; then
+    [ -n "${instance}" ] && [ -f "${SECRETS}/connections-vault-migration" ] || die "连接器验收需要独立实例和离线迁移登录"
+    while IFS= read -r arg; do
+      case "${arg}" in
+        --Identity:Connections:LandingPath=*|--Identity:Connections:Connectors:0:*=*|--Identity:Connections:Vault:*=*) vault_args+=("${arg}") ;;
+        *) die "连接器验收的身份宿主配置无效" ;;
+      esac
+    done < "${SECRETS}/connections-host.args"
+    rm -f "${SECRETS}/connections-host.args"
+    vault_migration_arg="--Identity:Connections:Vault:MigrationConnectionFile=${SECRETS}/connections-vault-migration"
+  fi
   run_job migrate "迁移数据库（--migrate-only）" --migrate-only \
     "--ConnectionFiles:Migrations=${SECRETS}/pg-migrator" "--ConnectionFiles:MigrationAdmin=${SECRETS}/pg-admin" \
     "--Migrations:AppRole=${APP_ROLE}" "--Migrations:AuditWriterRole=${AUDIT_WRITER_ROLE}" \
     "--Migrations:GatewayAudit:TenantRole=${GW_TENANT_ROLE}" "--Migrations:GatewayAudit:PlatformRole=${GW_PLATFORM_ROLE}" \
-    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}"
+    "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}" ${vault_migration_arg:+"${vault_migration_arg}"} ${vault_args[@]+"${vault_args[@]}"}
+  if [ -n "${vault_migration_arg}" ]; then rm -f "${SECRETS}/connections-vault-migration"; fi
   run_job system-revisions "安装并激活系统组件修订（--install-system-revisions）" --install-system-revisions
   if [ ! -f "${STATE}/bootstrapped" ]; then
     # 引导口令照 Kun 的做法从文件读；平台运营首登换掉它以后，种子脚本把这个文件删掉。
@@ -596,7 +675,7 @@ cmd_up() {
   wait_http "假模型" "http://127.0.0.1:${MODEL_PORT}/healthz" '"ok":true' 30 mock-model
 
   info "起平台宿主（身份服务在 ${ISSUER}）"
-  launch platform "Kun.Platform.Host.dll" "${STATE}" -- dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}"
+  launch platform "Kun.Platform.Host.dll" "${STATE}" -- dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}" ${vault_args[@]+"${vault_args[@]}"}
   wait_http "平台宿主" "http://127.0.0.1:${IDENTITY_PORT}/readyz" "ready" 120 platform
 
   info "起网关（${GATEWAY}，浏览器用 ${GATEWAY_TLS}）"
@@ -604,7 +683,7 @@ cmd_up() {
   launch gateway "Kun.Gateway.Host.dll" "${GATEWAY_DIR}" -- dotnet "${GATEWAY_DLL}" "${GATEWAY_ARGS[@]}"
   wait_http "网关" "${GATEWAY}/readyz" "Healthy" 120 gateway
 
-  node "${HERE}/lib/seed.mjs" "${STATE}" || die "种子数据没有做完。修好以后可以单独重跑：node tools/dev-env/lib/seed.mjs ${STATE}"
+  node "${HERE}/lib/seed.mjs" "${STATE}" ${vault_migration_arg:+--connector-isolation} || die "种子数据没有做完。修好以后可以单独重跑：node tools/dev-env/lib/seed.mjs ${STATE}"
 
   info ""
   info "本机联调环境已就绪（用了 $(( $(date +%s) - started_at )) 秒）。"
@@ -667,13 +746,17 @@ cmd_down() {
     failed=1
   fi
   if load_ports; then
-    local port busy=""
+    local port busy="" released
     for port in "${IDENTITY_PORT}" "${GATEWAY_PORT}" "${GATEWAY_TLS_PORT}" "${MODEL_PORT}" "${PG_PORT}" "${REDIS_PORT}"; do
-      if port_busy "${port}"; then busy="${busy} ${port}"; fi
+      if port_busy "${port}"; then
+        # Docker Desktop 在容器删除之后才异步释放本机映射。
+        for released in 1 2 3 4 5; do sleep 1; port_busy "${port}" || break; done
+        if port_busy "${port}"; then busy="${busy} ${port}"; fi
+      fi
     done
     if [ -n "${busy}" ]; then warn "这些端口还有东西在听：${busy}"; failed=1; else info "端口都已释放"; fi
   fi
-  if [ "${purge}" = 1 ]; then
+  if [ "${purge}" = 1 ] && [ "${failed}" = 0 ]; then
     rm -rf "${STATE}"
     info "已删除状态目录 ${STATE}"
   fi
