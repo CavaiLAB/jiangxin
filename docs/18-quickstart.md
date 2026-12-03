@@ -41,6 +41,8 @@ pnpm run dev:plugin:stop && pnpm run dev:plugin -- plugins/shift-log
 
 ## 4 提交前要过什么，接下来读什么
 
+提交新插件时，在[插件目录](plugins/index.md)加上它的独立页面，说明功能、操作入口和源码位置。[登记步骤](https://github.com/CavaiLAB/jiangxin/blob/main/website/README.md#插件目录)
+
 ```bash
 pnpm run check
 ```

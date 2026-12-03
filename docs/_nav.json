@@ -1,6 +1,7 @@
 [
   { "text": "总览", "link": "/", "activeMatch": "^/(index(\\.html)?)?$" },
   { "text": "快速上手", "link": "/18-quickstart", "activeMatch": "^/18-quickstart" },
+  { "text": "插件", "link": "/plugins/", "activeMatch": "^/plugins(/|$)" },
   { "text": "平台", "link": "/01-vision", "activeMatch": "^/((?!18-)\\d\\d-|glossary)" },
   { "text": "Kun", "link": "https://kun.zcclaw.cn/" }
 ]

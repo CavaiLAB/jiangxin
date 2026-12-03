@@ -79,6 +79,17 @@ pnpm preview
 - `docs/` 顶层新增页面或目录，要在 `docs/_meta.json` 里登记，没登记的同步时会报错。
 - 导航里的「Kun」打开 [Kun 开发文档](https://kun.zcclaw.cn/)。
 
+## 插件目录
+
+顶部导航的「插件」打开 [插件目录](../docs/plugins/index.md)。每个插件有独立页面，正文放在 `docs/plugins/<插件名>.md`。从[微信扫码登录](../docs/plugins/auth-wechat.md)可以看到完整写法。
+
+1. 写「功能介绍」，交代插件做什么、装在哪个宿主。
+2. 写「如何使用」，给出使用者能照做的菜单路径或命令，交代权限、配置和成功后能看到什么。
+3. 写「代码位置」，用完整的 GitHub 文件链接指到注册入口、页面或服务的实现。一个包有几个使用入口时，分别注明。
+4. 在同一 PR 更新 `docs/plugins/index.md` 和 `docs/plugins/_meta.json`，分别供总览和侧栏使用。入口或用法改变时更新对应页面，移除插件时一并清理条目。
+
+在 `website/` 下运行 `pnpm test` 核对插件是否已收录、三项内容和源码文件是否齐全，再用 `pnpm build` 检查站内导航与链接。
+
 ## 部署
 
 站点部署在 K3s，公网入口是 [匠心开发文档](https://jiangxin.zcclaw.cn/)。根目录的 `README.md`、`docs/`、`website/` 或 `.github/workflows/docs-site.yml` 在 `main` 上有变更时，CI 把构建产物发布到本仓库的 `docs-site` 分支，部署环境从这个分支取内容。

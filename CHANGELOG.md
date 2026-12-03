@@ -103,6 +103,7 @@
 
 ### 文档与工程
 
+- 文档站新增「插件」入口，可按名称和场景查看每个插件的用途、使用步骤与源码位置。（[#174](https://github.com/CavaiLAB/jiangxin/pull/174)）
 - 本机桌面端在终端显示当前 Aspire 实例的身份服务和网关地址，登录时使用该实例从当前源码构建的页面。（[#170](https://github.com/CavaiLAB/jiangxin/pull/170)）
 - 插件导入器能导入用命令启动的本机 MCP 服务（stdio）：用 `--stdio <服务名>` 点名放行，`--env` 给它设环境变量，插件目录复制到输出目录；没点名的照旧跳过。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
 - 桌面端的 `npm run e2e:dev-env` 改在 Electron 的主进程里跑，发往平台的请求和应用里一样走 Chromium 网络栈；多了两项核对：发出去的请求头只含 ASCII，经网关的请求没有被答 502；会话列表那两项只认这次自己的会话，别人同时登录同一个账号不再让它失败。（[#155](https://github.com/CavaiLAB/jiangxin/pull/155)）

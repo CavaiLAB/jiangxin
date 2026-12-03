@@ -21,6 +21,7 @@
 - [ ] 改了 `distribution/`：在 `distribution/` 下 `npm ci --ignore-scripts && node bin/jx-preflight.mjs`
 - [ ] 改了任何钉住的版本或 Kun 的契约：跑了 `pnpm run versions:check`，`versions.json` 和 `docs/17-versions.md` 一起改了
 - [ ] 改了根目录的 `README.md` 或 `docs/`：在 `website/` 下 `pnpm install --frozen-lockfile && pnpm build`
+- [ ] 新增或变更插件时，已同步网站「插件」目录中的功能介绍、使用方法和源码链接
 - [ ] 改了微信确认小程序：在 `plugins/auth-wechat/miniprogram/` 下 `node --test tests/*.test.cjs` 与 `node prepare.mjs --preview`
 - [ ] 改了产品行为：在 `CHANGELOG.md` 的「未发布」下加了一条
 - [ ] 没有密钥、内部地址、本机路径和用户名

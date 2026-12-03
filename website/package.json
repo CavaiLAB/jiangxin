@@ -12,7 +12,7 @@
     "preview": "rspress preview",
     "site:publish": "pnpm build && bash scripts/publish.sh doc_build",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test scripts/site-map.test.ts scripts/diagrams.test.ts && bash scripts/publish.test.sh"
+    "test": "node --test scripts/*.test.ts && bash scripts/publish.test.sh"
   },
   "dependencies": {
     "@mdx-js/react": "3.1.1",

@@ -1,0 +1,23 @@
+[
+  {"type": "file", "name": "index", "label": "插件目录"},
+  {"type": "section-header", "label": "登录与账号"},
+  "login-card",
+  "auth-wechat",
+  "auth-code",
+  "auth-password",
+  "auth-sso",
+  "desktop-account",
+  {"type": "section-header", "label": "管理端与连接器"},
+  "model-services",
+  "integrations",
+  "connections",
+  {"type": "section-header", "label": "工作区"},
+  "brand-theme",
+  "enterprise-workbench",
+  "dev-tasks",
+  "mcp-apps",
+  {"type": "section-header", "label": "开发示例"},
+  "hello-plugin",
+  "github",
+  "excalidraw"
+]
