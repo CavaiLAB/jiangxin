@@ -8,11 +8,15 @@ case "${state}" in /*) ;; *) state="${repo}/${state}" ;; esac
 cd "${repo}/apps/desktop"
 
 if [ -z "${JX_DESKTOP_PLATFORM_ISSUER:-}" ] && [ -z "${JX_DESKTOP_PLATFORM_GATEWAY:-}" ]; then
-  if [ -f "${state}/endpoints.json" ]; then
-    JX_DESKTOP_PLATFORM_ISSUER="$(node -p 'require(process.argv[1]).issuer' "${state}/endpoints.json")"
-    JX_DESKTOP_PLATFORM_GATEWAY="$(node -p 'require(process.argv[1]).gateway' "${state}/endpoints.json")"
+  pair="$(node "${here}/desktop-endpoints.mjs" "${state}")"
+  if [ -z "${pair}" ] && [ -n "${JX_DEVENV_STATE:-}" ] && [ ! -e "${state}/.apphost.lock" ] && [ -f "${state}/ports.env" ]; then
+    pair="$(JX_DEVENV_STATE="${state}" bash "${here}/../dev-env.sh" desktop-endpoints)"
+  fi
+  if [ -n "${pair}" ]; then
+    read -r JX_DESKTOP_PLATFORM_ISSUER JX_DESKTOP_PLATFORM_GATEWAY <<< "${pair}"
+    printf 'platform（桌面登录） %s  gateway（平台 API） %s\n' "${JX_DESKTOP_PLATFORM_ISSUER}" "${JX_DESKTOP_PLATFORM_GATEWAY}"
   else
-    echo '单独启动桌面壳。需要连接本机平台时，运行 pnpm dev 后再启动客户端。'
+    echo '当前状态目录没有运行中的平台，单独启动桌面壳。联调平台请先运行 pnpm dev，再启动客户端。'
   fi
 elif [ -z "${JX_DESKTOP_PLATFORM_ISSUER:-}" ] || [ -z "${JX_DESKTOP_PLATFORM_GATEWAY:-}" ]; then
   echo '请同时设置 JX_DESKTOP_PLATFORM_ISSUER 与 JX_DESKTOP_PLATFORM_GATEWAY。' >&2

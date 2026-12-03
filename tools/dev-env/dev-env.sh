@@ -488,6 +488,7 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
+  ...(process.env.JX_DEVENV_APPHOST_PID && { appHostPid: Number(process.env.JX_DEVENV_APPHOST_PID) }),
   clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
   tenant: { code: tenantCode, name: tenantName },
   operator: { username: operator, displayName: operatorName },
@@ -502,7 +503,10 @@ const value = {
   logs: state + "/logs",
   mockModelRequests: state + "/logs/mock-model-requests.jsonl",
 }
-require("node:fs").writeFileSync(file, JSON.stringify(value, null, 2) + "\n")
+const fs = require("node:fs")
+const tmp = file + "." + process.pid + ".tmp"
+fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n")
+fs.renameSync(tmp, file)
 ' "${STATE}/endpoints.json" "${ISSUER}" "${GATEWAY}" "${GATEWAY_TLS}" "${MODEL_BASE}" "${AUDIENCE}" "${DESKTOP_CLIENT}" "${DESKTOP_NAME}" "${SEED_CLIENT}" "${GATEWAY_CLIENT}" \
     "${TENANT_CODE}" "${TENANT_NAME}" "${UPSTREAM_ID}" "${OPERATOR_USERNAME}" "${OPERATOR_DISPLAY}" "${DEMO_ADMIN_USERNAME}" "${DEMO_ADMIN_DISPLAY}" "${STATE}" \
     "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}"
@@ -846,7 +850,8 @@ aspire_service() {
       if [ ! -x "${REPO}/apps/console/node_modules/.bin/vite" ]; then
         (umask "${ORIGINAL_UMASK}" && cd "${REPO}" && pnpm install --frozen-lockfile)
       fi
-      prepare_build ;;
+      # 身份服务开始接登录请求前，使用这次检出的源码构建它要托管的页面。
+      JX_DEVENV_BUILD_PAGES=1 prepare_build ;;
     aspire-migrate)
       wait_containers
       create_roles
@@ -871,6 +876,12 @@ case "${command}" in
   down) cmd_down "$@" ;;
   status) cmd_status ;;
   env) cmd_env ;;
+  desktop-endpoints)
+    # 后台模式会在停止后保留端口。只把仍由本实例进程使用的地址交给桌面壳。
+    if process_alive platform && process_alive gateway && load_ports; then
+      endpoints
+      printf '%s %s\n' "${ISSUER}" "${GATEWAY}"
+    fi ;;
   *)
     sed -n '5,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     [ -z "${command}" ] || exit 2

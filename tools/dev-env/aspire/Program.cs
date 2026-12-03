@@ -33,7 +33,12 @@ var prepare = new ProcessStartInfo("bash")
 {
     WorkingDirectory = repo,
     ArgumentList = { script, "aspire-prepare" },
-    Environment = { ["JX_DEVENV_STATE"] = state, ["JX_DEVENV_KUN_ROOT"] = kun }
+    Environment =
+    {
+        ["JX_DEVENV_STATE"] = state,
+        ["JX_DEVENV_KUN_ROOT"] = kun,
+        ["JX_DEVENV_APPHOST_PID"] = Environment.ProcessId.ToString()
+    }
 };
 using var preparation = Process.Start(prepare)!;
 await preparation.WaitForExitAsync();
@@ -86,6 +91,7 @@ foreach (var entry in new[] { "admin", "auth" })
         "exec", "vite", "build", "--watch", "--config", $"vite.{entry}.config.ts").WaitForCompletion(build);
 }
 
+Console.WriteLine($"platform（桌面登录） {endpoints.Issuer}  gateway（平台 API） {endpoints.Gateway}");
 Console.WriteLine($"管理端 {endpoints.Admin}（seed 成功后可登录），账号文件 {Path.Combine(state, "accounts.json")}");
 await builder.Build().RunAsync();
 return 0;

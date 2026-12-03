@@ -29,11 +29,14 @@ pnpm dev
 pnpm dev:desktop
 ```
 
-第一次运行会安装 Electron 与 DSH。已经启动过本机平台时，它读取同一实例的身份服务和网关地址。也可以在首次运行 `pnpm dev` 之前先单独打开桌面壳，平台就绪后重启客户端即可联调。用演示工作空间管理员 `demoadmin` 登录后可调用本机开放的模型。关闭或重启桌面窗口可继续使用同一套后端。连接另一套开发平台时，也可以显式传入 `JX_DESKTOP_PLATFORM_ISSUER` 和 `JX_DESKTOP_PLATFORM_GATEWAY` 两个地址。
+第一次运行会安装 Electron 与 DSH。检测到本机 Aspire 正在运行时，桌面端读取该实例的身份服务和网关地址。也可以先单独打开桌面壳，平台就绪后退出并重新启动客户端即可联调。用演示工作空间管理员 `demoadmin` 登录后可调用本机开放的模型。连接另一套开发平台时，可以显式传入 `JX_DESKTOP_PLATFORM_ISSUER` 和 `JX_DESKTOP_PLATFORM_GATEWAY` 两个地址。
 
 - Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 和 `seed` 是一次性任务。平台和网关的健康检查通过后才做种子数据。
-- `admin-watch` 和 `auth-watch` 监听两个前端入口。改完等对应资源打印构建完成，刷新管理端或认证页即可，经网关的登录、Cookie 和回调都使用本次实例的地址。
-- 默认状态目录是 `tools/dev-env/aspire/.dev/`。登录口令在该目录的 `accounts.json`，地址在 `endpoints.json`。端口选择规则见下表。如果自定义 `JX_DEVENV_STATE`，两个终端设置同一目录。
+- Aspire 每次启动先构建当前检出的登录页与管理端，然后启动平台服务。`admin-watch` 和 `auth-watch` 继续监听源码，改完等对应资源打印构建完成即可刷新。
+- 桌面启动终端显示本次实例的身份服务和平台 API 地址。桌面登录看 Dashboard 里的 `platform` 资源，平台 API 和管理端看 `gateway` 资源。启动时优先复用可用端口，端口被占用就重新分配，也可以在启动 Aspire 的终端显式设定端口。
+- 桌面欢迎页的「登录」会在身份服务的 `/login` 打开客户端卡片。卡片使用管理端为桌面端开放的登录方式。
+- 默认状态目录是 `tools/dev-env/aspire/.dev/`。登录口令在该目录的 `accounts.json`，`endpoints.json` 记录地址与发布它的 AppHost 进程。桌面端自动连接当前持有该目录的实例。自定义 `JX_DEVENV_STATE` 时，两个终端设置同一目录。
+- 桌面端启动时读取端点。如果 Aspire 重启后换了端口，先完全退出桌面端（macOS 使用 ⌘Q），再运行 `pnpm dev:desktop`。重复启动会唤回已有窗口并在终端提示。
 - 在运行 `pnpm dev` 的终端按 Ctrl+C 停止这组服务。需要留在后台时用 `pnpm dev --detach` 启动，之后在同一检出目录运行 `pnpm dev:stop`。数据库卷和状态目录会保留，下次启动沿用已有账号和数据。下方后台脚本使用独立的默认目录和数据库卷。
 
 ## 用后台脚本联调
