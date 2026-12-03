@@ -803,6 +803,18 @@ html.jx-compact body {
   color: var(--dsw-alias-label-primary);
 }
 
+/* 系统浏览器里由身份页绘制欢迎页的蓝青色网格，嵌入式弹窗沿用宿主背景。 */
+.jx-compact-shell[data-layout='desktop'] {
+  --jx-client-grid: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  background-color: var(--dsw-alias-bg-layer-1);
+  background-image:
+    radial-gradient(ellipse at 90% 100%, rgb(47 212 200 / 19%), transparent 45%),
+    radial-gradient(ellipse at 4% 0%, rgb(48 111 255 / 11%), transparent 38%),
+    linear-gradient(var(--jx-client-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--jx-client-grid) 1px, transparent 1px);
+  background-size: auto, auto, 36px 36px, 36px 36px;
+}
+
 body[data-ds-dark-theme] .jx-compact-shell {
   --jx-cc-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 26px 64px rgb(0 0 0 / 45%), 0 4px 12px rgb(0 0 0 / 30%);
   --jx-cc-disabled: var(--dsw-static-neutral-bluish-750);
@@ -876,6 +888,14 @@ body[data-ds-dark-theme] .jx-compact-shell {
   font-size: 14px;
   font-weight: 600;
   color: var(--dsw-alias-label-secondary);
+}
+
+.jx-compact-card > .jx-cc-brand {
+  margin-bottom: 18px;
+}
+
+.jx-compact-card > .jx-cc-brand + .jx-cc-view > .jx-cc-title:first-child {
+  margin-top: 0;
 }
 
 .jx-cc-brand img {

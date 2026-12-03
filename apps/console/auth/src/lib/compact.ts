@@ -1,13 +1,12 @@
 import type { LoginDirectory, LoginMethodId } from './api.ts'
 import { LOGIN_METHOD_IDS } from './api.ts'
-import { matchRoute, parseAuthorizeEntry } from './entry.ts'
+import { matchRoute, parseAuthorizeEntry, type CompactLayout } from './entry.ts'
 
 /**
  * 登录方式的排列（网页登录页与紧凑排版共用），以及紧凑排版（客户端登录窗口里的登录卡片）用的几件小事：
  * 缺省显示哪一种，上次登录成功用的是哪一种，单点登录回来以后还用不用紧凑排版。
  *
- * 本机存储里除了语言只多记一项：上次登录成功用的方式的编号（不记账号）。客户端的登录窗口每次只清 Cookie、不清存储，
- * 下次打开先显示这一种。网页登录页不记、也不读。
+ * 本机存储只记上次登录方式的编号。桌面卡片下次打开优先显示仍然启用的上次方式。
  */
 
 export const LAST_METHOD_STORAGE_KEY = 'jx.auth.method'
@@ -69,18 +68,19 @@ export function rememberMethod(method: LoginMethodId): void {
 }
 
 /** 发起单点登录前记下用不用紧凑排版：紧凑排版记一笔，网页登录页清掉，免得同一个标签页里留着旧的。 */
-export function markCompactSso(compact: boolean): void {
+export function markCompactSso(compact: CompactLayout): void {
   try {
-    if (compact) window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
+    if (compact) window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, compact)
     else window.sessionStorage.removeItem(COMPACT_SSO_SESSION_KEY)
   } catch {
     // 存储被禁用时落点用网页的排版。
   }
 }
 
-export function isCompactSso(): boolean {
+export function readCompactSso(): CompactLayout {
   try {
-    return window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY) === 'popup'
+    const layout = window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)
+    return layout === 'popup' || layout === 'desktop' ? layout : false
   } catch {
     return false
   }
@@ -92,12 +92,12 @@ export function forgetCompactSso(): void {
 }
 
 /**
- * 打开时按地址判断这一页是不是紧凑排版：登录、切换工作空间、确认登录看授权请求带不带 display=popup，单点登录的落点
+ * 登录、切换工作空间、确认登录从授权请求确定页面布局，单点登录的落点
  * 看会话存储里记的那一笔。main.tsx 在渲染前用它把 html 先换成透明底，少闪一下白底；渲染出来以后以外壳为准。
  */
-export function openedCompact(location: Pick<Location, 'pathname' | 'search' | 'origin'>): boolean {
+export function openedCompact(location: Pick<Location, 'pathname' | 'search' | 'origin'>): CompactLayout {
   const route = matchRoute(location.pathname)
-  if (route.page === 'connector') return isCompactSso()
+  if (route.page === 'connector') return readCompactSso()
   if (route.page !== 'login' && route.page !== 'select-tenant' && route.page !== 'consent') return false
-  return parseAuthorizeEntry(location.search, location.origin)?.compact === true
+  return parseAuthorizeEntry(location.search, location.origin)?.compact ?? false
 }

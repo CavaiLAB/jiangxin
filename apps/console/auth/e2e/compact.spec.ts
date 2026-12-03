@@ -159,6 +159,29 @@ async function check(page: Page, name: string, csp: string[]) {
 
 test.use({ viewport: { width: 472, height: 640 } })
 
+test('系统浏览器里的桌面登录卡片有品牌和网格背景，可切换管理员开放的方式', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 })
+  const { csp } = await serve(page, { methods: ['password', 'wechat'] })
+  const params = new URLSearchParams({
+    client_id: 'jx-desktop', response_type: 'code', redirect_uri: 'http://127.0.0.1:53124/callback',
+    state: 'sample', nonce: 'sample', scope: 'openid', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', display: 'page',
+  })
+  await page.goto(origin + '/login?ReturnUrl=' + encodeURIComponent('/connect/authorize?' + params))
+  const shell = page.locator('.jx-compact-shell[data-layout="desktop"]')
+  const brand = shell.getByText('匠心工业智能体平台', { exact: true })
+  await expect(brand).toBeVisible()
+  await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(shell).toHaveCSS('background-image', /linear-gradient/)
+  await expect(page.locator('.jx-brand-panel, .jx-auth-header')).toHaveCount(0)
+  mkdirSync(shots, { recursive: true })
+  await page.screenshot({ path: join(shots, 'desktop-browser-password.png') })
+  await shell.getByRole('button', { name: '微信扫码' }).click()
+  await expect(shell.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
+  await expect(brand).toHaveCount(1)
+  await page.screenshot({ path: join(shots, 'desktop-browser-wechat.png') })
+  expect(csp).toEqual([])
+})
+
 test('扫码页：缺省方式、上次登录的标、协议一行', async ({ page }) => {
   const { csp } = await serve(page, { lastMethod: 'wechat' })
   await page.goto(entry)

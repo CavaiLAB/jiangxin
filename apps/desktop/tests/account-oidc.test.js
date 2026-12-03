@@ -121,7 +121,7 @@ test('授权地址：该带的参数都带，不带密钥，也不带 resource',
   });
 });
 
-test('授权地址：窗口里的登录层带 display=popup，系统浏览器不带；display 只认 OIDC 规定的几个值', () => {
+test('授权地址：display 可省略或指定 OIDC 规定的值', () => {
   const base = {
     metadata, clientId: 'jiangxin-desktop', redirectUri: 'http://127.0.0.1:51731/callback',
     scopes: ['openid', 'offline_access', 'qian.api'], state: 'S', nonce: 'N', challenge: 'C',

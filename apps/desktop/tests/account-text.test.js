@@ -33,7 +33,7 @@ test('界面文字：按系统语言挑；错误码各有一句话', () => {
   const page = callbackPageText('匠心工业智能体平台', '匠心');
   assert.deepEqual(page('done', 'zh'), {
     kind: 'done',
-    brand: '匠心',
+    brand: '匠心工业智能体平台',
     title: '登录成功 · 匠心工业智能体平台',
     heading: '登录成功',
     body: '请返回 匠心 继续使用',
@@ -51,7 +51,7 @@ test('界面文字：按系统语言挑；错误码各有一句话', () => {
   // 人在浏览器的确认页上点了「拒绝」：回调页照实说已拒绝，壳里的提示说清怎么再登录。
   assert.deepEqual(page('denied', 'zh'), {
     kind: 'denied',
-    brand: '匠心',
+    brand: '匠心工业智能体平台',
     title: '已拒绝这次登录 · 匠心工业智能体平台',
     heading: '已拒绝这次登录',
     body: '匠心没有登录。可以关掉这个页面；要登录，请返回匠心重新点「登录」。',

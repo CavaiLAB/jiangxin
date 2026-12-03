@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthWechatChallenge } from '@jx/platform/contracts'
 import { COMPACT_SSO_SESSION_KEY, LAST_METHOD_STORAGE_KEY } from '../src/lib/compact.ts'
 import type { UpstreamUrl } from '../src/lib/entry.ts'
-import { apiError, directory, fakeApi, flow, selection } from './fake-identity.ts'
-import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
+import { apiError, consent, directory, fakeApi, flow, selection } from './fake-identity.ts'
+import { AUTHORIZE, DESKTOP_AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
 // 紧凑排版：授权请求带 display=popup 时，客户端登录窗口里的一张卡片。
 
@@ -49,6 +49,36 @@ describe('触发：授权请求带 display=popup', () => {
     expect(screen.queryByRole('button', { name: 'English' })).toBeNull()
     expect(screen.queryByRole('button', { name: /关闭/ })).toBeNull()
     expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
+  })
+
+  it('桌面壳从系统浏览器登录时展示带品牌背景的卡片，方式取该客户端的目录', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso', 'password'] }) })
+    renderAt(`/login?ReturnUrl=${encodeURIComponent(DESKTOP_AUTHORIZE)}`, api)
+    await screen.findByRole('heading', { name: 'SSO 登录' })
+    expect(document.querySelector('[data-layout="desktop"] .jx-compact-card')).toBeTruthy()
+    expect(document.querySelector('.jx-brand-panel')).toBeNull()
+    expect(otherMethods()).toEqual(['账号密码'])
+    expect(document.querySelector('.jx-cc-brand')?.textContent).toBe('匠心工业智能体平台')
+    expect(api.loginDirectory).toHaveBeenCalledWith('plant-client', expect.any(AbortSignal))
+    expect(screen.queryByRole('link', { name: '在浏览器中登录' })).toBeNull()
+  })
+
+  it('浏览器已有会话直接进入桌面授权确认时，显示产品品牌和桌面卡片', async () => {
+    renderAt(`/login/consent?flow=${FLOW}&return_url=${encodeURIComponent(DESKTOP_AUTHORIZE)}`, fakeApi({
+      readConsent: async () => consent({ client: { id: 'plant-client', name: '匠心桌面端' } }),
+    }))
+    await screen.findByTestId('identity-consent')
+    expect(document.querySelector('[data-layout="desktop"] .jx-cc-brand')?.textContent).toBe('匠心工业智能体平台')
+    expect(screen.getByRole('button', { name: '允许' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '拒绝' })).toBeTruthy()
+  })
+
+  it('从桌面卡片发起的单点登录返回时仍在品牌背景里，出错后清理会话内的布局选择', async () => {
+    window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'desktop')
+    renderAt('/login/connector/dex?flow=f-1', fakeApi({ readFlow: async () => flow({ next: 'error', binding: null }) }))
+    await screen.findByTestId('identity-connector-error')
+    expect(document.querySelector('[data-layout="desktop"] .jx-compact-card')).toBeTruthy()
+    expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBeNull()
   })
 
   it.each([

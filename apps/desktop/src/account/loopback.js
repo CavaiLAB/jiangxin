@@ -12,11 +12,16 @@
  */
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 
 const { isAllowedProtocolUrl } = require('../protocol');
 const { AccountError } = require('./errors');
 
+// 回调答复送出后端口就可以关闭。样式与图标直接随 HTML 返回，不需要浏览器再向端口请求资源。
+const callbackCss = fs.readFileSync(path.join(__dirname, 'callback.css'), 'utf8');
+const brandIcon = fs.readFileSync(path.join(__dirname, '../../assets/icon-256.png')).toString('base64');
 const HOST = '127.0.0.1';
 /** 开发期登录成功后保留 /open 唤起端点的默认时长（毫秒）。 */
 const DEFAULT_OPEN_GRACE_MS = 2 * 60_000;
@@ -57,7 +62,7 @@ function fixedEqual(actual, expected) {
 }
 
 /**
- * 回调页。一张静态页，不带脚本，不引用任何外部资源，纯 HTML + 内联 CSS/SVG。
+ * 回调页。一张静态页，不带脚本，不引用任何外部资源，使用包内品牌图和样式。
  * @param {{ lang: string, kind?: PageKind, brand?: string, title: string, heading: string, body: string, openLabel?: string, openHref?: string }} page
  * @returns {string}
  */
@@ -76,38 +81,19 @@ function renderPage({ lang, kind = 'done', brand = '匠心', title, heading, bod
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
-    '<style>',
-    ':root { color-scheme: light dark; --bg-a: #f4fbfa; --bg-b: #f7faff; --grid: rgba(22, 100, 255, 0.045); --card: #ffffff; --card-border: rgba(15, 23, 42, 0.06); --shadow: 0 24px 64px rgba(15, 23, 42, 0.08); --fg: #111827; --muted: #6b7280; --ok: #16a34a; --err: #dc2626; --cta-bg: #111827; --cta-hover: #1f2937; --cta-fg: #ffffff; }',
-    '@media (prefers-color-scheme: dark) { :root { --bg-a: #11161b; --bg-b: #16181f; --grid: rgba(56, 189, 248, 0.06); --card: #1d2027; --card-border: rgba(255, 255, 255, 0.08); --shadow: 0 24px 64px rgba(0, 0, 0, 0.45); --fg: #f3f4f6; --muted: #9ca3af; --ok: #22c55e; --err: #f87171; --cta-bg: #f3f4f6; --cta-hover: #e5e7eb; --cta-fg: #111827; } }',
-    '* { box-sizing: border-box; }',
-    'html, body { height: 100%; margin: 0; }',
-    'body { background: radial-gradient(circle at 20% 20%, var(--bg-a), transparent 60%), radial-gradient(circle at 80% 80%, var(--bg-b), transparent 60%), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), var(--bg-a); background-size: auto, auto, 32px 32px, 32px 32px, auto; color: var(--fg); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; padding: 24px; }',
-    '.card { width: 100%; max-width: 440px; min-height: 400px; background: var(--card); border: 1px solid var(--card-border); border-radius: 22px; box-shadow: var(--shadow); padding: 56px 40px 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }',
-    '.brand { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 56px; }',
-    '.mark { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #1664ff 0%, #12b8d0 55%, #2fd4c8 100%); display: inline-flex; align-items: center; justify-content: center; color: #ffffff; box-shadow: 0 8px 20px rgba(22, 100, 255, 0.22); flex-shrink: 0; }',
-    '.brand-name { font-size: 22px; font-weight: 700; letter-spacing: 0.4px; color: var(--fg); }',
-    '.status-row { display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin: 0; }',
-    '.badge { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0; }',
-    '.badge.ok { background: var(--ok); }',
-    '.badge.err { background: var(--err); }',
-    'h1 { font-size: 20px; font-weight: 600; margin: 0; color: var(--fg); }',
-    '.sub { margin: 10px 0 0; font-size: 14px; color: var(--muted); }',
-    '.cta { margin-top: 32px; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 48px; border-radius: 12px; background: var(--cta-bg); color: var(--cta-fg); font-size: 15px; font-weight: 600; text-decoration: none; transition: background-color 140ms ease, transform 120ms ease; }',
-    '.cta:hover { background: var(--cta-hover); }',
-    '.cta:active { transform: scale(0.99); }',
-    '.cta:focus-visible { outline: 2px solid #1664ff; outline-offset: 3px; }',
-    '@media (max-width: 480px) { .card { padding: 44px 24px 36px; min-height: 360px; } .brand { margin-bottom: 42px; } }',
-    '</style>',
+    `<style>${callbackCss}</style>`,
     '</head>',
     '<body>',
     '<main class="card">',
     '<div class="brand">',
-    '<span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>',
+    `<img src="data:image/png;base64,${brandIcon}" width="34" height="34" alt="">`,
     `<span class="brand-name">${escapeHtml(brand)}</span>`,
     '</div>',
+    '<div class="result">',
     `<div class="status-row">${statusIcon}<h1>${escapeHtml(heading)}</h1></div>`,
     `<p class="sub">${escapeHtml(body)}</p>`,
     cta,
+    '</div>',
     '</main>',
     '</body>',
     '</html>',
@@ -201,7 +187,7 @@ async function startLoopback({ ports, path, pageText, openUrl, onOpen, openGrace
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'",
       Connection: 'close',
     });
     response.end(body);

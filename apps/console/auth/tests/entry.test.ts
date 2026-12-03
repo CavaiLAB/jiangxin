@@ -94,7 +94,7 @@ describe('落点', () => {
 
 describe('紧凑排版：授权请求带 display=popup', () => {
   it('恰好一个 display=popup 才是紧凑排版', () => {
-    expect(validateReturnUrl(`${authorize}&display=popup`, origin)?.compact).toBe(true)
+    expect(validateReturnUrl(`${authorize}&display=popup`, origin)?.compact).toBe('popup')
     expect(validateReturnUrl(authorize, origin)?.compact).toBe(false)
     expect(validateReturnUrl(`${authorize}&display=page`, origin)?.compact).toBe(false)
     expect(validateReturnUrl(`${authorize}&display=popup&display=popup`, origin)?.compact).toBe(false)
@@ -103,6 +103,26 @@ describe('紧凑排版：授权请求带 display=popup', () => {
   it('「在浏览器中登录」：同一个授权请求只去掉 display，别的参数照旧', () => {
     const entry = validateReturnUrl(`${authorize}&display=popup`, origin)
     expect(entry && browserLoginUrl(entry.returnUrl, origin)).toBe(authorize)
+  })
+
+  it('桌面弹窗转到系统浏览器时只变更 display，保留本机回调、state 和 PKCE', () => {
+    const params = new URLSearchParams({
+      client_id: 'custom-client', response_type: 'code', redirect_uri: 'http://127.0.0.1:51731/custom/callback',
+      scope: 'openid', state: 's1', nonce: 'n1', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', display: 'popup',
+    })
+    const popup = validateReturnUrl('/connect/authorize?' + params.toString(), origin)!
+    const browser = browserLoginUrl(popup.returnUrl, origin)
+    params.set('display', 'page')
+    expect(browser).toBe('/connect/authorize?' + params.toString())
+    expect(validateReturnUrl(browser, origin)?.compact).toBe('desktop')
+    for (const [name, value] of [
+      ['response_type', 'token'], ['code_challenge_method', 'plain'], ['code_challenge', 'short'],
+      ['redirect_uri', 'https://rp.example.test/callback'], ['redirect_uri', 'http://127.0.0.1:80000/callback'],
+    ] as const) {
+      const web = new URLSearchParams(params)
+      web.set(name, value)
+      expect(validateReturnUrl('/connect/authorize?' + web.toString(), origin)?.compact).toBe(false)
+    }
   })
 
   it('协议链接收带主机的 https 绝对地址', () => {

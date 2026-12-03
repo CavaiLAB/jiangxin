@@ -75,7 +75,7 @@ function useChannelApi(entry: AuthorizeEntry): AuthChannelApi {
   }), [api, entry.clientId, entry.returnUrl, entry.compact])
 }
 
-/** 登录视图：授权请求带 display=popup 时是紧凑排版的卡片，否则是网页登录页。 */
+/** 登录视图：桌面登录和弹窗使用紧凑卡片，其余网页登录使用品牌双栏。 */
 export function LoginMethodsForm(props: {
   entry: AuthorizeEntry
   onAuthenticated: (result: SignInOutcome) => void

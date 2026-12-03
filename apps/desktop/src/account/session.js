@@ -52,7 +52,7 @@ const RESTORE_STEP_TIMEOUT_MS = 8_000;
  *
  * @typedef {object} SignInOptions
  * @property {Opener} [open] 这一次怎么打开授权地址；不给就用系统浏览器（构造时的 openBrowser）
- * @property {import('./oidc').Display} [display] 授权地址里的可选 display 参数（如 popup）
+ * @property {import('./oidc').Display} [display] 系统浏览器默认 page，嵌入式窗口可指定 popup
  */
 
 class AccountSession extends EventEmitter {
@@ -404,7 +404,7 @@ class AccountSession extends EventEmitter {
     this.#reason = null;
     const promise = this.#runSignIn(controller.signal, {
       open: options.open ?? this.#openBrowser,
-      display: options.display,
+      display: options.display ?? 'page',
     }).finally(() => {
       if (this.#signIn === entry) this.#signIn = undefined;
     });

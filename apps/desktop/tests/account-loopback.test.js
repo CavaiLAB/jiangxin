@@ -6,6 +6,7 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
 const { test } = require('node:test');
 
@@ -86,10 +87,14 @@ test('回调服务：等到带着本次 state 的请求才交出去，答复由�
     assert.equal(page.status, 200);
     assert.equal(page.headers.get('cache-control'), 'no-store');
     assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
-    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+    const csp = page.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /img-src data:;/);
     const html = await page.text();
     assert.match(html, /<html lang="en">/);
     assert.match(html, /Signed in/);
+    assert.ok(!html.includes('the-code'));
+    assert.ok(!html.includes('right-state'));
     assert.ok(!html.includes('<script'));
 
     // 已经交出去一次以后，再来的请求（哪怕 state 一样）不再认。
@@ -163,6 +168,10 @@ test('回调成功页：打包版直接生成 jiangxin://open 按钮，不保留
     cb.respond('done');
     const html = await (await visit).text();
     assert.match(html, /登录成功/);
+    // 打包版回调答复送出后立即关闭端口，成功页仍能显示随包提供的匠心图标。
+    const icon = fs.readFileSync(require.resolve('../assets/icon-256.png')).toString('base64');
+    assert.ok(html.includes(`src="data:image/png;base64,${icon}"`));
+    assert.match(html, /匠心工业智能体平台<\/span>/);
     assert.match(html, /请返回 匠心 继续使用/);
     assert.match(html, /href="jiangxin:\/\/open"/);
     assert.match(html, />打开 匠心<\/a>/);

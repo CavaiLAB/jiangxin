@@ -9,7 +9,7 @@
  *   2. 请求头：用 platformFetch 照登录状态机和中转那样发两个请求到本机的回显服务，收到的请求头全是 ASCII
  *      （平台网关把请求转给后面的服务时只收 ASCII 的请求头，见到别的整个拒掉，答 502）；
  *   3. 没登录：DSH 的模型目录是空的；
- *   4. 登录：照系统浏览器流程（不带 display），把打开系统浏览器的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
+ *   4. 登录：照系统浏览器流程（display=page），把打开系统浏览器的那一步换成无头 Chromium（Playwright），在平台的登录页上用演示管理员的账号登录，
  *      在确认页上点「允许」，浏览器回到本机回调，回调页显示「登录成功 / 请返回 匠心 继续使用 / 打开 匠心」，点击按钮通过本机 /open 回跳；
  *      壳换码、核身份令牌、经网关问工作空间的名字；平台的会话列表里桌面端自己单独一行（按身份令牌里的 sid 认，共用的环境里别人的会话不算）；
  *   5. 登录以后不重启 DSH，模型目录里就是平台开放给演示工作空间的模型；
@@ -517,15 +517,21 @@ async function run({ app, platformFetch, prepared, root, control }) {
      * @param {import('playwright').Page} page
      */
     const drive = async (page) => {
-      const identifier = page.getByLabel('用户名、手机号或邮箱', { exact: true });
-      await identifier.waitFor({ timeout: 30_000 });
+      const card = page.locator('[data-layout="desktop"] .jx-compact-card');
+      const identifier = card.getByLabel('用户名、手机号或邮箱', { exact: true });
+      const passwordMethod = card.getByRole('button', { name: '账号密码', exact: true });
+      await identifier.or(passwordMethod).first().waitFor({ timeout: 30_000 });
+      if (await passwordMethod.isVisible()) await passwordMethod.click();
+      seen.clientLogin = await card.getByRole('heading', { name: '账号密码登录' }).isVisible();
       seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
       await identifier.fill(admin.username);
       await page.getByLabel('密码', { exact: true }).fill(admin.password);
-      await page.getByRole('button', { name: '登录', exact: true }).click();
+      await card.getByRole('checkbox', { name: /我已阅读并同意/ }).check();
+      await card.getByRole('button', { name: '登录', exact: true }).click();
       const consent = page.getByTestId('identity-consent');
       await consent.waitFor({ timeout: 30_000 });
       seen.consentPage = new URL(page.url()).origin + new URL(page.url()).pathname;
+      seen.clientConsent = await page.locator('[data-layout="desktop"] .jx-cc-brand').isVisible();
       seen.consentFacts = await consent.locator('dl dt').evaluateAll((terms) => terms.map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]));
       await page.getByRole('button', { name: '允许', exact: true }).click();
       await page.waitForURL((target) => target.hostname === '127.0.0.1' && target.pathname === '/callback', { timeout: 30_000 });
@@ -535,6 +541,7 @@ async function run({ app, platformFetch, prepared, root, control }) {
       const heading = await page.locator('h1').first().textContent({ timeout: 10_000 }).catch(() => null);
       const openLink = page.getByRole('link', { name: `打开 ${PRODUCT_SHORT_NAME}`, exact: true });
       const openHref = await openLink.getAttribute('href').catch(() => null);
+      const opensBeforeClick = openAppClicks;
       let openStatus = null;
       if (openHref !== null && openHref.startsWith('/open?token=')) {
         const token = new URL(openHref, back.origin).searchParams.get('token');
@@ -550,12 +557,13 @@ async function run({ app, platformFetch, prepared, root, control }) {
         params: [...back.searchParams.keys()],
         heading,
         hasOpenButton: openHref !== null,
+        stayedOnSuccess: opensBeforeClick === 0 && page.url() === back.href && await openLink.isVisible(),
         openStatus,
       };
     };
     // 登录状态机「打开系统浏览器」：换成无头 Chromium 在后台照人那样走登录页和确认页，这里马上返回，状态机接着等回调。
     const openBrowser = (/** @type {string} */ url) => {
-      seen.authorizeHasDisplay = new URL(url).searchParams.has('display');
+      seen.authorizeDisplay = new URL(url).searchParams.get('display');
       driving = (async () => {
         const page = await browserContext.newPage();
         try {
@@ -564,6 +572,7 @@ async function run({ app, platformFetch, prepared, root, control }) {
         } catch (error) {
           seen.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
           seen.stoppedAt = new URL(page.url()).origin + new URL(page.url()).pathname;
+          account?.cancelSignIn();
         } finally {
           await page.close().catch(() => {});
         }
@@ -658,9 +667,9 @@ async function run({ app, platformFetch, prepared, root, control }) {
     }
     await driving;
     const facts = Object.fromEntries(/** @type {Array<[string, string]>} */ (seen.consentFacts ?? []));
-    const cb = /** @type {{ heading?: string, hasOpenButton?: boolean, openStatus?: number | null } | undefined} */ (seen.callback);
+    const cb = /** @type {{ heading?: string, hasOpenButton?: boolean, stayedOnSuccess?: boolean, openStatus?: number | null } | undefined} */ (seen.callback);
     step('sign-in', '在平台的登录页、确认页上登录，回到本机回调并显示登录成功卡片',
-      signedIn.status === 'signedIn' && seen.authorizeHasDisplay === false && cb?.heading === '登录成功' && cb?.hasOpenButton === true && cb?.openStatus === 204 && openAppClicks === 1,
+      signedIn.status === 'signedIn' && seen.authorizeDisplay === 'page' && seen.clientLogin === true && seen.clientConsent === true && cb?.heading === '登录成功' && cb?.hasOpenButton === true && cb?.stayedOnSuccess === true && cb?.openStatus === 204 && openAppClicks === 1,
       { ms: Date.now() - signInStarted, openAppClicks, browser: seen });
     step('consent-page', '确认页上写着桌面端的名字、登录的人和工作空间', facts['应用'] === endpoints.clients.desktopName && facts['工作空间'] === endpoints.tenant.name, facts);
     step('account-view', '壳里看到的是演示管理员和演示工作空间', signedIn.name !== null && signedIn.workspace === endpoints.tenant.name, { name: signedIn.name, workspace: signedIn.workspace, persisted: signedIn.persisted });
