@@ -33,10 +33,10 @@ pnpm dev:desktop
 
 - Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 和 `seed` 是一次性任务。平台和网关的健康检查通过后才做种子数据。
 - Aspire 每次启动先构建当前检出的登录页与管理端，然后启动平台服务。`admin-watch` 和 `auth-watch` 继续监听源码，改完等对应资源打印构建完成即可刷新。
-- 桌面启动终端显示本次实例的身份服务和平台 API 地址。桌面登录看 Dashboard 里的 `platform` 资源，平台 API 和管理端看 `gateway` 资源。启动时优先复用可用端口，端口被占用就重新分配，也可以在启动 Aspire 的终端显式设定端口。
+- Aspire 的本机身份服务固定在 `http://127.0.0.1:54562/`。从桌面欢迎页点「登录」，浏览器会在这个地址打开本次授权请求。Dashboard 的 `platform` 显示同一端口。若端口已被其他服务占用，启动会报错。可用 `lsof -nP -iTCP:54562 -sTCP:LISTEN` 查看占用者。网关及管理端使用本次实例发布的 `gateway` 地址。
 - 桌面欢迎页的「登录」会在身份服务的 `/login` 打开客户端卡片。平台会检查每个已为客户端打开的渠道是否可用。所有渠道均不可用时会回退到账号密码，因此只显示一种方式。平台超管可以在管理端「服务管理 → 登录方式」查看各渠道的具体原因。微信扫码还需要为身份服务配置小程序，见[微信扫码登录确认页](../../plugins/auth-wechat/miniprogram/README.md)。
 - 默认状态目录是 `tools/dev-env/aspire/.dev/`。登录口令在该目录的 `accounts.json`，`endpoints.json` 记录地址与发布它的 AppHost 进程。桌面端自动连接当前持有该目录的实例。自定义 `JX_DEVENV_STATE` 时，两个终端设置同一目录。
-- 桌面端启动时读取端点。如果 Aspire 重启后换了端口，先完全退出桌面端（macOS 使用 ⌘Q），再运行 `pnpm dev:desktop`。重复启动会唤回已有窗口并在终端提示。
+- 从旧版升级时，先运行 `pnpm dev:stop`，再运行 `pnpm dev`。数据库卷和账号会保留。完全退出桌面端（macOS 使用 ⌘Q）后运行 `pnpm dev:desktop`，即可读取本次实例的身份服务和网关地址。
 - 在运行 `pnpm dev` 的终端按 Ctrl+C 停止这组服务。需要留在后台时用 `pnpm dev --detach` 启动，之后在同一检出目录运行 `pnpm dev:stop`。数据库卷和状态目录会保留，下次启动沿用已有账号和数据。下方后台脚本使用独立的默认目录和数据库卷。
 
 ## 用后台脚本联调
@@ -72,6 +72,8 @@ tools/dev-env/dev-env.sh down --purge
 起一次的时间（Apple 芯片的 Mac，镜像已在本机、Kun 已构建过）：新库和已有数据都在 20 到 30 秒之间。第一次构建 Kun 还要另加还原 NuGet 包和编译的时间。
 
 ## 起了什么
+
+下表是直接运行后台脚本 `dev-env.sh up` 时的端口。通过 `pnpm dev` 启动 Aspire 时，身份服务固定使用 54562。
 
 | 服务 | 缺省端口 | 换端口的环境变量 | 说明 |
 |---|---|---|---|
