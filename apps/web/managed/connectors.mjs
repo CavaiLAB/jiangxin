@@ -76,7 +76,17 @@ async function explain(reply, account) {
 
 async function call(entry, args, signal, ticket, account) {
   const endpoint = new URL('/connectors/' + entry.id + '/mcp', broker)
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(60000)])
+  const idle = new AbortController()
+  const timeout = AbortSignal.any([signal, idle.signal])
+  let timer
+  const progress = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => idle.abort(new Error('连接器等待响应超时，请稍后重试。')), 60000)
+    timer.unref?.()
+  }
+  progress()
+  // SDK 的独立请求计时器只能设整数毫秒。连接上的实效限制由上面的空闲计时器执行。
+  const requestOptions = { signal: timeout, timeout: 2147483647, resetTimeoutOnProgress: true, onprogress: progress }
   let failure
   const transport = new StreamableHTTPClientTransport(endpoint, {
     fetch: async (input, init) => {
@@ -84,7 +94,11 @@ async function call(entry, args, signal, ticket, account) {
       if (request.url !== endpoint.href || !['GET', 'POST', 'DELETE'].includes(request.method)) throw new Error('托管连接器的目标无效')
       const headers = new Headers(request.headers)
       headers.set('Authorization', 'Bearer ' + ticket)
-      const reply = await fetch(request, { headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.any([request.signal, timeout]) })
+      const upstream = await fetch(request, { headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.any([request.signal, timeout]) })
+      progress()
+      const reply = new Response(upstream.body?.pipeThrough(new TransformStream({
+        transform(bytes, controller) { progress(); controller.enqueue(bytes) },
+      })), { status: upstream.status, headers: upstream.headers })
       if (!reply.ok) {
         failure = await explain(reply, account)
         throw new Error(failure)
@@ -94,19 +108,19 @@ async function call(entry, args, signal, ticket, account) {
   })
   const client = new Client({ name: 'jx-workspace-connectors', version: '1.0.0' }, { capabilities: {}, versionNegotiation: { mode: 'auto' } })
   try {
-    await client.connect(transport)
-    const listed = await client.listTools(undefined, { cacheMode: 'refresh', signal: timeout })
-    const tool = listed.tools.find(candidate => candidate.name === entry.tool.name)
-    const visibility = tool?._meta?.ui?.visibility
-    if (!tool || Array.isArray(visibility) && !visibility.includes('model')) {
-      failure = '这个工具当前未向模型开放，请找管理员核对连接器的工具登记。'
+    await client.connect(transport, requestOptions)
+    const result = await client.callTool({ name: entry.tool.name, arguments: args }, {
+      ...requestOptions, toolDefinition: { name: entry.tool.name, inputSchema: entry.tool.inputSchema },
+    })
+    if (result.isError) {
+      failure = '连接器未能完成这个工具调用，请检查输入或联系管理员。'
       throw new Error(failure)
     }
-    return await client.callTool({ name: entry.tool.name, arguments: args }, { signal: timeout })
+    return result
   } catch {
     timeout.throwIfAborted()
     throw new Error(failure ?? '连接器没有完成本次调用，请稍后重试或联系管理员。')
-  } finally { await client.close().catch(() => {}) }
+  } finally { await client.close().catch(() => {}); clearTimeout(timer) }
 }
 
 export function apply(ctx) {

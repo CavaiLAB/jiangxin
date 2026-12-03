@@ -1,22 +1,27 @@
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using Kun.Identity;
 using Microsoft.AspNetCore.Http.Features;
 
 internal sealed partial class WorkspaceConnectors
 {
-    private readonly Dictionary<string, string> targets = new(StringComparer.Ordinal);
-    private const int MaxBody = 4 * 1024 * 1024;
+    private readonly Dictionary<string, HashSet<string>> targets = new(StringComparer.Ordinal);
 
-    internal WorkspaceConnectors(IEnumerable<string> connectorIds)
+    internal WorkspaceConnectors(IEnumerable<WorkspaceConnectorOptions> registrations)
     {
-        foreach (var id in connectorIds)
-            if (id is null || !ConnectorId().IsMatch(id) || !targets.TryAdd(id, "/api/connections/" + id + "/mcp"))
-                throw new InvalidOperationException("工作区登记的连接器编号无效或重复");
+        foreach (var registration in registrations)
+        {
+            var tools = registration.ModelTools?.ToHashSet(StringComparer.Ordinal);
+            if (registration.Id is null || !ConnectorId().IsMatch(registration.Id) || tools is not { Count: > 0 } ||
+                tools.Count != registration.ModelTools!.Length || tools.Any(name => name is null || !ToolName().IsMatch(name)) || !targets.TryAdd(registration.Id, tools))
+                throw new InvalidOperationException("工作区登记的连接器编号或允许的模型工具无效或重复");
+        }
     }
 
     [GeneratedRegex(@"\A[a-z][a-z0-9-]{0,39}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ConnectorId();
+    [GeneratedRegex(@"\A[A-Za-z0-9_.-]{1,128}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ToolName();
 
     private static readonly HashSet<string> ProtocolHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,42 +39,57 @@ internal sealed partial class WorkspaceConnectors
     internal async Task ForwardAsync(HttpContext http, string connectorId, WorkspaceInstances instances)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (!targets.TryGetValue(connectorId, out var target)) { http.Response.StatusCode = 404; return; }
+        if (!targets.TryGetValue(connectorId, out var tools)) { http.Response.StatusCode = 404; return; }
         if (http.Features.Get<IHttpRequestFeature>()?.RawTarget != "/connectors/" + connectorId + "/mcp" ||
             http.Request.Headers.Keys.Any(h => !IsProtocolHeader(h) && !LocalHeaders.Contains(h)))
         { http.Response.StatusCode = 400; return; }
         if (http.Request.Method is not ("POST" or "GET" or "DELETE"))
         { http.Response.Headers.Allow = "POST, GET, DELETE"; http.Response.StatusCode = 405; return; }
-        if (http.Request.ContentLength > MaxBody) { http.Response.StatusCode = 413; return; }
-        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = MaxBody;
+        if (http.Request.ContentLength > WorkspaceMcp.MaximumBytes) { http.Response.StatusCode = 413; return; }
+        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = WorkspaceMcp.MaximumBytes;
+        var incomingHop = WorkspaceMcp.HopHeaders(http.Request.Headers.Connection);
+        if (incomingHop.Contains("Authorization")) { http.Response.StatusCode = 401; return; }
+        if (!HttpMethods.IsPost(http.Request.Method) && (http.Request.ContentLength > 0 || http.Request.Headers.ContainsKey("Transfer-Encoding") ||
+            http.Request.Headers.Keys.Any(n => (IsProtocolHeader(n) && !incomingHop.Contains(n)) && (n.StartsWith("Mcp-Param-", StringComparison.OrdinalIgnoreCase) || n.Equals("Mcp-Method", StringComparison.OrdinalIgnoreCase) || n.Equals("Mcp-Name", StringComparison.OrdinalIgnoreCase)))))
+        { http.Response.StatusCode = 400; return; }
         var access = await instances.ResolveAccessAsync(http);
         if (access is null) { http.Response.StatusCode = 401; return; }
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
-        var monitor = access.Instance.MonitorAsync(http.RequestServices.GetRequiredService<ISessionStore>(), access.Session, cancellation, requireBinding: true);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, access.Session.Revoked);
+        var monitor = access.Instance.MonitorAsync(http.RequestServices, access.Session, cancellation);
         try
         {
-            using var request = new HttpRequestMessage(new HttpMethod(http.Request.Method), target);
+            using var request = new HttpRequestMessage(new HttpMethod(http.Request.Method), "/api/connections/" + connectorId + "/mcp");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access.Token);
             foreach (var (name, values) in http.Request.Headers)
-                if (IsProtocolHeader(name)) request.Headers.TryAddWithoutValidation(name, values.AsEnumerable());
+                if (IsProtocolHeader(name) && !incomingHop.Contains(name)) request.Headers.TryAddWithoutValidation(name, values.AsEnumerable());
+            WorkspaceMcp.Message? message = null;
             if (HttpMethods.IsPost(http.Request.Method))
             {
-                request.Content = new StreamContent(http.Request.Body);
-                if (http.Request.ContentType is { } media)
-                {
-                    if (!MediaTypeHeaderValue.TryParse(media, out var parsed)) { http.Response.StatusCode = 415; return; }
-                    request.Content.Headers.ContentType = parsed;
-                }
+                if (incomingHop.Contains("Content-Type") || !MediaTypeHeaderValue.TryParse(http.Request.ContentType, out var media) ||
+                    !string.Equals(media.MediaType, "application/json", StringComparison.OrdinalIgnoreCase)) { http.Response.StatusCode = 415; return; }
+                message = await WorkspaceMcp.ReadRequestAsync(http.Request, tools, incomingHop, cancellation.Token);
+                request.Content = new ByteArrayContent(message.Body);
+                request.Content.Headers.ContentType = media;
             }
             using var client = http.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient("kun-connectors");
-            using var reply = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token);
+            using var refused = message?.Method == "tools/call" ? await WorkspaceMcp.CheckToolAsync(client, request, message, cancellation.Token) : null;
+            // 即使当中目录分页或会话刷新耗时，也在发送真正的工具请求前复验。旧绑定和旧票据同时撤销在途流。
+            if (refused is null && message?.Method == "tools/call")
+            {
+                var current = await access.Instance.GetBoundTokenAsync(http.RequestServices, access.Session, cancellation.Token);
+                if (current == null) { http.Response.StatusCode = 401; return; }
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", current);
+            }
+            using var forwarded = refused is null ? await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token) : null;
+            var reply = refused ?? forwarded!;
             if ((int)reply.StatusCode is >= 300 and < 400) { http.Response.StatusCode = 502; return; }
+            var outgoingHop = WorkspaceMcp.HopHeaders(reply.Headers.Connection);
             http.Response.StatusCode = (int)reply.StatusCode;
-            http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
-            if (reply.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
+            if (!outgoingHop.Contains("Content-Type")) http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
+            if (!outgoingHop.Contains("Mcp-Session-Id") && reply.Headers.TryGetValues("Mcp-Session-Id", out var sessions))
                 http.Response.Headers["Mcp-Session-Id"] = sessions.ToArray();
-            if (reply.Headers.RetryAfter is { } retry) http.Response.Headers.RetryAfter = retry.ToString();
-            if (reply.Content.Headers.ContentType?.MediaType == "text/event-stream")
+            if (!outgoingHop.Contains("Retry-After") && reply.Headers.RetryAfter is { } retry) http.Response.Headers.RetryAfter = retry.ToString();
+            if (!outgoingHop.Contains("Content-Type") && reply.Content.Headers.ContentType?.MediaType == "text/event-stream")
             {
                 http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
                 http.Response.Headers["X-Accel-Buffering"] = "no";
@@ -78,6 +98,9 @@ internal sealed partial class WorkspaceConnectors
             await reply.Content.CopyToAsync(http.Response.Body, cancellation.Token);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { http.Abort(); }
+        catch (WorkspaceMcp.Refused error) { http.Response.StatusCode = error.Status; }
+        catch (JsonException) { http.Response.StatusCode = 502; }
+        catch (BadHttpRequestException error) when (error.StatusCode == 413) { http.Response.StatusCode = 413; }
         catch (HttpRequestException)
         {
             if (http.Response.HasStarted) http.Abort();
