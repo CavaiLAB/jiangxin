@@ -7,6 +7,10 @@
  *   - UpstreamUrl：单点登录时身份服务给的上游身份源地址，只许 http 或 https、不带账号口令和令牌样的参数。
  *
  * 别的任何值（跨源、别的路径、带令牌参数、重复的参数）都当作无效入口，页面不渲染表单，也就不存在开放重定向。
+ *
+ * 授权请求带 OIDC 的 display=popup 时，整条流程（登录、选择工作空间、确认登录）用紧凑排版：客户端登录窗口里的一张卡片。
+ * 另有两种只当普通链接用的地址，不经顶层跳转：BrowserLoginUrl（同一个授权请求去掉 display，在新窗口打开）与
+ * 协议链接（validateLinkUrl）。
  */
 
 export const AUTHORIZE_PATH = '/connect/authorize'
@@ -25,10 +29,16 @@ export type AuthorizeUrl = Branded<string, 'AuthorizeUrl'>
 export type LoginPageUrl = Branded<string, 'LoginPageUrl'>
 /** 校验过的上游身份源地址（绝对地址）。 */
 export type UpstreamUrl = Branded<string, 'UpstreamUrl'>
+/** 同一个授权请求去掉 display，给「在浏览器中登录」的链接用（新窗口打开，不经顶层跳转）。 */
+export type BrowserLoginUrl = Branded<string, 'BrowserLoginUrl'>
+/** 校验过的协议链接：https 的绝对地址，或者同源的路径。 */
+export type LinkUrl = Branded<string, 'LinkUrl'>
 
 export interface AuthorizeEntry {
   returnUrl: AuthorizeUrl
   clientId: string
+  /** 授权请求带 display=popup：用紧凑排版。 */
+  compact: boolean
 }
 
 const MAX_URL_LENGTH = 8192
@@ -62,7 +72,35 @@ export function validateReturnUrl(raw: string, origin: string): AuthorizeEntry |
   const clientIds = url.searchParams.getAll('client_id')
   const clientId = clientIds[0]
   if (clientIds.length !== 1 || clientId === undefined || !CLIENT_ID.test(clientId)) return null
-  return { returnUrl: `${url.pathname}${url.search}` as AuthorizeUrl, clientId }
+  const displays = url.searchParams.getAll('display')
+  return { returnUrl: `${url.pathname}${url.search}` as AuthorizeUrl, clientId, compact: displays.length === 1 && displays[0] === 'popup' }
+}
+
+/**
+ * 「在浏览器中登录」：同一个授权请求去掉 display 参数。在新窗口里打开时走网页登录页，登录结果照样回到发起登录的应用
+ * （回调地址、state、PKCE 都在授权请求里，没有改）。
+ */
+export function browserLoginUrl(returnUrl: AuthorizeUrl, origin: string): BrowserLoginUrl {
+  const url = new URL(returnUrl, origin)
+  url.searchParams.delete('display')
+  return `${url.pathname}${url.search}` as BrowserLoginUrl
+}
+
+/**
+ * 校验管理员配的协议链接，和身份服务后台收的一样：带主机的 https 绝对地址，不带账号口令，不含空白与控制字符，最长 2048。
+ * 别的（相对路径、javascript:、http: 这些）都不要。
+ */
+export function validateLinkUrl(raw: unknown): LinkUrl | null {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2048 || UNSAFE_CHARACTERS.test(raw)) return null
+  if (!/^https:\/\//i.test(raw)) return null
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null
+  return url.href as LinkUrl
 }
 
 /**

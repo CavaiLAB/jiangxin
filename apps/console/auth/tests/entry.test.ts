@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loginPageUrl, matchRoute, parseAuthorizeEntry, parseFlowId, validateReturnUrl, validateUpstreamUrl, type AuthorizeUrl } from '../src/lib/entry.ts'
+import { browserLoginUrl, loginPageUrl, matchRoute, parseAuthorizeEntry, parseFlowId, validateLinkUrl, validateReturnUrl, validateUpstreamUrl, type AuthorizeUrl } from '../src/lib/entry.ts'
 
 const origin = 'https://id.example.test'
 const authorize = '/connect/authorize?client_id=jx-shell&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.test%2Fauth%2Fcallback&state=s1&code_challenge=c1&code_challenge_method=S256&scope=openid'
@@ -7,7 +7,7 @@ const authorize = '/connect/authorize?client_id=jx-shell&response_type=code&redi
 describe('入口参数：授权请求', () => {
   it('同源、/connect/authorize、带一个合法 client_id 的才收，返回规范化的相对地址和 client_id', () => {
     const entry = parseAuthorizeEntry(`?ReturnUrl=${encodeURIComponent(authorize)}`, origin)
-    expect(entry).toEqual({ returnUrl: authorize, clientId: 'jx-shell' })
+    expect(entry).toEqual({ returnUrl: authorize, clientId: 'jx-shell', compact: false })
   })
 
   it('选择页的 return_url 也认', () => {
@@ -89,5 +89,40 @@ describe('落点', () => {
     expect(parseFlowId('?flow=%3Cscript%3E')).toBeNull()
     // 确认页的流程编号是 base64url 的随机串，和授权请求放在同一个查询串里。
     expect(parseFlowId('?flow=q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk&return_url=%2Fconnect%2Fauthorize%3Fclient_id%3Djx-shell')).toBe('q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk')
+  })
+})
+
+describe('紧凑排版：授权请求带 display=popup', () => {
+  it('恰好一个 display=popup 才是紧凑排版', () => {
+    expect(validateReturnUrl(`${authorize}&display=popup`, origin)?.compact).toBe(true)
+    expect(validateReturnUrl(authorize, origin)?.compact).toBe(false)
+    expect(validateReturnUrl(`${authorize}&display=page`, origin)?.compact).toBe(false)
+    expect(validateReturnUrl(`${authorize}&display=popup&display=popup`, origin)?.compact).toBe(false)
+  })
+
+  it('「在浏览器中登录」：同一个授权请求只去掉 display，别的参数照旧', () => {
+    const entry = validateReturnUrl(`${authorize}&display=popup`, origin)
+    expect(entry && browserLoginUrl(entry.returnUrl, origin)).toBe(authorize)
+  })
+
+  it('协议链接收带主机的 https 绝对地址', () => {
+    expect(validateLinkUrl('https://legal.example.test/terms?v=2')).toBe('https://legal.example.test/terms?v=2')
+  })
+
+  it.each([
+    ['同源的路径', '/legal/terms'],
+    ['javascript 伪协议', 'javascript:alert(1)'],
+    ['data 地址', 'data:text/html,x'],
+    ['http 的绝对地址', 'http://legal.example.test/terms'],
+    ['https 后面不是两道斜杠', 'https:legal.example.test/terms'],
+    ['协议相对地址', '//evil.example/terms'],
+    ['带账号口令', 'https://user:pass@legal.example.test/terms'],
+    ['没有协议', 'legal.example.test/terms'],
+    ['空白与控制字符', 'https://legal.example.test/ terms'],
+    ['太长', `https://legal.example.test/${'a'.repeat(2048)}`],
+    ['不是字符串', 42],
+    ['空串', ''],
+  ])('协议链接不收：%s', (_name, raw) => {
+    expect(validateLinkUrl(raw)).toBeNull()
   })
 })
