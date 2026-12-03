@@ -11,27 +11,17 @@
 const { AccountError } = require('./account/errors');
 const { LEGAL_LINKS, PROTOCOL_OPEN_URL, PROTOCOL_SCHEME } = require('./config');
 
+const ALLOWED_PROTOCOL_RE = new RegExp(`^${PROTOCOL_SCHEME}:\\/\\/open\\/?$`, 'i');
+const PROTOCOL_SCHEME_PREFIX_RE = new RegExp(`^\\s*${PROTOCOL_SCHEME}:`, 'i');
+
 /**
- * 校验外部经系统 URL 协议传进来的地址：只允许无参的 jiangxin://open（或其尾斜杠写法）。
+ * 校验外部经系统 URL 协议传进来的地址：只允许严格的无参 ASCII 串 jiangxin://open（或尾斜杠写法），
+ * 拒绝任何空白、控制字符、查询串、片段、用户信息、端口或路径段。
  * @param {unknown} raw
  * @returns {boolean}
  */
 function isAllowedProtocolUrl(raw) {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 64) return false;
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return false;
-  }
-  return parsed.protocol === `${PROTOCOL_SCHEME}:`
-    && parsed.username === ''
-    && parsed.password === ''
-    && parsed.port === ''
-    && parsed.hostname.toLowerCase() === 'open'
-    && (parsed.pathname === '' || parsed.pathname === '/')
-    && parsed.search === ''
-    && parsed.hash === '';
+  return typeof raw === 'string' && ALLOWED_PROTOCOL_RE.test(raw);
 }
 
 /**
@@ -45,6 +35,25 @@ function findProtocolUrlInArgv(argv) {
     if (isAllowedProtocolUrl(arg)) return /** @type {string} */ (arg);
   }
   return null;
+}
+
+/**
+ * 判断 second-instance 参数列表里对自定义协议的处理结论：
+ *   - 'allowed'：存在合法的 jiangxin://open 地址；
+ *   - 'rejected'：存在 jiangxin: 开头的参数但格式不被允许（应记录日志并忽略，不抢前台）；
+ *   - 'none'：普通的二次启动（非协议唤起）。
+ * @param {unknown} argv
+ * @returns {'allowed' | 'rejected' | 'none'}
+ */
+function classifyProtocolArgv(argv) {
+  if (!Array.isArray(argv)) return 'none';
+  let sawScheme = false;
+  for (const arg of argv) {
+    if (typeof arg !== 'string') continue;
+    if (isAllowedProtocolUrl(arg)) return 'allowed';
+    if (PROTOCOL_SCHEME_PREFIX_RE.test(arg)) sawScheme = true;
+  }
+  return sawScheme ? 'rejected' : 'none';
 }
 
 /**
@@ -90,6 +99,7 @@ module.exports = {
   LEGAL_LINKS,
   isAllowedProtocolUrl,
   findProtocolUrlInArgv,
+  classifyProtocolArgv,
   resolveLegalUrl,
   isCancelledError,
   createRateLimiter,

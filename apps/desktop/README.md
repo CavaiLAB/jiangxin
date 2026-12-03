@@ -15,7 +15,7 @@
 
 壳这一层管应用名、图标、窗口、菜单、右键菜单、关于、版本号。界面里面的名称和 logo（侧栏、首页、网页标题）由品牌包换（`plugins/brand-theme/`），它装在发行目录里。壳的图标是从匠心的 logo 生成的，和 logo 一样不在代码许可之内，见 [brand 的说明](../../brand/README.md)。
 
-有意不做的事：不登记 `dsh://` 或任何协议，不设开机启动，不做自动更新，不往系统路径装命令行，不登录 DSH 上游的账号，不发产品分析。
+有意不做的事：不登记 `dsh://`（打包产物仅声明自己的 `jiangxin://` 协议用于浏览器登录回跳），不设开机启动，不做自动更新，不往系统路径装命令行，不登录 DSH 上游的账号，不发产品分析。
 
 ## 目录
 
@@ -113,7 +113,7 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 - 发行目录里要有构建好的平台模型适配器（`platform-models/adapter.mjs`），没有就不打。用 `JX_PACK_DISTRIBUTION_DIR` 换了发行目录时，先用 `node scripts/build-model-adapter.js <那个目录>` 给它构建；
 - 用本地 `node_modules/electron/dist`，不另下 Electron；
 - `scripts/after-pack.js` 把发行目录整个放进 `Contents/Resources/runtime`（平台模型适配器跟着进去，这一步再核一遍），把 DSH、Electron、Chromium 的许可文件放进 `Contents/Resources/licenses`，把假模型放进 `Contents/Resources/mock-model/`（只是一个文件，一律放；只有打开了才会起），去掉 Electron 自带的示例应用和用不到的权限用途说明；
-- 不写 `CFBundleURLTypes`（不声明任何协议），不带更新配置。
+- 仅声明 `jiangxin://` 协议（`CFBundleURLTypes`，用于浏览器登录成功页拉回主窗口，绝不声明 `dsh://`），不带更新配置。
 
 应用包里 1.3 GB 的发行目录里，有 LibreOffice 的原生引擎和 WASM 版各一份（加起来约 300 MB），还有别的平台用不到的东西，正式发布前要按平台裁剪。DSH 依赖的几百个 npm 包各自的许可还没有汇总，正式发布前要做。
 

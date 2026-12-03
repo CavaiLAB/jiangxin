@@ -187,16 +187,20 @@ test('回调成功页：开发期生成带随机令牌的 /open 唤起按钮，�
     const openPath = match[1];
     const origin = `http://127.0.0.1:${String(loopback.port)}`;
 
-    // 错误方法、错误令牌、跨站请求全部拒绝。
-    assert.equal((await fetch(`${origin}${openPath}`, { method: 'POST' })).status, 405);
+    // 错误方法（带 Allow: GET）、错误令牌、跨站请求与协议相对路径全部拒绝。
+    const postRes = await fetch(`${origin}${openPath}`, { method: 'POST' });
+    assert.equal(postRes.status, 405);
+    assert.equal(postRes.headers.get('allow'), 'GET');
     assert.equal((await fetch(`${origin}/open?token=wrong`)).status, 403);
     assert.equal((await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.equal((await fetch(`${origin}//evil.example/open?token=x`)).status, 400);
     assert.equal(opened, 0);
 
-    // 合法同源请求唤起应用并返回 204，达上限后返回 429。
+    // 合法同源请求唤起应用并返回 204（且不带 Content-Length），达上限后返回 429。
     for (let i = 0; i < MAX_HANDOFF_OPENS; i += 1) {
       const res = await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
       assert.equal(res.status, 204);
+      assert.equal(res.headers.get('content-length'), null);
     }
     assert.equal(opened, MAX_HANDOFF_OPENS);
     assert.equal((await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 429);
@@ -205,6 +209,30 @@ test('回调成功页：开发期生成带随机令牌的 /open 唤起按钮，�
   }
   assert.equal(loopback.hasHandoff(), false);
   assert.equal(await isListening(loopback.port), false);
+});
+
+test('回调成功页：openUrl 不接受相对路径冒充协议地址；close 后 respond 不再泄漏宽限端口', async () => {
+  let opened = 0;
+  const loopback = await startLoopback({
+    ports: [],
+    path: '/callback',
+    pageText,
+    openUrl: `/open?token=${'a'.repeat(40)}`,
+    onOpen: () => { opened += 1; },
+    openGraceMs: 60_000,
+  });
+  try {
+    const waiting = loopback.waitForCallback({ state: 's3', timeoutMs: 5_000 });
+    const visit = fetch(`${loopback.redirectUri}?state=s3&code=c3`);
+    const cb = await waiting;
+    await loopback.close();
+    cb.respond('done');
+    await visit.catch(() => {});
+    assert.equal(loopback.hasHandoff(), false);
+    assert.equal(opened, 0);
+  } finally {
+    await loopback.close();
+  }
 });
 
 test('PKCE：校验串够长，挑战是它的 SHA-256（base64url），每次都不一样', () => {

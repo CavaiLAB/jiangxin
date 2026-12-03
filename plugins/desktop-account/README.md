@@ -31,7 +31,7 @@ DSH 侧栏底部（「设置」的上面）的一行账号信息，只在匠心�
 pnpm --filter @jx/desktop-account check
 ```
 
-类型检查、单测（`tests/model.test.ts`：认接口与账号信息、头像上的字、账号行和菜单的样子、方向键挪焦点）、构建。在客户端里的样子由客户端的自检走一遍：apps/desktop 的说明「验证」里的 `tests/steps/login-layer.js`，截没登录、已登录、菜单、收起的侧栏几张图。
+类型检查、单测（`tests/model.test.ts`：认接口与账号信息、头像上的字、账号行和菜单的样子、方向键挪焦点）、构建。在客户端里的样子由客户端的自检走一遍：apps/desktop 的说明「验证」里的 `tests/steps/login-layer.js`，核对欢迎页（含法务链接）、未登录时的侧栏账号行以及预加载 `userActivation` 门禁并截图。
 
 ## 还没做的
 

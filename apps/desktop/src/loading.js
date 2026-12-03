@@ -155,6 +155,25 @@
 
   void (async () => {
     const shell = window.jxShell;
+    // 先订阅再拉快照，避免主进程在 gate() 返回前推送 { waiting: true } 被漏掉或被旧快照覆盖。
+    let initialized = false;
+    /** @type {{ reason: string | null } | undefined} */
+    let pendingAccount;
+    /** @type {{ waiting: boolean, note: string | null } | undefined} */
+    let pendingGate;
+    /** @type {(view: { reason: string | null }) => void} */
+    let renderAccount = (view) => { pendingAccount = view; };
+    /** @type {(model: { waiting: boolean, note: string | null }) => void} */
+    let renderGate = (model) => { pendingGate = model; };
+    shell.onAccountChange((view) => {
+      if (initialized) renderAccount(view);
+      else pendingAccount = view;
+    });
+    shell.onGateChange((model) => {
+      if (initialized) renderGate(model);
+      else pendingGate = model;
+    });
+
     const info = await shell.gate();
     if (info === null) return;
     const text = info.text;
@@ -184,17 +203,20 @@
       note.textContent = gateNote ?? reasonNote;
       note.hidden = note.textContent === '';
     };
-    const renderAccount = (/** @type {{ reason: string | null }} */ view) => {
+    renderAccount = (view) => {
       reasonNote = view.reason === 'offline' ? text.gateOffline : view.reason === 'expired' ? text.gateExpired : '';
       showNote();
     };
 
     let waiting = false;
+    let entering = false;
+    const signInBtn = /** @type {HTMLButtonElement} */ (byId('sign-in'));
+    const skipBtn = /** @type {HTMLButtonElement} */ (byId('skip'));
     /** 程序里挪焦点不画焦点框（键盘用户按 Tab 时照常有）。 */
     const focusQuietly = (/** @type {HTMLElement} */ element) => {
       element.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }));
     };
-    const renderGate = (/** @type {{ waiting: boolean, note: string | null }} */ model) => {
+    renderGate = (model) => {
       const wasWaiting = waiting;
       waiting = model.waiting;
       byId('welcome').hidden = waiting;
@@ -202,11 +224,20 @@
       byId('legal').hidden = waiting;
       gateNote = model.note;
       showNote();
-      if (wasWaiting && !waiting) focusQuietly(byId('sign-in'));
+      if (wasWaiting && !waiting) focusQuietly(signInBtn);
     };
 
-    byId('sign-in').addEventListener('click', () => { void shell.signIn(); });
-    byId('skip').addEventListener('click', () => { void shell.enter(); });
+    signInBtn.addEventListener('click', () => {
+      if (entering) return;
+      void shell.signIn();
+    });
+    skipBtn.addEventListener('click', () => {
+      if (entering || waiting) return;
+      entering = true;
+      signInBtn.disabled = true;
+      skipBtn.disabled = true;
+      void shell.enter();
+    });
     byId('cancel').addEventListener('click', () => { void shell.cancelSignIn(); });
     byId('legal-terms').addEventListener('click', (event) => {
       event.preventDefault();
@@ -216,11 +247,12 @@
       event.preventDefault();
       void shell.openLegal('privacy');
     });
-    shell.onAccountChange(renderAccount);
-    shell.onGateChange(renderGate);
-    renderAccount(info.view);
-    renderGate(info.gate);
-    if (!info.gate.waiting) focusQuietly(byId('sign-in'));
+    initialized = true;
+    const initialAccount = pendingAccount ?? info.view;
+    const initialGate = pendingGate ?? info.gate;
+    renderAccount(initialAccount);
+    renderGate(initialGate);
+    if (!initialGate.waiting) focusQuietly(signInBtn);
     // 给自检用：欢迎页已经画好。
     document.documentElement.dataset.ready = 'true';
   })();

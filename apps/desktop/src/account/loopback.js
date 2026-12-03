@@ -172,7 +172,7 @@ function listenOn(server, port) {
  * @throws {AccountError} no_port：候选端口都被占用
  */
 async function startLoopback({ ports, path, pageText, openUrl, onOpen, openGraceMs = DEFAULT_OPEN_GRACE_MS }) {
-  const safeProtocolUrl = safeOpenHref(openUrl) ?? undefined;
+  const safeProtocolUrl = isAllowedProtocolUrl(openUrl) ? openUrl : undefined;
   /** @type {{ state: string, resolve: (callback: LoopbackCallback) => void } | undefined} */
   let waiter;
   /** 已经交出去、还没答复浏览器的那个请求。close() 时要替它收尾。 */
@@ -214,14 +214,17 @@ async function startLoopback({ ports, path, pageText, openUrl, onOpen, openGrace
       /** @type {import('node:http').OutgoingHttpHeaders} */
       const headers = { 'Cache-Control': 'no-store', Connection: 'close' };
       if (status !== 204) headers['Content-Length'] = 0;
+      if (status === 405) headers.Allow = 'GET';
       response.writeHead(status, headers);
       response.end();
     };
     // 只认发给本机这个端口的请求：别的 Host 一律不理（挡住借域名解析指到本机的页面）。
     if (request.headers.host !== `${HOST}:${String(boundPort)}`) return plain(400);
+    // 只接受 origin-form 相对路径（拒绝绝对 URI 或协议相对路径 //evil.com/...）。
+    if (typeof request.url !== 'string' || !request.url.startsWith('/') || request.url.startsWith('//')) return plain(400);
     let url;
     try {
-      url = new URL(request.url ?? '/', `http://${HOST}:${String(boundPort)}`);
+      url = new URL(request.url, `http://${HOST}:${String(boundPort)}`);
     } catch {
       return plain(400);
     }
@@ -249,7 +252,7 @@ async function startLoopback({ ports, path, pageText, openUrl, onOpen, openGrace
     const lang = pickLanguage(request.headers['accept-language']);
     const states = url.searchParams.getAll('state');
     // state 对不上的请求不是这一次登录的回调（旧标签页，或者别的程序在试探）：答一张「已失效」，继续等真正的那一个。
-    if (waiter === undefined || states.length !== 1 || states[0] !== waiter.state) return send(response, 400, 'stale', lang);
+    if (waiter === undefined || states.length !== 1 || !fixedEqual(states[0], waiter.state)) return send(response, 400, 'stale', lang);
 
     const { resolve } = waiter;
     waiter = undefined;
@@ -257,6 +260,7 @@ async function startLoopback({ ports, path, pageText, openUrl, onOpen, openGrace
     resolve({
       params: url.searchParams,
       respond: (kind) => {
+        if (closed || response.writableEnded) return;
         finishPending = undefined;
         /** @type {string | undefined} */
         let openHref;

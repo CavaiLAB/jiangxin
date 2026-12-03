@@ -38,7 +38,7 @@ const { buildMenu } = require('./menu');
 const { decideMockModel, locateMockModel, startMockModel } = require('./mock-model');
 const { startModelBroker } = require('./model-broker');
 const { attachModelBroker, reloadAfterSignIn } = require('./model-mode');
-const { createRateLimiter, findProtocolUrlInArgv, isAllowedProtocolUrl, isCancelledError, resolveLegalUrl } = require('./protocol');
+const { classifyProtocolArgv, createRateLimiter, isAllowedProtocolUrl, isCancelledError, resolveLegalUrl } = require('./protocol');
 const { runSelftest } = require('./selftest');
 const { describeVersion, displayVersion } = require('./version');
 
@@ -165,12 +165,21 @@ if (plan !== undefined) {
         shellLog('忽略不支持的协议地址');
         return;
       }
-      if (app.isReady()) focusApp();
+      if (mainWindowReady) focusApp();
       else pendingProtocolFocus = true;
     });
     app.on('second-instance', (_event, argv) => {
-      if (findProtocolUrlInArgv(argv) !== null) focusApp();
-      else showMainWindow();
+      const verdict = classifyProtocolArgv(argv);
+      if (verdict === 'rejected') {
+        shellLog('忽略不支持的协议地址');
+        return;
+      }
+      if (verdict === 'allowed') {
+        if (mainWindowReady) focusApp();
+        else pendingProtocolFocus = true;
+        return;
+      }
+      if (mainWindowReady) showMainWindow();
     });
     app.whenReady().then(main).catch((error) => {
       shellLog(`启动失败：${error instanceof Error ? error.stack ?? error.message : String(error)}`);
@@ -225,6 +234,14 @@ let gateNote = null;
 let attemptSeq = 0;
 /** 启动前若收到 jiangxin://open，就绪后拉起窗口。 */
 let pendingProtocolFocus = false;
+/** 主窗口已经完成首次渲染并准备好显示。 */
+let mainWindowReady = false;
+/** DSH 启动失败或意外停止：不再切回 starting/DSH，保留失败诊断页。 */
+let hostFailed = false;
+/** 启动时的静默恢复（account.restore）是否已落定。 */
+let restoreDone = false;
+/** 正在从欢迎页切进 DSH，防止双击或并行触发浏览器登录。 */
+let enteringDsh = false;
 /** 限制打开系统浏览器的外链频率（10 秒内最多 5 次）。 */
 const allowExternalOpen = createRateLimiter({ limit: 5, windowMs: 10_000 });
 /** 最近一次右键菜单的内容。只给自检看：自检时菜单不真的弹出来（弹出的原生菜单会卡住没人操作的窗口）。 */
@@ -441,7 +458,9 @@ function openExternal(url, options = {}) {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
     if (options.blockDsh && dshOrigin !== undefined && parsed.origin === dshOrigin) return;
     if (!allowExternalOpen()) return;
-    void shell.openExternal(url);
+    void shell.openExternal(url).catch((error) => {
+      shellLog(`打开外部链接失败：${error instanceof Error ? error.message : String(error)}`);
+    });
   } catch {
     // 不是合法地址，忽略。
   }
@@ -540,7 +559,7 @@ function createAccount() {
 }
 
 /**
- * 一次调用是不是主窗口里壳自己的启动页发来的。DSH 的界面（里面的内容可能受模型左右）发来的不认。
+ * 一次调用是不是主窗口里壳自己的欢迎页（state=login）发来的。DSH 界面或启动/失败页发来的不认。
  * @param {Electron.IpcMainInvokeEvent} event
  * @returns {boolean}
  */
@@ -549,7 +568,7 @@ function fromShellPage(event) {
   if (event.senderFrame !== mainWindow.webContents.mainFrame) return false;
   try {
     const url = new URL(event.senderFrame.url);
-    return url.protocol === 'file:' && fileURLToPath(url) === SHELL_PAGE;
+    return url.protocol === 'file:' && fileURLToPath(url) === SHELL_PAGE && url.searchParams.get('state') === 'login';
   } catch {
     return false;
   }
@@ -570,10 +589,10 @@ function fromDsh(event) {
   });
 }
 
-/** 登录回来以后把应用拉回前台。能做到多少取决于系统：macOS 上可以直接抢回来。 */
+/** 登录回来以后把应用拉回前台。能做到多少取决于系统：macOS 上非 inactive 模式可以直接抢回来。 */
 function focusApp() {
   if (!showWindows) return;
-  if (process.platform === 'darwin') app.focus({ steal: true });
+  if (process.platform === 'darwin' && !showInactive) app.focus({ steal: true });
   showMainWindow();
 }
 
@@ -583,7 +602,7 @@ function refreshMenu() {
   Menu.setApplicationMenu(buildMenu({
     productName: PRODUCT_NAME,
     showAbout: () => { showAbout(); },
-    openLogs: () => { void shell.openPath(plan.dirs.logs); },
+    openLogs: () => { void shell.openPath(plan.dirs.logs).catch(() => {}); },
     quit: () => { void quitApp(0); },
     account: {
       label: t(lang, 'menuAccount'),
@@ -598,12 +617,17 @@ function refreshMenu() {
   }));
 }
 
-/** 窗口现在显示的是不是壳自己的启动页。 */
-function showingShellPage() {
+/**
+ * 窗口现在显示的是不是壳自己的启动页；传 expectedState 时同时核对 state 参数（如 'login'）。
+ * @param {'starting' | 'failed' | 'login'} [expectedState]
+ * @returns {boolean}
+ */
+function showingShellPage(expectedState) {
   if (mainWindow === undefined || mainWindow.isDestroyed()) return false;
   try {
     const url = new URL(mainWindow.webContents.getURL());
-    return url.protocol === 'file:' && fileURLToPath(url) === SHELL_PAGE;
+    if (url.protocol !== 'file:' || fileURLToPath(url) !== SHELL_PAGE) return false;
+    return expectedState === undefined || url.searchParams.get('state') === expectedState;
   } catch {
     return false;
   }
@@ -644,7 +668,7 @@ function onAccountChange(view) {
   const previous = lastAccountStatus;
   lastAccountStatus = view.status;
   refreshMenu();
-  if (showingShellPage()) mainWindow?.webContents.send('jx-shell:account-changed', view);
+  if (showingShellPage('login')) mainWindow?.webContents.send('jx-shell:account-changed', view);
   if (showingDshPage()) mainWindow?.webContents.send('jx-desktop:account-changed', bridgeView(view));
   if (reloadAfterSignIn({ mode: plan.model.mode, previous, status: view.status, showingDsh: showingDshPage() })) {
     shellLog('平台模式：刚登录上，重新载入 DSH 的界面，列出平台开放的模型');
@@ -674,7 +698,7 @@ function gatePayload() {
 function setGateState(patch) {
   if (patch.waiting !== undefined) waitingForBrowser = patch.waiting;
   if (patch.note !== undefined) gateNote = patch.note;
-  if (showingShellPage()) mainWindow?.webContents.send('jx-shell:gate-state', gatePayload());
+  if (showingShellPage('login')) mainWindow?.webContents.send('jx-shell:gate-state', gatePayload());
 }
 
 /**
@@ -682,18 +706,24 @@ function setGateState(patch) {
  * （平台模式下这样模型选择里才列得出新的登录开放的模型）。
  */
 async function goToDsh() {
-  setGateState({ waiting: false, note: null });
-  if (leaveGate !== undefined) {
-    leaveGate();
-    return;
+  if (hostFailed || enteringDsh) return;
+  enteringDsh = true;
+  try {
+    setGateState({ waiting: false, note: null });
+    if (leaveGate !== undefined) {
+      leaveGate();
+      return;
+    }
+    if (mainWindow === undefined || mainWindow.isDestroyed()) return;
+    if (dshOrigin === undefined) {
+      await loadShellPage('starting');
+      return;
+    }
+    await mainWindow.loadURL(`${dshOrigin}/`);
+    mainWindow.setTitle(PRODUCT_NAME);
+  } finally {
+    enteringDsh = false;
   }
-  if (mainWindow === undefined || mainWindow.isDestroyed()) return;
-  if (dshOrigin === undefined) {
-    await loadShellPage('starting');
-    return;
-  }
-  await mainWindow.loadURL(`${dshOrigin}/`);
-  mainWindow.setTitle(PRODUCT_NAME);
 }
 
 /**
@@ -703,7 +733,7 @@ async function goToDsh() {
  */
 async function showWelcome({ startSignIn = false } = {}) {
   if (account === undefined || platformConfig === null || mainWindow === undefined || mainWindow.isDestroyed()) return;
-  if (openingLogin) return;
+  if (hostFailed || !restoreDone || enteringDsh || openingLogin) return;
   if (account.view.status === 'signingIn') {
     focusApp();
     return;
@@ -714,8 +744,8 @@ async function showWelcome({ startSignIn = false } = {}) {
   }
   openingLogin = true;
   try {
-    if (!showingShellPage()) await loadShellPage('login');
-    if (mainWindow === undefined || mainWindow.isDestroyed()) return;
+    if (!showingShellPage('login')) await loadShellPage('login');
+    if (hostFailed || mainWindow === undefined || mainWindow.isDestroyed()) return;
     if (account.view.status === 'signedIn') {
       if (!showingDshPage()) await goToDsh();
       return;
@@ -733,22 +763,29 @@ async function showWelcome({ startSignIn = false } = {}) {
  * 登录成功后浏览器展示「登录成功 / 请返回 匠心 继续使用 / 打开 匠心」，主进程把窗口拉回前台并进入 DSH。
  */
 async function startBrowserSignIn() {
-  if (account === undefined || waitingForBrowser) return;
+  if (account === undefined || waitingForBrowser || hostFailed) return;
   const seq = ++attemptSeq;
   setGateState({ waiting: true, note: null });
   shellLog('登录：打开系统浏览器进行验证');
+  /** @type {import('./account/session').AccountView} */
+  let view;
   try {
-    const view = await account.signIn();
-    if (seq !== attemptSeq) return;
-    focusApp();
-    if (!view.persisted && selftestDir === undefined) {
-      void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
-    }
-    await goToDsh();
+    view = await account.signIn();
   } catch (error) {
     if (seq !== attemptSeq) return;
     focusApp();
     setGateState({ waiting: false, note: isCancelledError(error) ? null : errorText(lang, error) });
+    return;
+  }
+  if (seq !== attemptSeq) return;
+  focusApp();
+  if (!view.persisted && selftestDir === undefined) {
+    void dialog.showMessageBox({ type: 'info', message: t(lang, 'notPersistedTitle'), detail: t(lang, 'notPersistedDetail') });
+  }
+  try {
+    await goToDsh();
+  } catch (error) {
+    shellLog(`登录后进入 DSH 界面失败：${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -758,13 +795,21 @@ function cancelSignIn() {
   account?.cancelSignIn();
 }
 
-/** 退出登录：清本机、让平台吊销，主窗口回到欢迎页（不自动弹出浏览器）。 */
+/** 退出登录：清本机后立即回到欢迎页（不自动弹出浏览器），平台侧吊销在后台完成。 */
 async function signOutAndShowWelcome() {
   if (account === undefined) return;
   const seq = ++attemptSeq;
   setGateState({ waiting: false, note: null });
-  await account.signOut();
-  // 吊销刷新令牌可能耗时数秒；期间如果用户又发起了新的登录或回到了 DSH，就不要再强拉回欢迎页。
+  await new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve(undefined);
+    };
+    runUi(account.signOut({ onLocalSignedOut: done }).finally(done), '退出登录');
+  });
+  // 如果在清本机期间用户又发起了新的登录或回到了 DSH，就不要再强拉回欢迎页。
   if (seq !== attemptSeq) return;
   await showWelcome({ startSignIn: false });
 }
@@ -790,13 +835,13 @@ function registerAccountIpc() {
     ? { lang, text: gateText(), view: account.view, gate: gatePayload(), legal: LEGAL_LINKS }
     : null));
   ipcMain.handle('jx-shell:sign-in', (event) => {
-    if (fromShellPage(event) && !waitingForBrowser) runUi(showWelcome({ startSignIn: true }), '浏览器登录');
+    if (fromShellPage(event) && !waitingForBrowser && !enteringDsh) runUi(showWelcome({ startSignIn: true }), '浏览器登录');
   });
   ipcMain.handle('jx-shell:cancel-sign-in', (event) => {
     if (fromShellPage(event)) cancelSignIn();
   });
   ipcMain.handle('jx-shell:enter', (event) => {
-    if (!fromShellPage(event) || waitingForBrowser) return;
+    if (!fromShellPage(event) || waitingForBrowser || enteringDsh) return;
     setGateState({ waiting: false, note: null });
     // 启动时停在登录入口：往下走；运行中从侧栏回来的：回到 DSH 的界面。
     runUi(goToDsh(), '回到 DSH 界面');
@@ -909,6 +954,8 @@ async function startHost() {
   host = new DshHost(plan.hostOptions);
   host.on('exit', (/** @type {{ code: number | null, signal: string | null, tail: string }} */ info) => {
     authCookie = undefined;
+    dshOrigin = undefined;
+    hostFailed = true;
     shellLog(`DSH 意外退出：code=${String(info.code)} signal=${String(info.signal)}`);
     if (quitting) return;
     if (waitingForBrowser) {
@@ -916,6 +963,7 @@ async function startHost() {
       account?.cancelSignIn();
       setGateState({ waiting: false, note: null });
     }
+    leaveGate?.();
     runUi(loadShellPage('failed', `DSH 意外停止了（code=${String(info.code)}）。日志在 ${plan.hostOptions.logFile}`), '显示失败页');
     if (selftestDir !== undefined) void quitApp(1);
   });
@@ -945,8 +993,8 @@ async function main() {
     // 没打包时系统显示的是 Electron 的图标和名字；程序坞图标可以临时换成我们的。
     app.dock?.setIcon(nativeImage.createFromPath(path.join(APP_DIR, 'assets', 'icon-512.png')));
   }
-  if (app.isPackaged) {
-    // 打包版注册 jiangxin:// 协议（只用于浏览器登录成功页点「打开 匠心」唤起窗口；绝不注册 dsh://）。
+  if (app.isPackaged && selftestDir === undefined) {
+    // 打包版注册 jiangxin:// 协议（只用于浏览器登录成功页点「打开 匠心」唤起窗口；绝不注册 dsh://；自检时不改写系统默认处理器）。
     app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
   }
 
@@ -965,7 +1013,7 @@ async function main() {
   }));
   ipcMain.handle('jx-about:open-licenses', () => {
     const dir = licensesDir();
-    if (dir !== undefined && selftestDir === undefined) void shell.openPath(dir);
+    if (dir !== undefined && selftestDir === undefined) void shell.openPath(dir).catch(() => {});
   });
 
   refreshMenu();
@@ -973,6 +1021,7 @@ async function main() {
   installRequestHooks();
   mainWindow = createMainWindow();
   mainWindow.once('ready-to-show', () => {
+    mainWindowReady = true;
     if (pendingProtocolFocus) {
       pendingProtocolFocus = false;
       focusApp();
@@ -988,9 +1037,10 @@ async function main() {
 
   // 本机存着登录状态就静默换一次令牌：成了是已登录，不在启动页停留。
   await account.restore();
+  restoreDone = true;
   // 没登录就停在欢迎页上：点「登录」跳转到系统浏览器验证，或选「先不登录，直接进入」。
   // 每次启动都问，不记「先不登录」这个选择。窗口不显示的运行（自检、验证）没有人点，不问。
-  if (account.view.status === 'signedOut' && showWindows && selftestDir === undefined) {
+  if (!hostFailed && account.view.status === 'signedOut' && showWindows && selftestDir === undefined) {
     const gate = new Promise((resolve) => { leaveGate = () => resolve(undefined); });
     await loadShellPage('login');
     // DSH 要是这时候启动失败了，也不用再等人选，直接往下走去显示失败页。
@@ -1002,14 +1052,17 @@ async function main() {
       account.cancelSignIn();
       setGateState({ waiting: false, note: null });
     }
-    if (showingShellPage()) await loadShellPage('starting');
+    if (!hostFailed && showingShellPage('login')) await loadShellPage('starting');
   }
 
   let origin;
   try {
     origin = await hostStarting;
+    if (hostFailed) return;
     dshOrigin = origin;
   } catch (error) {
+    hostFailed = true;
+    dshOrigin = undefined;
     const message = error instanceof Error ? error.message : String(error);
     shellLog(`DSH 启动失败：${message}`);
     await loadShellPage('failed', message);
@@ -1018,7 +1071,7 @@ async function main() {
   }
 
   // 启动期间如果用户从菜单又发起了登录，不要在等待页底下把欢迎页换成 DSH；登录完或取消时会由 goToDsh() 载入。
-  if (!waitingForBrowser && !openingLogin) {
+  if (!hostFailed && !waitingForBrowser && !openingLogin) {
     // 装载的是不带令牌的干净地址。
     await mainWindow.loadURL(`${origin}/`);
     mainWindow.setTitle(PRODUCT_NAME);

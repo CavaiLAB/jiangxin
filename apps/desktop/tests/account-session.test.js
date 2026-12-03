@@ -57,7 +57,7 @@ async function setup(options = {}) {
     const session = new AccountSession({
       config,
       store: createTokenStore({ file, cipher, log: (line) => logs.push(line) }),
-      fetch,
+      fetch: sessionOptions.fetch ?? fetch,
       openBrowser: (url) => {
         opened.push(url);
         (options.openBrowser ?? browser.open)(url);
@@ -923,6 +923,95 @@ test('开发期登录成功页：点击本机 /open 唤起客户端，退出登�
     assert.equal(await isListening(port), true);
     await session.signOut();
     assert.equal(await isListening(port), false);
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('登录状态机并发边界：change 监听里同步取消或重入不发二次登录、不开浏览器', async () => {
+  const env = await setup();
+  try {
+    const { session } = env.createSession();
+    /** @type {Promise<unknown> | undefined} */
+    let reentrant;
+    let firstPromise;
+    session.once('change', (view) => {
+      if (view.status === 'signingIn') {
+        reentrant = session.signIn();
+        session.cancelSignIn();
+      }
+    });
+    firstPromise = session.signIn();
+    assert.equal(reentrant, firstPromise, '同步重入应返回同一次 signIn 的 Promise');
+    await assert.rejects(firstPromise, { code: 'cancelled' });
+    assert.equal(env.opened.length, 0, '同步取消后不应打开浏览器');
+    assert.equal(session.view.status, 'signedOut');
+    session.dispose();
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('登录状态机销毁边界：获取工作空间期间 dispose 立即关闭开发期 /open 端口且不重设续期定时器', async () => {
+  const env = await setup();
+  try {
+    /** @type {() => void} */
+    let releaseWorkspace = () => {};
+    let workspaceStarted = false;
+    const baseFetch = globalThis.fetch;
+    const slowWorkspaceFetch = /** @type {typeof fetch} */ (async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/api/capabilities/shell')) {
+        workspaceStarted = true;
+        await new Promise((resolve) => {
+          releaseWorkspace = () => resolve(undefined);
+          init?.signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+        });
+        if (init?.signal?.aborted) throw new Error('aborted');
+      }
+      return baseFetch(input, init);
+    });
+    const { session, pendingTimer } = env.createSession({ fetch: slowWorkspaceFetch, onOpenApp: () => {}, openGraceMs: 60_000 });
+    const signing = session.signIn();
+    while (!workspaceStarted) await new Promise((resolve) => setTimeout(resolve, 10));
+    const port = callbackPort(env.opened[0]);
+    session.dispose();
+    releaseWorkspace();
+    await signing.catch(() => {});
+    assert.equal(await isListening(port), false, 'dispose 后开发期 /open 端口必须已关闭');
+    assert.equal(pendingTimer(), undefined, 'dispose 后不得重新设置续期定时器');
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('退出登录：onLocalSignedOut 在本机清完后立即触发，不等远端吊销耗时', async () => {
+  const env = await setup();
+  try {
+    let releaseRevoke = () => {};
+    const baseFetch = globalThis.fetch;
+    const slowRevokeFetch = /** @type {typeof fetch} */ (async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/connect/revocation')) {
+        await new Promise((resolve) => { releaseRevoke = () => resolve(undefined); });
+      }
+      return baseFetch(input, init);
+    });
+    const { session } = env.createSession({ fetch: slowRevokeFetch });
+    await session.signIn();
+    let localCleared = false;
+    let revokeDone = false;
+    const signOutPromise = session.signOut({ onLocalSignedOut: () => { localCleared = true; } }).then((res) => {
+      revokeDone = true;
+      return res;
+    });
+    while (!localCleared) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(session.view.status, 'signedOut');
+    assert.equal(revokeDone, false, '本机清完时远端吊销尚未结束');
+    releaseRevoke();
+    const res = await signOutPromise;
+    assert.equal(res.revoked, true);
     session.dispose();
   } finally {
     await env.cleanup();

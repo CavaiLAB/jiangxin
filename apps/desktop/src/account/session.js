@@ -108,6 +108,8 @@ class AccountSession extends EventEmitter {
   #timer;
   #retries = 0;
   #lastView = '';
+  #disposed = false;
+  #disposeController = new AbortController();
 
   /**
    * @param {object} input
@@ -248,13 +250,15 @@ class AccountSession extends EventEmitter {
 
   /** 问一次工作空间的名字。问不到只记一笔，不影响登录状态；没有工作空间的身份不问。 */
   async #loadWorkspace() {
-    if (this.#identity === undefined || this.#access === undefined) return;
+    if (this.#disposed || this.#identity === undefined || this.#access === undefined) return;
     const { name, status } = await fetchWorkspace({
       gateway: /** @type {any} */ (this.#config).gateway,
       accessToken: this.#access.token,
       tenantId: this.#identity.tenantId,
       fetch: this.#fetch,
+      signal: this.#disposeController.signal,
     });
+    if (this.#disposed) return;
     this.#workspace = name;
     if (name === null && status !== 'no_tenant') this.#log(`登录：没有取到工作空间的名字（${String(status)}）`);
   }
@@ -262,7 +266,7 @@ class AccountSession extends EventEmitter {
   /** 定下一次续期。 */
   #schedule() {
     this.#timers.clear(this.#timer);
-    if (this.#access === undefined) return;
+    if (this.#disposed || this.#access === undefined) return;
     const delay = Math.max(MIN_RENEW_DELAY_MS, this.#access.expiresAt - this.#now() - RENEW_AHEAD_MS);
     this.#timer = this.#timers.set(() => { void this.#renew(); }, delay);
   }
@@ -341,6 +345,7 @@ class AccountSession extends EventEmitter {
   /** 已经拿到有效的令牌之后的收尾：取工作空间、切到已登录、定续期。 */
   async #finishSignedIn() {
     await this.#loadWorkspace();
+    if (this.#disposed) return;
     this.#become('signedIn');
     this.#schedule();
   }
@@ -351,15 +356,17 @@ class AccountSession extends EventEmitter {
    * @returns {Promise<AccountView>}
    */
   async restore() {
-    if (this.#config === null || this.#status !== 'signedOut' || this.#signIn !== undefined) return this.view;
+    if (this.#disposed || this.#config === null || this.#status !== 'signedOut' || this.#signIn !== undefined) return this.view;
     const stored = this.#refreshToken ?? this.#store.load(this.#owner);
     if (stored === null) return this.view;
     this.#refreshToken = stored;
     try {
-      await this.#refresh({ timeoutMs: RESTORE_STEP_TIMEOUT_MS });
+      await this.#refresh({ timeoutMs: RESTORE_STEP_TIMEOUT_MS, signal: this.#disposeController.signal });
+      if (this.#disposed || this.#signIn !== undefined) return this.view;
       await this.#finishSignedIn();
-      this.#log('登录：用本机存着的登录状态恢复了登录');
+      if (!this.#disposed) this.#log('登录：用本机存着的登录状态恢复了登录');
     } catch (error) {
+      if (this.#disposed || this.#signIn !== undefined) return this.view;
       const code = error instanceof AccountError ? error.detail ?? error.code : 'unknown';
       if (isRejection(error)) {
         this.#log(`登录：本机存着的登录状态已失效（${code}），已清掉`);
@@ -386,16 +393,24 @@ class AccountSession extends EventEmitter {
    */
   signIn(options = {}) {
     if (this.#config === null) return Promise.reject(new AccountError('not_configured', '没有配置平台地址'));
+    if (this.#disposed) return Promise.reject(new AccountError('cancelled', '登录服务已关闭'));
     if (this.#status === 'signedIn') return Promise.resolve(this.view);
     if (this.#signIn !== undefined) return this.#signIn.promise;
     const controller = new AbortController();
+    /** @type {{ promise: Promise<AccountView>, controller: AbortController }} */
+    const entry = { promise: /** @type {any} */ (undefined), controller };
+    this.#signIn = entry;
+    this.#status = 'signingIn';
+    this.#reason = null;
     const promise = this.#runSignIn(controller.signal, {
       open: options.open ?? this.#openBrowser,
       display: options.display,
     }).finally(() => {
-      this.#signIn = undefined;
+      if (this.#signIn === entry) this.#signIn = undefined;
     });
-    this.#signIn = { promise, controller };
+    entry.promise = promise;
+    // 先登记 #signIn 再发 change 事件，避免监听里同步调 signIn()/cancelSignIn() 重入或落空。
+    this.#notify();
     return promise;
   }
 
@@ -406,10 +421,12 @@ class AccountSession extends EventEmitter {
    */
   async #runSignIn(signal, { open, display }) {
     const config = /** @type {import('./platform-config').PlatformConfig} */ (this.#config);
-    this.#become('signingIn');
     /** @type {Awaited<ReturnType<typeof startLoopback>> | undefined} */
     let loopback;
     try {
+      // 让 signIn() 先完成 #signIn 登记与同步 change 通知，再进入异步步骤。
+      await Promise.resolve();
+      if (signal.aborted || this.#disposed) throw new AccountError('cancelled', '登录被取消了');
       const metadata = await this.#discover({ signal });
 
       // 手里还有没确认过的刷新令牌（上次启动时连不上平台）：先用它试，成了就不用开浏览器。
@@ -425,6 +442,7 @@ class AccountSession extends EventEmitter {
       }
 
       await this.#closeHandoff();
+      if (signal.aborted || this.#disposed) throw new AccountError('cancelled', '登录被取消了');
       loopback = await startLoopback({
         ports: config.loopbackPorts,
         path: config.redirectPath,
@@ -433,6 +451,7 @@ class AccountSession extends EventEmitter {
         onOpen: this.#onOpenApp,
         openGraceMs: this.#openGraceMs,
       });
+      if (signal.aborted || this.#disposed) throw new AccountError('cancelled', '登录被取消了');
       const pkce = createPkce();
       const state = randomToken();
       const nonce = randomToken();
@@ -467,19 +486,19 @@ class AccountSession extends EventEmitter {
       // 先让浏览器那一页落定，再去问工作空间的名字。
       callback.respond('done');
       await this.#finishSignedIn();
-      this.#log(`登录：成功${this.#persisted ? '' : '（系统钥匙串不可用，登录状态只保留到退出应用）'}`);
+      if (!this.#disposed) this.#log(`登录：成功${this.#persisted ? '' : '（系统钥匙串不可用，登录状态只保留到退出应用）'}`);
       return this.view;
     } catch (error) {
       const failure = error instanceof AccountError ? error : new AccountError('unavailable', '登录时出了意外的错误', { cause: error });
       this.#log(`登录：没有成功（${failure.detail ?? failure.code}）`);
-      if (this.#status === 'signingIn') this.#become('signedOut', this.#refreshToken === undefined ? null : 'offline');
+      if (!this.#disposed && this.#status === 'signingIn') this.#become('signedOut', this.#refreshToken === undefined ? null : 'offline');
       throw failure;
     } finally {
-      if (loopback !== undefined && loopback.hasHandoff()) {
+      if (!this.#disposed && loopback !== undefined && loopback.hasHandoff()) {
         // 开发期成功页保留极短时间的本机 /open 唤起窗口；下次登录、退出或应用退出时立即关闭。
         this.#handoff = loopback;
       } else {
-        // 不管成没成（或打包版走 jiangxin://open），本机的回调端口都立即关掉。
+        // 不管成没成、已销毁或打包版走 jiangxin://open，本机的回调端口都立即关掉。
         await loopback?.close();
       }
     }
@@ -523,10 +542,14 @@ class AccountSession extends EventEmitter {
   /**
    * 退出登录：先清本机（磁盘上的刷新令牌、内存里的令牌），再让平台吊销刷新令牌。
    * 平台一侧没成（连不上、没有吊销端点）不影响本机已经退出。
+   * @param {{ onLocalSignedOut?: () => void }} [options] 本机凭据清完、状态切回未登录后的即时通知（不等远端吊销）
    * @returns {Promise<{ revoked: boolean }>} revoked：平台确认吊销了
    */
-  async signOut() {
-    if (this.#config === null) return { revoked: false };
+  async signOut({ onLocalSignedOut } = {}) {
+    if (this.#config === null) {
+      onLocalSignedOut?.();
+      return { revoked: false };
+    }
     this.cancelSignIn();
     await this.#signIn?.promise.catch(() => {});
     await this.#closeHandoff();
@@ -535,6 +558,7 @@ class AccountSession extends EventEmitter {
     const token = this.#refreshToken ?? this.#store.load(this.#owner) ?? undefined;
     this.#forget();
     this.#become('signedOut');
+    onLocalSignedOut?.();
     if (token === undefined) return { revoked: false };
     try {
       const metadata = await this.#discover();
@@ -550,6 +574,8 @@ class AccountSession extends EventEmitter {
 
   /** 应用退出时调用：停掉续期的定时器，收掉正在进行的登录（连同本机的回调端口）。本机存着的登录状态不动。 */
   dispose() {
+    this.#disposed = true;
+    this.#disposeController.abort();
     this.#timers.clear(this.#timer);
     this.#timer = undefined;
     this.cancelSignIn();

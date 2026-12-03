@@ -12,6 +12,7 @@ const {
   LEGAL_LINKS,
   PROTOCOL_OPEN_URL,
   PROTOCOL_SCHEME,
+  classifyProtocolArgv,
   createRateLimiter,
   findProtocolUrlInArgv,
   isAllowedProtocolUrl,
@@ -19,7 +20,7 @@ const {
   resolveLegalUrl,
 } = require('../src/protocol');
 
-test('自定义协议：只认无参的 jiangxin://open 或 jiangxin://open/，拒绝其它路径、参数与协议', () => {
+test('自定义协议：只认无参的 jiangxin://open 或 jiangxin://open/，拒绝其它路径、参数、控制字符与协议', () => {
   assert.equal(PROTOCOL_SCHEME, 'jiangxin');
   assert.equal(PROTOCOL_OPEN_URL, 'jiangxin://open');
   for (const ok of ['jiangxin://open', 'jiangxin://open/', 'JIANGXIN://OPEN', 'jiangxin://Open/']) {
@@ -34,23 +35,43 @@ test('自定义协议：只认无参的 jiangxin://open 或 jiangxin://open/，�
     'jiangxin://close',
     'jiangxin://open/extra',
     'jiangxin://open?token=abc',
+    'jiangxin://open?',
     'jiangxin://open#frag',
+    'jiangxin://open#',
+    'jiangxin://open?#',
     'jiangxin://user:pass@open',
+    'jiangxin://@open',
+    'jiangxin://:@open',
     'jiangxin://open:8080',
+    'jiangxin://open:',
+    'jiangxin://open/.',
+    'jiangxin://open/..',
+    'jiangxin://open\u0000',
+    'jiangxin://op\nen',
+    'jiangxin://op\ren',
+    'jiangxin://op\ten',
+    '  jiangxin://open  ',
     'https://jiangxin.example/open',
     'javascript:alert(1)',
     'file:///etc/passwd',
     'jiangxin://' + 'a'.repeat(80),
   ]) {
-    assert.equal(isAllowedProtocolUrl(bad), false, String(bad));
+    assert.equal(isAllowedProtocolUrl(bad), false, JSON.stringify(bad));
   }
 });
 
-test('second-instance 参数提取：只返回首个合法协议地址', () => {
+test('second-instance 参数提取与分类：区分合法协议、非法协议与普通二次启动', () => {
   assert.equal(findProtocolUrlInArgv(null), null);
   assert.equal(findProtocolUrlInArgv(['electron', '--flag', 'dsh://open']), null);
   assert.equal(findProtocolUrlInArgv(['electron', '--flag', 'jiangxin://open?x=1']), null);
   assert.equal(findProtocolUrlInArgv(['electron', '--flag', 'jiangxin://open']), 'jiangxin://open');
+
+  assert.equal(classifyProtocolArgv(null), 'none');
+  assert.equal(classifyProtocolArgv(['electron', '--flag']), 'none');
+  assert.equal(classifyProtocolArgv(['electron', 'dsh://open']), 'none');
+  assert.equal(classifyProtocolArgv(['electron', 'jiangxin://open?evil=1']), 'rejected');
+  assert.equal(classifyProtocolArgv(['electron', '  JIANGXIN://open ']), 'rejected');
+  assert.equal(classifyProtocolArgv(['electron', '--flag', 'jiangxin://open']), 'allowed');
 });
 
 test('法务链接映射：只认 terms 与 privacy 两个键，映射到固定 https 地址', () => {
