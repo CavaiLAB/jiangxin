@@ -91,6 +91,8 @@
 
 ### 文档与工程
 
+- 开发者可以用一条命令，从成员登录到托管 DSH 的真实工具对话，复验两个工作空间的授权、撤权与凭据隔离。[本机验收](https://github.com/CavaiLAB/jiangxin/pull/159)
+
 - 《记忆》写上了在本机试出来的结果：缺省的压缩参数下，中文的会话在上下文 12.8 万及以下的模型上不正常；提议要改的数从两个变成三个，并对模型入口提了两条要求；都还没有实现。（[#140](https://github.com/CavaiLAB/jiangxin/pull/140)）
 - 新增本机的假授权服务器 `tools/mock-oauth`（预登记客户端的授权码流程，带允许/拒绝页和故障注入），假连接器多了 OAuth 方式（`MOCK_CONNECTOR_AUTH=oauth`，原来的固定令牌方式不变）：两者连起来当连接器登录的端到端替身，不用真的令牌和账号。（[#139](https://github.com/CavaiLAB/jiangxin/pull/139)）
 - `examples/plugins/run-local.sh` 的 mcp-app 阶段多了 `panel` 一步，在无头浏览器里核对右栏的「界面」页签：自动打开、折叠以后图还在、和对话里那一条同一套把关、收起或关掉以后不再自动开和怎么恢复、切到别的页签时不抢、刷新与空状态、窄窗口不自动开；原有的各步关掉了自动打开。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）

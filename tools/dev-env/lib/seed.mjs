@@ -329,7 +329,7 @@ async function seedModels(token) {
     if (row === undefined) {
       await expectStatus(api(token, 'POST', 'api/model-gateway/models', {
         name: model.name, label: model.label, upstreamId: UPSTREAM.id, remoteName: model.remoteName, kind: 'chat', capacity: model.capacity,
-        allTenants: false, tenants: [progress.tenantId], revision: 0,
+        allTenants: false, tenants: ENDPOINTS.clients.workspace ? [progress.tenantId, progress.otherTenantId] : [progress.tenantId], revision: 0,
       }, { idempotent: true }), [204], `建模型 ${model.name}`)
       const after = await expectStatus(api(token, 'GET', 'api/model-gateway/models'), [200], '列模型')
       row = after.find((item) => item.name === model.name)

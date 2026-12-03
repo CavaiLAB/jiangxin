@@ -4,20 +4,23 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
+const hosted = process.argv.includes('--hosted')
+const runner = hosted ? process.env.JX_DEVENV_HOSTED_RUNNER : undefined
+if (hosted && (!/^jx-hosted-[0-9a-f]{16}$/.test(runner ?? '') || hostname() !== runner)) throw new Error('整条链路应从 test-hosted-connectors.sh 启动。')
 const managementOnly = process.argv.slice(2).includes('--management-only')
-if (process.argv.slice(2).some(value => value !== '--management-only')) throw new Error('验收参数只接受 --management-only。')
+if (process.argv.slice(2).some(value => !['--management-only', '--hosted'].includes(value))) throw new Error('验收参数只接受 --management-only。')
 const root = fileURLToPath(new URL('../..', import.meta.url))
 if (!process.env.JX_DEVENV_KUN_ROOT) throw new Error('请把 JX_DEVENV_KUN_ROOT 指向包含连接器账号、网关和代发接口的本机 Kun 检出。')
 const selectedEnv = (...names) => Object.fromEntries(names.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]))
 const baseEnv = selectedEnv('PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'LC_CTYPE')
 const dockerEnv = { ...baseEnv, ...selectedEnv('DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_HOST') }
 let dockerEndpoint
-const instance = 'connections-' + randomBytes(8).toString('hex')
+const instance = 'connections-' + (hosted ? runner.slice('jx-hosted-'.length) : randomBytes(8).toString('hex'))
 const state = await mkdtemp(join(tmpdir(), 'jx-' + instance + '-'))
 const vault = 'jx-' + instance + '-vault'
 const secretDir = join(state, 'secrets')
@@ -27,6 +30,8 @@ const dev = join(root, 'tools/dev-env/dev-env.sh')
 const children = new Set()
 const controller = new AbortController()
 const mocks = []
+let hostedOauth
+let hostedFixture
 let vaultCreated = false, upStarted = false, env
 let step = '准备本机环境'
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { controller.abort(); for (const child of children) child.kill('SIGTERM') })
@@ -113,11 +118,12 @@ async function makeVault() {
   const tenant = 'jx_vault_tenant', platform = 'jx_vault_platform'
   const init = join(secretDir, 'vault-postgres-env')
   await secret(init, 'POSTGRES_DB=' + db + '\nPOSTGRES_USER=' + owner + '\nPOSTGRES_PASSWORD=' + adminPwd + '\n')
-  await docker(['run', '--rm', '-d', '--name', vault, '--env-file', init, '-p', '127.0.0.1::5432', process.env.JX_DEVENV_PG_IMAGE || 'postgres:16-alpine',
-    'postgres', '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic'])
+  const vaultNetwork = hosted ? ['--network', 'container:' + runner, '--label', 'cn.jiangxin.hosted=' + runner, '-e', 'PGPORT=5433'] : ['-p', '127.0.0.1::5432']
+  await docker(['run', '--rm', '-d', '--name', vault, '--env-file', init, ...vaultNetwork, process.env.JX_DEVENV_PG_IMAGE || 'postgres:16-alpine',
+    'postgres', ...(hosted ? ['-p', '5433', '-c', 'listen_addresses=127.0.0.1'] : []), '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic'])
   vaultCreated = true
   await waitUntil(async () => { await docker(['exec', vault, 'pg_isready', '-h', '127.0.0.1', '-U', owner, '-d', db]); return true }, 60000)
-  const binding = await docker(['port', vault, '5432/tcp'], { capture: true })
+  const binding = hosted ? '127.0.0.1:5433' : await docker(['port', vault, '5432/tcp'], { capture: true })
   const exposed = /^127\.0\.0\.1:(\d+)$/.exec(binding)?.[1]
   if (!exposed) throw new Error('专库未绑定本机')
   const sql = `REVOKE ALL ON DATABASE ${db} FROM PUBLIC;\nCREATE ROLE ${tenant} LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '${tenantPwd}';\nCREATE ROLE ${platform} LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '${platformPwd}';\nGRANT CONNECT ON DATABASE ${db} TO ${tenant}, ${platform};\n`
@@ -137,20 +143,31 @@ try {
   await writeFile(join(state, 'instance'), instance + '\n', { mode: 0o600, flag: 'wx' })
   await mkdir(secretDir, { mode: 0o700 })
   step = '启动仓库的两个本机假服务'
-  const [identityPort, resourcePort, oauthPort] = await ports(['127.0.0.1', '127.0.0.1', '::1'])
-  const issuer = 'http://[::1]:' + oauthPort
-  const resourceUrl = 'http://127.0.0.1:' + resourcePort + '/mcp'
-  startMock('tools/mock-oauth/server.mjs', { MOCK_OAUTH_HOST: '::1', MOCK_OAUTH_PORT: String(oauthPort), MOCK_OAUTH_LOG: join(state, 'mock-oauth.jsonl'), MOCK_OAUTH_CLIENT_ID: 'jx-pages', MOCK_OAUTH_CLIENT_SECRET: mockClientSecret,
-    MOCK_OAUTH_REDIRECT_URIS: 'http://127.0.0.1:' + identityPort + '/connect/grant/callback/work-orders', MOCK_OAUTH_RS_ID: 'mock-resource',
-    MOCK_OAUTH_RS_SECRET: resourceSecret, MOCK_OAUTH_RS_RESOURCE: resourceUrl, MOCK_OAUTH_RESOURCES: resourceUrl, MOCK_OAUTH_SCOPES: 'read', MOCK_OAUTH_USERS: 'alice,bob,carol' })
-  startMock('tools/mock-connector/server.mjs', { MOCK_CONNECTOR_PORT: String(resourcePort), MOCK_CONNECTOR_AUTH: 'oauth', MOCK_CONNECTOR_OAUTH_ISSUER: issuer,
-      MOCK_CONNECTOR_OAUTH_CLIENT_ID: 'mock-resource', MOCK_CONNECTOR_OAUTH_CLIENT_SECRET: resourceSecret, MOCK_CONNECTOR_RESOURCE: resourceUrl, MOCK_CONNECTOR_LOG: join(state, 'mock-requests.jsonl') })
-  await Promise.all([waitUntil(() => healthy(issuer, 'jiangxin-mock-oauth'), 10000), waitUntil(() => healthy(resourceUrl, 'jiangxin-mock-connector'), 10000)])
-  step = '建立临时 PostgreSQL 凭据专库'
   dockerEndpoint = dockerEnv.DOCKER_CONTEXT || !dockerEnv.DOCKER_HOST
     ? await run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], { environment: dockerEnv, capture: true })
     : dockerEnv.DOCKER_HOST
   if (!dockerEndpoint.startsWith('unix:///')) throw new Error('验收需要本机 Docker Unix socket')
+  if (hosted) {
+    const self = JSON.parse(await docker(['inspect', runner], {capture:true}))[0]
+    const network = JSON.parse(await docker(['network','inspect',runner], {capture:true}))[0]
+    if (self.Config.Hostname !== runner || self.Config.Labels['cn.jiangxin.hosted'] !== runner || !network.Internal || network.Labels['cn.jiangxin.hosted'] !== runner) throw new Error('验收容器身份不符')
+  }
+  const [identityPort, resourcePort, oauthPort] = await ports(['127.0.0.1', '127.0.0.1', '::1'])
+  const issuer = (hosted ? 'https://' : 'http://') + '[::1]:' + oauthPort
+  const resourceUrl = 'http://127.0.0.1:' + resourcePort + '/mcp'
+  const identityOrigin = hosted ? 'https://127.0.0.1:47916' : 'http://127.0.0.1:' + identityPort
+  const oauthEnv = { MOCK_OAUTH_HOST: '::1', MOCK_OAUTH_PORT: String(oauthPort), MOCK_OAUTH_LOG: join(state, 'mock-oauth.jsonl'), MOCK_OAUTH_CLIENT_ID: 'jx-pages', MOCK_OAUTH_CLIENT_SECRET: mockClientSecret,
+    MOCK_OAUTH_REDIRECT_URIS: identityOrigin + '/connect/grant/callback/work-orders', MOCK_OAUTH_RS_ID: 'mock-resource',
+    MOCK_OAUTH_RS_SECRET: resourceSecret, MOCK_OAUTH_RS_RESOURCE: resourceUrl, MOCK_OAUTH_RESOURCES: resourceUrl, MOCK_OAUTH_SCOPES: 'read', MOCK_OAUTH_USERS: 'alice,bob,carol' }
+  if (hosted) {
+    const { prepareHosted } = await import('./hosted/fixture.mjs')
+    hostedFixture = await prepareHosted({ root, state, runner, run, docker, waitUntil, baseEnv, secretDir, identityOrigin, controller })
+    hostedOauth = await hostedFixture.startOauth(oauthEnv, issuer)
+  } else startMock('tools/mock-oauth/server.mjs', oauthEnv)
+  startMock('tools/mock-connector/server.mjs', { ...(hosted && { NODE_EXTRA_CA_CERTS: hostedFixture.ca }), MOCK_CONNECTOR_PORT: String(resourcePort), MOCK_CONNECTOR_AUTH: 'oauth', MOCK_CONNECTOR_OAUTH_ISSUER: issuer,
+      MOCK_CONNECTOR_OAUTH_CLIENT_ID: 'mock-resource', MOCK_CONNECTOR_OAUTH_CLIENT_SECRET: resourceSecret, MOCK_CONNECTOR_RESOURCE: resourceUrl, MOCK_CONNECTOR_LOG: join(state, 'mock-requests.jsonl') })
+  await Promise.all([waitUntil(() => healthy(issuer, 'jiangxin-mock-oauth'), 10000), waitUntil(() => healthy(resourceUrl, 'jiangxin-mock-connector'), 10000)])
+  step = '建立临时 PostgreSQL 凭据专库'
   const settings = await makeVault()
   const registration = { Id: 'work-orders', DisplayName: '工单服务', Resource: resourceUrl, Issuer: issuer, ClientId: 'jx-pages', ClientSecretRef: 'secretRef://platform/connections/work-orders/client', TokenEndpointAuthMethod: 'client_secret_basic', Scopes__0: 'read', AllowedInternalAddresses__0: '127.0.0.1', AllowedInternalAddresses__1: '::1' }
   const args = ['--Identity:Connections:LandingPath=/login/account/connections']
@@ -160,6 +177,8 @@ try {
   env = { ...baseEnv, ...selectedEnv('JX_DEVENV_KUN_ROOT', 'JX_DEVENV_SKIP_BUILD', 'JX_DEVENV_BUILD_PAGES', 'JX_DEVENV_PG_IMAGE', 'JX_DEVENV_REDIS_IMAGE'),
     JX_DEVENV_STATE: state, JX_DEVENV_INSTANCE: instance, JX_DEVENV_IDENTITY_PORT: String(identityPort), JX_DEVENV_DOCKER_ENDPOINT: dockerEndpoint,
     QIAN_Logging__LogLevel__Default: 'Warning', 'QIAN_Logging__LogLevel__Microsoft.AspNetCore': 'Warning', QIAN_Logging__LogLevel__OpenIddict: 'Warning' }
+  if (hosted) Object.assign(env, { JX_DEVENV_HOSTED_RUNNER: runner, JX_DEVENV_PG_PORT: '5432', JX_DEVENV_REDIS_PORT: '6379',
+    NODE_EXTRA_CA_CERTS: hostedFixture.ca, SSL_CERT_FILE: hostedFixture.ca, NO_PROXY: '*', no_proxy: '*' })
   if (dockerEnv.DOCKER_CONFIG) env.JX_DEVENV_DOCKER_CONFIG = dockerEnv.DOCKER_CONFIG
   step = '构建并启动专用 Kun 平台和网关'
   console.log(step)
@@ -188,16 +207,30 @@ try {
   const { username, password } = (await readState('accounts.json')).demoAdmin
   const { tenantId, otherTenantId } = await readState('seed.json')
   if (!otherTenantId || otherTenantId === tenantId) throw new Error('隔离验收缺少第二个工作空间')
-  const input = JSON.stringify({ identity, gatewayTls, clientId: clients.seed, username, password, tenantId, otherTenantId, oauth: issuer })
-  await run(process.execPath, [join(root, 'apps/console/tests/kun-connections.mjs'), ...(managementOnly ? ['--management-only'] : [])],
-    { environment: { ...baseEnv, ...selectedEnv('PLAYWRIGHT_BROWSERS_PATH') }, input, report: true })
+  const fixture = { identity, gatewayTls, clientId: clients.seed, username, password, tenantId, otherTenantId, oauth: issuer }
+  if (hosted) {
+    const { checkHosted } = await import('../../apps/console/tests/hosted-connections.mjs')
+    await checkHosted(fixture, hostedFixture)
+  } else {
+    await run(process.execPath, [join(root, 'apps/console/tests/kun-connections.mjs'), ...(managementOnly ? ['--management-only'] : [])],
+      { environment: { ...baseEnv, ...selectedEnv('PLAYWRIGHT_BROWSERS_PATH') }, input: JSON.stringify(fixture), report: true })
+  }
 } catch (error) {
   // 子进程可能处理浏览器凭据及回调，只对外输出受控的阶段和退出码。
   const code = /退出码 (\d+)$/.exec(error?.message ?? '')?.[1]
+  if (hosted) {
+    const locations = [...String(error.stack ?? '').matchAll(/\/(fixture|test-connections|authorization-server|config|hosted-connections)\.mjs:(\d+):\d+/g)].slice(0, 4).map(match => match[1] + '.mjs:' + match[2])
+    const kind = ['EACCES','EROFS','ENOENT','EADDRNOTAVAIL','ECONNREFUSED','ERR_INVALID_ARG_TYPE'].includes(error.code) ? error.code : '未通过'
+    console.error('托管验收定位 ' + [kind,...locations].join(' '))
+  }
   console.error('连接器页面验收未完成：' + step + (code ? '，退出码 ' + code : ''))
   process.exitCode = 1
 } finally {
   const clean = []
+  if (hostedFixture) {
+    try { await hostedFixture.close() } catch { process.exitCode = 1; console.error('清理托管验收容器失败。') }
+  }
+  if (hostedOauth) await hostedOauth.close()
   let hostsStopped = true
   if (upStarted) {
     try { await run(dev, ['down'], { environment: env, cleanup: true }) }
@@ -212,7 +245,7 @@ try {
     }
   }
   const result = await Promise.allSettled(clean)
-  try { await verifyLogs(state) } catch { console.error('本轮日志隐私检查失败，临时日志将清理。'); process.exitCode = 1 }
+  try { if (hostedFixture) await hostedFixture.verifyHostLogs(state); await verifyLogs(state) } catch { console.error('本轮日志隐私检查失败，临时日志将清理。'); process.exitCode = 1 }
   if (upStarted && hostsStopped) {
     try { await run(dev, ['down', '--purge'], { environment: env, cleanup: true }) } catch { hostsStopped = false }
   }

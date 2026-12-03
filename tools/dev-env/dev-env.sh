@@ -68,6 +68,11 @@ if [ -n "${instance}" ]; then
   state_id="$(printf '%s' "${STATE}" | shasum -a 256 | cut -c1-12)"
   PREFIX="${PREFIX}-${instance}-${state_id}"
 fi
+HOSTED_RUNNER="${JX_DEVENV_HOSTED_RUNNER:-}"
+if [ -n "${HOSTED_RUNNER}" ]; then
+  [[ "${HOSTED_RUNNER}" =~ ^jx-hosted-[0-9a-f]{16}$ ]] && [ -n "${instance}" ] && [ "$(hostname)" = "${HOSTED_RUNNER}" ] || { echo '托管验收须在本轮独立容器内运行' >&2; exit 2; }
+  export -n JX_DEVENV_HOSTED_RUNNER
+fi
 PG_CONTAINER="${PREFIX}-pg"
 REDIS_CONTAINER="${PREFIX}-redis"
 PG_VOLUME="${PREFIX}-pgdata"
@@ -125,6 +130,10 @@ kun_root() {
 
 port_busy() {
   local port="$1"
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    node -e 'const s=require("node:net").createServer();s.on("error",()=>process.exit(0));s.listen(Number(process.argv[1]),"127.0.0.1",()=>s.close(()=>process.exit(1)))' "$port"
+    return $?
+  fi
   if lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1; then return 0; fi
   if nc -z -G 1 127.0.0.1 "${port}" >/dev/null 2>&1; then return 0; fi
   return 1
@@ -192,6 +201,7 @@ endpoints() {
   GATEWAY="http://127.0.0.1:${GATEWAY_PORT}"
   GATEWAY_TLS="https://localhost:${GATEWAY_TLS_PORT}"
   MODEL_BASE="http://127.0.0.1:${MODEL_PORT}/v1"
+  if [ -n "${HOSTED_RUNNER}" ]; then ISSUER='https://127.0.0.1:47916/'; AUDIENCE="${GATEWAY_TLS}"; fi
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -286,16 +296,23 @@ remove_container() {
     warn "  容器 ${name} 不带这套环境的标签，不动它"
     return 0
   fi
-  docker rm -f "${name}" >/dev/null
+  if [ -n "${HOSTED_RUNNER}" ]; then docker rm -fv "${name}" >/dev/null; else docker rm -f "${name}" >/dev/null; fi
   info "  已删除容器 ${name}"
 }
 
 start_containers() {
   info "起数据库与缓存（${PG_IMAGE} 在 127.0.0.1:${PG_PORT}，${REDIS_IMAGE} 在 127.0.0.1:${REDIS_PORT}）"
-  docker run -d --name "${PG_CONTAINER}" --label "${LABEL}" -p "127.0.0.1:${PG_PORT}:5432" \
-    --env-file "${SECRETS}/pg.env" -v "${PG_VOLUME}:/var/lib/postgresql/data" "${PG_IMAGE}" >/dev/null
-  docker run -d --name "${REDIS_CONTAINER}" --label "${LABEL}" -p "127.0.0.1:${REDIS_PORT}:6379" \
-    "${REDIS_IMAGE}" redis-server --save "" --appendonly no >/dev/null
+  local pg_net=(-p "127.0.0.1:${PG_PORT}:5432") redis_net=(-p "127.0.0.1:${REDIS_PORT}:6379")
+  local pg_server=() redis_bind=()
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    pg_net=(--network "container:${HOSTED_RUNNER}" --label "cn.jiangxin.hosted=${HOSTED_RUNNER}"); redis_net=("${pg_net[@]}")
+    docker volume create --label "${LABEL}" --label "cn.jiangxin.hosted=${HOSTED_RUNNER}" "${PG_VOLUME}" >/dev/null
+    pg_server=(postgres -c listen_addresses=127.0.0.1); redis_bind=(--bind 127.0.0.1)
+  fi
+  docker run -d --name "${PG_CONTAINER}" --label "${LABEL}" "${pg_net[@]}" \
+    --env-file "${SECRETS}/pg.env" -v "${PG_VOLUME}:/var/lib/postgresql/data" "${PG_IMAGE}" ${pg_server[@]+"${pg_server[@]}"} >/dev/null
+  docker run -d --name "${REDIS_CONTAINER}" --label "${LABEL}" "${redis_net[@]}" \
+    "${REDIS_IMAGE}" redis-server ${redis_bind[@]+"${redis_bind[@]}"} --save "" --appendonly no >/dev/null
   local i
   for i in $(seq 1 90); do
     if docker exec "${PG_CONTAINER}" pg_isready -U "${PG_ADMIN}" -d "${PG_DATABASE}" -h 127.0.0.1 >/dev/null 2>&1; then break; fi
@@ -454,7 +471,7 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
-  clients: { desktop, desktopName, seed, gateway: gatewayClient },
+  clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
   tenant: { code: tenantCode, name: tenantName },
   operator: { username: operator, displayName: operatorName },
   demoAdmin: { username: admin, displayName: adminName },
@@ -512,6 +529,13 @@ platform_args() {
     "--Identity:Clients:2:RedirectUri=http://127.0.0.1/callback"
     "--Identity:Clients:2:Resource=${AUDIENCE}"
   )
+  if [ -n "${HOSTED_RUNNER}" ]; then
+    PLATFORM_ARGS+=("--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${IDENTITY_PORT}"
+      "--Kestrel:Endpoints:Https:Url=${ISSUER}" "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
+      "--Kestrel:Endpoints:Https:Certificate:KeyPath=${SECRETS}/gateway-tls.key"
+      "--Identity:Clients:3:ClientId=jx-hosted-workspace" "--Identity:Clients:3:SecretFile=${SECRETS}/workspace-mount/qian/identity/client-secret"
+      "--Identity:Clients:3:RedirectUri=https://127.0.0.2:47917/auth/callback" "--Identity:Clients:3:Resource=${AUDIENCE}")
+  fi
 }
 
 run_job() { # 名字 说明 Job 开关 额外参数...
@@ -583,8 +607,7 @@ cmd_up() {
   need dotnet "装 .NET SDK 10.0.100 以上（版本见 Kun 的 global.json）"
   need openssl "系统自带"
   need curl "系统自带"
-  need nc "系统自带"
-  need lsof "系统自带"
+  if [ -z "${HOSTED_RUNNER}" ]; then need nc "系统自带"; need lsof "系统自带"; fi
   docker info >/dev/null 2>&1 || die "Docker 引擎没有运行"
   dotnet --list-sdks 2>/dev/null | grep -q '^10\.' || die "没有 .NET 10 的 SDK（Kun 的 global.json 要 10.0.100 以上），先装好或把它放进 PATH"
   KUN_ROOT="$(kun_root)"
