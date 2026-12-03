@@ -10,7 +10,11 @@ internal static class WorkspaceMcp
 {
     internal const int MaximumBytes = 4 * 1024 * 1024;
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
-    internal sealed record Message(string Method, string? Name, byte[] Body, JsonElement Arguments);
+    private const string Modern = "2026-07-28";
+    private const string VersionKey = "io.modelcontextprotocol/protocolVersion";
+    private const string ClientKey = "io.modelcontextprotocol/clientInfo";
+    private const string CapabilitiesKey = "io.modelcontextprotocol/clientCapabilities";
+    internal sealed record Message(string Method, string? Name, byte[] Body, JsonElement Arguments, JsonObject? Envelope);
     internal sealed class Refused(int status) : Exception { internal int Status { get; } = status; }
 
     internal static async Task<Message> ReadRequestAsync(HttpRequest request, HashSet<string> tools, HashSet<string> hop, CancellationToken ct)
@@ -22,7 +26,8 @@ internal static class WorkspaceMcp
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || Text(root, "jsonrpc") != "2.0") throw new Refused(400);
             var method = Text(root, "method");
-            if (method is not ("initialize" or "server/discover" or "notifications/initialized" or "notifications/cancelled" or "ping" or "tools/list" or "tools/call"))
+            // 实例由只读清单登记工具；带 app-only 条目的上游目录只供门户自己的核对请求读取。
+            if (method is not ("initialize" or "server/discover" or "notifications/initialized" or "notifications/cancelled" or "ping" or "tools/call"))
                 throw new Refused(403);
             var hasId = root.TryGetProperty("id", out var id);
             if (method.StartsWith("notifications/", StringComparison.Ordinal) ? hasId : !hasId || id.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) throw new Refused(400);
@@ -33,14 +38,33 @@ internal static class WorkspaceMcp
                 if (!hop.Contains(header) && request.Headers.TryGetValue(header, out var values) &&
                     (expected is null || values.Count != 1 || values[0] != expected)) throw new Refused(400);
             if (method != "tools/call" && request.Headers.Keys.Any(key => IsParameter(key) && !hop.Contains(key))) throw new Refused(400);
+            var envelope = ParseEnvelope(request, parameters, method, hop);
             if (parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("arguments", out var arguments))
             {
                 if (arguments.ValueKind != JsonValueKind.Object) throw new Refused(400);
-                return new(method, name, body, arguments.Clone());
+                return new(method, name, body, arguments.Clone(), envelope);
             }
-            return new(method, name, body, default);
+            return new(method, name, body, default, envelope);
         }
         catch (JsonException) { throw new Refused(400); }
+    }
+
+    // 托管 SDK 只声明它自己且没有可由服务端反调的客户端能力。目录探测只重建三个协议保留字段。
+    private static JsonObject? ParseEnvelope(HttpRequest request, JsonElement parameters, string method, HashSet<string> hop)
+    {
+        var versions = hop.Contains("MCP-Protocol-Version") ? default : request.Headers["MCP-Protocol-Version"];
+        if (versions.Count > 1) throw new Refused(400);
+        var meta = parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("_meta", out var metaValue) ? metaValue : default;
+        var version = Text(meta, VersionKey);
+        if (versions.ToString() != Modern && version != Modern) return null;
+        if (version != Modern || versions.ToString() != Modern && (versions.Count != 0 || method != "server/discover") ||
+            !meta.TryGetProperty(ClientKey, out var info) || Text(info, "name") != "jx-workspace-connectors" ||
+            Text(info, "version") is not { Length: > 0 and <= 64 } clientVersion ||
+            clientVersion.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '+')) ||
+            info.EnumerateObject().Any(x => x.Name is not ("name" or "version")) ||
+            !meta.TryGetProperty(CapabilitiesKey, out var capabilities) || capabilities.ValueKind != JsonValueKind.Object || capabilities.EnumerateObject().Any())
+            throw new Refused(400);
+        return new JsonObject { [VersionKey] = Modern, [ClientKey] = new JsonObject { ["name"] = "jx-workspace-connectors", ["version"] = clientVersion }, [CapabilitiesKey] = new JsonObject() };
     }
 
     // 同一成员令牌、连接器、协议版本和 MCP 会话逐页查目录。只采信本次 tools/list 的答复。
@@ -59,10 +83,13 @@ internal static class WorkspaceMcp
             probe.Headers.Accept.ParseAdd("application/json, text/event-stream");
             foreach (var header in new[] { "MCP-Protocol-Version", "Mcp-Session-Id" })
                 if (call.Headers.TryGetValues(header, out var values)) probe.Headers.TryAddWithoutValidation(header, values);
-            if (call.Headers.Contains("Mcp-Method") || call.Headers.TryGetValues("MCP-Protocol-Version", out var version) && version.Contains("2026-07-28"))
+            if (call.Headers.Contains("Mcp-Method") || message.Envelope != null)
                 probe.Headers.Add("Mcp-Method", "tools/list");
             var payload = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "tools/list" };
-            if (cursor != null) payload["params"] = new JsonObject { ["cursor"] = cursor };
+            var parameters = new JsonObject();
+            if (cursor != null) parameters["cursor"] = cursor;
+            if (message.Envelope != null) parameters["_meta"] = message.Envelope.DeepClone();
+            if (parameters.Count > 0) payload["params"] = parameters;
             probe.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
             var reply = await client.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!reply.IsSuccessStatusCode) return reply;
@@ -115,7 +142,7 @@ internal static class WorkspaceMcp
     private static void ValidateMirrors(HttpRequestMessage call, JsonElement tool, JsonElement args)
     {
         var values = call.Headers.Where(h => IsParameter(h.Key)).ToDictionary(h => h.Key, h => h.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
-        if (!call.Headers.TryGetValues("MCP-Protocol-Version", out var v) || !v.Contains("2026-07-28"))
+        if (!call.Headers.TryGetValues("MCP-Protocol-Version", out var v) || !v.Contains(Modern))
         { if (values.Count != 0) throw new Refused(400); return; }
         if (!tool.TryGetProperty("inputSchema", out var schema) || schema.ValueKind != JsonValueKind.Object) throw new Refused(502);
         Match(schema, args);
@@ -157,6 +184,7 @@ internal static class WorkspaceMcp
         {
             await foreach (var item in SseParser.Create(stream).EnumerateAsync(ct))
             {
+                if (item.EventType != "message" || string.IsNullOrEmpty(item.Data)) continue;
                 var json = JsonDocument.Parse(item.Data, Strict);
                 if (Matches(json.RootElement, id)) return json;
                 var notification = Text(json.RootElement, "method");

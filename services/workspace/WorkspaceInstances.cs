@@ -27,14 +27,16 @@ internal sealed class WorkspaceInstances
             !string.Equals(auth.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) || auth.Parameter is not { Length: > 0 and <= 512 } key)
             return null;
         var fingerprint = WorkspaceInstance.Fingerprint(key);
-        var matches = instances.Values.Where(i => i.RefreshTicket() is { } hash && CryptographicOperations.FixedTimeEquals(fingerprint, hash)).ToArray();
-        if (matches.Length != 1)
+        var matches = new List<(WorkspaceInstance Instance, WorkspaceBinding? Session)>();
+        foreach (var candidate in instances.Values)
+            if (candidate.TryMatchTicket(fingerprint, out var binding)) matches.Add((candidate, binding));
+        if (matches.Count != 1)
         {
-            foreach (var duplicate in matches) duplicate.Revoke();
+            foreach (var duplicate in matches) duplicate.Instance.Revoke(duplicate.Session);
             return null;
         }
-        var instance = matches[0];
-        if (instance.Session is not { } session) return null;
+        var (instance, session) = matches[0];
+        if (session is null) return null;
         var token = await instance.GetBoundTokenAsync(http.RequestServices, session, http.RequestAborted);
         if (token is null) return null;
         return new(instance, session, token);
@@ -62,11 +64,17 @@ internal sealed class WorkspaceInstances
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         }
         using var client = http.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient("kun");
-        using var reply = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        http.Response.StatusCode = (int)reply.StatusCode;
-        http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
-        http.Response.Headers.CacheControl = "no-store";
-        await reply.Content.CopyToAsync(http.Response.Body, ct);
+        var monitor = access.Instance.MonitorAsync(http.RequestServices, access.Session, lifetime);
+        try
+        {
+            using var reply = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            http.Response.StatusCode = (int)reply.StatusCode;
+            http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
+            http.Response.Headers.CacheControl = "no-store";
+            await reply.Content.CopyToAsync(http.Response.Body, ct);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { http.Abort(); }
+        finally { await lifetime.CancelAsync(); await monitor; }
     }
 }
 
@@ -127,7 +135,7 @@ internal sealed class WorkspaceInstance
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    internal byte[]? RefreshTicket()
+    private byte[]? RefreshTicket()
     {
         lock (bindingLock)
         {
@@ -135,14 +143,25 @@ internal sealed class WorkspaceInstance
             if (fresh is null || ticketHash is null || !CryptographicOperations.FixedTimeEquals(fresh, ticketHash))
             {
                 Volatile.Write(ref ticketHash, fresh);
-                Revoke();
+                Revoke(Session);
             }
             return fresh;
         }
     }
-    internal void Revoke()
+    internal bool TryMatchTicket(byte[] fingerprint, out WorkspaceBinding? binding)
     {
-        lock (bindingLock) Interlocked.Exchange(ref session, null)?.Revoke();
+        lock (bindingLock)
+        {
+            binding = null;
+            if (RefreshTicket() is not { } hash || !CryptographicOperations.FixedTimeEquals(fingerprint, hash)) return false;
+            binding = session;
+            return true;
+        }
+    }
+    internal void Revoke(WorkspaceBinding? expected)
+    {
+        lock (bindingLock)
+            if (expected != null && Session == expected) Interlocked.Exchange(ref session, null)?.Revoke();
     }
     internal WorkspaceBinding? BindSession(string sid, Principal principal)
     {
@@ -170,7 +189,7 @@ internal sealed class WorkspaceInstance
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { /* 会话存储、验签或解码出错都关闭这一绑定，其它用户的会话不受影响。 */ }
-        lock (bindingLock) if (Session == binding) Revoke();
+        Revoke(binding);
         return null;
     }
 

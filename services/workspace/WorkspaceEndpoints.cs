@@ -36,13 +36,16 @@ internal static class WorkspaceEndpoints
                 else h.Response.StatusCode = 401;
                 return;
             }
-            var principal = h.RequestServices.GetRequiredService<ICurrentUser>().Principal;
-            var instance = instances.ForUser(principal);
-            if (instance == null) { h.Response.StatusCode = 403; return; }
             if (h.Request.Query.ContainsKey("token") || (h.WebSockets.IsWebSocketRequest || !HttpMethods.IsGet(h.Request.Method) && !HttpMethods.IsHead(h.Request.Method)) &&
                 h.Request.Headers.Origin.ToString() != origin.GetLeftPart(UriPartial.Authority)) { h.Response.StatusCode = 403; return; }
             if (h.Request.Cookies["qian.sid"] is not { Length: > 0 } sid) { h.Response.StatusCode = 401; return; }
-            var binding = instance.BindSession(sid, principal!);
+            var principal = h.RequestServices.GetRequiredService<ICurrentUser>().Principal;
+            var signed = await h.RequestServices.GetRequiredService<IdentitySessionTokens>().GetValidatedAccessAsync(h, h.RequestAborted);
+            if (signed == null || principal == null || WorkspaceMember.From(signed.Principal) is not { } member || member != WorkspaceMember.From(principal))
+            { h.Response.StatusCode = 401; return; }
+            var instance = instances.ForUser(signed.Principal);
+            if (instance == null) { h.Response.StatusCode = 403; return; }
+            var binding = instance.BindSession(sid, signed.Principal);
             if (binding is null) { h.Response.StatusCode = 403; return; }
             await instance.ProxyAsync(h, forwarder, origin, binding);
         }).DisableAntiforgery();
