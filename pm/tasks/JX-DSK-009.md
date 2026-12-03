@@ -1,7 +1,7 @@
 ---
 id: JX-DSK-009
 title: 桌面游客操作触发登录与客户端专用认证流程
-status: doing
+status: review
 stage: MX
 area: DSK
 wave: 7
@@ -30,3 +30,4 @@ updated: 2026-12-03
 
 - 2026-12-03 cody：创建任务
 - 2026-12-03 cody：开始核对桌面壳、登录渠道与回跳流程。
+- 2026-12-03 cody：在开发分支走独立验收，覆盖游客触发、浏览器和本机回跳。

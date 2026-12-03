@@ -30,6 +30,8 @@ for f in package.json package-lock.json .npmrc bin/jx-preflight.mjs; do
   fi
 done
 
+rm -f "$RUNTIME_DIR/node_modules/.jx-runtime-ready"
+
 # 同步。目录整个替换，免得来源里删掉的补丁在这里留下来。
 cp "$SOURCE_DIR/package.json" "$SOURCE_DIR/package-lock.json" "$SOURCE_DIR/.npmrc" "$RUNTIME_DIR/"
 for d in patches vendor bin; do
@@ -51,4 +53,5 @@ fi
 
 # 平台模式用的模型适配器：照托管镜像的打法构建进 platform-models/，从那里解析得到上面装的依赖。
 node "$JX_DESKTOP_DIR/scripts/build-model-adapter.js" "$RUNTIME_DIR"
+touch "$RUNTIME_DIR/node_modules/.jx-runtime-ready"
 echo "install-runtime: 已从 ${SOURCE_DIR} 同步，DSH ${ACTUAL}、插件包和平台模型适配器装到了 ${RUNTIME_DIR}"
