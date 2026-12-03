@@ -17,6 +17,11 @@ umask 077
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${HERE}/../.." && pwd)"
+case "${1:-}" in
+  aspire-*)
+    JX_DEVENV_STATE="${JX_DEVENV_STATE:-${HERE}/aspire/.dev}"
+    JX_DEVENV_INSTANCE=aspire ;;
+esac
 STATE="${JX_DEVENV_STATE:-${HERE}/.dev}"
 case "${STATE}" in /*) ;; *) STATE="$(pwd)/${STATE}" ;; esac
 SECRETS="${STATE}/secrets"
@@ -43,8 +48,11 @@ if [ -n "${instance}" ]; then
   [ -n "${JX_DEVENV_STATE:-}" ] || { printf '%s\n' '独立实例需要指定自己的 JX_DEVENV_STATE' >&2; exit 2; }
   if [ ! -f "${STATE}/instance" ]; then
     case "${1:-}" in
-      up)
-        if [ -e "${STATE}" ] && { [ ! -d "${STATE}" ] || [ -n "$(find "${STATE}" -mindepth 1 -maxdepth 1 -print -quit)" ]; }; then
+      up|aspire-prepare)
+        # AppHost 先锁住目录，再让脚本登记实例。
+        allowed_file=""
+        [ "${1}" != aspire-prepare ] || allowed_file=".apphost.lock"
+        if [ -e "${STATE}" ] && { [ ! -d "${STATE}" ] || [ -n "$(find "${STATE}" -mindepth 1 -maxdepth 1 ! -name "${allowed_file}" -print -quit)" ]; }; then
           printf '%s\n' '独立实例首次启动需要新的空状态目录' >&2
           exit 2
         fi ;;
@@ -145,6 +153,8 @@ pick_port() {
   local name="$1" fallback="$2" wanted recorded port
   eval "wanted=\"\${${name}:-}\""
   if [ -n "${wanted}" ]; then
+    [[ "${wanted}" =~ ^[1-9][0-9]{0,4}$ ]] && [ "${wanted}" -le 65535 ] || die "端口无效（${name}）"
+    case "${CHOSEN_PORTS}" in *" ${wanted} "*) die "端口 ${wanted} 已被另一个服务选用（${name}）" ;; esac
     port_busy "${wanted}" && die "端口 ${wanted}（${name}）已经被占用，换一个"
     CHOSEN_PORTS="${CHOSEN_PORTS}${wanted} "
     printf '%s\n' "${wanted}"
@@ -313,6 +323,10 @@ start_containers() {
     --env-file "${SECRETS}/pg.env" -v "${PG_VOLUME}:/var/lib/postgresql/data" "${PG_IMAGE}" ${pg_server[@]+"${pg_server[@]}"} >/dev/null
   docker run -d --name "${REDIS_CONTAINER}" --label "${LABEL}" "${redis_net[@]}" \
     "${REDIS_IMAGE}" redis-server ${redis_bind[@]+"${redis_bind[@]}"} --save "" --appendonly no >/dev/null
+  wait_containers
+}
+
+wait_containers() {
   local i
   for i in $(seq 1 90); do
     if docker exec "${PG_CONTAINER}" pg_isready -U "${PG_ADMIN}" -d "${PG_DATABASE}" -h 127.0.0.1 >/dev/null 2>&1; then break; fi
@@ -339,6 +353,7 @@ create_roles() {
   # shellcheck disable=SC1091
   . "${SECRETS}/passwords.env"
   psql_admin <<SQL
+BEGIN;
 CREATE ROLE ${APP_ROLE} LOGIN PASSWORD '${PW_APP}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
 GRANT CONNECT, TEMPORARY ON DATABASE ${PG_DATABASE} TO ${APP_ROLE};
 GRANT USAGE ON SCHEMA public TO ${APP_ROLE};
@@ -354,6 +369,7 @@ CREATE ROLE ${GW_WRITER_ROLE} NOLOGIN ${restricted};
 REVOKE ALL ON DATABASE ${PG_DATABASE} FROM PUBLIC;
 GRANT CONNECT ON DATABASE ${PG_DATABASE} TO ${APP_ROLE}, ${AUTHZ_ROLE}, ${AUDIT_ROLE}, ${GW_TENANT_ROLE}, ${GW_PLATFORM_ROLE};
 GRANT CONNECT, CREATE ON DATABASE ${PG_DATABASE} TO ${MIGRATOR_ROLE};
+COMMIT;
 SQL
   # 新库：上一份数据留下的引导标记和种子记录都作废。
   rm -f "${STATE}/bootstrapped" "${STATE}/seed.json" "${STATE}/accounts.json"
@@ -374,7 +390,7 @@ prepare_secrets() {
   chmod 700 "${STATE}" "${SECRETS}"
   if [ ! -f "${SECRETS}/passwords.env" ]; then
     if docker volume inspect "${PG_VOLUME}" >/dev/null 2>&1; then
-      die "数据库的卷 ${PG_VOLUME} 还在，可状态目录里没有它的口令。先 dev-env.sh down --purge 清掉再起"
+      die "数据库卷 ${PG_VOLUME} 已存在，当前状态目录缺少对应口令。请恢复原状态目录，或使用新的独立实例和状态目录。"
     fi
     (umask 077 && cat > "${SECRETS}/passwords.env" <<EOF
 PW_ADMIN=$(random_hex 24)
@@ -423,9 +439,10 @@ POSTGRES_PASSWORD=${PW_ADMIN}
   fi
 }
 
+AUTH_PAGES="${REPO}/apps/console/dist/auth"
+ADMIN_PAGES="${REPO}/apps/console/dist/admin"
+
 prepare_pages() {
-  AUTH_PAGES="${REPO}/apps/console/dist/auth"
-  ADMIN_PAGES="${REPO}/apps/console/dist/admin"
   if [ ! -f "${AUTH_PAGES}/index.html" ] || [ ! -f "${ADMIN_PAGES}/index.html" ] || [ "${JX_DEVENV_BUILD_PAGES:-0}" = 1 ]; then
     [ -d "${REPO}/node_modules" ] || die "认证页和管理端还没有构建，仓库根也没装依赖：先在仓库根跑 pnpm install --frozen-lockfile"
     need pnpm "按仓库根 package.json 的 packageManager 装 pnpm"
@@ -468,7 +485,7 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 ' "${CONFIG}/environment.yml" "${ISSUER}" "${UPSTREAM_ID}" "${MODEL_BASE}" "${AUTHZ_ROLE}" "${AUDIT_ROLE}"
   # 给种子脚本、端到端验证和人看的一份地址清单。
   node -e '
-const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state] = process.argv.slice(1)
+const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
   clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
@@ -480,13 +497,15 @@ const value = {
     { name: "jx-mock-chat", label: "本机假模型", remoteName: "jx-mock-1", capacity: 32768 },
     { name: "jx-mock-chat-long", label: "本机假模型（长上下文）", remoteName: "jx-mock-1", capacity: 131072 },
   ],
+  infrastructure: { pgPort: Number(pgPort), redisPort: Number(redisPort), pgContainer, pgVolume, redisContainer },
   accounts: state + "/accounts.json",
   logs: state + "/logs",
   mockModelRequests: state + "/logs/mock-model-requests.jsonl",
 }
 require("node:fs").writeFileSync(file, JSON.stringify(value, null, 2) + "\n")
 ' "${STATE}/endpoints.json" "${ISSUER}" "${GATEWAY}" "${GATEWAY_TLS}" "${MODEL_BASE}" "${AUDIENCE}" "${DESKTOP_CLIENT}" "${DESKTOP_NAME}" "${SEED_CLIENT}" "${GATEWAY_CLIENT}" \
-    "${TENANT_CODE}" "${TENANT_NAME}" "${UPSTREAM_ID}" "${OPERATOR_USERNAME}" "${OPERATOR_DISPLAY}" "${DEMO_ADMIN_USERNAME}" "${DEMO_ADMIN_DISPLAY}" "${STATE}"
+    "${TENANT_CODE}" "${TENANT_NAME}" "${UPSTREAM_ID}" "${OPERATOR_USERNAME}" "${OPERATOR_DISPLAY}" "${DEMO_ADMIN_USERNAME}" "${DEMO_ADMIN_DISPLAY}" "${STATE}" \
+    "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}"
 }
 
 # 平台宿主的启动参数（Job 和在线副本共用）。不含凭据：凭据都在状态目录的文件里，参数里只有文件路径。
@@ -599,9 +618,7 @@ on_up_exit() {
 # ---------------------------------------------------------------------------------------------
 # 命令
 
-cmd_up() {
-  local started_at
-  started_at="$(date +%s)"
+check_prerequisites() {
   need docker "装 Docker Desktop 或别的 Docker 引擎"
   need node "装 Node 22.18 以上"
   need dotnet "装 .NET SDK 10.0.100 以上（版本见 Kun 的 global.json）"
@@ -610,39 +627,35 @@ cmd_up() {
   if [ -z "${HOSTED_RUNNER}" ]; then need nc "系统自带"; need lsof "系统自带"; fi
   docker info >/dev/null 2>&1 || die "Docker 引擎没有运行"
   dotnet --list-sdks 2>/dev/null | grep -q '^10\.' || die "没有 .NET 10 的 SDK（Kun 的 global.json 要 10.0.100 以上），先装好或把它放进 PATH"
+}
+
+kun_paths() {
   KUN_ROOT="$(kun_root)"
   PLATFORM_DLL="${KUN_ROOT}/hosts/Kun.Platform.Host/bin/Release/net10.0/Kun.Platform.Host.dll"
   GATEWAY_DLL="${KUN_ROOT}/hosts/Kun.Gateway.Host/bin/Release/net10.0/Kun.Gateway.Host.dll"
   GATEWAY_DIR="$(dirname "${GATEWAY_DLL}")"
-  if [ -d "${STATE}" ] && anything_running; then
-    die "这套环境已经有东西在运行（看 dev-env.sh status）；要重起先 dev-env.sh down"
-  fi
-  mkdir -p "${STATE}" "${RUN}" "${LOGS}/jobs"
-  if [ -n "${instance}" ]; then printf '%s\n' "${instance}" > "${STATE}/instance"; fi
-  chmod 700 "${STATE}"
-  trap 'on_up_exit $?' EXIT
-  # 上次没停干净留下的、已经不在运行的容器（比如重启过机器）：是这套环境的就删掉重建，数据在卷里。
-  remove_container "${PG_CONTAINER}"
-  remove_container "${REDIS_CONTAINER}"
+}
 
+prepare_environment() {
   choose_ports
   endpoints
   info "状态目录：${STATE}"
   info "Kun 的源码：${KUN_ROOT}"
   prepare_secrets
+  write_config
+}
+
+prepare_build() {
   prepare_pages
   build_kun
-  write_config
   node "${HERE}/lib/sign-system-revisions.mjs" "${KUN_ROOT}/plugins" "${SECRETS}/system-revisions.key" "${CONFIG}/system-revisions.json" \
     "${SECRETS}/platform-mount/qian/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
     || { cat "${LOGS}/jobs/sign-system-revisions.log" >&2; die "生成系统组件修订的签名清单失败"; }
+}
 
-  start_containers
-  create_roles
-
+run_platform_jobs() {
   platform_args
-  local vault_migration_arg="" arg
-  local vault_args=()
+  local arg
   if [ -f "${SECRETS}/connections-host.args" ]; then
     [ -n "${instance}" ] && [ -f "${SECRETS}/connections-vault-migration" ] || die "连接器验收需要独立实例和离线迁移登录"
     while IFS= read -r arg; do
@@ -668,6 +681,30 @@ cmd_up() {
       "--Bootstrap:Username=${OPERATOR_USERNAME}" "--Bootstrap:DisplayName=${OPERATOR_DISPLAY}" "--Bootstrap:PasswordFile=${SECRETS}/bootstrap-operator-password"
     : > "${STATE}/bootstrapped"
   fi
+}
+
+cmd_up() {
+  local started_at
+  started_at="$(date +%s)"
+  local vault_migration_arg="" vault_args=()
+  check_prerequisites
+  kun_paths
+  if [ -d "${STATE}" ] && anything_running; then
+    die "这套环境已经有东西在运行（看 dev-env.sh status）；要重起先 dev-env.sh down"
+  fi
+  mkdir -p "${STATE}" "${RUN}" "${LOGS}/jobs"
+  if [ -n "${instance}" ]; then printf '%s\n' "${instance}" > "${STATE}/instance"; fi
+  chmod 700 "${STATE}"
+  trap 'on_up_exit $?' EXIT
+  # 上次没停干净留下的、已经不在运行的容器（比如重启过机器）：是这套环境的就删掉重建，数据在卷里。
+  remove_container "${PG_CONTAINER}"
+  remove_container "${REDIS_CONTAINER}"
+
+  prepare_environment
+  prepare_build
+  start_containers
+  create_roles
+  run_platform_jobs
 
   info "起假模型上游（${MODEL_BASE}）"
   MOCK_MODEL_HOST=127.0.0.1 MOCK_MODEL_PORT="${MODEL_PORT}" MOCK_MODEL_LOG="${LOGS}/mock-model-requests.jsonl" \
@@ -790,10 +827,47 @@ cmd_status() {
   return "${ok}"
 }
 
+# AppHost 负责容器和进程的整个生命周期。子进程都在前台运行，日志和退出码直接交给 Aspire。
+aspire_prepare() {
+  check_prerequisites
+  kun_paths
+  mkdir -p "${STATE}"
+  printf '%s\n' "${instance}" > "${STATE}/instance"
+  prepare_environment
+}
+
+aspire_service() {
+  local action="$1" vault_migration_arg="" vault_args=()
+  load_ports || die "还没有准备好本机环境，请先在仓库根运行 pnpm dev"
+  endpoints
+  kun_paths
+  case "${action}" in
+    aspire-build)
+      if [ ! -x "${REPO}/apps/console/node_modules/.bin/vite" ]; then
+        (umask "${ORIGINAL_UMASK}" && cd "${REPO}" && pnpm install --frozen-lockfile)
+      fi
+      prepare_build ;;
+    aspire-migrate)
+      wait_containers
+      create_roles
+      run_platform_jobs ;;
+    aspire-platform)
+      platform_args
+      cd "${STATE}"
+      exec dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}" ;;
+    aspire-gateway)
+      gateway_args
+      cd "${GATEWAY_DIR}"
+      exec dotnet "${GATEWAY_DLL}" "${GATEWAY_ARGS[@]}" ;;
+  esac
+}
+
 command="${1:-}"
 [ $# -gt 0 ] && shift
 case "${command}" in
   up) cmd_up ;;
+  aspire-prepare) aspire_prepare ;;
+  aspire-build|aspire-migrate|aspire-platform|aspire-gateway) aspire_service "${command}" ;;
   down) cmd_down "$@" ;;
   status) cmd_status ;;
   env) cmd_env ;;

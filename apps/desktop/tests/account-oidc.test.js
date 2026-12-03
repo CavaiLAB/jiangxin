@@ -121,6 +121,22 @@ test('授权地址：该带的参数都带，不带密钥，也不带 resource',
   });
 });
 
+test('授权地址：窗口里的登录层带 display=popup，系统浏览器不带；display 只认 OIDC 规定的几个值', () => {
+  const base = {
+    metadata, clientId: 'jiangxin-desktop', redirectUri: 'http://127.0.0.1:51731/callback',
+    scopes: ['openid', 'offline_access', 'qian.api'], state: 'S', nonce: 'N', challenge: 'C',
+  };
+  const popup = new URL(buildAuthorizeUrl({ ...base, display: 'popup' }));
+  assert.equal(popup.searchParams.get('display'), 'popup');
+  // 其余参数和不带 display 时一样。
+  const plain = new URL(buildAuthorizeUrl(base));
+  popup.searchParams.delete('display');
+  assert.deepEqual(Object.fromEntries(popup.searchParams), Object.fromEntries(plain.searchParams));
+  assert.equal(plain.searchParams.has('display'), false);
+  assert.throws(() => buildAuthorizeUrl({ ...base, display: /** @type {any} */ ('modal') }), TypeError);
+  assert.throws(() => buildAuthorizeUrl({ ...base, display: /** @type {any} */ ('popup&prompt=none') }), TypeError);
+});
+
 test('回调：先核发行方，再看是错误还是授权码', () => {
   const params = (/** @type {string} */ query) => new URLSearchParams(query);
   const iss = encodeURIComponent(metadata.issuer);

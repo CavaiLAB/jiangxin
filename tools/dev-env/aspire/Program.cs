@@ -1,0 +1,100 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+var builder = DistributedApplication.CreateBuilder(args);
+var devEnv = Path.GetFullPath("..", builder.AppHostDirectory);
+var repo = Path.GetFullPath("../..", devEnv);
+var state = Path.GetFullPath(Environment.GetEnvironmentVariable("JX_DEVENV_STATE")
+    ?? Path.Combine(builder.AppHostDirectory, ".dev"), repo);
+var kun = Path.GetFullPath(Environment.GetEnvironmentVariable("JX_DEVENV_KUN_ROOT") ?? "../kun", repo);
+var script = Path.Combine(devEnv, "dev-env.sh");
+
+if (OperatingSystem.IsWindows())
+{
+    Console.Error.WriteLine("本机联调脚本需要 bash 和 Unix 开发工具，使用方法见 tools/dev-env/README.md。");
+    return 1;
+}
+
+Directory.CreateDirectory(state, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+FileStream instanceLock;
+try
+{
+    instanceLock = File.Open(Path.Combine(state, ".apphost.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+}
+catch (IOException ex)
+{
+    Console.Error.WriteLine($"无法独占状态目录 {state}。已有实例在运行时请复用其 Dashboard。{ex.Message}");
+    return 1;
+}
+using var heldLock = instanceLock;
+
+// 先确定回环端口和本机凭据，让容器、宿主与登录回调使用同一份配置。
+var prepare = new ProcessStartInfo("bash")
+{
+    WorkingDirectory = repo,
+    ArgumentList = { script, "aspire-prepare" },
+    Environment = { ["JX_DEVENV_STATE"] = state, ["JX_DEVENV_KUN_ROOT"] = kun }
+};
+using var preparation = Process.Start(prepare)!;
+await preparation.WaitForExitAsync();
+if (preparation.ExitCode != 0)
+{
+    return preparation.ExitCode;
+}
+
+var endpoints = JsonSerializer.Deserialize<Endpoints>(File.ReadAllText(Path.Combine(state, "endpoints.json")),
+    JsonSerializerOptions.Web)!;
+var infra = endpoints.Infrastructure;
+var postgres = builder.AddContainer("postgres", "postgres", "16-alpine")
+    .WithContainerName(infra.PgContainer)
+    .WithContainerRuntimeArgs("--env-file", Path.Combine(state, "secrets", "pg.env"))
+    .WithVolume(infra.PgVolume, "/var/lib/postgresql/data")
+    .WithEndpoint(port: infra.PgPort, targetPort: 5432, scheme: "tcp", isProxied: false)
+    .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
+var redis = builder.AddContainer("redis", "redis", "7-alpine")
+    .WithContainerName(infra.RedisContainer)
+    .WithArgs("redis-server", "--save", "", "--appendonly", "no")
+    .WithEndpoint(port: infra.RedisPort, targetPort: 6379, scheme: "tcp", isProxied: false)
+    .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
+
+var build = KunResource("build");
+var migrate = KunResource("migrate").WaitForCompletion(build).WaitFor(postgres).WaitFor(redis);
+var mock = builder.AddExecutable("mock-model", "node", repo, "tools/mock-model/server.mjs")
+    .WithEnvironment("MOCK_MODEL_HOST", "127.0.0.1")
+    .WithEnvironment("MOCK_MODEL_PORT", endpoints.Upstream.BaseUrl.Port.ToString())
+    .WithEnvironment("MOCK_MODEL_LOG", Path.Combine(state, "logs", "mock-model-requests.jsonl"))
+    .WithHttpEndpoint(port: endpoints.Upstream.BaseUrl.Port, isProxied: false)
+    .WithHttpHealthCheck("/healthz");
+var platform = KunResource("platform")
+    .WithHttpEndpoint(port: endpoints.Issuer.Port, isProxied: false)
+    .WithHttpHealthCheck("/readyz")
+    .WithUrl(new Uri(endpoints.Issuer, "/login/").AbsoluteUri, "认证页")
+    .WaitForCompletion(migrate);
+var gateway = KunResource("gateway")
+    .WithHttpEndpoint(port: endpoints.Gateway.Port, isProxied: false)
+    .WithHttpsEndpoint(port: endpoints.GatewayTls.Port, isProxied: false)
+    .WithHttpHealthCheck("/readyz", endpointName: "http")
+    .WithUrl(endpoints.Admin, "管理端")
+    .WaitFor(platform);
+builder.AddExecutable("seed", "node", repo, Path.Combine(devEnv, "lib", "seed.mjs"), state)
+    .WaitFor(gateway).WaitFor(mock);
+
+// 两个入口各自写回宿主托管的目录，浏览器刷新时继续使用真实的同源登录与会话。
+foreach (var entry in new[] { "admin", "auth" })
+{
+    builder.AddExecutable($"{entry}-watch", "pnpm", Path.Combine(repo, "apps", "console"),
+        "exec", "vite", "build", "--watch", "--config", $"vite.{entry}.config.ts").WaitForCompletion(build);
+}
+
+Console.WriteLine($"管理端 {endpoints.Admin}（seed 成功后可登录），账号文件 {Path.Combine(state, "accounts.json")}");
+await builder.Build().RunAsync();
+return 0;
+
+IResourceBuilder<ExecutableResource> KunResource(string name) =>
+    builder.AddExecutable(name, "bash", repo, script, $"aspire-{name}")
+        .WithEnvironment("JX_DEVENV_STATE", state)
+        .WithEnvironment("JX_DEVENV_KUN_ROOT", kun);
+
+record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure);
+record Upstream(Uri BaseUrl);
+record Infrastructure(int PgPort, int RedisPort, string PgContainer, string PgVolume, string RedisContainer);

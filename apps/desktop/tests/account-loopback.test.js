@@ -9,13 +9,13 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const { test } = require('node:test');
 
-const { startLoopback, pickLanguage, renderPage } = require('../src/account/loopback');
+const { MAX_HANDOFF_OPENS, startLoopback, pickLanguage, renderPage } = require('../src/account/loopback');
 const { callbackPageText } = require('../src/account/messages');
 const { challengeOf, createPkce, randomToken } = require('../src/account/pkce');
 const { redact } = require('../src/host');
 const { occupy, freePort, isListening } = require('./helpers/local');
 
-const pageText = callbackPageText('匠心工业智能体平台');
+const pageText = callbackPageText('匠心工业智能体平台', '匠心');
 
 /**
  * 不走 fetch 的原始请求：可以自己定 Host 头和方法。
@@ -136,15 +136,103 @@ test('回调服务：关掉时还在等的会收场，没答复的浏览器请�
   await other.close(); // 关两次不出错
 });
 
-test('回调页：按浏览器的语言偏好挑中英文，文字做了转义', () => {
+test('回调页：按浏览器的语言偏好挑中英文，文字做了转义，只放行安全的打开客户端链接', () => {
   assert.equal(pickLanguage(undefined), 'zh');
   assert.equal(pickLanguage('zh-CN,zh;q=0.9,en;q=0.8'), 'zh');
   assert.equal(pickLanguage('en-US,en;q=0.9,zh;q=0.8'), 'en');
   assert.equal(pickLanguage('fr'), 'en');
-  const html = renderPage({ lang: 'zh-CN', title: 'a<b', heading: '<script>x</script>', body: '"引号" & 符号' });
+  const html = renderPage({ lang: 'zh-CN', kind: 'done', brand: '匠<心', title: 'a<b', heading: '<script>x</script>', body: '"引号" & 符号', openLabel: '打开 匠心', openHref: 'jiangxin://open' });
   assert.ok(!html.includes('<script>x'));
   assert.match(html, /&#60;script&#62;/);
   assert.match(html, /&#34;引号&#34; &#38; 符号/);
+  assert.match(html, /href="jiangxin:\/\/open"/);
+  assert.match(html, /打开 匠心/);
+  // 不安全链接或非成功页一律不渲染按钮。
+  const badHref = renderPage({ lang: 'zh-CN', kind: 'done', title: 'ok', heading: 'ok', body: 'ok', openLabel: '打开', openHref: 'javascript:alert(1)' });
+  assert.ok(!badHref.includes('class="cta"'));
+  const failPage = renderPage({ lang: 'zh-CN', kind: 'failed', title: 'fail', heading: 'fail', body: 'fail', openLabel: '打开', openHref: 'jiangxin://open' });
+  assert.ok(!failPage.includes('class="cta"'));
+});
+
+test('回调成功页：打包版直接生成 jiangxin://open 按钮，不保留开发期 /open 端口', async () => {
+  const loopback = await startLoopback({ ports: [], path: '/callback', pageText, openUrl: 'jiangxin://open' });
+  try {
+    const waiting = loopback.waitForCallback({ state: 's1', timeoutMs: 5_000 });
+    const visit = fetch(`${loopback.redirectUri}?state=s1&code=c1`, { headers: { 'Accept-Language': 'zh-CN' } });
+    const cb = await waiting;
+    cb.respond('done');
+    const html = await (await visit).text();
+    assert.match(html, /登录成功/);
+    assert.match(html, /请返回 匠心 继续使用/);
+    assert.match(html, /href="jiangxin:\/\/open"/);
+    assert.match(html, />打开 匠心<\/a>/);
+    assert.equal(loopback.hasHandoff(), false);
+  } finally {
+    await loopback.close();
+  }
+});
+
+test('回调成功页：开发期生成带随机令牌的 /open 唤起按钮，拒绝错误令牌、跨站与超限调用', async () => {
+  let opened = 0;
+  const loopback = await startLoopback({ ports: [], path: '/callback', pageText, onOpen: () => { opened += 1; }, openGraceMs: 60_000 });
+  try {
+    const waiting = loopback.waitForCallback({ state: 's2', timeoutMs: 5_000 });
+    const visit = fetch(`${loopback.redirectUri}?state=s2&code=c2`, { headers: { 'Accept-Language': 'zh-CN' } });
+    const cb = await waiting;
+    cb.respond('done');
+    const html = await (await visit).text();
+    assert.equal(loopback.hasHandoff(), true);
+    const match = html.match(/href="(\/open\?token=[A-Za-z0-9_-]+)"/);
+    assert.ok(match, '成功页应含同源 /open?token=... 按钮');
+    const openPath = match[1];
+    const origin = `http://127.0.0.1:${String(loopback.port)}`;
+
+    // 错误方法（带 Allow: GET）、错误令牌、跨站请求与协议相对路径全部拒绝。
+    const postRes = await fetch(`${origin}${openPath}`, { method: 'POST' });
+    assert.equal(postRes.status, 405);
+    assert.equal(postRes.headers.get('allow'), 'GET');
+    assert.equal((await fetch(`${origin}/open?token=wrong`)).status, 403);
+    assert.equal((await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.equal((await fetch(`${origin}//evil.example/open?token=x`)).status, 400);
+    assert.equal(opened, 0);
+
+    // 合法同源请求唤起应用并返回 204（且不带 Content-Length），达上限后返回 429。
+    for (let i = 0; i < MAX_HANDOFF_OPENS; i += 1) {
+      const res = await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+      assert.equal(res.status, 204);
+      assert.equal(res.headers.get('content-length'), null);
+    }
+    assert.equal(opened, MAX_HANDOFF_OPENS);
+    assert.equal((await fetch(`${origin}${openPath}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 429);
+  } finally {
+    await loopback.close();
+  }
+  assert.equal(loopback.hasHandoff(), false);
+  assert.equal(await isListening(loopback.port), false);
+});
+
+test('回调成功页：openUrl 不接受相对路径冒充协议地址；close 后 respond 不再泄漏宽限端口', async () => {
+  let opened = 0;
+  const loopback = await startLoopback({
+    ports: [],
+    path: '/callback',
+    pageText,
+    openUrl: `/open?token=${'a'.repeat(40)}`,
+    onOpen: () => { opened += 1; },
+    openGraceMs: 60_000,
+  });
+  try {
+    const waiting = loopback.waitForCallback({ state: 's3', timeoutMs: 5_000 });
+    const visit = fetch(`${loopback.redirectUri}?state=s3&code=c3`);
+    const cb = await waiting;
+    await loopback.close();
+    cb.respond('done');
+    await visit.catch(() => {});
+    assert.equal(loopback.hasHandoff(), false);
+    assert.equal(opened, 0);
+  } finally {
+    await loopback.close();
+  }
 });
 
 test('PKCE：校验串够长，挑战是它的 SHA-256（base64url），每次都不一样', () => {

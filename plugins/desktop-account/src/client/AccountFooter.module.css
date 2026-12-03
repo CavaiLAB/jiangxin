@@ -1,0 +1,263 @@
+/* 侧栏底部的账号行和它往上弹的菜单。颜色只用 DSH 的 --dsw-* 变量，深浅色跟着 DSH 走；尺寸照样张。 */
+
+/* DSH 没有全局的 border-box：不写的话，没登录那一行（div）的宽度加上内边距会超出侧栏。 */
+.foot,
+.foot *,
+.rail,
+.rail *,
+.menu,
+.menu * {
+  box-sizing: border-box;
+}
+
+.foot {
+  flex: none;
+  width: 100%;
+  padding: 6px 0 2px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 4px);
+  height: 44px;
+  margin: 0 -2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account.static {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .account:not(.static):hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.account[data-open] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.account:focus-visible,
+.railButton:focus-visible,
+.signIn:focus-visible,
+.item:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.avatar.gray {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.avatar.large {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.who b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who small {
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  display: grid;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.signIn {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary));
+  color: var(--dsw-alias-label-primary-foreground, #fff);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signIn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 收起成窄栏：只剩一个圆形的头像按钮。 */
+.rail {
+  display: flex;
+  justify-content: center;
+  width: 36px;
+  margin: 6px 0 2px;
+}
+
+.railButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+.railButton.gray {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@media (hover: hover) {
+  .railButton:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 菜单：固定定位挂在 body 上，侧栏的裁切挡不住它。 */
+.menu {
+  position: fixed;
+  z-index: 40;
+  isolation: isolate;
+  width: 260px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  border-radius: 12px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.menu::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--dsw-specific-menu);
+  backdrop-filter: var(--dsw-menu-backdrop-filter);
+  content: '';
+  pointer-events: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 10px;
+}
+
+.headName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.workspace b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.separator {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item svg {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+@media (hover: hover) {
+  .item:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.item:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
