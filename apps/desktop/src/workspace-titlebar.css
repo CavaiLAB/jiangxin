@@ -1,0 +1,17 @@
+/* Electron 提供原生窗口按钮的高度。全屏收起按钮时，工作区使用整个窗口。 */
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(titlebar-area-height, 0px);
+  background: var(--dsw-specific-sidebar-fill, Canvas);
+  -webkit-app-region: drag;
+}
+
+/* 抽屉和浮层也以工作区为边界，展开、折叠侧栏的按钮均位于原生按钮下方。 */
+html > body {
+  position: fixed;
+  inset: env(titlebar-area-height, 0px) 0 0;
+  height: auto;
+  contain: layout;
+}

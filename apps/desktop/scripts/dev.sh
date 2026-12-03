@@ -2,7 +2,7 @@
 # 开发启动：不打包，直接用 .dev/dev-app/ 里那份换好身份的 Electron 跑 src/main.js。
 # 状态都在 apps/desktop/.dev/ 下。壳认的环境变量见 README.md。
 # 用法：npm run dev            （或 bash scripts/dev.sh）
-#       npm run dev -- --jx-titlebar=hiddenInset
+#       npm run dev -- --jx-titlebar=default  # macOS 切回系统标题栏
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$JX_DESKTOP_DIR"

@@ -61,6 +61,8 @@ function option(envName) {
 
 /** 自检的输出目录；没给就不是自检。 */
 const selftestDir = option(ENV.selftest);
+const titlebar = option(ENV.titlebar);
+const insetTitlebar = process.platform === 'darwin' && (titlebar === undefined || titlebar === 'hiddenInset');
 /** 设成 0 时窗口一直不显示（自检截图不需要窗口可见）。 */
 const showWindows = option(ENV.show) !== '0';
 /** 设成 inactive 时窗口显示但不抢焦点。 */
@@ -370,7 +372,6 @@ function installRequestHooks() {
 }
 
 function createMainWindow() {
-  const hiddenInset = option(ENV.titlebar) === 'hiddenInset';
   const facts = appFacts();
   const window = new BrowserWindow({
     width: 1280,
@@ -380,7 +381,11 @@ function createMainWindow() {
     show: false,
     title: PRODUCT_NAME,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1c' : '#ffffff',
-    ...(hiddenInset && process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 } } : {}),
+    ...(insetTitlebar ? {
+      titleBarStyle: 'hiddenInset',
+      titleBarOverlay: true,
+      trafficLightPosition: { x: 16, y: 16 },
+    } : {}),
     webPreferences: {
       session: mainSession(),
       preload: path.join(__dirname, 'preload.js'),
@@ -402,6 +407,13 @@ function createMainWindow() {
 
   // 页面自己的标题由品牌包换（packages/brand-theme）。壳这一层的窗口标题固定用产品全称。
   window.on('page-title-updated', (event) => event.preventDefault());
+
+  if (insetTitlebar) {
+    const workspaceChrome = fs.readFileSync(path.join(__dirname, 'workspace-titlebar.css'), 'utf8');
+    window.webContents.on('dom-ready', () => {
+      if (showingDshPage()) runUi(window.webContents.insertCSS(workspaceChrome), '设置工作台窗口拖动区');
+    });
+  }
 
   // 关窗只隐藏：DSH 和页面继续跑，任务不中断；点程序坞图标再显示。退出走菜单或 ⌘Q。
   window.on('close', (event) => {
@@ -883,7 +895,7 @@ async function loadShellPage(state, message) {
       state,
       name: PRODUCT_NAME,
       // 隐藏标题栏时红绿灯嵌在页面左上角，顶部条要给它让出位置。
-      ...(option(ENV.titlebar) === 'hiddenInset' ? { titlebar: 'inset' } : {}),
+      ...(insetTitlebar ? { titlebar: 'inset' } : {}),
       ...(message === undefined ? {} : { message: redact(message).slice(0, 2000) }),
     },
   });
