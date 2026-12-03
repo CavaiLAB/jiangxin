@@ -118,6 +118,8 @@ export async function expectVisibleFocus(page: Page, step: string, limit = 24): 
 
 /** 账号密码表单（登录页和单点登录落点的验证共用）。 */
 export async function fillLogin(scope: Page | ReturnType<Page['getByTestId']>, account: { username: string; password: string }): Promise<void> {
+  const agreement = scope.getByRole('checkbox')
+  if (await agreement.count()) await agreement.check()
   await scope.getByLabel('用户名、手机号或邮箱').fill(account.username)
   await fillSecret(scope.getByLabel('密码', { exact: true }), account.password)
   await expect(scope.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'password')
@@ -283,13 +285,12 @@ export async function openLogin(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
 
-/** 单点登录：展开面板、填租户代码、点 Dex，到上游登录（上游记得会话时会直接回来）。 */
+/** 单点登录：填企业域名并确认，到上游登录（上游记得会话时会直接回来）。 */
 export async function startDex(page: Page, tenantCode: string): Promise<void> {
-  await page.getByTestId('identity-sso').click()
-  const connectors = page.getByTestId('identity-connectors')
-  await expect(connectors.getByRole('button', { name: 'Dex 本机身份源' })).toBeVisible()
-  await connectors.getByLabel('租户代码').fill(tenantCode)
-  await connectors.getByRole('button', { name: 'Dex 本机身份源' }).click()
+  await page.getByRole('button', { name: '企业 SSO' }).click()
+  await page.getByLabel('企业域名', { exact: true }).fill(tenantCode)
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: '前往企业登录页面' }).click()
   await page.waitForURL(url => url.pathname.startsWith('/dex/') || url.href.startsWith(`${identity}/login/connector/`))
   if (new URL(page.url()).pathname.startsWith('/dex/auth')) {
     await page.locator('input[name=login]').fill(dexUser.email)

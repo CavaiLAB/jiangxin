@@ -85,7 +85,7 @@ describe('触发：授权请求带 display=popup', () => {
     ['不带 display', WEB_LOGIN],
     ['display 是别的值', `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE + '&display=page')}`],
     ['display 给了两次', `/login?ReturnUrl=${encodeURIComponent(POPUP + '&display=popup')}`],
-  ])('%s：网页登录页照旧', async (_name, url) => {
+  ])('%s：使用 Web 品牌卡片', async (_name, url) => {
     const api = fakeApi()
     renderAt(url, api)
     expect(screen.getByRole('heading', { name: '欢迎登录匠心' })).toBeTruthy()
@@ -94,7 +94,7 @@ describe('触发：授权请求带 display=popup', () => {
     // 网页登录页也带 client_id 读同一个目录。
     expect(api.loginDirectory).toHaveBeenCalledTimes(1)
     expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
-    expect(document.documentElement.classList.contains('jx-compact')).toBe(false)
+    expect(screen.getByRole('main').parentElement?.dataset.layout).toBe('web')
   })
 
   it('切换工作空间：return_url 里带 display=popup 时用同样的卡片外壳，内容照旧', async () => {
@@ -414,9 +414,10 @@ describe('企业 SSO', () => {
     window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
     const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user } = renderAt(WEB_LOGIN, api)
-    await user.click(await screen.findByTestId('identity-sso'))
-    await user.type(screen.getByLabelText('租户代码'), 'acme')
-    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
+    await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
+    await user.type(screen.getByLabelText('企业域名'), 'acme')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: '前往企业登录页面' }))
     await waitFor(() => expect(nav.assign).toHaveBeenCalled())
     expect(window.sessionStorage.getItem(COMPACT_SSO_SESSION_KEY)).toBeNull()
   })

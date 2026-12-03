@@ -8,9 +8,10 @@ import type { MessageKey } from '../i18n/messages.ts'
 import { useApi } from '../lib/api-context.tsx'
 import type { LoginDirectory, LoginMethodId, SignInOutcome, TermsLinks } from '../lib/api.ts'
 import { defaultMethod, orderedMethods, recallMethod, rememberMethod } from '../lib/compact.ts'
-import { browserLoginUrl, type AuthorizeEntry, type CompactLayout } from '../lib/entry.ts'
+import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
 import { describeError, inspectAuthError } from '../lib/errors.ts'
-import { AuthLayout, BrandRow } from './auth-layout.tsx'
+import { AuthLayout, BrandRow, type CardLayout } from './auth-layout.tsx'
+import { SignupLinks } from './signup-links.tsx'
 import { BusyLine, ErrorAlert } from './feedback.tsx'
 import { hasTerms, resolveTerms, TermsLinksText } from './terms.tsx'
 
@@ -106,7 +107,7 @@ function CompactHeader({ title, backLabel, onBack, lastUsed }: {
 }
 
 /** 目录还没读到、读不到、或者一种方式都没有时的卡片。 */
-function CompactStatus({ children, layout }: { children: ReactNode; layout: CompactLayout }) {
+function CompactStatus({ children, layout }: { children: ReactNode; layout: CardLayout }) {
   const { t } = useI18n()
   useDocumentTitle('login.heading')
   return (
@@ -123,10 +124,11 @@ function CompactStatus({ children, layout }: { children: ReactNode; layout: Comp
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
 /** 一种登录方式的卡片：内核把卡片里共用的部分画好交给渠道视图。 */
-function CompactMethod({
+function ChannelView({
   channel, others, defaultChannel, lastUsed, directory, entry, channelApi, accepted, onAccept, onSelect, onBack,
-  translate, onAuthenticated, onNotice, onClearNotice, returned, notice,
+  translate, onAuthenticated, onNotice, onClearNotice, returned, notice, action,
 }: {
+  action: AuthChannelDescriptor | undefined
   channel: CompactChannel
   others: readonly CompactChannel[]
   defaultChannel: CompactChannel
@@ -158,15 +160,15 @@ function CompactMethod({
 
   // 渠道报告登录成功（回到应用、要选工作空间、要设新密码）时记下这一次用的方式，再交给认证流程内核。
   const handleAuthenticated = useCallback((outcome: AuthSignInOutcome) => {
-    rememberMethod(method)
+    if (entry.compact) rememberMethod(method)
     onAuthenticated(outcome as SignInOutcome)
-  }, [method, onAuthenticated])
+  }, [entry.compact, method, onAuthenticated])
 
   const compact = useMemo<AuthCompactProps>(() => ({
     lastUsed,
     brand: entry.compact === 'popup' ? <BrandRow /> : null,
     header: (title: string) => <CompactHeader title={title} backLabel={backLabel} onBack={onBack} lastUsed={lastUsed} />,
-    otherMethods: ({ size, note }) => <OtherMethods channels={others} size={size} note={note} onSelect={onSelect} />,
+    otherMethods: ({ size, note }) => <OtherMethods channels={others} size={size} note={entry.compact ? note : undefined} onSelect={onSelect} />,
     terms: termsShown ? <TermsLine terms={resolvedTerms} /> : null,
     agreement: termsShown ? <Agreement terms={resolvedTerms} checked={accepted} onChange={onAccept} /> : null,
     accepted: !termsShown || accepted,
@@ -193,26 +195,13 @@ function CompactMethod({
     onNotice,
     onBack,
     onClearNotice,
-    compact,
+    compact: action ? null : compact,
   }
-  const View = channel.View
-  return (
-    <AuthLayout compact={entry.compact}>
-      <View {...props} />
-    </AuthLayout>
-  )
+  const View = (action ?? channel).View
+  return <View {...props} />
 }
 
-/**
- * 系统浏览器中的桌面授权与嵌入式登录窗口共用一组紧凑渠道视图。
- *
- *   - 显示哪些方式、排什么顺序照登录方式目录（带 client_id 读，身份服务按这个客户端的形态回）；目录还没有新字段时按四个开关推；
- *   - 缺省显示本机记住的上次登录成功用的方式，它不可用时显示排在第一的；记住的那一种标「上次登录」；
- *   - 别的方式在「其他登录方式」一排里换，左上角返回缺省那一种；
- *   - 配了协议时，扫码页底部是一行说明，表单页要勾选协议才能点主按钮；
- *   - 渠道报告登录成功（回到授权请求、要选工作空间、要设新密码都算）时记下这一次用的方式；单点登录在落点完成时记。
- */
-export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onClearNotice, returned, notice }: {
+export interface LoginCardProps {
   entry: AuthorizeEntry
   channelApi: AuthChannelApi
   onAuthenticated: (result: SignInOutcome) => void
@@ -220,14 +209,24 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
   onClearNotice: () => void
   returned: boolean
   notice: unknown
-}) {
+}
+
+/** 旧服务读目录失败时仍允许网页使用账号与企业登录。实际认证由身份服务决定。 */
+const webFallback: LoginDirectory = {
+  flags: { wechat: false, sms: false, email: false, registration: false },
+  methods: ['password', 'sso'],
+  sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false },
+  terms: { serviceUrl: null, privacyUrl: null },
+}
+
+export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClearNotice, returned, notice }: LoginCardProps) {
   const host = useAuthHost()
   const { t } = useI18n()
   const api = useApi()
   const [channels, setChannels] = useState(() => host.authChannels.list())
   useEffect(() => host.authChannels.subscribe(() => setChannels(host.authChannels.list())), [host.authChannels])
 
-  const [directory, setDirectory] = useState<LoginDirectory | null>(null)
+  const [response, setDirectory] = useState<LoginDirectory | null>(null)
   const [failed, setFailed] = useState(false)
   const [lookup, setLookup] = useState(0)
   useEffect(() => {
@@ -245,8 +244,11 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
   }, [api, entry.clientId, lookup])
 
   // 只在打开时读一次：这一次登录里换方式不改记住的那一种，登录成功才改。
-  const [remembered] = useState(recallMethod)
-  const [selected, setSelected] = useState<LoginMethodId | null>(null)
+  const web = !entry.compact
+  const layout = entry.compact || 'web'
+  const directory = response ?? (web && failed ? webFallback : null)
+  const [remembered] = useState(() => entry.compact ? recallMethod() : null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
 
   const shown = useMemo<readonly CompactChannel[]>(() => {
@@ -258,8 +260,10 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
     })
   }, [channels, directory])
 
+  const actions = web ? channels.filter(c => c.placement === 'action' && c.available(directory?.flags ?? null)) : []
+  const action = actions.find(c => c.id === selected)
   const translate = useCallback<Translate>((key, values) => t(key as MessageKey, values), [t])
-  const select = useCallback((method: LoginMethodId) => {
+  const select = useCallback((method: string) => {
     onClearNotice()
     setSelected(method)
   }, [onClearNotice])
@@ -268,9 +272,9 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
     setSelected(null)
   }, [onClearNotice])
 
-  if (failed) {
+  if (failed && !web) {
     return (
-      <CompactStatus layout={entry.compact}>
+      <CompactStatus layout={layout}>
         <ErrorAlert message={t('compact.discoveryFailed')} />
         <Button variant="primary" className="jx-cc-primary" onClick={() => setLookup(n => n + 1)}>{t('method.reload')}</Button>
       </CompactStatus>
@@ -278,41 +282,70 @@ export function CompactLogin({ entry, channelApi, onAuthenticated, onNotice, onC
   }
   if (!directory) {
     return (
-      <CompactStatus layout={entry.compact}>
+      <CompactStatus layout={layout}>
         <BusyLine message={t('method.loading')} />
       </CompactStatus>
     )
   }
-  const defaultId = defaultMethod(shown.map(c => c.method), remembered)
+  // 网页优先扫码。旧目录没有显式顺序时，未开通扫码的网页继续使用账号密码。
+  const order = shown.map(c => c.method)
+  let preferred = remembered
+  if (web) {
+    preferred = directory.methods === null ? 'password' : null
+    if (order.includes('wechat')) preferred = 'wechat'
+  }
+  const defaultId = defaultMethod(order, preferred)
   const defaultChannel = shown.find(c => c.method === defaultId)
   const active = shown.find(c => c.method === (selected ?? defaultId)) ?? defaultChannel
   if (!active || !defaultChannel) {
     return (
-      <CompactStatus layout={entry.compact}>
+      <CompactStatus layout={layout}>
         <p className="jx-cc-hint">{t('compact.noMethods')}</p>
       </CompactStatus>
     )
   }
   return (
-    <CompactMethod
-      key={active.id}
-      channel={active}
-      others={shown.filter(c => c !== active)}
-      defaultChannel={defaultChannel}
-      lastUsed={remembered === active.method}
-      directory={directory}
-      entry={entry}
-      channelApi={channelApi}
-      accepted={accepted}
-      onAccept={setAccepted}
-      onSelect={select}
-      onBack={back}
-      translate={translate}
-      onAuthenticated={onAuthenticated}
-      onNotice={onNotice}
-      onClearNotice={onClearNotice}
-      returned={returned}
-      notice={notice}
-    />
+    <AuthLayout compact={layout} width={action?.layoutWidth ?? 'form'}>
+      <ChannelView
+        key={action?.id ?? active.id}
+        action={action}
+        channel={active}
+        others={shown.filter(c => c !== active)}
+        defaultChannel={defaultChannel}
+        lastUsed={remembered === active.method}
+        directory={directory}
+        entry={entry}
+        channelApi={channelApi}
+        accepted={accepted}
+        onAccept={setAccepted}
+        onSelect={select}
+        onBack={back}
+        translate={translate}
+        onAuthenticated={onAuthenticated}
+        onNotice={onNotice}
+        onClearNotice={onClearNotice}
+        returned={returned}
+        notice={notice}
+      />
+      {web && !action && (
+        <>
+          {actions.map(item => (
+            <p className="jx-action-row" key={item.id}>
+              {item.prompt?.(translate)}{' '}
+              <Button variant="ghost" size="sm" className="jx-auth-link-btn" onClick={() => select(item.id)}>
+                {item.label(translate)}
+              </Button>
+            </p>
+          ))}
+          <SignupLinks />
+          {failed && (
+            <p className="jx-cc-note" role="status">
+              {t('method.discoveryFailed')}{' '}
+              <Button variant="ghost" size="sm" className="jx-auth-link-btn" onClick={() => setLookup(n => n + 1)}>{t('method.reload')}</Button>
+            </p>
+          )}
+        </>
+      )}
+    </AuthLayout>
   )
 }

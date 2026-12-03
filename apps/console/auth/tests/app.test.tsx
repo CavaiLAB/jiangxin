@@ -26,17 +26,17 @@ describe('落点与入口', () => {
     expect(api.beginSwitch).not.toHaveBeenCalled()
   })
 
-  it('品牌栏：产品名、定位句、Logo；换语言的按钮标着要换到的语言', () => {
+  it('Web 品牌卡片和独立的语言按钮', () => {
     renderAt(LOGIN_URL, fakeApi())
     expect(screen.getByText('匠心工业智能体平台')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: '企业级的 AI 原生平台。' })).toBeTruthy()
+    expect(screen.getByRole('main').parentElement?.dataset.layout).toBe('web')
     const toggle = screen.getByRole('button', { name: 'English' })
     expect(toggle.getAttribute('lang')).toBe('en')
   })
 
   it('英文界面', async () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
-    expect(screen.getByRole('heading', { name: 'Welcome to Jiangxin' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sign in with password' })).toBeTruthy()
     expect(await screen.findByLabelText('Username, phone or email')).toBeTruthy()
     expect(screen.getByRole('button', { name: '中文' })).toBeTruthy()
   })
@@ -48,18 +48,14 @@ describe('单点登录面板', () => {
       listConnectors: async tenant => (tenant === 'acme' ? [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '甲方统一认证' }] : [{ id: 'dex', displayName: 'Dex 本机身份源' }]),
     })
     const { user } = renderAt(LOGIN_URL, api)
-    const toggle = await screen.findByTestId('identity-sso')
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(api.listConnectors).not.toHaveBeenCalled()
-    await user.click(toggle)
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(toggle.getAttribute('aria-controls')).toBe(screen.getByTestId('identity-connectors').id)
-    // 没填租户代码就点连接器：只提示，焦点移到租户代码。
-    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
-    expect(screen.getByText('请先填写租户代码。')).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByLabelText('租户代码'))
+    await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
+    const go = screen.getByRole('button', { name: '前往企业登录页面' })
+    await user.click(screen.getByRole('checkbox'))
+    expect(go).toHaveProperty('disabled', true)
     expect(api.beginConnector).not.toHaveBeenCalled()
-    await user.type(screen.getByLabelText('租户代码'), 'acme')
+    await user.type(screen.getByLabelText('企业域名'), 'acme')
+    await user.click(go)
     await waitFor(() => expect(api.listConnectors).toHaveBeenCalledWith('acme', expect.anything()))
     await user.click(await screen.findByRole('button', { name: '甲方统一认证' }))
     expect(api.beginConnector).toHaveBeenCalledWith({ connectorId: 'corp', clientId: 'jx-shell', tenant: 'acme', returnUrl: AUTHORIZE }, expect.any(AbortSignal))
@@ -70,9 +66,10 @@ describe('单点登录面板', () => {
   async function beginDex(api: ReturnType<typeof fakeApi>, user: ReturnType<typeof renderAt>['user']) {
     let release: (url: UpstreamUrl) => void = () => {}
     api.beginConnector.mockImplementation(() => new Promise<UpstreamUrl>(resolve => { release = resolve }))
-    await user.click(await screen.findByTestId('identity-sso'))
-    await user.type(screen.getByLabelText('租户代码'), 'acme')
-    await user.click(await screen.findByRole('button', { name: 'Dex 本机身份源' }))
+    await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
+    await user.type(screen.getByLabelText('企业域名'), 'acme')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: '前往企业登录页面' }))
     await waitFor(() => expect(api.beginConnector).toHaveBeenCalledTimes(1))
     const signal = api.beginConnector.mock.calls[0]![1]!
     return { release: (url: string) => release(url as UpstreamUrl), signal }
@@ -94,6 +91,7 @@ describe('单点登录面板', () => {
     const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user } = renderAt(LOGIN_URL, api)
     const { release, signal } = await beginDex(api, user)
+    await user.click(screen.getByRole('button', { name: '账号密码' }))
     await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
     await user.type(screen.getByLabelText('密码'), 'pw-1')
     await user.click(screen.getByRole('button', { name: '登录' }))
@@ -108,9 +106,11 @@ describe('单点登录面板', () => {
   it('这个租户没有可用方式：照实说', async () => {
     const api = fakeApi({ listConnectors: async () => [] })
     const { user } = renderAt(LOGIN_URL, api)
-    await user.click(await screen.findByTestId('identity-sso'))
-    await user.type(screen.getByLabelText('租户代码'), 'beta')
-    expect(await screen.findByText('这个租户没有可用的单点登录方式，请改用账号密码登录。')).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
+    await user.type(screen.getByLabelText('企业域名'), 'beta')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: '前往企业登录页面' }))
+    expect(await screen.findByText('这个企业没有可用的单点登录方式，请换一种登录方式。')).toBeTruthy()
   })
 })
 

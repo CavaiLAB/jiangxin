@@ -1,7 +1,7 @@
 ---
 id: JX-ADM-026
 title: Web 登录卡片默认微信扫码与渠道切换
-status: doing
+status: review
 stage: MX
 area: ADM
 wave: 7
@@ -29,3 +29,4 @@ Web 登录按设计样张居中显示微信扫码，可在同一卡片切换管�
 
 - 2026-12-03 cody：创建任务
 - 2026-12-03 cody：核对样张与真实浏览器登录入口
+- 2026-12-03 cody：已完成 Web 卡片及渠道切换，提交浏览器与无障碍回归验收

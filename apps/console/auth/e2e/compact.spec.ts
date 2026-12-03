@@ -1,3 +1,4 @@
+import { sampleWechatCode } from './wechat-bitmap.ts'
 import { mkdirSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
@@ -14,38 +15,6 @@ const shots = resolve(process.env.JX_AUTH_E2E_SHOTS ?? 'test-results/compact')
 // 客户端形态下缺省打开的方式（身份服务合入登录方式配置以后的缺省：不含账号密码）。
 const CLIENT_METHODS = ['wechat', 'sms', 'email', 'sso']
 
-/** 一张像小程序码的位图（三个定位块加随机的点），只为截图好看，不是能扫的码。 */
-async function fakeCode(page: Page): Promise<string> {
-  const scratch = await page.context().newPage()
-  const data = await scratch.evaluate(() => {
-    const n = 25
-    const cell = 8
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = n * cell
-    const g = canvas.getContext('2d')!
-    g.fillStyle = '#fff'
-    g.fillRect(0, 0, canvas.width, canvas.height)
-    g.fillStyle = '#0f1115'
-    let seed = 7
-    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    const finder = (x: number, y: number) => {
-      for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
-        const ring = i === 0 || i === 6 || j === 0 || j === 6
-        const core = i >= 2 && i <= 4 && j >= 2 && j <= 4
-        if (ring || core) g.fillRect((x + i) * cell, (y + j) * cell, cell, cell)
-      }
-    }
-    const reserved = (x: number, y: number) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!reserved(x, y) && random() < 0.47) g.fillRect(x * cell, y * cell, cell, cell)
-    finder(0, 0)
-    finder(n - 7, 0)
-    finder(0, n - 7)
-    return canvas.toDataURL('image/png')
-  })
-  await scratch.close()
-  return data
-}
-
 interface Setup {
   methods?: string[]
   sso?: Record<string, unknown>
@@ -59,7 +28,7 @@ const TERMS = { service_url: 'https://legal.example.test/terms', privacy_url: 'h
 async function serve(page: Page, setup: Setup = {}) {
   const csp: string[] = []
   const writes: string[] = []
-  const code = await fakeCode(page)
+  const code = await sampleWechatCode(page)
   await page.exposeFunction('recordCsp', (detail: string) => csp.push(detail))
   await page.addInitScript((lastMethod) => {
     document.addEventListener('securitypolicyviolation', (event) => {

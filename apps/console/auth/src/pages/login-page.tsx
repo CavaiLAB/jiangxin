@@ -111,7 +111,7 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
 
   if (view.name === 'select') {
     return (
-      <AuthLayout width="wide" compact={entry.compact}>
+      <AuthLayout width="wide" compact={entry.compact || 'web'}>
         <SelectTitle />
         <TenantChooser
           choices={view.choices}
@@ -125,7 +125,7 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
   }
   if (view.name === 'change-password') {
     return (
-      <AuthLayout width={entry.compact ? 'wide' : 'form'} compact={entry.compact}>
+      <AuthLayout width="wide" compact={entry.compact || 'web'}>
         <PasswordTitle />
         <ChangePasswordForm
           error={stepError ? describeError(stepError, t) : null}
@@ -137,7 +137,7 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
   }
   if (view.name === 'redirecting') {
     return (
-      <AuthLayout compact={entry.compact}>
+      <AuthLayout compact={entry.compact || 'web'}>
         <LoginTitle />
         <BusyLine message={t('login.redirecting')} />
       </AuthLayout>

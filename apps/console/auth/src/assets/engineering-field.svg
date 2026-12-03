@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 720" fill="none">
+  <g stroke="white" stroke-width=".85" opacity=".6">
+    <path d="m884 51 37 9 10 61 50 38 34-19 16 4m-147-93 47 70-67 56 117-18 10 25m-10-25 1-9 33-10"/>
+    <path d="m40 565 9 42 31 9m66-6 18 49-21 16 3-65m18 49 22 1"/>
+  </g>
+  <g fill="white">
+    <circle cx="884" cy="51" r="2"/><circle cx="921" cy="60" r="3"/><circle cx="931" cy="121" r="2.5"/>
+    <circle cx="864" cy="177" r="2"/><circle cx="981" cy="159" r="3.5"/><circle cx="1015" cy="140" r="2"/>
+    <circle cx="1031" cy="144" r="1.8"/><circle cx="991" cy="184" r="1.8"/>
+    <circle cx="40" cy="565" r="1.8"/><circle cx="49" cy="607" r="2"/><circle cx="80" cy="616" r="1.8"/>
+    <circle cx="146" cy="610" r="2.8"/><circle cx="164" cy="659" r="2"/><circle cx="143" cy="675" r="3"/>
+  </g>
+  <g fill="white" font-family="monospace" font-size="12">
+    <text x="42" y="111">WMS</text><text x="123" y="106">APS</text><text x="247" y="60">=&gt;</text>
+    <text x="74" y="163">if ( )</text><text x="152" y="189">0101</text><text x="49" y="221">{ }</text>
+    <text x="133" y="267">∑</text><text x="164" y="292">fn</text><text x="81" y="356">∂</text>
+    <text x="128" y="419">⟨ctx⟩</text><text x="114" y="465">tool_call</text><text x="74" y="524">Δt 12ms</text>
+    <text x="180" y="535">agent.plan()</text><text x="205" y="581">torque</text><text x="157" y="634">OPC UA</text>
+    <text x="656" y="54">SELECT *</text><text x="778" y="68">MES</text><text x="961" y="103">0101</text>
+    <text x="1003" y="246">await run()</text><text x="914" y="308">=&gt;</text><text x="997" y="318">MES</text>
+    <text x="882" y="393">{ }</text><text x="1008" y="413">tokens</text><text x="909" y="464">WMS</text>
+    <text x="831" y="545">PLC</text><text x="994" y="605">embed()</text><text x="790" y="638">PLC</text>
+  </g>
+</svg>
