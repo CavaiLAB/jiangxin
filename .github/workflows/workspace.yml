@@ -58,8 +58,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet publish services/workspace -c Release -r linux-arm64 --self-contained false -p:KunRoot="$GITHUB_WORKSPACE/kun-src"
-      - run: dotnet run --project tests/workspace-connectors/Workspace.Connector.Checks.csproj -p:KunRoot="$GITHUB_WORKSPACE/kun-src"
+      - name: 发布工作区门户
+        working-directory: kun-src
+        run: dotnet publish "$GITHUB_WORKSPACE/services/workspace" -c Release -r linux-arm64 --self-contained false -p:KunRoot="$PWD"
+      - name: 验证门户连接器与成员隔离
+        working-directory: kun-src
+        run: dotnet run --project "$GITHUB_WORKSPACE/tests/workspace-connectors/Workspace.Connector.Checks.csproj" -p:KunRoot="$PWD"
   runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 15

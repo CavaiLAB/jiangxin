@@ -10,6 +10,11 @@ using Kun.Identity.Abstractions;
 using Kun.Identity.Client;
 using Kun.Identity.Implementations.Session;
 using Kun.Runtime;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
