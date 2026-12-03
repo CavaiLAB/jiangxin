@@ -12,6 +12,7 @@
 export const AUTHORIZE_PATH = '/connect/authorize'
 export const LOGIN_PATH = '/login'
 export const SELECT_TENANT_PATH = '/login/select-tenant'
+export const ACCOUNT_CONNECTIONS_PATH = '/login/account/connections'
 export const CONSENT_PATH = '/login/consent'
 export const CONNECTOR_PATH_PREFIX = '/login/connector/'
 
@@ -95,8 +96,20 @@ export function validateUpstreamUrl(raw: unknown): UpstreamUrl | null {
   return url.href as UpstreamUrl
 }
 
+/** 第三方授权地址必须是 HTTPS。本机开发允许在本机可信 HTTP 源与明确的回环假授权服务之间跳转。 */
+export function validateConnectionUrl(raw: unknown): UpstreamUrl | null {
+  const accepted = validateUpstreamUrl(raw)
+  if (!accepted || accepted.includes('#')) return null
+  const url = new URL(accepted)
+  if ([...url.searchParams.keys()].some(key => /^(?:code|client_secret|client_assertion|code_verifier|assertion|password)$/i.test(key))) return null
+  if (url.protocol === 'https:') return accepted
+  const loopback = /^(?:localhost\.?|127(?:\.\d{1,3}){3}|\[::1\])$/i
+  return window.isSecureContext && location.protocol === 'http:' && loopback.test(location.hostname) && loopback.test(url.hostname) ? accepted : null
+}
+
 /** 页面的几个落点。别的路径都是无效入口。 */
 export type Route =
+  | { page: 'account-connections' }
   | { page: 'setup' }
   | { page: 'login' }
   | { page: 'select-tenant' }
@@ -108,6 +121,7 @@ const CONNECTOR_ID = /^[A-Za-z0-9._:-]{1,100}$/
 
 export function matchRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === ACCOUNT_CONNECTIONS_PATH) return { page: 'account-connections' }
   if (path === LOGIN_PATH + '/setup') return { page: 'setup' }
   if (path === LOGIN_PATH) return { page: 'login' }
   if (path === SELECT_TENANT_PATH) return { page: 'select-tenant' }

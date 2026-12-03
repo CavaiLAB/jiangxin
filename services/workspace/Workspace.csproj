@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Workspace.Connector.Checks" />
     <ProjectReference Include="$(KunRoot)/src/Kun.Identity.Client/Kun.Identity.Client.csproj" />
     <ProjectReference Include="$(KunRoot)/src/Kun.Configuration.Platform/Kun.Configuration.Platform.csproj" />
     <ProjectReference Include="$(KunRoot)/src/Kun.Configuration.Secrets/Kun.Configuration.Secrets.csproj" />

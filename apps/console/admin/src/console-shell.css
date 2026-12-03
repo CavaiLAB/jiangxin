@@ -123,3 +123,6 @@ body[data-ds-dark-theme] .console-shell, body[data-ds-dark-theme] .console-gate 
 .layout-sample i:last-child { flex: 1; border-top: 6px solid var(--dsw-alias-border-l3); }
 .layout-sample.floating i:first-child, .layout-sample.inset i:last-child { margin: 3px; border-radius: 3px; }
 @media (max-width: 1320px) { .console-main { padding-inline: 24px; } }
+
+/* 头像是装饰性首字，账号按钮的读屏名称包含完整姓名与工作空间身份。 */
+.console-avatar::before { content: attr(data-initial) / ""; }

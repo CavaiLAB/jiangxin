@@ -762,3 +762,18 @@ body[data-ds-dark-theme] {
     padding: 90px 22px 44px;
   }
 }
+
+.jx-connection-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.jx-connections h2 { margin-block: 0; font-size: 18px; }
+.jx-connection-card p { margin: 0; }
+.jx-usage-table { overflow-x: auto; }
+.jx-usage-table table { width: 100%; border-collapse: collapse; }
+.jx-usage-table th, .jx-usage-table td { text-align: start; padding: 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
