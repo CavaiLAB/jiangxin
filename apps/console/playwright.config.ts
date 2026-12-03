@@ -34,5 +34,6 @@ export default defineConfig({
     { name: 'channels', testMatch: /channels\.spec\.ts$/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'flows', testMatch: /flows\.spec\.ts$/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },
     { name: 'shots', testMatch: /shots\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'compact', testMatch: /compact\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
   ],
 })

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fakeApi } from './fake-identity.ts'
+import { directory, fakeApi } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
 // 无障碍的自动检查：在 jsdom 里把认证页的各个页面渲染出来，用 axe-core 扫一遍，和浏览器流程一样
@@ -12,6 +12,9 @@ const LOGIN_URL = `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE)}`
 const SWITCH_URL = `/login/select-tenant?return_url=${encodeURIComponent(AUTHORIZE)}`
 const CONSENT_URL = `/login/consent?flow=q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk&return_url=${encodeURIComponent(AUTHORIZE)}`
 const SETUP_URL = `/login/setup?ReturnUrl=${encodeURIComponent(AUTHORIZE)}`
+const POPUP = `${AUTHORIZE}&display=popup`
+const COMPACT_URL = `/login?ReturnUrl=${encodeURIComponent(POPUP)}`
+const TERMS = { serviceUrl: 'https://legal.example.test/terms', privacyUrl: 'https://legal.example.test/privacy' }
 
 async function blockingViolations(): Promise<string[]> {
   const results = await axe.run(document, { rules: { 'color-contrast': { enabled: false } } })
@@ -28,12 +31,22 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
   it('登录页（中文）', async () => {
     renderAt(LOGIN_URL, fakeApi())
     await screen.findByRole('heading', { name: '企业级的 AI 原生平台。' })
+    await screen.findByTestId('identity-login-form')
     expect(await blockingViolations()).toEqual([])
   })
 
   it('登录页（英文）', async () => {
     renderAt(LOGIN_URL, fakeApi(), { locale: 'en-US' })
     await screen.findByRole('heading', { name: 'Welcome to Jiangxin' })
+    await screen.findByTestId('identity-login-form')
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('登录页：照目录排的方式，底部有协议', async () => {
+    renderAt(LOGIN_URL, fakeApi({
+      loginDirectory: async () => directory({ methods: ['sms', 'password', 'wechat', 'email', 'sso'], flags: { sms: true, wechat: true, email: true, registration: true }, terms: TERMS }),
+    }))
+    await screen.findByRole('link', { name: '服务条款' })
     expect(await blockingViolations()).toEqual([])
   })
 
@@ -52,6 +65,37 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
   it('确认登录', async () => {
     renderAt(CONSENT_URL, fakeApi())
     await screen.findByTestId('identity-consent')
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('紧凑排版：手机号登录（配了协议）', async () => {
+    renderAt(COMPACT_URL, fakeApi({ loginDirectory: async () => directory({ methods: ['sms', 'email', 'sso', 'password'], flags: { sms: true, email: true }, terms: TERMS }) }))
+    await screen.findByRole('heading', { name: '手机号登录' })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('紧凑排版：企业 SSO（开了搜索）', async () => {
+    const { user } = renderAt(COMPACT_URL, fakeApi({
+      loginDirectory: async () => directory({ methods: ['sso', 'password'], sso: { defaultDomain: 'huachen', domainSuffix: 'jiangxin.example', searchEnabled: true }, terms: TERMS }),
+      searchEnterprises: async () => [{ name: '华辰精工科技有限公司', domain: 'huachen' }],
+    }))
+    await screen.findByRole('heading', { name: 'SSO 登录' })
+    expect(await blockingViolations()).toEqual([])
+    await user.click(screen.getByRole('tab', { name: '搜索企业域名' }))
+    await user.type(screen.getByLabelText('企业名称'), '华辰')
+    await screen.findByRole('button', { name: /华辰精工科技有限公司/ })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('紧凑排版：账号密码', async () => {
+    renderAt(COMPACT_URL, fakeApi({ loginDirectory: async () => directory({ methods: ['password'] }) }))
+    await screen.findByRole('heading', { name: '账号密码登录' })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('紧凑排版：切换工作空间', async () => {
+    renderAt(`/login/select-tenant?return_url=${encodeURIComponent(POPUP)}`, fakeApi())
+    await screen.findByRole('button', { name: '乙方贸易' })
     expect(await blockingViolations()).toEqual([])
   })
 

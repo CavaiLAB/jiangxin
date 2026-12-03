@@ -107,7 +107,7 @@ export function ConsentFlow({ entry, flow }: { entry: AuthorizeEntry; flow: stri
   if (phase.name === 'ready') {
     const { request } = phase
     return (
-      <AuthLayout width="wide">
+      <AuthLayout width="wide" compact={entry.compact}>
         <section aria-labelledby="consent-heading" className="jx-stack-lg" data-testid="identity-consent">
           <div className="jx-stack-sm">
             <ViewHeading id="consent-heading">{t('consent.heading')}</ViewHeading>
@@ -151,7 +151,7 @@ export function ConsentFlow({ entry, flow }: { entry: AuthorizeEntry; flow: stri
   }
 
   return (
-    <AuthLayout width="wide">
+    <AuthLayout width="wide" compact={entry.compact}>
       <section aria-labelledby="consent-heading" className="jx-stack-md" data-testid={phase.name === 'gone' ? 'identity-consent-gone' : undefined}>
         <ViewHeading id="consent-heading" focusOnMount={phase.name === 'gone'} key={phase.name === 'gone' ? 'gone' : 'pending'}>
           {t(phase.name === 'gone' ? 'consent.goneHeading' : 'consent.heading')}

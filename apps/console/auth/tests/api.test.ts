@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIdentityApi, IdentityApiError, IdentityNetworkError, LoginTicket, parsePasswordRule, parseRetryAfter } from '../src/lib/api.ts'
+import { createIdentityApi, IdentityApiError, IdentityNetworkError, LoginTicket, parseLoginDirectory, parsePasswordRule, parseRetryAfter } from '../src/lib/api.ts'
 
 interface Call { url: string; init: RequestInit }
 
@@ -238,5 +238,62 @@ describe('确认登录的两个接口', () => {
     await expect(createIdentityApi({ fetch: gone.fetch }).decideConsent({ flow: 'f', decision: 'allow' })).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' })
     const mismatch = scripted(csrf(), json(200, { status: 'denied' }))
     await expect(createIdentityApi({ fetch: mismatch.fetch }).decideConsent({ flow: 'f', decision: 'allow' })).rejects.toBeInstanceOf(IdentityNetworkError)
+  })
+})
+
+describe('紧凑排版读的登录方式目录与企业搜索', () => {
+  it('目录：带 client_id 读，新字段换成页面用的样子', async () => {
+    const { fetch, calls } = scripted(json(200, {
+      registration: false, email: true, sms: true, wechat: true,
+      methods: ['wechat', 'sms', 'sso'],
+      sso: { default_domain: 'huachen', domain_suffix: 'jiangxin.example', search_enabled: true },
+      terms: { service_url: 'https://legal.example.test/terms', privacy_url: 'https://legal.example.test/privacy' },
+    }))
+    await expect(createIdentityApi({ fetch }).loginDirectory('jx-desktop')).resolves.toEqual({
+      flags: { registration: false, email: true, sms: true, wechat: true },
+      methods: ['wechat', 'sms', 'sso'],
+      sso: { defaultDomain: 'huachen', domainSuffix: 'jiangxin.example', searchEnabled: true },
+      terms: { serviceUrl: 'https://legal.example.test/terms', privacyUrl: 'https://legal.example.test/privacy' },
+    })
+    expect(calls.map(call => `${call.init.method} ${call.url}`)).toEqual(['GET /api/identity/login-methods?client_id=jx-desktop'])
+  })
+
+  it('目录：身份服务还没有新字段时 methods 是 null，企业 SSO 与协议取缺省', () => {
+    expect(parseLoginDirectory({ registration: true, email: false, sms: false, wechat: false })).toEqual({
+      flags: { registration: true, email: false, sms: false, wechat: false },
+      methods: null,
+      sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false },
+      terms: { serviceUrl: null, privacyUrl: null },
+    })
+  })
+
+  it('目录：认不出的方式丢掉、重复的只留第一个；协议链接不是 https 绝对地址就不要；域名去掉前后空白、带控制字符就不要', () => {
+    const parsed = parseLoginDirectory({
+      methods: ['sms', 'fax', 'sms', 'password', 7],
+      sso: { default_domain: '  huachen ', domain_suffix: 'bad\u0007suffix', search_enabled: 'yes' },
+      terms: { service_url: 'javascript:alert(1)', privacy_url: '/legal/privacy' },
+    })
+    expect(parsed.methods).toEqual(['sms', 'password'])
+    expect(parsed.sso).toEqual({ defaultDomain: 'huachen', domainSuffix: null, searchEnabled: false })
+    expect(parsed.terms).toEqual({ serviceUrl: null, privacyUrl: null })
+    expect(parseLoginDirectory({ methods: 'wechat' }).methods).toBeNull()
+  })
+
+  it('企业搜索：GET /sso/enterprises?q=，结果在 items 里，丢掉格式不对的条目；搜索没开时的 404 照样抛出', async () => {
+    const { fetch, calls } = scripted(
+      json(200, { items: [{ name: '华辰精工', domain: 'huachen' }, { name: '', domain: 'x' }, { name: '缺域名' }, 'x'] }),
+      json(200, [{ name: '华辰智能装备', domain: 'hczb' }]),
+      problem(404, { code: 'NOT_FOUND' }),
+    )
+    const api = createIdentityApi({ fetch })
+    await expect(api.searchEnterprises('华辰 精工')).resolves.toEqual([{ name: '华辰精工', domain: 'huachen' }])
+    await expect(api.searchEnterprises('华辰')).rejects.toBeInstanceOf(IdentityNetworkError)
+    await expect(api.searchEnterprises('华辰')).rejects.toMatchObject({ status: 404 })
+    expect(calls[0]!.url).toBe('/api/identity/sso/enterprises?q=' + encodeURIComponent('华辰 精工'))
+  })
+
+  it('扫码轮询认 scanned：已经扫了、等手机上确认', async () => {
+    const { fetch } = scripted(csrf(), json(200, { status: 'scanned' }))
+    await expect(createIdentityApi({ fetch }).pollWechat({ clientId: 'jx-desktop', challengeId: 'qr' })).resolves.toEqual({ kind: 'scanned' })
   })
 })

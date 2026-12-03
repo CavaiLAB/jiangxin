@@ -102,14 +102,14 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
       }
     }
     return (
-      <AuthLayout width="wide">
+      <AuthLayout width="wide" compact={entry.compact}>
         <TenantChooser choices={phase.choices} busyKey={busyKey} error={stepError?.kind === 'expired' ? t('select.expired') : stepError ? describeError(stepError.error, t) : null} onChoose={choice => void choose(choice)} actions={cancel} />
       </AuthLayout>
     )
   }
 
   return (
-    <AuthLayout width="wide">
+    <AuthLayout width="wide" compact={entry.compact}>
       <section aria-labelledby="switch-heading" className="jx-stack-lg">
         <ViewHeading id="switch-heading" focusOnMount={false}>{t('select.heading')}</ViewHeading>
         {phase.name === 'loading' && <BusyLine message={t('select.loading')} />}

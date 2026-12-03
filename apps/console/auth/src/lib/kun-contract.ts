@@ -28,6 +28,8 @@ type Input<F extends (...args: never[]) => unknown> = Parameters<F>[0]
 type WithoutClient<T> = Omit<T, 'clientId'>
 
 // GET /api/identity/login-methods：登录方式的四个开关，页面和渠道插件原样用。
+// 紧凑排版另读的 methods、sso、terms 照契约 1.1.0 手写在 api.ts（LoginDirectory）；收进来的契约还是旧版，
+// 同步到 1.1.0 以后这组会因为新加的必给字段报错，到时给 LoginDirectory 也补上对应。
 type LoginMethodsBody = JsonResponseBody<paths['/api/identity/login-methods']['get'], 200>
 export type LoginMethodsMatches = [
   AssignableTo<LoginMethodsBody, LoginMethods>,
@@ -111,6 +113,7 @@ export type WechatStartMatches = [
 ]
 
 // POST /api/identity/wechat/status：轮询扫码结果。pollWechat 认 pending、expired 两种，其余按登录结果解析。
+// 另外先认了契约里还没有的 scanned（已扫、等手机上确认，紧凑排版用）；契约加上它以后，下面这条 Equal 会报错，到时把 scanned 写进来。
 type PollScan = paths['/api/identity/wechat/status']['post']
 type PollScanBody = JsonRequestBody<PollScan>
 export type WechatStatusMatches = [

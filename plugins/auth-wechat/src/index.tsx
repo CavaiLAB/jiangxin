@@ -1,11 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { AuthChannelViewProps } from '@jx/platform/contracts'
-import { WechatLogin, WechatMark } from './WechatLogin.tsx'
+import { ScanMark, WechatLogin, WechatMark, WechatScan } from './WechatLogin.tsx'
 
-export { WechatLogin, WechatMark } from './WechatLogin.tsx'
+export { ScanMark, WechatLogin, WechatMark, WechatScan } from './WechatLogin.tsx'
 
 function WechatChannel(props: AuthChannelViewProps) {
-  return <WechatLogin {...props} />
+  return props.compact ? <WechatScan {...props} compact={props.compact} /> : <WechatLogin {...props} />
 }
 
 export const authWechatPlugin = {
@@ -22,6 +22,8 @@ export const authWechatPlugin = {
       icon: () => <WechatMark />,
       available: methods => !!methods?.wechat,
       View: WechatChannel,
+      method: 'wechat',
+      compact: { label: t => t('compact.method.wechat'), icon: () => <ScanMark /> },
     }), 'jx.auth-wechat: channel')
   },
 }

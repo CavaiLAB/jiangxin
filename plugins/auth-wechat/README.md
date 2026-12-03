@@ -15,9 +15,9 @@
 
 | `id` | 位置 | 什么时候显示 |
 |---|---|---|
-| `wechat` | 下方的次级入口（`secondary`），`order` 10 | 身份服务开了微信渠道 |
+| `wechat` | 下方的次级入口（`secondary`），`order` 10；`method` 是 `wechat` | 身份服务开了微信渠道；目录给了 `methods` 时还要它列了 |
 
-组件 `WechatLogin` 经认证流程内核交给它的受限接口取这一次登录的小程序码（`api.startWechat`），再轮询确认的结果（`api.pollWechat`）。插件拿不到 `LoginTicket` 和 `returnUrl`，也不做顶层跳转，见[认证页的说明](../../apps/console/auth/README.md)的「页面守的规矩」。小程序与身份服务怎么配，见 [miniprogram 的说明](miniprogram/README.md)。
+组件 `WechatLogin` 经认证流程内核交给它的受限接口取这一次登录的小程序码（`api.startWechat`），再轮询确认的结果（`api.pollWechat`）。紧凑排版（客户端登录窗口，授权请求带 `display=popup`）下换成 `WechatScan`：扫码框带四角描边与扫描线，取码与轮询是同一套，已扫等手机上确认（身份服务回 `scanned` 时）、过期都在扫码框里显示；在「其他登录方式」一排里叫「微信扫码」。插件拿不到 `LoginTicket` 和 `returnUrl`，也不做顶层跳转，见[认证页的说明](../../apps/console/auth/README.md)的「页面守的规矩」。小程序与身份服务怎么配，见 [miniprogram 的说明](miniprogram/README.md)。
 
 ## 构建与检查
 

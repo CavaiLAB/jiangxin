@@ -1,7 +1,7 @@
 import { vi, type Mock } from 'vitest'
-import type { ConnectorFlow, ConsentRequest, IdentityApi, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
+import type { ConnectorFlow, ConsentRequest, IdentityApi, LoginDirectory, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
 import { IdentityApiError, LoginTicket as Ticket } from '../src/lib/api.ts'
-import type { UpstreamUrl } from '../src/lib/entry.ts'
+import type { LinkUrl, UpstreamUrl } from '../src/lib/entry.ts'
 
 type FakeApi = { [K in keyof IdentityApi]: Mock<IdentityApi[K]> }
 
@@ -16,7 +16,8 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
     beginConnection: async () => { throw new Error('未设置') },
     firstRun: async () => 'complete',
     createFirstOperator: async () => {},
-    loginMethods: async () => ({ registration:false, email:false, sms:false, wechat:false }),
+    loginDirectory: async () => directory(),
+    searchEnterprises: async () => [],
     requestCode: async () => ({ id:'challenge', expiresIn:300, retryAfter:60 }),
     loginWithCode: async () => ({ kind:'authenticated' }),
     register: async () => {},
@@ -77,5 +78,22 @@ export function flow(overrides: Partial<ConnectorFlow> = {}): ConnectorFlow {
     errorCode: null,
     returnUrl: null,
     ...overrides,
+  }
+}
+
+/** 登录方式目录（网页登录页与紧凑排版都读它）：缺省是身份服务还没有新字段时的样子（四个开关都关、没有 methods）。 */
+export function directory(overrides: Partial<Omit<LoginDirectory, 'flags' | 'sso' | 'terms'>> & {
+  flags?: Partial<LoginDirectory['flags']>
+  sso?: Partial<LoginDirectory['sso']>
+  terms?: { serviceUrl?: string | null; privacyUrl?: string | null }
+} = {}): LoginDirectory {
+  return {
+    methods: overrides.methods ?? null,
+    flags: { registration: false, email: false, sms: false, wechat: false, ...overrides.flags },
+    sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false, ...overrides.sso },
+    terms: {
+      serviceUrl: (overrides.terms?.serviceUrl ?? null) as LinkUrl | null,
+      privacyUrl: (overrides.terms?.privacyUrl ?? null) as LinkUrl | null,
+    },
   }
 }

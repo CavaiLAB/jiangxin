@@ -2,7 +2,7 @@ import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login
 import type { PostJsonBody } from '@jx/contracts/type-assert'
 import { connectionSessions, isCsrfHeaderName, standardCsrfHeader, type CsrfReply } from '../../../shared/connection-session.ts'
 import { connectorSegment, type ConnectionView, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
-import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateUpstreamUrl, type UpstreamUrl } from './entry.ts'
+import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateLinkUrl, validateUpstreamUrl, type LinkUrl, type UpstreamUrl } from './entry.ts'
 
 /**
  * Kun 身份服务的账号接口（同源的 /api/identity/*）与确认登录的两个接口（同源的 /connect/consent），只封装认证页用得到的几个。
@@ -75,6 +75,41 @@ export interface LoginMethods {
   wechat: boolean
 }
 
+/** 登录方式目录里的编号：微信扫码、手机号、邮箱、企业 SSO、账号密码。 */
+export type LoginMethodId = 'wechat' | 'sms' | 'email' | 'sso' | 'password'
+export const LOGIN_METHOD_IDS: readonly LoginMethodId[] = ['wechat', 'sms', 'email', 'sso', 'password']
+
+export interface SsoSettings {
+  /** 默认企业域名，就是租户代码。 */
+  defaultDomain: string | null
+  /** 企业域名后面显示的后缀，只用于显示。 */
+  domainSuffix: string | null
+  /** 能不能按企业名称搜索。 */
+  searchEnabled: boolean
+}
+
+export interface TermsLinks {
+  serviceUrl: LinkUrl | null
+  privacyUrl: LinkUrl | null
+}
+
+/**
+ * 紧凑排版读的登录方式目录：原来的四个开关，加上这个客户端形态下可用且打开的方式（按顺序）、企业 SSO 的设置与协议链接。
+ * 身份服务还没有这几个新字段时，methods 是 null，由页面按四个开关推出来；sso 与 terms 取缺省（不预填、不能搜、不显示协议）。
+ */
+export interface LoginDirectory {
+  flags: LoginMethods
+  methods: readonly LoginMethodId[] | null
+  sso: SsoSettings
+  terms: TermsLinks
+}
+
+/** 按名称搜到的企业。 */
+export interface Enterprise {
+  name: string
+  domain: string
+}
+
 export type CodeChannel = 'email' | 'sms'
 export type CodePurpose = 'register' | 'login'
 
@@ -97,7 +132,7 @@ export interface WechatChallenge {
   expiresIn: number
 }
 
-export type WechatStatus = SignInOutcome | { kind: 'pending' } | { kind: 'expired' }
+export type WechatStatus = SignInOutcome | { kind: 'pending' } | { kind: 'scanned' } | { kind: 'expired' }
 
 export interface Connector {
   id: string
@@ -181,7 +216,10 @@ export interface IdentityApi extends AccountConnectionsApi {
   beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
-  loginMethods(signal?: AbortSignal): Promise<LoginMethods>
+  /** 登录方式目录（网页登录页和紧凑排版都读它）：带上 client_id，身份服务按这个客户端登记的端类型回可用且打开的方式。 */
+  loginDirectory(clientId: string, signal?: AbortSignal): Promise<LoginDirectory>
+  /** 按企业名称搜索开通了企业 SSO 的企业。搜索没开时身份服务回 404，照样抛出。 */
+  searchEnterprises(query: string, signal?: AbortSignal): Promise<Enterprise[]>
   requestCode(input: CodeRequest, signal?: AbortSignal): Promise<CodeChallenge>
   loginWithCode(input: Omit<CodeRequest, 'purpose'> & { challengeId: string; code: string }, signal?: AbortSignal): Promise<SignInOutcome>
   register(input: { clientId: string; email: string; username: string; password: string; challengeId: string; code: string }, signal?: AbortSignal): Promise<void>
@@ -223,6 +261,37 @@ function challengeId(data: Record<string, unknown>): string {
 function seconds(value: unknown, minimum: number): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum || value > 86400) throw new IdentityNetworkError('验证码时限的格式不对')
   return value
+}
+
+/** 企业域名与企业名这类显示用的短文字：不太长、不含控制字符，前后的空白去掉；取不到就是 null。 */
+function shortText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text.length > 0 && text.length <= max && !/[\u0000-\u001f\u007f-\u009f]/.test(text) ? text : null
+}
+
+/** 登录方式目录的新字段。认不出的方式丢掉，重复的只留第一个；字段不是数组时当作没给。 */
+export function parseLoginDirectory(data: Record<string, unknown>): LoginDirectory {
+  const flags = { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
+  const methods = Array.isArray(data.methods)
+    ? data.methods.filter((value, index, all): value is LoginMethodId =>
+        typeof value === 'string' && (LOGIN_METHOD_IDS as readonly string[]).includes(value) && all.indexOf(value) === index)
+    : null
+  const sso = isRecord(data.sso) ? data.sso : {}
+  const terms = isRecord(data.terms) ? data.terms : {}
+  return {
+    flags,
+    methods,
+    sso: {
+      defaultDomain: shortText(sso.default_domain, 100),
+      domainSuffix: shortText(sso.domain_suffix, 253),
+      searchEnabled: sso.search_enabled === true,
+    },
+    terms: {
+      serviceUrl: validateLinkUrl(terms.service_url),
+      privacyUrl: validateLinkUrl(terms.privacy_url),
+    },
+  }
 }
 
 /** 只解码服务端返回的小程序码位图，在内存中使用，页面的 CSP 仍只放行同源图片。 */
@@ -468,12 +537,24 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     async createFirstOperator(input, signal) {
       await post(`${API_BASE}/setup`, { ...input }, signal)
     },
-    async loginMethods(signal) {
-      const response = await get(`${API_BASE}/login-methods`, signal)
+    async loginDirectory(clientId, signal) {
+      const response = await get(`${API_BASE}/login-methods?client_id=${encodeURIComponent(clientId)}`, signal)
       if (!response.ok) return fail(response)
       const data = await readBody(response)
       if (!isRecord(data)) throw new IdentityNetworkError('登录方式目录无效')
-      return { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
+      return parseLoginDirectory(data)
+    },
+    async searchEnterprises(query, signal) {
+      const response = await get(`${API_BASE}/sso/enterprises?q=${encodeURIComponent(query)}`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data) || !Array.isArray(data.items)) throw new IdentityNetworkError('企业搜索结果的格式不对')
+      return data.items.flatMap((item: unknown) => {
+        if (!isRecord(item)) return []
+        const name = shortText(item.name, 200)
+        const domain = shortText(item.domain, 100)
+        return name !== null && domain !== null ? [{ name, domain }] : []
+      })
     },
     async requestCode({ clientId, channel, identifier, purpose }, signal) {
       const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose } satisfies PostJsonBody<LoginChannels, '/api/identity/codes'>, signal))
@@ -493,7 +574,7 @@ export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi 
     },
     async pollWechat({ clientId, challengeId }, signal) {
       const data = await readBody(await post(`${API_BASE}/wechat/status`, { client_id: clientId, challenge_id: challengeId } satisfies PostJsonBody<LoginChannels, '/api/identity/wechat/status'>, signal))
-      if (isRecord(data) && (data.status === 'pending' || data.status === 'expired')) return { kind: data.status }
+      if (isRecord(data) && (data.status === 'pending' || data.status === 'scanned' || data.status === 'expired')) return { kind: data.status }
       return parseSignIn(data)
     },
     login: ({ clientId, identifier, password }, signal) =>

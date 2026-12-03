@@ -22,6 +22,7 @@
     "e2e": "playwright test --project=flows",
     "e2e:connections": "node ../../tools/dev-env/test-connections.mjs",
     "e2e:channels": "pnpm run build:auth && playwright test --project=channels",
+    "e2e:compact": "pnpm run build:auth && playwright test --project=compact",
     "shots": "playwright test --project=shots"
   },
   "dependencies": {

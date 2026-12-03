@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { createStandaloneHost } from '@jx/platform/standalone'
-import { fakeApi, apiError, selection } from './fake-identity.ts'
+import { fakeApi, apiError, directory, selection } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
 const entry = '/login?ReturnUrl=' + encodeURIComponent(AUTHORIZE)
@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe('验证码与注册', () => {
   it('注册信息只在验证码核验时提交。返回修改用户名可以沿用同一封邮件', async () => {
-    const api = fakeApi({ loginMethods: async () => available })
+    const api = fakeApi({ loginDirectory: async () => directory({ flags: available }) })
     const { user } = renderAt(entry, api)
     await user.click(await screen.findByRole('button', { name: '注册账号' }))
     await user.type(screen.getByLabelText('邮箱'), 'new@example.test')
@@ -66,7 +66,7 @@ describe('验证码与注册', () => {
 
   it('已用的邮箱或用户名会返回注册表单，释放已消费的挑战', async () => {
     const api = fakeApi({
-      loginMethods: async () => available,
+      loginDirectory: async () => directory({ flags: available }),
       register: async () => {
         throw apiError(409, 'IDENTIFIER_IN_USE')
       },
@@ -93,13 +93,12 @@ describe('验证码与注册', () => {
   })
 
   it('改到另一邮箱会丢弃原挑战；新码登录沿用工作空间选择', async () => {
-    const api = fakeApi({ loginMethods: async () => available, loginWithCode: async () => selection() })
+    const api = fakeApi({ loginDirectory: async () => directory({ flags: available }), loginWithCode: async () => selection() })
     api.requestCode
       .mockResolvedValueOnce({ id: 'first', retryAfter: 60, expiresIn: 300 })
       .mockResolvedValueOnce({ id: 'second', retryAfter: 60, expiresIn: 300 })
     const { user } = renderAt(entry, api)
-    const start = screen.getByRole('button', { name: '邮箱' })
-    await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false))
+    const start = await screen.findByRole('button', { name: '邮箱' })
     await user.click(start)
     await user.type(screen.getByLabelText('邮箱'), 'one@example.test')
     await user.click(screen.getByRole('button', { name: '发送验证码' }))
@@ -118,7 +117,7 @@ describe('验证码与注册', () => {
 
   it('关闭微信时显示实际状态并可返回；目录失败时账号密码仍可用', async () => {
     const api = fakeApi({
-      loginMethods: async () => {
+      loginDirectory: async () => {
         throw apiError(503, 'UNAVAILABLE')
       },
     })
@@ -126,7 +125,7 @@ describe('验证码与注册', () => {
     await screen.findByRole('button', { name: '重新获取登录方式' })
     expect(screen.queryByRole('button', { name: '注册账号' })).toBeNull()
     expect(screen.getByTestId('identity-login-form')).toBeTruthy()
-    api.loginMethods.mockResolvedValue(available)
+    api.loginDirectory.mockResolvedValue(directory({ flags: available }))
     await user.click(screen.getByRole('button', { name: '重新获取登录方式' }))
     await screen.findByRole('button', { name: '注册账号' })
     await user.click(screen.getByRole('button', { name: '微信' }))
@@ -139,9 +138,9 @@ describe('验证码与注册', () => {
   it('登录渠道由 Cordis 插件注册表驱动：仅装载账号密码插件时不渲染其他渠道入口', async () => {
     const minimalHost = createStandaloneHost({ mountSprite: false })
     await minimalHost.ctx.plugin(authPasswordPlugin)
-    const api = fakeApi({ loginMethods: async () => ({ ...available, wechat: true }) })
+    const api = fakeApi({ loginDirectory: async () => directory({ flags: { ...available, wechat: true } }) })
     renderAt(entry, api, { host: minimalHost })
-    expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+    expect(await screen.findByTestId('identity-login-form')).toBeTruthy()
     expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
     expect(screen.queryByRole('button', { name: '微信' })).toBeNull()
     expect(screen.queryByRole('button', { name: '邮箱' })).toBeNull()

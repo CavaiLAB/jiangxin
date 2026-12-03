@@ -1,4 +1,4 @@
-import { basename, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { fillSecret } from './secret.ts'
@@ -11,8 +11,12 @@ const flow = 'q3J5cHRvLXJhbmRvbS1mbG93LWlkLTAxMjM0NTY3ODk'
 const consentEntry = origin + '/login/consent?flow=' + flow + '&return_url=' + encodeURIComponent(authorize)
 const bitmap = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNg63TAihiGlgQAKnQzwR5exRIAAAAASUVORK5CYII='
 
-async function serve(page: Page, start = entry) {
+/** 身份服务还没有新字段时的登录方式目录：只有四个开关。 */
+const FLAGS_ONLY = { registration: true, email: true, sms: true, wechat: true }
+
+async function serve(page: Page, start = entry, directory: Record<string, unknown> = FLAGS_ONLY) {
   const csp: string[] = []
+  const directoryQueries: string[] = []
   const writes: { path: string; data: Record<string, unknown> }[] = []
   let polls = 0
   let codes = 0
@@ -35,7 +39,8 @@ async function serve(page: Page, start = entry) {
     }
     switch (path) {
       case '/api/identity/login-methods':
-        return route.fulfill({ json: { registration: true, email: true, sms: true, wechat: true } })
+        directoryQueries.push(new URL(req.url()).search)
+        return route.fulfill({ json: directory })
       case '/api/identity/csrf':
         return route.fulfill({ json: { header: 'X-Verification', token: 'sample' } })
       case '/api/identity/codes':
@@ -93,7 +98,7 @@ async function serve(page: Page, start = entry) {
     }
   })
   await page.goto(start)
-  return { csp, writes }
+  return { csp, writes, directoryQueries }
 }
 
 async function accessible(page: Page) {
@@ -220,4 +225,41 @@ test('确认登录：点「拒绝」提交 deny；请求读不到时只说明已
   await expect(page.getByRole('button', { name: '允许' })).toHaveCount(0)
   await accessible(page)
   expect(csp).toEqual([])
+})
+
+// 网页登录页照后台配的登录方式（目录的 methods 与 terms）：全开、关掉账号密码各拍一张。
+// 截图写到 JX_AUTH_E2E_SHOTS 指的目录，缺省 test-results/web-methods。
+const webShots = process.env.JX_AUTH_E2E_SHOTS ?? 'test-results/web-methods'
+const WEB_ALL = {
+  ...FLAGS_ONLY,
+  surface: 'web',
+  methods: ['password', 'sms', 'wechat', 'email', 'sso'],
+  terms: { service_url: 'https://legal.example.test/terms', privacy_url: 'https://legal.example.test/privacy' },
+}
+
+test('网页登录页照后台配置：全开，按顺序排，底部有协议', async ({ page }) => {
+  const { csp, directoryQueries } = await serve(page, entry, WEB_ALL)
+  await expect(page.getByRole('tab', { name: '账号登录' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: '手机号登录' })).toBeVisible()
+  await expect(page.getByTestId('identity-sso')).toBeVisible()
+  await expect(page.locator('.jx-social-btn')).toHaveText(['微信', '邮箱'])
+  await expect(page.getByRole('link', { name: '服务条款' })).toHaveAttribute('target', '_blank')
+  expect(directoryQueries).toEqual(['?client_id=jx-workspace'])
+  await accessible(page)
+  expect(csp).toEqual([])
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: join(webShots, 'web-all.png'), fullPage: true })
+})
+
+test('网页登录页照后台配置：关掉账号密码，只剩手机号', async ({ page }) => {
+  const { csp } = await serve(page, entry, { ...WEB_ALL, methods: ['sms', 'wechat', 'email', 'sso'] })
+  // 只剩手机号一个页签：不画页签条，直接是手机号的表单。
+  await expect(page.getByRole('textbox', { name: '手机号', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByTestId('identity-login-form')).toHaveCount(0)
+  await expect(page.getByTestId('identity-sso')).toBeVisible()
+  await accessible(page)
+  expect(csp).toEqual([])
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: join(webShots, 'web-no-password.png'), fullPage: true })
 })

@@ -59,16 +59,36 @@ export interface AuthWechatChallenge {
   readonly expiresIn: number
 }
 
-/** 微信扫码状态轮询结果。 */
+/**
+ * 微信扫码状态轮询结果。scanned 是「已经扫了、等手机上确认」：身份服务的契约里现在还没有这个状态，
+ * 加上以后紧凑排版的扫码页就显示「扫码成功」，网页登录页照旧显示小程序码。
+ */
 export type AuthWechatStatus<Ticket = unknown> =
   | AuthSignInOutcome<Ticket>
   | { readonly kind: 'pending' }
+  | { readonly kind: 'scanned' }
   | { readonly kind: 'expired' }
 
 /** 单点登录连接器条目。 */
 export interface AuthConnector {
   readonly id: string
   readonly displayName: string
+}
+
+/** 按名称搜到的企业。domain 是企业域名，也就是租户代码。 */
+export interface AuthEnterprise {
+  readonly name: string
+  readonly domain: string
+}
+
+/** 身份服务登录方式目录里的编号：微信扫码、手机号、邮箱、企业 SSO、账号密码。 */
+export type AuthMethodId = 'wechat' | 'sms' | 'email' | 'sso' | 'password'
+
+/** 企业 SSO 的设置：默认企业域名（租户代码）、只用于显示的域名后缀、能不能按企业名称搜索。 */
+export interface AuthSsoSettings {
+  readonly defaultDomain: string | null
+  readonly domainSuffix: string | null
+  readonly searchEnabled: boolean
 }
 
 /**
@@ -90,6 +110,39 @@ export interface AuthChannelApi {
    * Promise 以 AbortError 拒绝。渠道插件在卸载时取消，免得换了视图以后还被拉走。
    */
   beginConnector(input: { connectorId: string; tenant: string }, signal?: AbortSignal): Promise<void>
+  /** 按企业名称搜索开通了企业 SSO 的企业（关键词至少 2 个字）。搜索没开时身份服务回 404，这里照样抛出。 */
+  searchEnterprises(query: string, signal?: AbortSignal): Promise<AuthEnterprise[]>
+}
+
+/**
+ * 紧凑排版（客户端登录窗口里的登录卡片，授权请求带 display=popup）下内核交给渠道视图的东西。
+ * 卡片外壳、品牌行、「其他登录方式」一排、协议与勾选框都由内核画好，渠道视图只决定放在自己版式的哪里。
+ */
+export interface AuthCompactProps {
+  /** 这一个就是本机记住的上次登录成功用的方式：标「上次登录」。 */
+  readonly lastUsed: boolean
+  /** 品牌行：标志加产品名（扫码页用）。 */
+  readonly brand: ReactNode
+  /**
+   * 表单页的头：左边返回键（回到缺省显示的那一个，缺省那一个自己没有）、居中的标题，上次登录的那一个在标题旁带标。
+   * 换到这一页时焦点移到标题上。
+   */
+  readonly header: (title: string) => ReactNode
+  /**
+   * 「其他登录方式」那一排，不含当前这一个：large 给扫码页，small 放在表单页底部；note 是那一排下面的一行说明。
+   * 没有别的方式时只剩说明。
+   */
+  readonly otherMethods: (options: { readonly size: 'large' | 'small'; readonly note?: ReactNode }) => ReactNode
+  /** 扫码页底部的一行「登录即表示已阅读并同意……」；没配协议时为 null。 */
+  readonly terms: ReactNode
+  /** 表单页主按钮下面的协议勾选框；没配协议时为 null。 */
+  readonly agreement: ReactNode
+  /** 勾上了协议，或者没配协议：表单页的主按钮要它为 true 才能点。 */
+  readonly accepted: boolean
+  /** 企业 SSO 的设置。 */
+  readonly sso: AuthSsoSettings
+  /** 「在浏览器中登录」的链接：内核拿当前的授权请求画好，渠道视图拿不到授权请求本身。 */
+  readonly browserLink: ReactNode
 }
 
 /** 认证流程内核交给渠道插件视图的最小受限属性。 */
@@ -108,6 +161,14 @@ export interface AuthChannelViewProps {
   readonly onNotice: (error: unknown) => void
   readonly onBack: () => void
   readonly onClearNotice: () => void
+  /** 紧凑排版下内核给的东西；网页登录页是 null，渠道视图照原样画。 */
+  readonly compact: AuthCompactProps | null
+}
+
+/** 紧凑排版里渠道的登记：在「其他登录方式」一排里叫什么、用什么图标。 */
+export interface AuthChannelCompact {
+  readonly label: (t: AuthTranslate) => string
+  readonly icon: () => ReactNode
 }
 
 /** 一个可插拔登录渠道的 Cordis 注册描述符。 */
@@ -129,8 +190,15 @@ export interface AuthChannelDescriptor {
   readonly icon?: () => ReactNode
   /** 根据服务端能力判断该渠道当前是否可用。 */
   readonly available: (methods: AuthLoginMethods | null) => boolean
+  /**
+   * 这个渠道是登录方式目录里的哪一种。目录给了 methods（后台配的登录方式与顺序）时，网页登录页和紧凑排版都只显示
+   * 其中有的、按它排先后；不对应登录方式的渠道（比如注册）不填，照旧显示。
+   */
+  readonly method?: AuthMethodId
   /** 渠道视图组件。 */
   readonly View: ComponentType<AuthChannelViewProps>
+  /** 紧凑排版里的登记；不登记或没填 method 的渠道不出现在紧凑排版里。 */
+  readonly compact?: AuthChannelCompact
 }
 
 /**
