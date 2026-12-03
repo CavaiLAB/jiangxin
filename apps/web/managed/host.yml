@@ -16,6 +16,8 @@
 - insert:
     - id: jx-workspace-models
       name: './adapter.mjs'
+    - id: jx-workspace-connectors
+      name: './connectors.mjs'
 # 托管实例不提供 MCP 服务器的管理：MCP 服务器不由成员自己加。
 - id: mcp-manager
   disabled: true

@@ -1,0 +1,15 @@
+{
+  "accountOrigin": "https://identity.example.test",
+  "connectors": [
+    {
+      "id": "work-orders",
+      "tools": [
+        {
+          "name": "whoami",
+          "description": "确认测试工单连接器认出的是哪个假账号。",
+          "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }
+      ]
+    }
+  ]
+}

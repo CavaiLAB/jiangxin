@@ -4,7 +4,7 @@
 
 结构只这样说：匠心是产品，代码在本仓库（已定），目录和约定见下面「产品的代码」；Kun 是企业级框架，代码在 `CavaiLAB/kun`；DSH 是上游的 Agent 运行时，版本钉死，不改它的源码。
 
-`docs/` 里是平台的文档：平台做什么与设计理念、工业智能制造、产品形态、总体架构、插件模型、应用互通、历史系统接入、Agent 协同、记忆、DSH 的对接与升级、快速上手、在平台上做开发、包与应用的去向、设计规范（底稿）、遵循的标准、路线、协作约定、版本矩阵。
+`docs/` 里是平台的文档：平台做什么与设计理念、工业智能制造、产品形态、总体架构、插件模型、应用互通、历史系统接入、Agent 协同、记忆、DSH 的对接与升级、接手指南、快速上手、在平台上做开发、包与应用的去向、设计规范（底稿）、客户端界面设计（设计稿）、遵循的标准、路线、协作约定、版本矩阵。
 
 ## 先读什么
 
@@ -13,6 +13,7 @@
 3. [docs/14-governance.md](docs/14-governance.md)：协作约定。方向怎么定、还有哪些事待定，都在里面。文档里标「已定」的才是已定。
 4. 要改产品的代码，再读下面「产品的代码」和那个目录里的 README。
 5. 要认领或登记任务，读 [pm/README.md](pm/README.md)：任务看板怎么用、编号怎么取、提交信息怎么带任务编号。
+6. 接手别人做到一半的活，或者要找组件、插件、连接器、客户端界面这几块设计各在哪，读 [docs/21-handover.md](docs/21-handover.md)。
 
 ## 规则
 
@@ -44,7 +45,7 @@
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | npm。`npm test`（单测不需要先装依赖）；覆盖率阈值在仓库根跑 `node tools/check-coverage.mjs --group desktop`；启动与打包的准备见它的 README |
 | [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`dist/admin/`，`/admin/`）与认证页（`dist/auth/`，`/login/`） | 根 pnpm 工作区。`pnpm --filter @jx/console check`；认证页浏览器回归见 [`apps/console/auth/README.md`](apps/console/auth/README.md) |
 | [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本 `jx-dsh-plugin-build`） | 根 pnpm 工作区。`pnpm run check` 统一跑类型检查、单测与构建 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，以及在对话里和右栏的「界面」页签里显示 MCP 服务界面的 `mcp-apps`，它不进发行目录）、管理端页面插件（`model-services`、`integrations`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
+| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，以及在对话里和右栏的「界面」页签里显示 MCP 服务界面的 `mcp-apps`，它不进发行目录）、管理端页面插件（`model-services`、`integrations`）、账号与管理端共用的连接器插件（`connections`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 `miniprogram/`、`auth-sso`） | 根 pnpm 工作区。`pnpm run check`；微信小程序端在 `plugins/auth-wechat/miniprogram/` 运行 `node --test tests/*.test.cjs` 和 `node prepare.mjs --preview` |
 | [`examples/`](examples/hello-plugin/README.md) | 照着学的示例插件 `@jx/hello-plugin`（班次交接），不进发行目录；[`examples/plugins/`](examples/plugins/README.md) 是社区通行布局的样板插件（GitHub、Excalidraw）和在本机跑通导入、凭据与界面整条链的脚本，不是 Cordis 插件 | 根 pnpm 工作区。`pnpm --filter @jx/hello-plugin check`；在本机看它：`pnpm run dev:plugin`。`examples/plugins/` 不进 pnpm 工作区：`examples/plugins/run-local.sh`，先照它的 README 准备开源版 Excalidraw，mcp-app 阶段还要无头 Chromium；在浏览器里看图用 `examples/plugins/demo-mcp-app.sh`；不出网的 Excalidraw 先跑 `examples/plugins/excalidraw/offline/build.sh`（没构建时 `run-local.sh` 那一段报跳过） |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像 | 本机 Docker。运行 `sandbox/desktop/run-local.sh` |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |

@@ -1,3 +1,4 @@
+import { AccountConnectionsPage } from './pages/account-connections.tsx'
 import { matchRoute } from './lib/entry.ts'
 import { ConnectorPage } from './pages/connector-page.tsx'
 import { ConsentPage } from './pages/consent-page.tsx'
@@ -10,6 +11,8 @@ import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   const route = matchRoute(pathname)
   switch (route.page) {
+    case 'account-connections':
+      return <AccountConnectionsPage />
     case 'setup':
       return <FirstRunPage />
     case 'login':
