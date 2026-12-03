@@ -57,6 +57,8 @@ bash distribution/scripts/vendor-packages.sh
 
 ## 写插件的约定
 
+新插件随代码一起提交[文档站条目](../docs/plugins/index.md)。写出功能、使用者从哪里进入和如何操作，再链接到实际的实现文件。登记步骤见[文档站维护说明](../website/README.md#插件目录)。
+
 - **从示例起步**：`pnpm run new:plugin -- <名字>` 把 `examples/hello-plugin` 复制成 `plugins/<名字>`，包名、插件 ID 按下一条的规矩改好；`pnpm run dev:plugin -- plugins/<名字>` 装进本机的 DSH 实例看效果。步骤见[快速上手](../docs/18-quickstart.md)。
 - **包名与插件 ID**：包名用 `@jx/` 开头，DSH 插件行 ID 用 `jx-` 开头。
 - **不改 DSH 源码**：只使用 DSH 公开插件接口、插槽与配置；必须依赖的内部细节逐条记录在 `distribution/docs/touchpoints.md`。
