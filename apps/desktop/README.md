@@ -169,7 +169,7 @@ JX_PACK_STATE_ROOT="$HOME/Library/Application Support/cn.jiangxin.agent.desktop.
 | `JX_DESKTOP_SELFTEST_STEPS` | 自检时额外跑的界面操作脚本（绝对路径）。只在开发启动和本机构建里生效 |
 | `JX_DESKTOP_BLOCK_EXTERNAL` | `1`：窗口发往本机 DSH 以外的请求一律拦下（默认只记到 `logs/window-egress.log`，不拦） |
 | `JX_DESKTOP_REMOTE_DEBUG_PORT` | 渲染进程的远程调试端口。9222、9229、9230 会被拒绝（留给用户自己的 DSH），可以用 9322 |
-| `JX_DESKTOP_TITLEBAR` | `hiddenInset`：隐藏标题栏的实验开关。壳自己的启动页（欢迎页）给红绿灯让出了位置；DSH 的界面还不能用：页面里没有可拖动区域，窗口拖不动，红绿灯会压住侧栏左上角 |
+| `JX_DESKTOP_TITLEBAR` | macOS 默认使用 `hiddenInset`。欢迎页背景铺到原生窗口按钮下方，工作台顶部预留可拖动区域。设为 `default` 可切回系统标题栏。Windows 和 Linux 使用系统标题栏 |
 | `JX_DESKTOP_PLATFORM_ISSUER` | 平台的身份服务（OIDC 发行方）地址，覆盖打包时预置的那个。见「登录平台」 |
 | `JX_DESKTOP_PLATFORM_GATEWAY` | 平台网关的源地址，和上面那个一起给 |
 | `JX_DESKTOP_PLATFORM_CLIENT_ID` | 桌面端在平台上登记的客户端编号，缺省 `jiangxin-desktop` |
@@ -455,7 +455,7 @@ node scripts/upstream-churn.mjs
 | 和发行目录的约定 | 直接对上 | 上游私有宿主启动 profile 时写死了 `patchFiles: []`，要补丁才能接 |
 | 和用户自己装的上游桌面版共存 | 已经隔开 | `~/.dsh`、用户数据目录名、`dsh://`、`/usr/local/bin/dsh` 四处都要补丁才隔得开 |
 | 版本号 | 直接用日历版本号 | 上游要求桌面版本号续写 DSH 的版本号，要补丁放开 |
-| 外观 | 标准窗口装网页 | 原生外观（隐藏标题栏、毛玻璃） |
+| 外观 | macOS 使用隐藏标题栏和原生窗口按钮，其余平台使用系统标题栏 | 原生外观（隐藏标题栏、毛玻璃） |
 | 依赖的上游面 | 13 个点：公开的命令行参数、环境变量、就绪行、令牌换 cookie、一个配置键 | 整个私有的桌面壳，它的变化不进升级指南 |
 | 升级时断的概率（按 2026-09-24 到 11-18 的 20 个版本） | 这 13 个点一个都没断过 | 按小版本线算的 3 次升级里，打包配置的补丁落点断了 2～3 次（应用名 2 次，麦克风说明 3 次）；`0.2.2` 这条线把界面语言从 2 种加到 8 种，文案补丁要整个重做 |
 | 每次升级 DSH 的工夫（两边都是推断，不是实测） | 半天以内：改版本、重装、跑测试和自检、看升级指南里有没有碰 `dsh web` 的条目、重新打包 | 一到三天：换源码、逐个核对补丁、检查新增的文案和外联、全仓库构建与打包，另有一条构建流水线要长期维护 |
@@ -472,7 +472,7 @@ node scripts/upstream-churn.mjs
 | 读登录 shell 的环境 | 只补了常见路径 | 上游用登录 shell 跑一次 `env` |
 | 下载 | 没有专门处理 | 界面里的下载靠 `<a download>`，在壳里会走 Electron 的下载流程，要验证 |
 | 目录选择框附着在窗口上、拖入文件夹、菜单跟随界面语言 | 走浏览器的行为 | 可以借用上游的页面全局 `__DSH_DIRECTORY_PICKER__`、`__DSH_HOST_PATHS__`、`__DSH_LOCALE__`，都是私有约定，升级时要自己盯 |
-| 隐藏标题栏加毛玻璃的外观 | 系统标准标题栏 | 要 `data-platform` 标记，连带要键盘桥 |
+| 侧栏毛玻璃 | macOS 已有隐藏标题栏，侧栏使用主题底色 | 上游的毛玻璃布局依赖 `data-platform` 标记和键盘桥 |
 | 随包的 Python 和常用库 | 用用户机器上的 Python | 做 Office 和数据处理的场景会需要；相关配置行还按 profile 名关着，要用补丁打开 |
 | 插件管理用的 pnpm | 要求 `PATH` 上有 `pnpm` | 现在 npm 源指向连不上的地址，装插件本来就是关的；接自己的插件源时要随包带 pnpm |
 | 端口 | 固定 3182，界面的本地设置按来源（含端口）存 | 要么被占时换端口（本地设置会丢），要么照上游用自定义协议装载界面、HTTP 由主进程转发、端口交给系统 |

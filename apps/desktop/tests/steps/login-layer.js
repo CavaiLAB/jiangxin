@@ -66,7 +66,9 @@ module.exports = async function welcomeAndAccount({ contents, evaluate, log, wai
   const welcomeReady = () => until(async () => showing() === 'shell'
     && await exec(`document.documentElement.dataset.ready === 'true' && document.body.dataset.state === 'login'`), 15_000);
 
-  const browser = require('electron').shell;
+  const { app, BrowserWindow, shell: browser } = require('electron');
+  const titlebar = process.env.JX_DESKTOP_TITLEBAR || app.commandLine.getSwitchValue('jx-titlebar') || 'hiddenInset';
+  const inset = process.platform === 'darwin' && titlebar === 'hiddenInset';
   const openExternal = browser.openExternal;
   let browserRequests = 0;
   const cancelAndReenter = async () => {
@@ -82,6 +84,13 @@ module.exports = async function welcomeAndAccount({ contents, evaluate, log, wai
     log('1 欢迎页与法务链接');
     await shell.showWelcome();
     checks.welcomeShown = await welcomeReady();
+    checks.welcomeTitlebar = await exec("document.body.classList.contains('inset')") === inset;
+    if (inset) {
+      const window = BrowserWindow.fromWebContents(contents);
+      const point = window?.getWindowButtonPosition();
+      checks.nativeWindowButtons = point?.x === 16 && point.y === 16
+        && window.getBounds().y === window.getContentBounds().y;
+    }
     await sleep(600);
     result.welcome = await capture('welcome.png');
     result.welcomeText = await exec(`({
@@ -102,6 +111,15 @@ module.exports = async function welcomeAndAccount({ contents, evaluate, log, wai
     log('2 点「先不登录，直接进入」并核对侧栏未登录账号行与激活门禁');
     checks.skipped = await exec(`(() => { const b = document.getElementById('skip'); if (!b || b.hidden) return false; b.click(); return true; })()`);
     checks.signedOutRow = await dshWithRow('signedOut', 30_000);
+    if (inset) {
+      checks.workspaceTitlebar = await exec(`(() => {
+        const height = navigator.windowControlsOverlay.getTitlebarAreaRect().height;
+        const toggle = document.querySelector('[data-sidebar-toggle]');
+        return height > 0 && document.body.getBoundingClientRect().top === height
+          && toggle?.getBoundingClientRect().top >= height
+          && getComputedStyle(document.documentElement, '::before').webkitAppRegion === 'drag';
+      })()`);
+    }
     result.signedOutRow = await exec(`${SEL.row('signedOut')}?.innerText.replace(/\\s+/g, ' ').trim() ?? null`);
     result.sidebarSignedOut = await capture('sidebar-signed-out.png');
     result.withoutActivation = await evaluate(contents, 'window.jiangxinDesktop.account.signIn()', { userGesture: false });
