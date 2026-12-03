@@ -9,6 +9,8 @@
     { "id": "plugins/desktop-account", "group": "frontend", "dir": "plugins/desktop-account", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 92, "functions": 98 } },
     { "id": "plugins/enterprise-workbench", "group": "frontend", "dir": "plugins/enterprise-workbench", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 90, "functions": 98 } },
     { "id": "plugins/mcp-apps", "group": "frontend", "dir": "plugins/mcp-apps", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 93, "branches": 88, "functions": 84 } },
+    { "id": "plugins/dev-tasks（node:test）", "group": "frontend", "dir": "plugins/dev-tasks", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 96, "branches": 84, "functions": 90 } },
+    { "id": "plugins/dev-tasks（Vitest）", "group": "frontend", "dir": "plugins/dev-tasks", "runner": "vitest", "include": ["src/client/**"], "thresholds": { "lines": 67, "branches": 60, "functions": 64 } },
     { "id": "examples/hello-plugin", "group": "frontend", "dir": "examples/hello-plugin", "runner": "node", "tests": ["tests/*.test.ts"], "include": ["src/**"], "thresholds": { "lines": 98, "branches": 88, "functions": 85 } },
     { "id": "apps/console", "group": "frontend", "dir": "apps/console", "runner": "vitest", "include": ["admin/src/**", "auth/src/**"], "thresholds": { "lines": 85, "branches": 73, "functions": 76 } },
     { "id": "apps/desktop", "group": "desktop", "dir": "apps/desktop", "runner": "node", "tests": ["tests/**/*.test.js"], "include": ["src/**"], "thresholds": { "lines": 89, "branches": 88, "functions": 84 } }

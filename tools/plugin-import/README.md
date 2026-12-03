@@ -30,14 +30,17 @@ JX_WEB_PORT=3181 JX_EXTRA_PATCHES="$PWD/distribution/.dev/imported/plugin-import
 | `--allow-base-uri-domain <地址>` | 只在 `--mcp-apps` 方式下用：放开界面的 `<base>` 能指向的地址，写进 `allowedBaseUriDomains`。写法同上，可以写多次；缺省为空 |
 | `--allow-app-tool <服务名>=<工具名>` | 只在 `--mcp-apps` 方式下用：这个服务同时给模型和界面的（visibility 含 model 和 app）、没声明 visibility 的工具，点名让界面调用，写进这个服务的 `appToolAllow`。声明成只给界面的不用点名，声明了却不含 app 的点名也没用。可以写多次 |
 | `--deny-app-tool <服务名>=<工具名>` | 只在 `--mcp-apps` 方式下用：这个服务的这个工具界面一律调不动，写进这个服务的 `appToolDeny`，工具名写服务自己的名字，比声明和放行名单都优先。可以写多次 |
+| `--stdio <服务名>` | 放行 `.mcp.json` 里这个用命令启动的本机服务（stdio），见下文「本机服务」。不点名的本机服务照旧跳过。可以写多次 |
+| `--env <服务名>=<变量名>=<值>` | 只给 `--stdio` 放行的服务用：设一个环境变量，盖过 `.mcp.json` 里的同名变量。按前两个等号切，值里可以再有等号。可以写多次 |
 
 所有插件一次导入：一个输出目录对应一份补丁。分几次导入、把几份补丁叠在一起，会插入同名的行，不支持。
 
-输出目录里有三样：
+输出目录里有三样，放行了本机服务时是四样：
 
 | 文件 | 内容 |
 |---|---|
 | `skills/<技能名>/` | 技能原样复制，含参考文件（有符号链接的插件整个不导入，见下文） |
+| `plugins/<插件名>/` | 只在用 `--stdio` 放行了本机服务时有：那个插件目录的拷贝，本机服务从这里起，见下文「本机服务」 |
 | `plugin-import.patch.yml` | 配置补丁，交给 `JX_EXTRA_PATCHES`。只插入新行，见下文「补丁怎么写」 |
 | `import-report.json` | 导入报告：每个插件导入了什么、跳过了什么和原因、警告、错误。请求头只列名字，不列值 |
 
@@ -51,7 +54,7 @@ JX_WEB_PORT=3181 JX_EXTRA_PATCHES="$PWD/distribution/.dev/imported/plugin-import
 | `skills/<技能名>/SKILL.md` 及同目录的文件 | 复制到输出目录的 `skills/` 下 |
 | `.mcp.json` 里 `type: "http"` 的服务 | 写成一行 DSH 的远程服务（`@deepseek-ai/dsh-mcp-client`，`transport: streamable-http`） |
 | `.mcp.json` 里 `type: "sse"` 的服务 | 跳过：DSH 只有 stdio 和 Streamable HTTP 两种传输 |
-| `.mcp.json` 里用 `command` 启动的本地服务 | 跳过：这一轮不导入要在本机起进程的服务 |
+| `.mcp.json` 里用 `command` 启动的本机服务（stdio） | 缺省跳过；用 `--stdio <服务名>` 点名的，写成一行 `transport: stdio` 的 DSH 服务，见下文「本机服务」 |
 | `.mcp.json` 里没写 `type`、或写了别的 `type` 的服务 | 跳过：判断不了传输方式 |
 | `commands/`、`agents/`、`hooks/` | 跳过：DSH 不认这几种组件 |
 | `skills/` 下散放的文件 | 跳过 |
@@ -102,6 +105,35 @@ front matter 用一个 YAML 子集解析：普通标量（按 YAML 1.2 的核心
 ### 几个插件一起导入
 
 插件、技能、服务重名都是错误，导入器不改名。技能正文里写的是工具和技能的原名，悄悄改名会让技能指错东西。`--url`、`--credential` 指向不存在的服务也是错误。
+
+### 本机服务
+
+用命令启动的本机服务（`.mcp.json` 里写 `command`，`type` 是 `stdio` 或不写）由 DSH 起成子进程，经标准输入输出说话，不开端口。它会在本机执行插件里的程序，所以缺省不导入，要用 `--stdio <服务名>` 点名放行。规则：
+
+- `command` 只认在 PATH 里找的程序名（`node`、`python3` 这类），不认路径和占位符。DSH 起子进程时按它继承的 PATH 找。
+- `args` 里只认 `${CLAUDE_PLUGIN_ROOT}` 这一个占位符（社区通行布局的写法），只能写在参数开头、后面跟 `/` 和插件里的相对路径，不能用 `..` 跳出插件目录。导入时整个插件目录复制到输出目录的 `plugins/<插件名>/` 下，占位符换成这份拷贝的绝对路径；服务的工作目录（`cwd`）也固定是这份拷贝，`.mcp.json` 里写的 `cwd` 被忽略。
+- 复制时跳过 `node_modules` 和以点开头的目录与文件（`.claude-plugin`、`.mcp.json` 除外）；遇到符号链接、名字带控制字符的文件，或者超过 2000 个文件、20 MiB，整次导入失败，不复制一半。
+- 环境变量：`.mcp.json` 的 `env` 和 `--env` 的值都不能带换行、控制字符和 `${...}` 占位符；名字只能用字母、数字、下划线，不以数字打头，也不能是原型保留名；名字看起来像凭据的（含 `KEY`、`PASSW`、`SECRET`、`TOKEN`、`CREDENTIAL`、`PRIVATE`、`COOKIE`、`BEARER`、`OAUTH`、`SIGNING` 或独立词段 `PAT`/`PWD`/`PASS`/`CRED`/`AUTH`/`SESSION`/`SID`/`CERT`）、会改程序加载路径或流量出口的（`PATH`、`NODE_OPTIONS`、`DYLD_*`、`LD_*`、`PYTHON*`、`BASH_ENV`、`ZDOTDIR`、`GIT_SSH_COMMAND`、`OPENSSL_CONF`、`HTTP_PROXY` 等），以及 `DSH_` 开头（不分大小写，归 DSH 自己用）的都不收。注意 DSH 起子进程只清洗继承自父进程的环境变量，补丁里的 `env` 会直接叠给子进程，所以上述变量必须在导入时挡住。其余字符（引号、冒号、`#`、`!!js`、反斜杠、YAML 的各种记号）照原样写进双引号字符串，结构自检照旧把关。
+- `--url`、`--credential` 不能指向本机服务。两种写法下本机服务都是每个一行 `dsh-mcp-client`（`@jx/mcp-apps` 只管远程服务）。
+- 报告里本机服务只列命令、参数和环境变量的名字，不列值。
+
+补丁里的一行长这样（路径是输出目录下的绝对路径）：
+
+```yaml
+    - id: imported-mcp-dev-tasks
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: "dev-tasks"
+        transport: stdio
+        command: "node"
+        args: ["<输出目录>/plugins/dev-tasks/src/connector/server.ts"]
+        env:
+          "JX_DEV_TASKS_REPOS": "<仓库目录>"
+        cwd: "<输出目录>/plugins/dev-tasks"
+        startupTimeoutMs: 20000
+```
+
+实测（2026-12-03，DSH 0.2.2-rc.5）：导入 `plugins/dev-tasks` 的连接器和技能，起 DSH 以后八个工具出现在模型的工具列表里，技能在技能目录里，假模型照 `MOCK_CALL` 调工具，任务文件照写。
 
 ## 补丁怎么写
 
@@ -162,7 +194,7 @@ node tools/plugin-import/put-credential.mjs --home distribution/.dev/home --ref 
 ## 已知的限制
 
 - 导入的服务是配置里独立的行，不归 DSH 设置页里的 MCP 管理器管：设置页里看不到，也停不了。要停，去掉补丁重启。这些行也不经管理器查重，用户在设置页里加一个同名的服务，工具名会撞上，请避开导入的服务名。`--mcp-apps` 方式下服务经 `ctx.mcpManager.register` 登记，设置页里显示成什么样、能不能停，没有核对。
-- 只导入技能和 Streamable HTTP 的远程服务；命令、子智能体、钩子、本地服务、SSE 服务都跳过。
+- 只导入技能、Streamable HTTP 的远程服务和用 `--stdio` 点名的本机服务；命令、子智能体、钩子、没点名的本机服务、SSE 服务都跳过。本机服务要求这台机器上有它的命令（`node` 等），桌面端的安装包里不带 Node。
 - 每个输出目录一份补丁，所有插件一次导入。
 - 技能的 front matter 只认一个 YAML 子集，比 DSH 严，见上文。
 
@@ -172,4 +204,4 @@ node tools/plugin-import/put-credential.mjs --home distribution/.dev/home --ref 
 node --test tools/plugin-import/test/
 ```
 
-覆盖 front matter 解析（和 DSH 用的 yaml 包逐条对照）、清单、技能、`.mcp.json` 的各条规则、重名、补丁的结构（用 DSH 的 yaml 包读回来）、`--mcp-apps` 方式（只写一行、凭据模板原样、三个允许名单和放行、禁止名单的校验、服务名规则、入口路径、报告）、不可信的文字（上面列的每个字段各喂一次带换行、`!!js`、`#`、引号、反斜杠的值，两种写法下都要么报错、要么读回来的结构和计划一样）、结构自检（补丁被改过、混进 `!!js` 就报错）、不跟进符号链接、解析出错不带出文件内容、命令行（导入仓库里的样板插件、两种写法、失败只留报告、不碰别人的目录、用法错误）和凭据替身（权限、保留别的内容、锁、拒绝写 `~/.dsh`）。要用 DSH 的解析器的几条在发行目录没装依赖时跳过。
+覆盖 front matter 解析（和 DSH 用的 yaml 包逐条对照）、清单、技能、`.mcp.json` 的各条规则、重名、补丁的结构（用 DSH 的 yaml 包读回来）、`--mcp-apps` 方式（只写一行、凭据模板原样、三个允许名单和放行、禁止名单的校验、服务名规则、入口路径、报告）、不可信的文字（上面列的每个字段各喂一次带换行、`!!js`、`#`、引号、反斜杠的值，两种写法下都要么报错、要么读回来的结构和计划一样）、结构自检（补丁被改过、混进 `!!js` 就报错）、不跟进符号链接、解析出错不带出文件内容、命令行（导入仓库里的样板插件、两种写法、失败只留报告、不碰别人的目录、用法错误）和凭据替身（权限、保留别的内容、锁、拒绝写 `~/.dsh`）；本机服务一组在 `test/stdio.test.mjs`：缺省跳过与点名放行、各种写错的写法、复制插件目录、`--env` 喂带引号冒号 `#` `!!js` 和各种 YAML 记号的值（读回来一字不差）与带换行和控制字符的值（报错），以及命令行导入「开发任务」插件后照补丁真起一次服务。要用 DSH 的解析器的几条在发行目录没装依赖时跳过。

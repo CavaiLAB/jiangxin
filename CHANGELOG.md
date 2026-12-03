@@ -67,6 +67,7 @@
 
 ### 插件与共享库
 
+- 新增 `@jx/dev-tasks`「开发任务」：侧栏入口加整页看板，读写工作区仓库里 `pm/tasks/` 下的任务文件（匠心和 Kun 的都认），能认领、改状态、写进度、勾验收、新建，任务上的「交给 Agent」在那个仓库的工作区开一个带好提示词的新会话；同一个插件目录带一个本机连接器（stdio 的 MCP 服务）和「开发任务」技能，用插件导入器导入。不进发行目录。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
 - 新增 `@jx/desktop-account`：匠心客户端侧栏底部的账号行，只在客户端里显示，Web 端不注册任何东西。
 - `@jx/mcp-apps` 试做右栏的「界面」页签：一轮折叠以后，这个会话最近一次带界面的调用仍显示在右栏，当场的调用自动打开它（窗口窄于 768px 或配置 `panel.autoOpen: false` 时不开；用户在这个会话里自己收起右栏或关掉页签以后不再自动开，点「在右侧打开」或自己打开以后恢复；右栏开着时不把用户切走的页签抢回来），标题上的「在右侧打开」能把历史里的调用放过去，右栏里是和对话里那一条同样把关的另一个独立实例。（[#138](https://github.com/CavaiLAB/jiangxin/pull/138)）
 - 新增 `@jx/mcp-apps`：模型调用带界面的 MCP 工具时，对话里这一条调用显示成服务提供的界面（比如 Excalidraw 的图，模型写入参时就能看到画的过程）；界面放进沙箱，能调的工具由宿主把关。只在本机挂载试用，不进发行目录。（[#133](https://github.com/CavaiLAB/jiangxin/pull/133)）
@@ -96,6 +97,7 @@
 
 ### 文档与工程
 
+- 插件导入器能导入用命令启动的本机 MCP 服务（stdio）：用 `--stdio <服务名>` 点名放行，`--env` 给它设环境变量，插件目录复制到输出目录；没点名的照旧跳过。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）
 - 桌面端的 `npm run e2e:dev-env` 改在 Electron 的主进程里跑，发往平台的请求和应用里一样走 Chromium 网络栈；多了两项核对：发出去的请求头只含 ASCII，经网关的请求没有被答 502；会话列表那两项只认这次自己的会话，别人同时登录同一个账号不再让它失败。（[#155](https://github.com/CavaiLAB/jiangxin/pull/155)）
 - 仓库根的 `pnpm dev` 通过 Aspire 17 启动本机平台与管理端，管理端和认证页随源码重建，桌面端用 `pnpm dev:desktop` 单独启动。（[#162](https://github.com/CavaiLAB/jiangxin/pull/162)）
 - 开发者可以用一条命令，从成员登录到托管 DSH 的真实工具对话，复验两个工作空间的授权、撤权与凭据隔离。[本机验收](https://github.com/CavaiLAB/jiangxin/pull/159)

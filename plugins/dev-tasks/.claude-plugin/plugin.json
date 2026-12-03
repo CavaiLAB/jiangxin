@@ -1,0 +1,10 @@
+{
+  "name": "dev-tasks",
+  "displayName": "开发任务",
+  "version": "0.1.0",
+  "description": "读写仓库 pm/tasks/ 下的任务文件：一个本机连接器（stdio 的 MCP 服务，查任务、建任务、改状态、认领、写进度、勾验收）加一个技能（照仓库的规矩做一个任务）。",
+  "author": {
+    "name": "匠心工业智能体平台"
+  },
+  "license": "MIT"
+}

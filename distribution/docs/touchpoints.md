@@ -76,7 +76,7 @@
 
 ## 2 插件包与独立前端宿主
 
-`plugins/brand-theme/`、`plugins/desktop-account/`、`plugins/enterprise-workbench/`，以及管理端/认证页的独立宿主 `packages/platform/` 与 `apps/console/`。
+`plugins/brand-theme/`、`plugins/desktop-account/`、`plugins/enterprise-workbench/`、不进发行目录的 `plugins/dev-tasks/`，以及管理端/认证页的独立宿主 `packages/platform/` 与 `apps/console/`。
 
 ### 宿主一半
 
@@ -85,9 +85,11 @@
 | `@deepseek-ai/dsh-host-webserver` | `ctx.webServer.register({ kind: 'exact', path, resource })` | 用同名路由顶掉站点图标与清单文件 | 公开；「精确路由先于静态文件匹配」是摸出来的 |
 | 同上 | `ctx.webServer.tapIndex(fn)` | 改写首页 HTML | 公开 |
 | 同上 | 事件 `webserver/index-inject`（`global`、`script`、`style` 三种项） | 版本信息、守标题的脚本、加载页样式 | 公开 |
-| `@deepseek-ai/dsh-client-connection` | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` | 插件样板的台账接口 | 公开（参数从类型声明摸来） |
+| `@deepseek-ai/dsh-client-connection` | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` | 插件样板的台账接口、`@jx/mcp-apps`、`@jx/dev-tasks` | 公开（参数从类型声明摸来） |
 | 同上 | `ctx.connection.rpc.handle` | 试过，rc.5 里不可用 | 公开 |
 | `@deepseek-ai/dsh-system-prompt` | `ctx.systemPrompt.section({ name, order, text, interpolate })` | 模型的自我介绍 | 公开 |
+| `@deepseek-ai/dsh-workspace` | `ctx.workspaceRegistry.list()`，用到实体的 `id`、`path`、`title`；经 `ctx.inject(['workspaceRegistry'], …)` 可选注入 | 「开发任务」插件取 DSH 已知的工作区，找里面的 `pm/tasks/` | 公开（README 写了用法）；类型是插件自己按 README 写的最小接口，没有引这个包 |
+| `@deepseek-ai/dsh-mcp-client` | 一行 `transport: stdio`：`command`、`args`、`env`、`cwd`、`startupTimeoutMs`；子进程的环境先删掉名字含 KEY、PASSWORD、SECRET、TOKEN 的和 `DSH_` 开头的，再叠上 `env` | 插件导入器用 `--stdio` 放行的本机服务（「开发任务」的连接器） | 公开（README 与 `StdioConfig`） |
 | `@deepseek-ai/schemastery` | `z.object(…)`、`.volatile()` | 两个包的配置结构 | 公开 |
 | `package.json` 字段 | `engines.dsh`、`dsh.bundle.patch`、`dsh.client.platform`、`dsh.client.inject`、`exports["./client"]`、`exports["./assets/*"]` | 三个包 | 公开 |
 | 同上 | `locale/zh.json`、`locale/en.json` 的 `meta.title`、`meta.description` | 插件页里显示的名称和说明 | 摸出来的 |
@@ -110,6 +112,9 @@
 | `@deepseek-ai/dsh-client-ui-theme` 静态样式表 | `./src/styles/{design-platform,base,corner-shape,focus,scrollbar}.css` 与 `body[data-ds-dark-theme]` 深色开关 | 独立宿主 `packages/platform/src/standalone/theme.css` | 摸出来的（升级 DSH 时核对样式路径与深色标记） |
 | 客户端模块格式 | `window.__ModuleLoader__.load({ id, factory })`、`require.asset(…)`、共享模块表 | 插件构建脚本 `packages/plugin-build/src/build-plugin.mjs` | 公开（构建预设本身没发布） |
 | 全局 | `__DSH_BOOT__.release.version` | 关于行里的 DSH 版本 | 公开 |
+| `@deepseek-ai/dsh-client-ui-workspace` | `ctx.uiWorkspace.startSession(工作区 id, { prompt, whenDraftExists: 'replace' })`；经 `ctx.inject(['uiWorkspace'], …)` 可选注入 | 「开发任务」的「交给 Agent」：在仓库对应的工作区开新会话，提示词写进输入框 | 公开（README 写了参数）；类型是插件自己写的最小接口 |
+| `@deepseek-ai/dsh-api-session-controller` | `ctx.remote.session.canOpenWorkspacePath()`、`openWorkspacePath({ path })`，返回带 `ok` 的结果；经 `ctx.inject(['remote'], …)` 可选注入 | 「开发任务」的「打开任务文件」：宿主能开就用系统默认的应用打开，不能开就复制路径 | 远程方法公开，用法是从 `dsh-client-ui-open-in-app` 的源码摸来的 |
+| 工作区的标题 | DSH 建的默认工作区，存的标题固定是 `default-workspace`，界面上按语言显示成「默认工作区」 | 「开发任务」的仓库选择照这个规则显示 | 公开（`dsh-api-workspace-controller` 的 README） |
 | 页面约定 | 接口地址相对 `document.baseURI` 拼 | 插件样板 | 摸出来的 |
 | 内部结构 | 选择器 `[data-dsh-boot] > div > div:first-child`、`[data-chat-running] > span:last-child > span[aria-hidden]`；`document.title` 的写入；主题的 `corner-shape` 约定 | 加载页字样、对话进行中的图形、标签页标题、正圆 | 内部 |
 

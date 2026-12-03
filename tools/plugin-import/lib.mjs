@@ -10,14 +10,17 @@
 //   - 技能：dsh-skill-filesystem/src/index.ts 的 parseSkillFile、parseInvocationPolicy；
 //           名字的正则在 dsh-skill/src/index.ts（SKILL_NAME）；目录里的描述截断在 dsh-tool-skill/src/index.ts。
 //   - 远程服务：dsh-mcp-client/src/index.ts（serverName 的正则、Config）、src/templates.ts（凭据模板的语法）。
+//   - 本机服务（stdio）：dsh-mcp-client/src/index.ts 的 StdioConfig（command、args、env、cwd）、src/transport.ts（环境清洗）。
 //
 // 远程服务有两种写法（见 README.md「两种输出」）：
 //   - 缺省：每个服务一行 @deepseek-ai/dsh-mcp-client，不依赖别的插件；
 //   - --mcp-apps：服务全部写进 @jx/mcp-apps 那一行，由它替这些服务向 DSH 登记，再替界面另建一条连接。
+// 用命令启动的本机服务（stdio）缺省跳过；用 --stdio <服务名> 点名放行的，每个一行 dsh-mcp-client（两种写法都一样），
+// 插件目录复制到输出目录的 plugins/<插件名>/ 下，${CLAUDE_PLUGIN_ROOT} 换成那份拷贝的绝对路径。
 
-import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -25,6 +28,60 @@ export const TOOL_NAME = 'tools/plugin-import'
 export const PATCH_FILE = 'plugin-import.patch.yml'
 export const REPORT_FILE = 'import-report.json'
 export const SKILLS_DIR = 'skills'
+/** 放行的本机服务所在插件的拷贝放在输出目录的这个子目录下。 */
+export const PLUGINS_DIR = 'plugins'
+/** 导入器在 plugins/ 里放的标记文件：下次导入只删带这个标记的 plugins/，认不出来源的不删。 */
+export const PLUGINS_MARKER = '.jx-plugin-import'
+const PLUGINS_MARKER_TEXT = '这个目录由 tools/plugin-import 生成，下次导入到同一个输出目录时会整个删掉重建。\n'
+
+/**
+ * 输出目录里已有的 plugins/ 能不能删：必须是真目录（不是符号链接），里面有导入器的标记文件。
+ * @param {string} dir plugins/ 的路径。
+ * @returns {boolean}
+ */
+export function isOurPluginsDir(dir) {
+  try {
+    if (!lstatSync(dir).isDirectory()) return false
+    return lstatSync(join(dir, PLUGINS_MARKER)).isFile()
+  } catch {
+    return false
+  }
+}
+/** 本机服务的 args 里唯一认的占位符：插件目录（社区通行布局的写法），导入时换成拷贝的绝对路径。 */
+export const PLUGIN_ROOT_PLACEHOLDER = '${CLAUDE_PLUGIN_ROOT}'
+/** 本机服务的命令：只认在 PATH 里找的程序名（node、python3 这类），不认路径。 */
+export const STDIO_COMMAND = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+/** 环境变量名。 */
+export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
+/**
+ * 看起来像放凭据的环境变量名：DSH 起本机服务时会从继承的环境里删掉这类名字（scrubbedParentEnv），也不该写进补丁。
+ * 含这些词的都算；PAT、PWD、PASS、AUTH 这类短词只在按下划线分开的一段上认（免得 PATH、PATCH 被误伤）。
+ */
+const SECRET_ENV_NAME = /KEY|PASSW|SECRET|TOKEN|CREDENTIAL|PRIVATE|COOKIE|BEARER|OAUTH|SIGNING/i
+const SECRET_ENV_SEGMENT = /(^|_)(PAT|PWD|PASS|CRED|AUTH|SESSION|SID|CERT)(_|$)/i
+/** 会改程序怎么加载、走什么代理或执行钩子的环境变量：本机服务的命令在 PATH 里找，这类变量等于换了要跑的程序或流量出口。不分大小写。 */
+const LOADER_ENV_NAME = /^(?:PATH|PATHEXT|NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|PERL5LIB|PERL5OPT|RUBYOPT|RUBYLIB|BASH_ENV|ENV|ZDOTDIR|SHELLOPTS|IFS|COMSPEC|GIT_SSH_COMMAND|GIT_EXEC_PATH|OPENSSL_CONF|SSL_CERT_FILE|SSL_CERT_DIR|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$|^(?:DYLD_|LD_|PYTHON)/i
+/** DSH_ 开头的变量归 DSH 自己用，不配给本机服务（不分大小写）。 */
+const DSH_ENV_NAME = /^DSH_/i
+/** 原型链上的保留属性名，不能作为服务名、请求头名或环境变量名。 */
+const PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * 本机服务的环境变量名能不能写进补丁；插件自带的 env 和 --env 都用它查。
+ * @param {string} key 变量名。
+ * @returns {string | undefined} 不行时的原因（不带前缀），行是 undefined。
+ */
+export function envNameProblem(key) {
+  if (!ENV_NAME.test(key) || PROTO_KEYS.has(key)) return `环境变量名 ${shown(key, 60)} 不合格`
+  if (SECRET_ENV_NAME.test(key) || SECRET_ENV_SEGMENT.test(key)) return `环境变量 ${key} 看起来是放凭据的，导入器不往补丁里写凭据`
+  if (LOADER_ENV_NAME.test(key)) return `环境变量 ${key} 会改程序的加载路径或加载方式，导入器不往补丁里写`
+  if (DSH_ENV_NAME.test(key)) return `DSH_ 开头的环境变量归 DSH 自己用，不要配给本机服务`
+  return undefined
+}
+/** 本机服务没被 --stdio 点名时记进「跳过」的原因。 */
+const STDIO_SKIP_REASON = '用命令启动的本机服务（stdio），没有用 --stdio 点名放行，不导入'
+/** 复制插件目录时的上限：文件数、总字节数、目录最大深度。 */
+export const PLUGIN_COPY_LIMIT = { files: 2000, bytes: 20 * 1024 * 1024, depth: 32 }
 /** --mcp-apps 方式下，导入器插入的 @jx/mcp-apps 那一行的 id。 */
 export const MCP_APPS_ROW_ID = 'imported-mcp-apps'
 /** @jx/mcp-apps 的包名。 */
@@ -137,6 +194,12 @@ class YamlSubsetError extends Error {}
 const indentOf = (line) => /^ */.exec(line)[0].length
 const isBlank = (line) => /^\s*(#.*)?$/.test(line)
 
+/** 往对象上安全设属性，防止 __proto__ 改原型链。 */
+function setOwn(target, key, value) {
+  if (PROTO_KEYS.has(key)) throw new YamlSubsetError(`键名 ${key} 不允许使用`)
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+}
+
 function parseMapping(lines) {
   const data = {}
   const keys = []
@@ -147,21 +210,52 @@ function parseMapping(lines) {
     if (/^\s*\t/.test(line) || /^\t/.test(line)) throw new YamlSubsetError(`第 ${i + 2} 行用了制表符缩进（YAML 不允许）`)
     if (indentOf(line) > 0) throw new YamlSubsetError(`第 ${i + 2} 行多了缩进`)
     if (/^-(\s|$)/.test(line)) throw new YamlSubsetError('顶层必须是映射（键: 值），不能是列表')
-    const match = /^([A-Za-z0-9_][A-Za-z0-9_.\/-]*)[ \t]*:(?:[ \t]+(.*)|[ \t]*)$/.exec(line)
-    if (match === null) throw new YamlSubsetError(`第 ${i + 2} 行看不懂：${line.slice(0, 60)}`)
-    const key = match[1]
+    const colon = line.indexOf(':')
+    if (colon <= 0) throw new YamlSubsetError(`第 ${i + 2} 行看不懂：${line.slice(0, 60)}`)
+    const key = trimTrailingSpaceTab(line.slice(0, colon))
+    const after = line.slice(colon + 1)
+    if (!/^[A-Za-z0-9_][A-Za-z0-9_.\/-]*$/.test(key) || (after !== '' && after[0] !== ' ' && after[0] !== '\t')) {
+      throw new YamlSubsetError(`第 ${i + 2} 行看不懂：${line.slice(0, 60)}`)
+    }
+    const rawValue = after.replace(/^[ \t]+/, '')
     if (Object.hasOwn(data, key)) throw new YamlSubsetError(`键 ${key} 出现了两次`)
-    const { value, next } = parseValue(lines, i, match[2] ?? '')
-    data[key] = value
+    const { value, next } = parseValue(lines, i, rawValue)
+    setOwn(data, key, value)
     keys.push(key)
     i = next
   }
   return { data, keys }
 }
 
+/** 线性去掉字符串末尾的空格和制表符（不用回溯正则）。 */
+function trimTrailingSpaceTab(value) {
+  let end = value.length
+  while (end > 0 && (value.charCodeAt(end - 1) === 0x20 || value.charCodeAt(end - 1) === 0x09)) end -= 1
+  return value.slice(0, end)
+}
+
+/** 线性去掉流式写法括号外的尾注释（`空白 + #...`），保留引号里的 `#`。 */
+function stripFlowComment(text) {
+  let depth = 0
+  let quote = null
+  for (let k = 0; k < text.length; k += 1) {
+    const ch = text[k]
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') { k += 1; continue }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") quote = ch
+    else if (ch === '[' || ch === '{') depth += 1
+    else if (ch === ']' || ch === '}') depth -= 1
+    else if (depth === 0 && ch === '#' && k > 0 && /\s/.test(text[k - 1])) return text.slice(0, k).trim()
+  }
+  return text.trim()
+}
+
 /** 解析第 i 行冒号后面的值，返回值和下一个要读的行号。 */
 function parseValue(lines, i, raw) {
-  const rest = raw.replace(/\s+$/, '')
+  const rest = raw.trimEnd()
   // 冒号后面什么都没有（或者只有注释）：下一层的块，或者 null。
   if (rest === '' || rest.startsWith('#')) return parseNested(lines, i + 1)
   const head = rest[0]
@@ -252,12 +346,12 @@ function parseQuoted(lines, i, first, quote) {
     // 跨行：行尾的空白去掉，换行折成空格（连续空行保留为换行）。
     j += 1
     if (j >= lines.length) throw new YamlSubsetError(`第 ${i + 2} 行的引号没有收尾`)
-    out = out.replace(/[ \t]+$/, '')
+    out = trimTrailingSpaceTab(out)
     let blanks = 0
     while (j < lines.length && isBlankLine(lines[j])) { blanks += 1; j += 1 }
     if (j >= lines.length) throw new YamlSubsetError(`第 ${i + 2} 行的引号没有收尾`)
     out += blanks > 0 ? '\n'.repeat(blanks) : ' '
-    source = lines[j].replace(/^\s+/, '')
+    source = lines[j].trimStart()
   }
 }
 
@@ -335,7 +429,7 @@ function parseFlow(lines, i, first) {
     if (j >= lines.length) throw new YamlSubsetError(`第 ${i + 2} 行的括号没有配对`)
     text += ` ${lines[j].trim()}`
   }
-  const trimmed = text.replace(/\s+#.*$/, '').trim()
+  const trimmed = stripFlowComment(text)
   const open = trimmed[0]
   const close = open === '[' ? ']' : '}'
   if (!trimmed.endsWith(close)) throw new YamlSubsetError(`第 ${i + 2} 行的括号收尾以后还有内容`)
@@ -345,7 +439,7 @@ function parseFlow(lines, i, first) {
   for (const item of inner === '' ? [] : splitFlow(inner)) {
     const colon = item.indexOf(':')
     if (colon === -1) throw new YamlSubsetError(`第 ${i + 2} 行的 {...} 里有不是「键: 值」的项`)
-    object[unquoteFlow(item.slice(0, colon))] = unquoteFlow(item.slice(colon + 1))
+    setOwn(object, String(unquoteFlow(item.slice(0, colon))), unquoteFlow(item.slice(colon + 1)))
   }
   return { value: object, next: j + 1 }
 }
@@ -418,10 +512,17 @@ function parseNested(lines, start) {
         if (!/^\s*-(\s|$)/.test(line)) throw new YamlSubsetError(`第 ${k + 2} 行：列表里混进了不是「- 」开头的项`)
         items.push(line.trim().replace(/^-\s*/, ''))
       } else {
-        const match = /^\s*([^\s:#][^:]*?)[ \t]*:(?:[ \t]+(.*)|[ \t]*)$/.exec(line)
-        if (match === null) throw new YamlSubsetError(`第 ${k + 2} 行看不懂：${line.trim().slice(0, 60)}`)
-        if (Object.hasOwn(object, match[1])) throw new YamlSubsetError(`键 ${match[1]} 出现了两次`)
-        object[match[1]] = match[2] ?? null
+        const stripped = line.slice(current)
+        const colon = stripped.indexOf(':')
+        if (colon <= 0 || stripped[0] === '#') throw new YamlSubsetError(`第 ${k + 2} 行看不懂：${line.trim().slice(0, 60)}`)
+        const key = trimTrailingSpaceTab(stripped.slice(0, colon))
+        const after = stripped.slice(colon + 1)
+        if (key === '' || (after !== '' && after[0] !== ' ' && after[0] !== '\t')) {
+          throw new YamlSubsetError(`第 ${k + 2} 行看不懂：${line.trim().slice(0, 60)}`)
+        }
+        const val = after.replace(/^[ \t]+/, '')
+        if (Object.hasOwn(object, key)) throw new YamlSubsetError(`键 ${key} 出现了两次`)
+        setOwn(object, key, val === '' ? null : val)
       }
     }
     k += 1
@@ -458,7 +559,7 @@ function readJson(file) {
  */
 export function readPlugin(dir) {
   const root = resolve(dir)
-  const plugin = { dir: root, name: undefined, manifest: undefined, skills: [], servers: [], skipped: [], warnings: [], errors: [] }
+  const plugin = { dir: root, name: undefined, manifest: undefined, skills: [], servers: [], stdioServers: [], skipped: [], warnings: [], errors: [] }
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     plugin.errors.push(`不是目录：${root}`)
     return plugin
@@ -633,7 +734,9 @@ function readMcpConfig(file, plugin) {
     if (!isPlainObject(entry)) { plugin.errors.push(`${label} 必须是对象`); continue }
     const type = entry.type ?? (entry.command !== undefined ? 'stdio' : undefined)
     if (type === 'stdio' || entry.command !== undefined) {
-      plugin.skipped.push({ item: label, reason: '用命令启动的本地服务（stdio）这一轮不导入' })
+      // 缺省跳过；先把写法校验好收下，planImport 见到 --stdio 点名时再从「跳过」里拿出来导入。
+      plugin.skipped.push({ item: label, reason: STDIO_SKIP_REASON })
+      readStdioServer(name, entry, label, plugin)
       continue
     }
     if (type === 'sse') {
@@ -648,7 +751,7 @@ function readMcpConfig(file, plugin) {
       plugin.skipped.push({ item: label, reason: `不认识的 type ${shown(type, 40)}，不导入` })
       continue
     }
-    if (!SERVER_NAME.test(name)) {
+    if (!SERVER_NAME.test(name) || PROTO_KEYS.has(name)) {
       plugin.errors.push(`${label}：服务名只能用字母、数字、下划线和短横线，最长 32 个字符（DSH 的 serverName 规则）`)
       continue
     }
@@ -660,7 +763,7 @@ function readMcpConfig(file, plugin) {
     if (entry.headers !== undefined) {
       if (!isPlainObject(entry.headers)) { plugin.errors.push(`${label}：headers 必须是对象`); continue }
       for (const [header, value] of Object.entries(entry.headers)) {
-        if (!HEADER_NAME.test(header)) plugin.errors.push(`${label}：请求头的名字 ${shown(header, 60)} 不合格`)
+        if (!HEADER_NAME.test(header) || PROTO_KEYS.has(header)) plugin.errors.push(`${label}：请求头的名字 ${shown(header, 60)} 不合格`)
         else if (typeof value !== 'string') plugin.errors.push(`${label}：请求头 ${header} 的值必须是字符串`)
         else if (hasControlChars(value)) plugin.errors.push(`${label}：请求头 ${header} 的值里有换行或控制字符`)
         else if (value.includes('${')) placeholders.push(header)
@@ -674,6 +777,64 @@ function readMcpConfig(file, plugin) {
     if (entry.oauth !== undefined) plugin.warnings.push(`${label}：DSH 没有 OAuth 流程，oauth 设置被忽略；要令牌的服务用 --credential 指定凭据引用名`)
     plugin.servers.push({ name, url: entry.url, headers, placeholders, literalCredentials, source: label })
   }
+}
+
+/**
+ * 收下一个用命令启动的本机服务（stdio），只校验写法，不决定导不导入。问题记在这个服务自己的 problems 里：
+ * 没被 --stdio 点名时它只进「跳过」，不因为写法问题让整个导入失败。
+ */
+function readStdioServer(name, entry, label, plugin) {
+  const problems = []
+  if (entry.type !== undefined && entry.type !== 'stdio') problems.push(`${label}：写了 command 又写了 type ${shown(entry.type, 40)}，判断不了传输方式`)
+  if (!SERVER_NAME.test(name) || PROTO_KEYS.has(name)) problems.push(`${label}：服务名只能用字母、数字、下划线和短横线，最长 32 个字符（DSH 的 serverName 规则）`)
+  const command = entry.command
+  if (typeof command !== 'string' || command === '') problems.push(`${label}：缺 command`)
+  else if (hasControlChars(command)) problems.push(`${label}：command 里有换行或控制字符`)
+  else if (!STDIO_COMMAND.test(command)) problems.push(`${label}：command 只认在 PATH 里找的程序名（如 node、python3），不认路径和占位符：${shown(command, 80)}`)
+  const args = []
+  if (entry.args !== undefined) {
+    if (!Array.isArray(entry.args)) problems.push(`${label}：args 必须是字符串数组`)
+    else {
+      for (const arg of entry.args) {
+        if (typeof arg !== 'string') { problems.push(`${label}：args 里有不是字符串的项`); continue }
+        if (hasControlChars(arg)) { problems.push(`${label}：args 里有换行或控制字符`); continue }
+        const rest = arg.split(PLUGIN_ROOT_PLACEHOLDER).join('')
+        if (rest.includes('${')) { problems.push(`${label}：args 里只认 ${PLUGIN_ROOT_PLACEHOLDER} 这一个占位符：${shown(arg, 80)}`); continue }
+        if (arg.includes(PLUGIN_ROOT_PLACEHOLDER)) {
+          // 占位符只能打头、后面跟插件里的相对路径，不能用反斜杠或 .. 跳出插件目录。
+          if (!arg.startsWith(PLUGIN_ROOT_PLACEHOLDER) || arg.indexOf(PLUGIN_ROOT_PLACEHOLDER, 1) !== -1) {
+            problems.push(`${label}：${PLUGIN_ROOT_PLACEHOLDER} 只能写在参数开头：${shown(arg, 80)}`)
+            continue
+          }
+          const tail = arg.slice(PLUGIN_ROOT_PLACEHOLDER.length)
+          const normalized = posix.normalize(`/${tail.replace(/^\/+/, '')}`)
+          if (tail !== '' && !tail.startsWith('/')) { problems.push(`${label}：${PLUGIN_ROOT_PLACEHOLDER} 后面要跟 /：${shown(arg, 80)}`); continue }
+          if (tail.includes('\\') || tail.split('/').includes('..') || normalized.startsWith('/..')) { problems.push(`${label}：参数不能跳出插件目录：${shown(arg, 80)}`); continue }
+        }
+        args.push(arg)
+      }
+    }
+  }
+  const env = {}
+  if (entry.env !== undefined) {
+    if (!isPlainObject(entry.env)) problems.push(`${label}：env 必须是对象`)
+    else {
+      for (const [key, value] of Object.entries(entry.env)) {
+        const nameProblem = envNameProblem(key)
+        if (nameProblem !== undefined) problems.push(`${label}：${nameProblem}`)
+        else if (typeof value !== 'string') problems.push(`${label}：环境变量 ${key} 的值必须是字符串`)
+        else if (hasControlChars(value)) problems.push(`${label}：环境变量 ${key} 的值里有换行或控制字符`)
+        else if (value.includes('${')) problems.push(`${label}：环境变量 ${key} 的值里有占位符，导入器不转写；用 --env ${name}=${key}=<值>`)
+        else env[key] = value
+      }
+    }
+  }
+  const warnings = []
+  if (entry.cwd !== undefined) warnings.push(`${label}：cwd 被忽略，本机服务的工作目录固定是插件的拷贝`)
+  for (const field of ['url', 'headers', 'oauth']) {
+    if (entry[field] !== undefined) warnings.push(`${label}：本机服务用不上 ${field}，忽略`)
+  }
+  plugin.stdioServers.push({ name, command, args, env, problems, warnings, source: label })
 }
 
 // ---------------------------------------------------------------------------
@@ -736,13 +897,18 @@ export function planImport(plugins, options = {}) {
   const urls = options.urls ?? new Map()
   const credentials = options.credentials ?? new Map()
   const mcpAppsOption = options.mcpApps
+  const stdioAllowed = options.stdio ?? new Set()
+  const stdioEnv = options.env ?? new Map()
   const errors = []
   const warnings = []
   const skills = []
   const servers = []
+  const stdio = []
+  const copies = []
   const pluginNames = new Map()
   const skillOwners = new Map()
   const serverOwners = new Map()
+  const stdioOwners = new Map()
 
   for (const plugin of plugins) {
     const label = plugin.name ?? plugin.dir
@@ -756,18 +922,58 @@ export function planImport(plugins, options = {}) {
       skills.push({ ...skill, plugin: label })
     }
     for (const server of plugin.servers) {
-      if (serverOwners.has(server.name)) errors.push(`服务 ${server.name} 重名：插件 ${serverOwners.get(server.name)} 和 ${label} 都有。导入器不改名，请改其中一个`)
-      else serverOwners.set(server.name, label)
+      if (serverOwners.has(server.name) || stdioOwners.has(server.name)) {
+        errors.push(`服务 ${server.name} 重名：插件 ${serverOwners.get(server.name) ?? stdioOwners.get(server.name)} 和 ${label} 都有。导入器不改名，请改其中一个`)
+      } else serverOwners.set(server.name, label)
       servers.push({ ...server, plugin: label })
     }
+    for (const server of plugin.stdioServers ?? []) {
+      if (!stdioAllowed.has(server.name)) continue
+      plugin.skipped = plugin.skipped.filter((entry) => !(entry.item === server.source && entry.reason === STDIO_SKIP_REASON))
+      if (serverOwners.has(server.name) || stdioOwners.has(server.name)) {
+        errors.push(`服务 ${server.name} 重名：插件 ${serverOwners.get(server.name) ?? stdioOwners.get(server.name)} 和 ${label} 都有。导入器不改名，请改其中一个`)
+        continue
+      }
+      stdioOwners.set(server.name, label)
+      errors.push(...server.problems)
+      warnings.push(...server.warnings)
+      stdio.push({ ...server, plugin: label, pluginName: plugin.name, pluginDir: plugin.dir })
+      if (plugin.name !== undefined && !copies.some((copy) => copy.plugin === plugin.name)) {
+        const scan = scanPluginTree(plugin.dir)
+        errors.push(...scan.problems.map((problem) => `插件 ${label}：${problem}`))
+        copies.push({ plugin: plugin.name, source: plugin.dir, files: scan.files })
+      }
+    }
+  }
+  for (const name of stdioAllowed) {
+    if (!stdioOwners.has(name)) errors.push(`--stdio 指向的服务 ${shown(name, 60)} 不在插件的本机服务里`)
+  }
+  for (const [name, vars] of stdioEnv) {
+    const server = stdio.find((candidate) => candidate.name === name)
+    if (server === undefined) { errors.push(`--env 指向的服务 ${shown(name, 60)} 不在用 --stdio 放行的本机服务里`); continue }
+    for (const [key, value] of vars) {
+      const nameProblem = envNameProblem(key)
+      if (nameProblem !== undefined) errors.push(`--env ${shown(name, 60)}：${nameProblem}`)
+      else if (hasControlChars(value)) errors.push(`--env ${shown(name, 60)}=${key}：值里有换行或控制字符`)
+      else if (value.includes('${')) errors.push(`--env ${shown(name, 60)}=${key}：值里有占位符，导入器不转写`)
+      else server.env = { ...server.env, [key]: value }
+    }
+  }
+  for (const [name] of urls) {
+    if (stdioOwners.has(name)) errors.push(`--url 指向的服务 ${shown(name, 60)} 是本机服务（stdio），没有地址`)
+  }
+  for (const [name] of credentials) {
+    if (stdioOwners.has(name)) errors.push(`--credential 指向的服务 ${shown(name, 60)} 是本机服务（stdio），这一轮不给本机服务配凭据`)
   }
 
   for (const [name, url] of urls) {
+    if (stdioOwners.has(name)) continue
     if (!serverOwners.has(name)) errors.push(`--url 指向的服务 ${shown(name, 60)} 不在导入的远程服务里`)
     else if (hasControlChars(url)) errors.push(`--url ${shown(name, 60)}：地址里有换行或控制字符`)
     else servers.find((server) => server.name === name).urlOverride = url
   }
   for (const [name, ref] of credentials) {
+    if (stdioOwners.has(name)) continue
     if (!serverOwners.has(name)) errors.push(`--credential 指向的服务 ${shown(name, 60)} 不在导入的远程服务里`)
     else if (!CREDENTIAL_REF.test(ref)) errors.push(`--credential ${shown(name, 60)}=${shown(ref, 60)}：引用名只能用字母、数字和下划线，不能以数字打头（DSH 凭据模板的规则）`)
     else servers.find((server) => server.name === name).credentialRef = ref
@@ -862,7 +1068,74 @@ export function planImport(plugins, options = {}) {
     }
     mcpApps = { rowId: MCP_APPS_ROW_ID, allowedDomains, allowedFrameDomains, allowedBaseUriDomains }
   }
-  return { skills, servers: rows, mcpApps, errors, warnings }
+  const stdioRows = stdio.map((server) => ({
+    id: `imported-mcp-${server.name}`,
+    plugin: server.plugin,
+    pluginName: server.pluginName,
+    serverName: server.name,
+    command: server.command,
+    args: server.args,
+    env: server.env,
+  }))
+  return { skills, servers: rows, stdio: stdioRows, copies, mcpApps, errors, warnings }
+}
+
+/**
+ * 列出插件目录里要复制的文件：跳过 node_modules 和以点开头的目录与文件（.claude-plugin、.mcp.json 除外），
+ * 遇到符号链接、名字带控制字符的、超过上限的都记成问题（导入失败，不复制一半）。
+ * @param {string} dir 插件目录
+ * @returns {{ files: string[], problems: string[] }} files 是相对插件目录的路径（用 / 分隔）
+ */
+export function scanPluginTree(dir) {
+  const files = []
+  const problems = []
+  let bytes = 0
+  let limitHit = false
+  const visit = (abs, rel, depth) => {
+    if (limitHit) return
+    if (depth > PLUGIN_COPY_LIMIT.depth) {
+      problems.push(`插件目录嵌套超过 ${PLUGIN_COPY_LIMIT.depth} 层`)
+      limitHit = true
+      return
+    }
+    for (const entry of readdirSync(abs, { withFileTypes: true }).sort(byName)) {
+      if (limitHit) return
+      const childRel = rel === '' ? entry.name : `${rel}/${entry.name}`
+      if (entry.name === 'node_modules') continue
+      if (entry.name.startsWith('.') && !(rel === '' && (entry.name === '.claude-plugin' || entry.name === '.mcp.json'))) continue
+      if (hasControlChars(entry.name)) { problems.push(`有名字带换行或控制字符的文件：${shown(childRel)}`); continue }
+      const childAbs = join(abs, entry.name)
+      const stat = lstatSync(childAbs)
+      if (stat.isSymbolicLink()) { problems.push(`${shown(childRel)} 是符号链接，导入器不跟进符号链接`); continue }
+      if (stat.isDirectory()) { visit(childAbs, childRel, depth + 1); continue }
+      if (!stat.isFile()) continue
+      if (files.length >= PLUGIN_COPY_LIMIT.files) {
+        problems.push(`要复制的文件超过 ${PLUGIN_COPY_LIMIT.files} 个`)
+        limitHit = true
+        return
+      }
+      bytes += stat.size
+      if (bytes > PLUGIN_COPY_LIMIT.bytes) {
+        problems.push(`要复制的文件超过 ${PLUGIN_COPY_LIMIT.bytes / 1024 / 1024} MiB`)
+        limitHit = true
+        return
+      }
+      files.push(childRel)
+    }
+  }
+  visit(resolve(dir), '', 0)
+  return { files, problems }
+}
+
+/**
+ * 本机服务那一行的配置：${CLAUDE_PLUGIN_ROOT} 换成插件拷贝的绝对路径，工作目录也是那份拷贝。
+ * @param {{ pluginName: string, command: string, args: string[], env: Record<string, string> }} row
+ * @param {string} pluginsDir 输出目录下 plugins/ 的绝对路径
+ */
+export function stdioConfig(row, pluginsDir) {
+  const root = join(pluginsDir, row.pluginName)
+  const args = row.args.map((arg) => (arg.startsWith(PLUGIN_ROOT_PLACEHOLDER) ? root + arg.slice(PLUGIN_ROOT_PLACEHOLDER.length).split('/').join(sep) : arg))
+  return { command: row.command, args, env: { ...row.env }, cwd: root }
 }
 
 // ---------------------------------------------------------------------------
@@ -934,6 +1207,7 @@ export function renderPatch(plan, context) {
     if (plan.mcpApps.allowedBaseUriDomains.length > 0) rows.push(`        allowedBaseUriDomains: [${plan.mcpApps.allowedBaseUriDomains.map(q).join(', ')}]`)
   }
   for (const row of plan.mcpApps == null ? plan.servers : []) {
+    if (!SERVER_NAME.test(row.serverName) || PROTO_KEYS.has(row.serverName)) throw new Error(`renderPatch：非法服务名 ${shown(row.serverName, 60)}`)
     rows.push(`    # 远程服务 ${commentText(row.serverName)}：来自插件 ${commentText(row.plugin)}${row.urlOverridden ? '，地址由 --url 覆盖' : ''}`)
     rows.push(`    - id: ${row.id}`, "      name: '@deepseek-ai/dsh-mcp-client'")
     if (row.credentialRef !== undefined) rows.push('      inject:', '        - credentials')
@@ -950,6 +1224,26 @@ export function renderPatch(plan, context) {
     }
     if (row.credentialRef !== undefined) rows.push('        expandTemplates: true')
     rows.push(`        startupTimeoutMs: ${startupTimeoutMs}`)
+  }
+  for (const row of plan.stdio ?? []) {
+    if (!SERVER_NAME.test(row.serverName) || PROTO_KEYS.has(row.serverName)) throw new Error(`renderPatch：非法服务名 ${shown(row.serverName, 60)}`)
+    if (typeof context.pluginsDir !== 'string' || !isAbsolute(context.pluginsDir)) throw new Error('renderPatch：有本机服务时要给 pluginsDir（绝对路径）')
+    const config = stdioConfig(row, context.pluginsDir)
+    rows.push(`    # 本机服务 ${commentText(row.serverName)}：来自插件 ${commentText(row.plugin)}，用 --stdio 放行；DSH 起成子进程，经标准输入输出说话，不开端口`)
+    rows.push(`    - id: ${row.id}`, "      name: '@deepseek-ai/dsh-mcp-client'")
+    rows.push(
+      '      config:',
+      `        serverName: ${q(row.serverName)}`,
+      '        transport: stdio',
+      `        command: ${q(config.command)}`,
+      `        args: [${config.args.map(q).join(', ')}]`,
+    )
+    const env = Object.entries(config.env)
+    if (env.length > 0) {
+      rows.push('        env:')
+      for (const [name, value] of env) rows.push(`          ${q(name)}: ${q(value)}`)
+    }
+    rows.push(`        cwd: ${q(config.cwd)}`, `        startupTimeoutMs: ${startupTimeoutMs}`)
   }
   if (rows.length === 0) return `${lines.join('\n')}\n# 没有可导入的技能和远程服务。\n[]\n`
   return `${lines.join('\n')}\n- insert:\n${rows.join('\n')}\n`
@@ -1003,6 +1297,22 @@ export function expectedPatch(plan, context) {
         url: row.url,
         ...(Object.keys(row.headers).length > 0 ? { headers: { ...row.headers } } : {}),
         ...(row.credentialRef !== undefined ? { expandTemplates: true } : {}),
+        startupTimeoutMs,
+      },
+    })
+  }
+  for (const row of plan.stdio ?? []) {
+    const config = stdioConfig(row, context.pluginsDir)
+    rows.push({
+      id: row.id,
+      name: '@deepseek-ai/dsh-mcp-client',
+      config: {
+        serverName: row.serverName,
+        transport: 'stdio',
+        command: config.command,
+        args: config.args,
+        ...(Object.keys(config.env).length > 0 ? { env: config.env } : {}),
+        cwd: config.cwd,
         startupTimeoutMs,
       },
     })
@@ -1098,6 +1408,10 @@ export function buildReport(plugins, plan, context) {
           headers: Object.keys(row.headers),
           ...(plan.mcpApps == null ? {} : { appToolAllow: row.appToolAllow, appToolDeny: row.appToolDeny }),
         })),
+      stdioServers: (plan.stdio ?? [])
+        .filter((row) => row.plugin === (plugin.name ?? plugin.dir))
+        .map((row) => ({ name: row.serverName, rowId: row.id, transport: 'stdio', command: row.command, args: row.args, env: Object.keys(row.env) })),
+      copiedTo: context.ok && (plan.copies ?? []).some((copy) => copy.plugin === plugin.name) ? `${PLUGINS_DIR}/${plugin.name}` : null,
       skipped: plugin.skipped,
       warnings: plugin.warnings,
       errors: plugin.errors,
@@ -1107,14 +1421,58 @@ export function buildReport(plugins, plan, context) {
   }
 }
 
+/**
+ * 不跟进符号链接地复制普通文件，防扫描与复制之间的符号链接替换（TOCTOU）。
+ * @param {string} src 源路径。
+ * @param {string} dst 目标路径（必须不存在）。
+ */
+function copyRegularNoFollow(src, dst) {
+  const inFd = openSync(src, constants.O_RDONLY | constants.O_NOFOLLOW | (constants.O_NONBLOCK ?? 0))
+  let outFd
+  try {
+    const stat = fstatSync(inFd)
+    if (!stat.isFile()) throw new Error(`拒绝复制非普通文件：${shown(src, 120)}`)
+    if (stat.size > PLUGIN_COPY_LIMIT.bytes) throw new Error(`单个文件超过 ${PLUGIN_COPY_LIMIT.bytes / 1024 / 1024} MiB 上限`)
+    outFd = openSync(dst, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, stat.mode & 0o666)
+    const buf = Buffer.allocUnsafe(64 * 1024)
+    let copied = 0
+    for (;;) {
+      const n = readSync(inFd, buf, 0, buf.length, null)
+      if (n === 0) break
+      copied += n
+      if (copied > PLUGIN_COPY_LIMIT.bytes) throw new Error(`文件读取超过 ${PLUGIN_COPY_LIMIT.bytes / 1024 / 1024} MiB 上限`)
+      let offset = 0
+      while (offset < n) offset += writeSync(outFd, buf, offset, n - offset)
+    }
+  } finally {
+    if (outFd !== undefined) closeSync(outFd)
+    closeSync(inFd)
+  }
+}
+
 /** 把技能目录原样复制到输出目录：含参考文件，跳过符号链接（readPlugin 已把它们记进「跳过」）。 */
 export function copySkills(plan, skillsDir) {
   for (const skill of plan.skills) {
     const target = join(skillsDir, skill.name)
     mkdirSync(target, { recursive: true })
     for (const file of skill.files) {
-      mkdirSync(dirname(join(target, file)), { recursive: true })
-      copyFileSync(join(skill.source, file), join(target, file), constants.COPYFILE_EXCL)
+      const to = join(target, file)
+      mkdirSync(dirname(to), { recursive: true })
+      copyRegularNoFollow(join(skill.source, file), to)
+    }
+  }
+}
+
+/** 把放行了本机服务的插件目录复制到输出目录的 plugins/<插件名>/ 下（只复制 scanPluginTree 列出的文件）。 */
+export function copyPlugins(plan, pluginsDir) {
+  mkdirSync(pluginsDir, { recursive: true })
+  writeFileSync(join(pluginsDir, PLUGINS_MARKER), PLUGINS_MARKER_TEXT, { flag: 'wx' })
+  for (const copy of plan.copies ?? []) {
+    const target = join(pluginsDir, copy.plugin)
+    for (const file of copy.files) {
+      const to = join(target, ...file.split('/'))
+      mkdirSync(dirname(to), { recursive: true })
+      copyRegularNoFollow(join(copy.source, ...file.split('/')), to)
     }
   }
 }
