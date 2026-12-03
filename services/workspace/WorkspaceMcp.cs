@@ -175,13 +175,13 @@ internal static class WorkspaceMcp
 
     private static async Task<JsonDocument> ReadPageAsync(Stream stream, string? media, string id, CancellationToken ct)
     {
-        if (media == "application/json")
+        if (string.Equals(media, "application/json", StringComparison.OrdinalIgnoreCase))
         {
             var json = await JsonDocument.ParseAsync(stream, Strict, ct);
             if (Matches(json.RootElement, id)) return json;
             json.Dispose();
         }
-        else if (media == "text/event-stream")
+        else if (string.Equals(media, "text/event-stream", StringComparison.OrdinalIgnoreCase))
         {
             await foreach (var item in SseParser.Create(stream).EnumerateAsync(ct))
             {

@@ -114,7 +114,7 @@ internal sealed partial class WorkspaceConnectors
             if (!outgoingHop.Contains("Content-Type")) http.Response.ContentType = reply.Content.Headers.ContentType?.ToString();
             if (responseHandle != null) http.Response.Headers["Mcp-Session-Id"] = responseHandle;
             if (!outgoingHop.Contains("Retry-After") && reply.Headers.RetryAfter is { } retry) http.Response.Headers.RetryAfter = retry.ToString();
-            if (!outgoingHop.Contains("Content-Type") && reply.Content.Headers.ContentType?.MediaType == "text/event-stream")
+            if (!outgoingHop.Contains("Content-Type") && string.Equals(reply.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
             {
                 http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
                 http.Response.Headers["X-Accel-Buffering"] = "no";

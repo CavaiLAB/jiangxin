@@ -195,7 +195,8 @@ try
     using var oldStream = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + broker + "/connectors/work-orders/mcp");
     oldStream.Headers.Authorization = new("Bearer", members[0].Ticket); oldStream.Headers.Accept.ParseAdd("text/event-stream");
     using var streaming = await browser.SendAsync(oldStream, HttpCompletionOption.ResponseHeadersRead);
-    Check(streaming.Content.Headers.ContentType?.MediaType == "text/event-stream", "门户未流式返回");
+    Check(string.Equals(streaming.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase) &&
+        streaming.Headers.TryGetValues("X-Accel-Buffering", out var buffering) && buffering.Single() == "no", "门户未流式返回");
     var replacement = RandomValue(); await Seed(members[0], replacement); await Bind(replacement);
     await Expect(members[0], HttpStatusCode.NotFound, "新登录会话复用了旧的协议会话", header: "Mcp-Session-Id", val: previousHandle);
     await gateway.StreamClosed.Task.WaitAsync(TimeSpan.FromSeconds(2));

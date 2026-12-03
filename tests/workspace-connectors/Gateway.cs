@@ -29,7 +29,7 @@ internal sealed class Gateway : HttpMessageHandler
             await pipe.Writer.WriteAsync("data: {}\n\n"u8.ToArray(), ct);
             var closed = StreamClosed;
             var content = new StreamContent(new ObservedStream(pipe.Reader.AsStream(), () => closed.TrySetResult()));
-            content.Headers.ContentType = new("text/event-stream");
+            content.Headers.ContentType = new("Text/Event-Stream");
             return new(HttpStatusCode.OK) { Content = content };
         }
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStreamAsync(ct));
@@ -62,8 +62,8 @@ internal sealed class Gateway : HttpMessageHandler
             var json = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = InvalidDirectory ? (object)"wrong" : root.GetProperty("id"), result });
             var events = "id: first\ndata:\n\nevent: heartbeat\ndata: keepalive\n\n" +
                 (IgnoreMessageEvents ? "event: ignored\n" : "") + "data: " + json + "\n\n";
-            return new(HttpStatusCode.OK) { Content = SseDirectory ? new StringContent(events, Encoding.UTF8, "text/event-stream") :
-                new StringContent(json, Encoding.UTF8, "application/json") };
+            return new(HttpStatusCode.OK) { Content = SseDirectory ? new StringContent(events, Encoding.UTF8, "Text/Event-Stream") :
+                new StringContent(json, Encoding.UTF8, "Application/JSON") };
         }
         if (method != "tools/call") return new(HttpStatusCode.Forbidden);
         Interlocked.Increment(ref calls);
