@@ -117,6 +117,25 @@ describe('验证码与注册', () => {
     )
   })
 
+  it('取码响应稍晚于粘贴时保留六位码，收到新挑战才允许提交', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sms'], flags: available }) })
+    let sent: () => void = () => {}
+    api.requestCode.mockImplementation(() => new Promise(resolve => {
+      sent = () => resolve({ id: 'sent', retryAfter: 30, expiresIn: 120 })
+    }))
+    const { user } = renderAt(entry, api)
+    await user.type(await screen.findByLabelText('手机号'), '13800138000')
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    await user.type(screen.getByLabelText('六位验证码'), '012345')
+    await user.click(screen.getByRole('checkbox'))
+    const submit = screen.getByRole('button', { name: '登录' })
+    expect(submit).toHaveProperty('disabled', true)
+    sent()
+    await waitFor(() => expect(submit).toHaveProperty('disabled', false))
+    await user.click(submit)
+    expect(api.loginWithCode).toHaveBeenCalledWith(expect.objectContaining({ challengeId: 'sent', code: '012345' }), expect.any(AbortSignal))
+  })
+
   it('目录失败时仍可用账号密码，重试后只显示已开放的渠道', async () => {
     const api = fakeApi({
       loginDirectory: async () => {

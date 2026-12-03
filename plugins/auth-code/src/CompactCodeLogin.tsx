@@ -72,12 +72,13 @@ export function CompactCodeLogin({
   const send = () => {
     if (identifier.trim() === '' || wait > 0) return
     void run('send', async (signal) => {
+      // 清掉上一轮的码。请求在途时，用户已经粘贴的新码应当保留。
+      setCode('')
       const next = await api.requestCode({ identifier: identifier.trim(), channel, purpose: 'login' }, signal)
       if (signal.aborted) return
       const now = Date.now()
       setExpiresAt(now + next.expiresIn * 1000)
       setResendAt(now + next.retryAfter * 1000)
-      setCode('')
       setChallenge(next)
       codeField.current?.focus()
     })
