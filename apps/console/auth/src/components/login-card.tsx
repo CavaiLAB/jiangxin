@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, QrCode, RefreshCw } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, type AuthChannelApi, type AuthChannelDescriptor, type AuthChannelViewProps, type AuthCompactProps, type AuthSignInOutcome } from '@jx/platform/contracts'
 import { useAuthHost } from '../host.tsx'
@@ -7,6 +7,7 @@ import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useApi } from '../lib/api-context.tsx'
 import type { LoginDirectory, LoginMethodId, SignInOutcome, TermsLinks } from '../lib/api.ts'
+import { LOGIN_METHOD_IDS } from '../lib/api.ts'
 import { defaultMethod, orderedMethods, recallMethod, rememberMethod } from '../lib/compact.ts'
 import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
 import { describeError, inspectAuthError } from '../lib/errors.ts'
@@ -118,6 +119,51 @@ function CompactStatus({ children, layout }: { children: ReactNode; layout: Card
         {children}
       </section>
     </AuthLayout>
+  )
+}
+
+const channelTitles: Record<LoginMethodId, MessageKey> = {
+  wechat: 'compact.wechat.title', sms: 'compact.sms.title', email: 'compact.email.title',
+  sso: 'compact.sso.title', password: 'compact.password.title',
+}
+
+/** 渠道尚未就绪时保留入口与页面；目录允许该渠道后才挂载会发起认证请求的插件。 */
+function UnavailableChannel({ channel, others, defaultChannel, directory, onSelect, onBack, onRetry }: {
+  channel: CompactChannel
+  others: readonly CompactChannel[]
+  defaultChannel: CompactChannel
+  directory: LoginDirectory
+  onSelect: (method: LoginMethodId) => void
+  onBack: () => void
+  onRetry: () => void
+}) {
+  const { t } = useI18n()
+  useDocumentTitle(channelTitles[channel.method])
+  const translate = (key: string, values?: Record<string, string | number>) => t(key as MessageKey, values)
+  const label = channel.compact.label(translate)
+  const terms = resolveTerms(directory.terms)
+  const wechat = channel.method === 'wechat'
+  return (
+    <section className="jx-cc-view jx-cc-unavailable-view" data-method={channel.method}>
+      <CompactHeader
+        title={t(channelTitles[channel.method])}
+        backLabel={channel === defaultChannel ? null : t('compact.back', { method: defaultChannel.compact.label(translate) })}
+        onBack={onBack}
+        lastUsed={false}
+      />
+      <p className="jx-cc-hint">{t(wechat ? 'compact.wechat.hint' : 'compact.unavailable.hint')}</p>
+      <div className={wechat ? 'jx-cc-qrbox jx-cc-unavailable-code' : 'jx-cc-unavailable-panel'} role="status">
+        <span className="jx-cc-unavailable-icon" aria-hidden="true">{wechat ? <QrCode /> : channel.compact.icon()}</span>
+        <strong>{t('compact.unavailable.title', { method: label })}</strong>
+        <p>{t('compact.unavailable.detail', { method: label })}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw aria-hidden="true" size={14} />{t('compact.unavailable.retry')}
+        </Button>
+        {wechat && ['tl', 'tr', 'bl', 'br'].map(corner => <i key={corner} className={`jx-cc-crn jx-cc-crn-${corner}`} aria-hidden="true" />)}
+      </div>
+      <OtherMethods channels={others} size="large" onSelect={onSelect} />
+      {hasTerms(terms) && <TermsLine terms={terms} />}
+    </section>
   )
 }
 
@@ -251,7 +297,7 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
   const [selected, setSelected] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
 
-  const shown = useMemo<readonly CompactChannel[]>(() => {
+  const available = useMemo<readonly CompactChannel[]>(() => {
     if (!directory) return []
     const compactChannels = channels.filter(hasCompact)
     return orderedMethods(directory).flatMap(method => {
@@ -259,6 +305,20 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
       return channel && channel.available(directory.flags) ? [channel] : []
     })
   }, [channels, directory])
+
+  const shown = useMemo<readonly CompactChannel[]>(() => {
+    if (entry.compact !== 'desktop') return available
+    const registered = channels.filter(hasCompact)
+    // 保留未就绪渠道的位置；可用渠道之间仍沿用平台目录给的顺序。
+    const ready = [...available]
+    return LOGIN_METHOD_IDS.flatMap(method => {
+      const channel = registered.find(c => c.method === method)
+      if (!channel) return []
+      if (!available.some(c => c.method === method)) return [channel]
+      const next = ready.shift()
+      return next ? [next] : []
+    })
+  }, [available, channels, entry.compact])
 
   const actions = web ? channels.filter(c => c.placement === 'action' && c.available(directory?.flags ?? null)) : []
   const action = actions.find(c => c.id === selected)
@@ -288,7 +348,8 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
     )
   }
   const order = shown.map(c => c.method)
-  const defaultId = web ? defaultWebLoginMethod(order, directory.methods === null) : defaultMethod(order, remembered)
+  const defaultId = entry.compact === 'desktop' && order.includes('wechat') ? 'wechat'
+    : web ? defaultWebLoginMethod(order, directory.methods === null) : defaultMethod(order, remembered)
   const defaultChannel = shown.find(c => c.method === defaultId)
   const active = shown.find(c => c.method === (selected ?? defaultId)) ?? defaultChannel
   if (!active || !defaultChannel) {
@@ -300,7 +361,18 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
   }
   return (
     <AuthLayout compact={layout} width={action?.layoutWidth ?? 'form'}>
-      <ChannelView
+      {!action && !available.includes(active) ? (
+        <UnavailableChannel
+          key={active.id}
+          channel={active}
+          others={shown.filter(c => c !== active)}
+          defaultChannel={defaultChannel}
+          directory={directory}
+          onSelect={select}
+          onBack={back}
+          onRetry={() => setLookup(n => n + 1)}
+        />
+      ) : <ChannelView
         key={action?.id ?? active.id}
         action={action}
         channel={active}
@@ -320,7 +392,7 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
         onClearNotice={onClearNotice}
         returned={returned}
         notice={notice}
-      />
+      />}
       {web && !action && (
         <>
           {actions.map(item => (

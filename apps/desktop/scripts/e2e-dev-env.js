@@ -521,6 +521,10 @@ async function run({ app, platformFetch, prepared, root, control }) {
       const identifier = card.getByLabel('用户名、手机号或邮箱', { exact: true });
       const passwordMethod = card.getByRole('button', { name: '账号密码', exact: true });
       await identifier.or(passwordMethod).first().waitFor({ timeout: 30_000 });
+      seen.defaultLogin = await card.getByRole('heading').innerText();
+      seen.loginMethods = await card.getByRole('list', { name: '其他登录方式' }).getByRole('button').allTextContents();
+      step('login-channels-visible', '真实浏览器默认扫码，手机号、邮箱、企业 SSO 和密码入口均保留',
+        seen.defaultLogin === '微信扫码登录' && ['手机号', '邮箱', '企业 SSO', '账号密码'].every(method => /** @type {string[]} */ (seen.loginMethods).includes(method)));
       if (await passwordMethod.isVisible()) await passwordMethod.click();
       seen.clientLogin = await card.getByRole('heading', { name: '账号密码登录' }).isVisible();
       seen.loginPage = new URL(page.url()).origin + new URL(page.url()).pathname;
