@@ -51,19 +51,60 @@ describe('触发：授权请求带 display=popup', () => {
     expect(api.loginDirectory).toHaveBeenCalledWith('jx-shell', expect.any(AbortSignal))
   })
 
-  it('桌面壳从系统浏览器登录时展示带品牌背景的卡片，方式取该客户端的目录', async () => {
+  it('桌面浏览器以扫码为主界面，目录未就绪的方式仍保留入口', async () => {
     const api = fakeApi({ loginDirectory: async () => directory({ methods: ['sso', 'password'] }) })
     renderAt(`/login?ReturnUrl=${encodeURIComponent(DESKTOP_AUTHORIZE)}`, api)
-    await screen.findByRole('heading', { name: 'SSO 登录' })
+    await screen.findByRole('heading', { name: '微信扫码登录' })
     expect(document.querySelector('[data-layout="desktop"] .jx-compact-card')).toBeTruthy()
     expect(document.querySelector('.jx-brand-panel')).toBeNull()
-    expect(otherMethods()).toEqual(['账号密码'])
+    expect(otherMethods()).toEqual(['手机号', '邮箱', '企业 SSO', '账号密码'])
+    expect(screen.getByText('微信扫码尚未配置或未就绪，请联系企业管理员。')).toBeTruthy()
+    expect(api.startWechat).not.toHaveBeenCalled()
     expect(document.querySelector('.jx-cc-brand')?.textContent).toBe('匠心工业智能体平台')
     expect(api.loginDirectory).toHaveBeenCalledWith('plant-client', expect.any(AbortSignal))
     expect(screen.queryByRole('link', { name: '在浏览器中登录' })).toBeNull()
     expect(screen.getByText('登录匠心客户端')).toBeTruthy()
     expect(screen.getByText('在浏览器完成登录后，请返回匠心继续使用。')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'English' })).toBeTruthy()
+  })
+
+  it('只有密码可用时，邮箱、SSO 与手机号可查看未配置提示，密码仍可正常登录', async () => {
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['password'] }) })
+    const { user } = renderAt(`/login?ReturnUrl=${encodeURIComponent(DESKTOP_AUTHORIZE)}`, api)
+    await screen.findByText('微信扫码暂不可用')
+    for (const [button, heading, message] of [
+      ['邮箱', '邮箱登录', '邮箱尚未配置或未就绪，请联系企业管理员。'],
+      ['企业 SSO', 'SSO 登录', '企业 SSO尚未配置或未就绪，请联系企业管理员。'],
+      ['手机号', '手机号登录', '手机号尚未配置或未就绪，请联系企业管理员。'],
+    ] as const) {
+      await user.click(screen.getByRole('button', { name: button }))
+      expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+      expect(screen.getByText(message)).toBeTruthy()
+    }
+    expect(api.startWechat).not.toHaveBeenCalled()
+    expect(api.requestCode).not.toHaveBeenCalled()
+    expect(api.listConnectors).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '账号密码' }))
+    await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'demo')
+    await user.type(screen.getByLabelText('密码'), 'pw-1')
+    await user.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    await waitFor(() => expect(api.login).toHaveBeenCalledTimes(1))
+    expect(nav.assign).toHaveBeenCalledWith(DESKTOP_AUTHORIZE)
+  })
+
+  it('渠道配置就绪后重新检查可显示真实小程序码', async () => {
+    stubQrDrawing()
+    const api = fakeApi({ startWechat: async () => QR })
+    api.loginDirectory.mockResolvedValueOnce(directory({ methods: ['password'] }))
+      .mockResolvedValue(directory({ methods: ['wechat', 'password'], flags: { wechat: true } }))
+    const { user } = renderAt(`/login?ReturnUrl=${encodeURIComponent(DESKTOP_AUTHORIZE)}`, api)
+    await screen.findByText('微信扫码暂不可用')
+    expect(api.startWechat).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '重新检查' }))
+    await screen.findByRole('img', { name: '使用微信扫描此小程序码' })
+    expect(api.startWechat).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('微信扫码暂不可用')).toBeNull()
   })
 
   it('旧客户端省略 display 时仍显示桌面浏览器引导，并可直接切换语言', async () => {

@@ -6,7 +6,7 @@ import { matchRoute, parseAuthorizeEntry, type CompactLayout } from './entry.ts'
  * 登录方式的排列（网页登录页与紧凑排版共用），以及紧凑排版（客户端登录窗口里的登录卡片）用的几件小事：
  * 缺省显示哪一种，上次登录成功用的是哪一种，单点登录回来以后还用不用紧凑排版。
  *
- * 本机存储只记上次登录方式的编号。桌面卡片下次打开优先显示仍然启用的上次方式。
+ * 本机存储只记上次登录方式的编号。嵌入式卡片优先显示上次方式；桌面浏览器固定以扫码为主界面。
  */
 
 export const LAST_METHOD_STORAGE_KEY = 'jx.auth.method'
