@@ -16,10 +16,10 @@ const PAGE = /\.mdx?$/;
 /**
  * 仓库里的文件在站点文档根目录下的相对路径；不进站点的返回 null。路径相对仓库根目录，用正斜杠。
  *
- * 进站点的只有根目录的 README.md 与 docs/ 下的文件：README.md → index.md，docs/x → x。
+ * 文档来源是根目录的 README.md 与 docs/ 下的文件：README.md → overview.md，docs/x → x。
  */
 export function sitePathOf(file: string): string | null {
-  if (file === 'README.md') return 'index.md';
+  if (file === 'README.md') return 'overview.md';
   if (file.startsWith('docs/') && !file.endsWith('/')) return file.slice('docs/'.length);
   return null;
 }
@@ -44,7 +44,7 @@ export function parseRepoFileUrl(url: string): { path: string; hash: string } | 
 }
 
 /**
- * 算出根目录的 README.md 里的一个链接在首页里该写成什么。返回 null 表示不动。
+ * 算出根目录的 README.md 里的一个链接在文档总览里该写成什么。返回 null 表示不动。
  *
  * exists 回答站点文档根目录下有没有某个文件。
  *

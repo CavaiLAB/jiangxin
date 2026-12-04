@@ -7,7 +7,7 @@ import { REPO_URL } from './scripts/site-map.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 文档只有一份，就是仓库根目录的 docs/。首页由 scripts/sync.ts 生成进去。
+// 文档只有一份，就是仓库根目录的 docs/。宣传页、下载页与文档总览由 scripts/sync.ts 生成。
 const docsDir = path.join(here, '..', 'docs');
 
 // 部署在子路径下时用 DOCS_BASE 指定，例如 /jiangxin/
@@ -20,7 +20,7 @@ export default defineConfig({
   base,
   lang: 'zh',
   title: '匠心工业智能体平台',
-  description: '匠心工业智能体平台的文档',
+  description: '企业级的 AI 原生平台。人用自然语言说清要什么，智能体把它落成可运行的系统；系统上线后在人的反馈里继续改进。',
   logoText: '匠心工业智能体平台',
   // 产物里的链接带 .html，任何静态服务器都能直接打开
   route: { cleanUrls: false },

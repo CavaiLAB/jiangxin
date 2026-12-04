@@ -15,7 +15,8 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
-    "types": ["node"]
+    "types": ["node"],
+    "jsx": "react-jsx"
   },
-  "include": ["scripts", "rspress.config.ts"]
+  "include": ["scripts", "rspress.config.ts", "components", "env.d.ts"]
 }
