@@ -129,11 +129,12 @@ async function check(page: Page, name: string, csp: string[]) {
 
 test.use({ viewport: { width: 472, height: 640 } })
 
-function desktopLoginEntry() {
+function desktopLoginEntry(display: 'page' | null = 'page') {
   const params = new URLSearchParams({
     client_id: 'jx-desktop', response_type: 'code', redirect_uri: 'http://127.0.0.1:53124/callback',
     state: 'sample', nonce: 'sample', scope: 'openid', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', display: 'page',
   })
+  if (display === null) params.delete('display')
   return origin + '/login?ReturnUrl=' + encodeURIComponent('/connect/authorize?' + params)
 }
 
@@ -190,6 +191,25 @@ test('桌面目录回退到唯一的账号密码方式时只显示密码表单',
   await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
   await expect(page.getByRole('list', { name: '其他登录方式' })).toHaveCount(0)
   expect(writes).not.toContain('/api/identity/wechat/start')
+  expect(csp).toEqual([])
+})
+
+test('旧客户端省略 display 时仍显示浏览器引导，窄屏可完成表单并切换语言', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  const { csp } = await serve(page, { methods: ['password'] })
+  await page.goto(desktopLoginEntry(null))
+  const shell = page.locator('[data-layout="desktop"]')
+  await expect(shell.getByText('登录匠心客户端', { exact: true })).toBeVisible()
+  await expect(shell.getByText('在浏览器完成登录后，请返回匠心继续使用。', { exact: true })).toBeVisible()
+  await page.getByLabel('用户名、手机号或邮箱').fill('demo')
+  await page.getByLabel('密码', { exact: true }).fill('sample-password')
+  await page.getByRole('checkbox', { name: /我已阅读并同意/ }).check()
+  await expect(page.getByRole('button', { name: '登录', exact: true })).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await expect(shell.getByText('Sign in to the Jiangxin desktop app', { exact: true })).toBeVisible()
+  const result = await new AxeBuilder({ page }).analyze()
+  expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
   expect(csp).toEqual([])
 })
 

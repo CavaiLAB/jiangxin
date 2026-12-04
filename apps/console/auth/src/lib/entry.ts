@@ -87,7 +87,9 @@ export function validateReturnUrl(raw: string, origin: string): AuthorizeEntry |
   if (clientIds.length !== 1 || clientId === undefined || !CLIENT_ID.test(clientId)) return null
   const displays = url.searchParams.getAll('display')
   const display = displays.length === 1 ? displays[0] : undefined
-  const compact = display === 'popup' ? 'popup' : display === 'page' && isDesktopAuthorization(url.searchParams) ? 'desktop' : false
+  // OIDC 省略 display 时缺省就是 page；旧客户端的同一个本机 PKCE 请求也应使用桌面浏览器卡片。
+  const pageDisplay = displays.length === 0 || display === 'page'
+  const compact = display === 'popup' ? 'popup' : pageDisplay && isDesktopAuthorization(url.searchParams) ? 'desktop' : false
   return { returnUrl: `${url.pathname}${url.search}` as AuthorizeUrl, clientId, compact }
 }
 
