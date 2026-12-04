@@ -105,6 +105,8 @@
 
 ### 文档与工程
 
+- 官网新增宣传首页与独立下载页，提供产品设计预览、平台下载状态及源码入口，原有文档保留在文档总览中。
+
 - 本机 Aspire 将登录页和授权服务固定在 `127.0.0.1:54562`，桌面端从这里打开当前源码构建的登录卡片，平台 API 使用本次实例发布的网关地址。（[#170](https://github.com/CavaiLAB/jiangxin/pull/170)、[#175](https://github.com/CavaiLAB/jiangxin/pull/175)）
 - 文档站新增「插件」入口，可按名称和场景查看每个插件的用途、使用步骤与源码位置。（[#174](https://github.com/CavaiLAB/jiangxin/pull/174)）
 - 插件导入器能导入用命令启动的本机 MCP 服务（stdio）：用 `--stdio <服务名>` 点名放行，`--env` 给它设环境变量，插件目录复制到输出目录；没点名的照旧跳过。（[#161](https://github.com/CavaiLAB/jiangxin/pull/161)）

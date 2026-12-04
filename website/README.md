@@ -1,6 +1,6 @@
-# 文档站
+# 官网与文档站
 
-用 [Rspress](https://rspress.rs) 把本仓库的文档做成一个站点：根目录的 `README.md` 与 `docs/`。
+用 [Rspress](https://rspress.rs) 提供匠心宣传首页、客户端下载页与平台文档。文档来源是根目录的 `README.md` 与 `docs/`。
 
 文档只有一份，以 Markdown 放在仓库里，在 GitHub 上直接能读。站点不另存副本，也不要求文档换写法。
 
@@ -30,12 +30,22 @@ pnpm preview
 
 | 站点里的页面 | 来源 | 在 git 里 |
 |---|---|---|
-| 首页 | 根目录的 `README.md` | 生成到 `docs/index.md`，不进 git |
+| 宣传首页 `/` | `components/MarketingHome.tsx` | 页面入口生成到 `docs/index.mdx`，不进 git |
+| 下载页 `/download.html` | `components/DownloadPage.tsx` | 页面入口生成到 `docs/download.mdx`，不进 git |
+| 文档总览 `/overview.html` | 根目录的 `README.md` | 生成到 `docs/overview.md`，不进 git |
 | 平台文档 | `docs/` | 就是原文件 |
 
-`pnpm dev` 与 `pnpm build` 开头都会先同步一次，生成首页。单独同步用 `pnpm sync`。
+`pnpm dev` 与 `pnpm build` 开头都会先同步一次，生成官网页面入口和文档总览。单独同步用 `pnpm sync`。
 
 改了根目录的 `README.md`，要重新同步才看得到；`docs/` 下的文件不用。
+
+## 宣传与下载页面
+
+宣传首页由 `components/MarketingHome.tsx` 展示，下载页由 `components/DownloadPage.tsx` 展示，两页共用 `components/SiteShell.tsx` 的导航和页脚。修改页面后运行 `pnpm typecheck` 与 `pnpm build`，并检查桌面和窄屏布局、键盘操作与链接。
+
+产品预览复用 `docs/_images/client-design/` 的设计图，页面上标明为设计示意。吉祥物 `docs/_images/website/mascot.png` 来自 `brand/source/icon-512.png`，品牌图片不在代码的 MIT 许可内。
+
+下载页按实际发行状态展示：当前没有公开客户端安装包，macOS 仅提供本机构建指南；源码 ZIP 单独标明用途。发布正式安装包后，在 `DownloadPage.tsx` 中更新对应平台的下载链接、版本和系统要求，不用占位链接冒充可用下载。
 
 ## 链接
 
@@ -52,9 +62,10 @@ pnpm preview
 
 几条约束：
 
-- 进站点的只有根目录的 `README.md` 和 `docs/`。图片要放在 `docs/` 下。
+- 文档只收录根目录的 `README.md` 和 `docs/`；宣传与下载页的组件在 `components/`。图片要放在 `docs/` 下。
 - 链接用 Markdown 的写法。直接写的 HTML `<a>` 标签不会被改写。
-- `docs/index.md` 这个名字留给生成物。
+- `docs/index.mdx`、`docs/download.mdx` 和 `docs/overview.md` 留给生成物，不要手改。同步脚本只迁移带生成标记的旧 `docs/index.md`；遇到人工同名文件会停止，不会覆盖。
+- 根目录 `README.md` 的文档链接指向文档总览，保留正文与锚点；宣传首页和下载页独立使用完整页面布局。
 - `docs/` 里的文档要指向根目录的 `README.md` 时，写完整的 GitHub 地址。
 
 ## 图
@@ -92,7 +103,7 @@ pnpm preview
 
 ## 部署
 
-站点部署在 K3s，公网入口是 [匠心开发文档](https://jiangxin.zcclaw.cn/)。根目录的 `README.md`、`docs/`、`website/` 或 `.github/workflows/docs-site.yml` 在 `main` 上有变更时，CI 把构建产物发布到本仓库的 `docs-site` 分支，部署环境从这个分支取内容。
+站点部署在 K3s，公网入口是 [匠心官网](https://jiangxin.zcclaw.cn/)。根目录的 `README.md`、`docs/`、`website/` 或 `.github/workflows/docs-site.yml` 在 `main` 上有变更时，CI 把构建产物发布到本仓库的 `docs-site` 分支，部署环境从这个分支取内容。
 
 - 部署清单不在本仓库。
 - `docs-site` 分支是发布产物，只有一个提交，每次发布强推。分支的内容整个换成这次的构建产物，上一次有、这次没有的页面不会留下。不要在上面提交东西。
@@ -127,8 +138,8 @@ pnpm typecheck
 
 | 文件 | 做什么 |
 |---|---|
-| `sync.ts` | 同步：由根目录的 `README.md` 生成首页，检查 `docs/_meta.json` 列全了页面 |
-| `site-map.ts` | 仓库里的文件对应站点里的哪个页面，首页里的链接怎么改写 |
+| `sync.ts` | 同步：生成宣传页、下载页入口与 README 文档总览，检查 `docs/_meta.json` 列全了页面 |
+| `site-map.ts` | 仓库里的文件对应站点里的哪个页面，文档总览里的链接怎么改写 |
 | `remark-repo-links.ts` | 构建时把 `docs/` 里指向本仓库文档的完整 GitHub 地址改成站内的 |
 | `diagrams.ts` | 把 Mermaid 语法的图渲染成静态 SVG；排版宽度这几个参数在这里 |
 | `remark-diagrams.ts` | 构建时把 `` ```mermaid `` 代码块换成渲染好的图 |

@@ -14,7 +14,7 @@ function existing(files: string[] = []): (sitePath: string) => boolean {
 }
 
 test('仓库里的文件对应到站点里的路径', () => {
-  assert.equal(sitePathOf('README.md'), 'index.md');
+  assert.equal(sitePathOf('README.md'), 'overview.md');
   assert.equal(sitePathOf('docs/04-architecture.md'), '04-architecture.md');
   assert.equal(sitePathOf('docs/guides/first-app.md'), 'guides/first-app.md');
   assert.equal(sitePathOf('docs/_images/office.png'), '_images/office.png');
@@ -73,15 +73,15 @@ test('README 里的链接', () => {
 });
 
 test('README 里指向本仓库的完整地址：站点里有这一页才改成站内的', () => {
-  const exists = existing(['glossary.md', 'index.md']);
+  const exists = existing(['glossary.md', 'overview.md']);
   assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin/blob/main/docs/glossary.md#d', exists), 'glossary.md#d');
-  assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin/blob/main/README.md', exists), 'index.md');
+  assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin/blob/main/README.md', exists), 'overview.md');
   assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin/blob/main/docs/missing.md', exists), null);
   assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin/blob/main/AGENTS.md', exists), null);
 });
 
 test('不动的链接', () => {
-  const exists = existing(['index.md', 'migration.md', 'frameworks/kun/migration.md']);
+  const exists = existing(['overview.md', 'migration.md', 'frameworks/kun/migration.md']);
   assert.equal(rewriteReadmeUrl('#现状', exists), null);
   assert.equal(rewriteReadmeUrl('', exists), null);
   assert.equal(rewriteReadmeUrl('https://github.com/CavaiLAB/jiangxin', exists), null, '指向仓库本身的地址');
@@ -184,12 +184,12 @@ test('没有要改的链接时原文不变', () => {
 test('docs/ 里指向本仓库文档的完整地址改成站内的，别的仓库的地址不动', () => {
   const docsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-links-'));
   try {
-    for (const file of ['index.md', '04-architecture.md', 'frameworks/kun/index.md', 'frameworks/kun/migration.md']) {
+    for (const file of ['overview.md', '04-architecture.md', 'frameworks/kun/index.md', 'frameworks/kun/migration.md']) {
       fs.mkdirSync(path.dirname(path.join(docsDir, file)), { recursive: true });
       fs.writeFileSync(path.join(docsDir, file), '# 标题\n');
     }
     const cases: [string, string][] = [
-      ['https://github.com/CavaiLAB/jiangxin/blob/main/README.md', '/index.html'],
+      ['https://github.com/CavaiLAB/jiangxin/blob/main/README.md', '/overview.html'],
       ['https://github.com/CavaiLAB/jiangxin/blob/main/docs/04-architecture.md#2-分工', '/04-architecture.html#2-分工'],
       ['https://github.com/CavaiLAB/jiangxin/blob/main/docs/99-missing.md', 'https://github.com/CavaiLAB/jiangxin/blob/main/docs/99-missing.md'],
       ['https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md', 'https://github.com/CavaiLAB/jiangxin/blob/main/distribution/README.md'],
@@ -211,7 +211,7 @@ test('docs/ 里指向本仓库文档的完整地址改成站内的，别的仓�
       paragraphs.map((node) => node.children?.[0]?.url),
       cases.map(([, expected]) => expected),
     );
-    assert.equal(definition.url, '/index.html', '参考式链接的定义也改');
+    assert.equal(definition.url, '/overview.html', '参考式链接的定义也改');
   } finally {
     fs.rmSync(docsDir, { recursive: true, force: true });
   }

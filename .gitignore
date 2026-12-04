@@ -1,5 +1,8 @@
-# 文档站的生成物：首页取自 README.md。见 website/README.md
+# 站点生成入口与取自 README.md 的文档总览。见 website/README.md
 /docs/index.md
+/docs/index.mdx
+/docs/download.mdx
+/docs/overview.md
 
 # 依赖：各项目各自安装（website/ 用 pnpm；产品的代码见 AGENTS.md）
 node_modules/

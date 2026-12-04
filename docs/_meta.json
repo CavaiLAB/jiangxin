@@ -1,5 +1,7 @@
 [
-  { "type": "file", "name": "index", "label": "总览" },
+  { "type": "file", "name": "index", "label": "官网" },
+  { "type": "file", "name": "download", "label": "下载" },
+  { "type": "file", "name": "overview", "label": "文档总览" },
   { "type": "section-header", "label": "平台" },
   "01-vision",
   "02-industrial-forms",
