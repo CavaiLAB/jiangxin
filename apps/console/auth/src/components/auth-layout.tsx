@@ -48,6 +48,7 @@ function LanguageSwitch() {
 }
 
 function CompactShell({ children, width, layout }: { children: ReactNode; width: LayoutWidth; layout: CardLayout }) {
+  const { t } = useI18n()
   useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('jx-compact')
@@ -55,10 +56,12 @@ function CompactShell({ children, width, layout }: { children: ReactNode; width:
   }, [])
   return (
     <div className="jx-compact-shell" data-layout={layout}>
-      {layout === 'web' && <LanguageSwitch />}
+      {layout !== 'popup' && <LanguageSwitch />}
       <main className={'jx-compact-card' + (width === 'form' ? ' jx-compact-login' : '')}>
         {layout !== 'popup' && <BrandRow />}
+        {layout === 'desktop' && <p className="jx-desktop-context">{t('desktop.browserSignIn')}</p>}
         {children}
+        {layout === 'desktop' && <p className="jx-desktop-return">{t('desktop.returnHint')}</p>}
       </main>
     </div>
   )

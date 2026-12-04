@@ -125,6 +125,24 @@ describe('紧凑排版：授权请求带 display=popup', () => {
     }
   })
 
+  it('桌面本机 PKCE 请求省略 display 时使用浏览器卡片，重复或不支持的 display 不作为桌面入口', () => {
+    const params = new URLSearchParams({
+      client_id: 'plant-client', response_type: 'code', redirect_uri: 'http://127.0.0.1:51731/custom/callback',
+      state: 's1', nonce: 'n1', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256',
+    })
+    const raw = '/connect/authorize?' + params.toString()
+    expect(validateReturnUrl(raw, origin)).toEqual({ returnUrl: raw, clientId: 'plant-client', compact: 'desktop' })
+    expect(validateReturnUrl(raw + '&display=page&display=page', origin)?.compact).toBe(false)
+    expect(validateReturnUrl(raw + '&display=touch', origin)?.compact).toBe(false)
+    for (const [name, value] of [
+      ['redirect_uri', 'https://app.example.test/callback'], ['code_challenge', 'short'], ['code_challenge_method', 'plain'],
+    ] as const) {
+      const invalid = new URLSearchParams(params)
+      invalid.set(name, value)
+      expect(validateReturnUrl('/connect/authorize?' + invalid.toString(), origin)?.compact).toBe(false)
+    }
+  })
+
   it('协议链接收带主机的 https 绝对地址', () => {
     expect(validateLinkUrl('https://legal.example.test/terms?v=2')).toBe('https://legal.example.test/terms?v=2')
   })

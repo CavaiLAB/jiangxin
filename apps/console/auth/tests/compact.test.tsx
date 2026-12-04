@@ -61,6 +61,20 @@ describe('触发：授权请求带 display=popup', () => {
     expect(document.querySelector('.jx-cc-brand')?.textContent).toBe('匠心工业智能体平台')
     expect(api.loginDirectory).toHaveBeenCalledWith('plant-client', expect.any(AbortSignal))
     expect(screen.queryByRole('link', { name: '在浏览器中登录' })).toBeNull()
+    expect(screen.getByText('登录匠心客户端')).toBeTruthy()
+    expect(screen.getByText('在浏览器完成登录后，请返回匠心继续使用。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'English' })).toBeTruthy()
+  })
+
+  it('旧客户端省略 display 时仍显示桌面浏览器引导，并可直接切换语言', async () => {
+    const request = new URL(DESKTOP_AUTHORIZE, window.location.origin)
+    request.searchParams.delete('display')
+    const { user } = renderAt(`/login?ReturnUrl=${encodeURIComponent(request.pathname + request.search)}`, fakeApi())
+    await screen.findByText('登录匠心客户端')
+    await user.click(screen.getByRole('button', { name: 'English' }))
+    expect(screen.getByText('Sign in to the Jiangxin desktop app')).toBeTruthy()
+    expect(screen.getByText('After signing in in your browser, return to Jiangxin to continue.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /关闭/ })).toBeNull()
   })
 
   it('浏览器已有会话直接进入桌面授权确认时，显示产品品牌和桌面卡片', async () => {
@@ -71,6 +85,8 @@ describe('触发：授权请求带 display=popup', () => {
     expect(document.querySelector('[data-layout="desktop"] .jx-cc-brand')?.textContent).toBe('匠心工业智能体平台')
     expect(screen.getByRole('button', { name: '允许' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '拒绝' })).toBeTruthy()
+    expect(screen.getByText('登录匠心客户端')).toBeTruthy()
+    expect(screen.getByText('在浏览器完成登录后，请返回匠心继续使用。')).toBeTruthy()
   })
 
   it('从桌面卡片发起的单点登录返回时仍在品牌背景里，出错后清理会话内的布局选择', async () => {

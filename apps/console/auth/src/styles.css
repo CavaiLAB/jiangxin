@@ -835,11 +835,11 @@ html.jx-compact body {
   mask: url('./assets/engineering-field.svg') center / cover no-repeat;
 }
 
-.jx-compact-shell[data-layout='web'] {
+.jx-compact-shell:not([data-layout='popup']) {
   padding-block: 64px;
 }
 
-.jx-compact-shell[data-layout='web'] > .jx-language {
+.jx-compact-shell:not([data-layout='popup']) > .jx-language {
   position: absolute;
   inset-block-start: 16px;
   inset-inline-end: 20px;
@@ -885,7 +885,7 @@ body[data-ds-dark-theme] .jx-compact-shell {
   min-height: 548px;
 }
 
-.jx-compact-shell[data-layout='web'] > .jx-language:focus-visible,
+.jx-compact-shell:not([data-layout='popup']) > .jx-language:focus-visible,
 .jx-compact-shell[data-layout='web'] .jx-cc-input:has(input:focus-visible),
 .jx-compact-card :is(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--dsw-alias-state-business-primary);
@@ -929,6 +929,22 @@ body[data-ds-dark-theme] .jx-compact-shell {
 
 .jx-compact-card > .jx-cc-brand {
   margin-bottom: 18px;
+}
+
+.jx-desktop-context {
+  margin: -8px 0 18px;
+  text-align: center;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.jx-desktop-return {
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--jx-cc-hairline);
+  text-align: center;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
 }
 
 .jx-compact-card > .jx-cc-brand + .jx-cc-view > .jx-cc-title:first-child {
