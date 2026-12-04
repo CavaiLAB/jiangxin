@@ -200,7 +200,7 @@
   max-width: 700px;
   margin: 26px auto 0 !important;
   font-size: 17px;
-  color: #66768e;
+  color: #596b84;
   line-height: 1.95;
   text-wrap: pretty;
 }
@@ -623,7 +623,7 @@
   background: #e0f3ff80;
 }
 .site-start p {
-  color: var(--site-muted);
+  color: #596b84;
   margin: 16px 0 26px;
   font-size: 14px;
 }
