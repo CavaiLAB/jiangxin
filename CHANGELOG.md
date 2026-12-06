@@ -105,6 +105,8 @@
 
 ### 文档与工程
 
+- 官网独立使用 `zcclaw.cn`，保留首页、应用场景、插件、使用说明与客户端下载，加入产品预览短片、工业协作插画和适度动效；开发文档与搜索索引独立构建发布。（[#183](https://github.com/CavaiLAB/jiangxin/pull/183)）
+
 - 官网新增宣传首页与独立下载页，提供产品设计预览、平台下载状态及源码入口，原有文档保留在文档总览中。（[#181](https://github.com/CavaiLAB/jiangxin/pull/181)）
 
 - 本机 Aspire 将登录页和授权服务固定在 `127.0.0.1:54562`，桌面端从这里打开当前源码构建的登录卡片，平台 API 使用本次实例发布的网关地址。（[#170](https://github.com/CavaiLAB/jiangxin/pull/170)、[#175](https://github.com/CavaiLAB/jiangxin/pull/175)）

@@ -1,7 +1,7 @@
 name: docs-site
 
-# 每个 PR 都构建并检查。main 上的站点输入变化后，把构建产物发布到 docs-site 分支。
-# 站点只收本仓库的文档，构建不读别的仓库。见 website/README.md。
+# 每个 PR 分别构建官网与开发文档并检查隔离边界。
+# 这里只发布开发文档到 docs-site；官网由独立的托管构建发布。见 website/README.md。
 
 on:
   pull_request:
@@ -59,8 +59,14 @@ jobs:
       - name: 脚本单测
         run: pnpm test
 
-      - name: 构建站点（含死链与失效锚点检查）
-        run: pnpm build
+      - name: 分别构建官网与文档（含死链、锚点和产物隔离检查）
+        run: pnpm build:all
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-website
+          path: website/site_build
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +75,7 @@ jobs:
           retention-days: 7
 
   publish:
-    name: 发布
+    name: 发布开发文档
     needs: build
     # 只发布主干；手动触发也只在 main 上发布
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -79,6 +85,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
           name: docs-site
@@ -93,4 +102,4 @@ jobs:
         run: bash website/scripts/publish.sh "$RUNNER_TEMP/docs-site"
 
       - name: 记录
-        run: echo "站点已发布到 docs-site 分支。部署环境每 60 秒拉取一次，约一分钟后可见。" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "开发文档已发布到 docs-site 分支；官网 artifact 独立生成，交由官网托管构建发布。" >> "$GITHUB_STEP_SUMMARY"

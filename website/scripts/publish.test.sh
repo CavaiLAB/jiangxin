@@ -3,6 +3,7 @@
 set -euo pipefail
 
 publish="$(cd "$(dirname "$0")" && pwd)/publish.sh"
+checker="$(dirname "$publish")/site-output.ts"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -29,9 +30,14 @@ pass "产物目录里没有 index.html 时拒绝"
 
 # 第一次发布：分支还不存在
 echo home > "$out/index.html"
+echo overview > "$out/overview.html"
+echo governance > "$out/14-governance.html"
+mkdir -p "$out/plugins"
+echo plugins > "$out/plugins/index.html"
 echo old > "$out/old.html"
 mkdir -p "$out/frameworks/kun"
 echo old > "$out/frameworks/kun/index.html"
+node "$checker" docs "$out" --stamp >/dev/null
 bash "$publish" "$out" >/dev/null
 [[ "$(remote rev-list --count docs-site)" == 1 ]] || fail "docs-site 应当只有一个提交"
 [[ "$(remote show docs-site:index.html)" == home ]] || fail "首页内容不对"
@@ -50,6 +56,7 @@ echo change >> README.md
 git add . && git commit -q -m second && git push -q origin main
 rm -r "$out/old.html" "$out/frameworks"
 echo home2 > "$out/index.html"
+node "$checker" docs "$out" --stamp >/dev/null
 bash "$publish" "$out" >/dev/null
 [[ "$(remote rev-list --count docs-site)" == 1 ]] || fail "再次发布后 docs-site 应当仍然只有一个提交"
 [[ "$(remote show docs-site:index.html)" == home2 ]] || fail "再次发布后首页没有更新"
@@ -58,6 +65,19 @@ if remote cat-file -e docs-site:frameworks 2>/dev/null; then fail "上一次的�
 pass "再次发布：整体替换，上一次有、这次没有的文件与目录不留，分支仍然只有一个提交"
 
 before="$(remote rev-parse docs-site)"
+
+# 官网不能进入 docs-site；目标标记不符时也拒绝。
+public="$tmp/public"
+mkdir "$public"
+for file in index.html plugins.html guide.html download.html 404.html; do echo public > "$public/$file"; done
+node "$checker" website "$public" --stamp >/dev/null
+if bash "$publish" "$public" >/dev/null 2>&1; then fail "官网 artifact 被推入开发文档分支"; fi
+cp "$out/site-target.json" "$tmp/docs-marker.json"
+cp "$public/site-target.json" "$out/site-target.json"
+if bash "$publish" "$out" >/dev/null 2>&1; then fail "产物标记不符也发布了"; fi
+cp "$tmp/docs-marker.json" "$out/site-target.json"
+[[ "$(remote rev-parse docs-site)" == "$before" ]] || fail "错误 artifact 修改了开发文档分支"
+pass "官网 artifact 或标记错误时拒绝发布到开发文档分支"
 
 # 工作区有没提交的改动：拒绝
 echo dirty > dirty.txt
@@ -97,6 +117,7 @@ git -C "$tmp/other" push -q origin main
 pass "主干的首页、文档、站点项目或发布工作流变化时分别拒绝旧产物"
 
 git commit -q --allow-empty -m divergent
+node "$checker" docs "$out" --stamp >/dev/null
 if bash "$publish" "$out" >/dev/null 2>&1; then fail "发布了主干历史以外的提交"; fi
 [[ "$(remote rev-parse docs-site)" == "$before" ]] || fail "被拒绝的发布改了 docs-site"
 pass "站点输入相同时仍拒绝主干历史以外的提交"

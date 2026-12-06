@@ -24,17 +24,58 @@ export function SiteShell({
   page,
   children,
 }: {
-  page: "home" | "download";
+  page: "home" | "download" | "plugins" | "guide";
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const titles = {
+    home: "匠心工业智能体平台 · 让想法成为可运行的系统",
+    download: "客户端下载 - 匠心工业智能体平台",
+    plugins: "插件 - 匠心工业智能体平台",
+    guide: "使用说明 - 匠心工业智能体平台",
+  };
+  const canonical = `https://zcclaw.cn/${page === "home" ? "" : `${page}.html`}`;
   useHead({
-    title:
-      page === "download"
-        ? "客户端下载 - 匠心工业智能体平台"
-        : "匠心工业智能体平台 · 让想法成为可运行的系统",
+    title: titles[page],
+    link: [{ rel: "canonical", href: canonical }],
+    meta: [{ property: "og:url", content: canonical }],
   });
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const elements = [
+      ...document.querySelectorAll<HTMLElement>("[data-reveal]"),
+    ];
+    if (media.matches || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting) {
+            entry.target.removeAttribute("data-reveal-pending");
+            observer.unobserve(entry.target);
+          }
+      },
+      { threshold: 0.08 },
+    );
+    for (const element of elements) {
+      if (element.getBoundingClientRect().top > window.innerHeight)
+        element.setAttribute("data-reveal-pending", "true");
+      observer.observe(element);
+    }
+    const reduce = () => {
+      if (media.matches) {
+        observer.disconnect();
+        elements.forEach((element) =>
+          element.removeAttribute("data-reveal-pending"),
+        );
+      }
+    };
+    media.addEventListener("change", reduce);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", reduce);
+    };
+  }, [page]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape" && menuOpen) {
@@ -82,10 +123,25 @@ export function SiteShell({
             aria-label="主导航"
             onClick={() => setMenuOpen(false)}
           >
-            <a href={siteLink("#platform")}>产品</a>
+            <a
+              href={siteLink()}
+              aria-current={page === "home" ? "page" : undefined}
+            >
+              首页
+            </a>
             <a href={siteLink("#scenarios")}>应用场景</a>
-            <a href={siteLink("plugins/index.html")}>插件</a>
-            <a href={siteLink("overview.html")}>文档</a>
+            <a
+              href={siteLink("plugins.html")}
+              aria-current={page === "plugins" ? "page" : undefined}
+            >
+              插件
+            </a>
+            <a
+              href={siteLink("guide.html")}
+              aria-current={page === "guide" ? "page" : undefined}
+            >
+              使用说明
+            </a>
             <a
               className="site-nav-download"
               href={siteLink("download.html")}
@@ -111,26 +167,28 @@ export function SiteShell({
           </div>
           <div>
             <h2>探索匠心</h2>
-            <a href={siteLink("#platform")}>产品介绍</a>
-            <a href={siteLink("download.html")}>客户端下载</a>
-            <a href={siteLink("plugins/index.html")}>插件目录</a>
+            <a href={siteLink()}>首页</a>
+            <a href={siteLink("#scenarios")}>应用场景</a>
+            <a href={siteLink("plugins.html")}>插件</a>
           </div>
           <div>
-            <h2>开发与支持</h2>
-            <a href={siteLink("18-quickstart.html")}>快速上手</a>
-            <a href={siteLink("overview.html")}>平台文档</a>
-            <a href="https://github.com/CavaiLAB/jiangxin">GitHub</a>
+            <h2>开始使用</h2>
+            <a href={siteLink("guide.html")}>使用说明</a>
+            <a href={siteLink("download.html")}>下载客户端</a>
+            <a href={siteLink("guide.html#faq")}>常见问题</a>
           </div>
           <div>
-            <h2>深入了解</h2>
-            <a href={siteLink("04-architecture.html")}>平台架构</a>
-            <a href={siteLink("13-roadmap.html")}>产品路线</a>
-            <a href="https://kun.zcclaw.cn/">Kun 框架</a>
+            <h2>与匠心一起</h2>
+            <p className="site-footer-note">
+              说清目标，连接工具，
+              <br />
+              让想法在工作中生长。
+            </p>
           </div>
         </div>
         <div className="site-footer-bottom site-container">
           <span>匠心 · 让想法在工作中生长</span>
-          <span>代码开源，品牌标识保留权利。</span>
+          <span>匠心工业智能体平台 · zcclaw.cn</span>
         </div>
       </footer>
     </div>

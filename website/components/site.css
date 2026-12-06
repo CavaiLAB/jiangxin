@@ -747,6 +747,9 @@
     display: none;
     position: absolute;
     top: 68px;
+    max-height: calc(100vh - 68px);
+    max-height: calc(100dvh - 68px);
+    overflow-y: auto;
     left: 0;
     right: 0;
     background: #fff;
@@ -920,4 +923,205 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+.site-navigation > a[aria-current="page"]:not(.site-nav-download) {
+  color: #165dff;
+}
+.site-footer-note {
+  color: #5f6f86;
+  font-size: 12px;
+  line-height: 2;
+}
+.site-film {
+  display: grid;
+  grid-template-columns: 0.7fr 1.3fr;
+  gap: 64px;
+  align-items: center;
+  padding-top: 84px;
+}
+.site-film-copy h2 {
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.4;
+  letter-spacing: -1px;
+  margin: 16px 0 22px;
+}
+.site-film-copy > p {
+  font-size: 15px;
+  color: #5f6f86;
+  line-height: 1.9;
+  max-width: 340px;
+}
+.site-film-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #1858ce;
+  font-size: 12px;
+  padding: 8px 13px;
+  border-radius: 30px;
+  background: #edf3ff;
+  margin-top: 24px;
+}
+.site-film-copy small {
+  display: block;
+  margin-top: 18px;
+  font-size: 11px;
+  line-height: 1.9;
+  color: #5f6f86;
+  max-width: 310px;
+}
+.site-film-player {
+  overflow: hidden;
+  border: 1px solid #dce5f2;
+  border-radius: 16px;
+  background: #eef4fc;
+  box-shadow: 0 18px 50px #254c8014;
+}
+.site-film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.site-industry-illustration {
+  margin: 0 0 28px;
+  background: #fff;
+  border: 1px solid #e1eaf5;
+  border-radius: 22px;
+  overflow: hidden;
+  position: relative;
+}
+.site-industry-illustration img {
+  width: 100%;
+  height: auto;
+}
+.site-industry-illustration figcaption {
+  position: absolute;
+  bottom: 18px;
+  left: 28px;
+  padding: 5px 12px;
+  border: 1px solid #e0e9f5;
+  border-radius: 30px;
+  background: #fffefc;
+  color: #5f6f86;
+  font-size: 11px;
+}
+@keyframes site-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes site-orbit-in {
+  from {
+    opacity: 0;
+    translate: 0 20px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-hero-kicker,
+  .site-hero h1,
+  .site-hero-description,
+  .site-hero .site-actions,
+  .site-hero-note {
+    animation: site-enter 0.8s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+  .site-hero h1 {
+    animation-delay: 0.08s;
+  }
+  .site-hero-description {
+    animation-delay: 0.16s;
+  }
+  .site-hero .site-actions {
+    animation-delay: 0.24s;
+  }
+  .site-hero-note {
+    animation-delay: 0.32s;
+  }
+  .site-orbit {
+    animation: site-orbit-in 1.4s cubic-bezier(0.2, 0.7, 0.25, 1) 0.3s both;
+  }
+  .site-orbit-right {
+    animation-delay: 0.5s;
+  }
+  .jx-site [data-reveal] {
+    transition:
+      opacity 0.65s ease,
+      transform 0.65s cubic-bezier(0.2, 0.7, 0.25, 1);
+  }
+  .jx-site [data-reveal-pending="true"] {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  .jx-site [data-reveal-pending="true"]:focus-within {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 900px) {
+  .site-film {
+    gap: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .site-film {
+    grid-template-columns: 1fr;
+    gap: 26px;
+    padding-top: 48px;
+  }
+  .site-film-copy > p,
+  .site-film-copy small {
+    max-width: none;
+  }
+  .site-film-copy h2 {
+    font-size: 30px;
+  }
+  .site-film-copy small {
+    margin-top: 12px;
+  }
+  .site-industry-illustration {
+    border-radius: 14px;
+  }
+  .site-industry-illustration figcaption {
+    position: static;
+    border: 0;
+    border-radius: 0;
+    text-align: center;
+    font-size: 9px;
+    padding: 0 8px 12px;
+  }
+  .site-footer-note {
+    font-size: 11px;
+  }
+}
+
+.site-film-transcript {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #5f6f86;
+}
+.site-film-transcript summary {
+  cursor: pointer;
+  color: #1858ce;
+  padding: 5px 0;
+}
+.site-film-transcript ol {
+  padding-left: 20px;
+  margin: 10px 0 0;
+}
+.site-film-transcript li {
+  margin: 10px 0;
+}
+.site-film-transcript strong {
+  font-weight: 500;
+  color: #4c5d75;
 }

@@ -13,7 +13,7 @@ function fixture(run: (repo: string, docs: string) => void): void {
   fs.mkdirSync(docs);
   fs.writeFileSync(path.join(repo, 'README.md'), '# 匠心\n\n## 现状\n\n见[产品](docs/03-product.md)与[总览](README.md#现状)。\n');
   fs.writeFileSync(path.join(docs, '03-product.md'), '# 产品\n');
-  fs.writeFileSync(path.join(docs, '_meta.json'), JSON.stringify(['index', 'download', 'overview', '03-product']));
+  fs.writeFileSync(path.join(docs, '_meta.json'), JSON.stringify(['index', 'overview', '03-product']));
   try {
     run(repo, docs);
   } finally {
@@ -21,7 +21,7 @@ function fixture(run: (repo: string, docs: string) => void): void {
   }
 }
 
-test('生成独立官网与下载页，并保留 README 文档及其锚点', () => {
+test('开发文档保留 README 正文与锚点，不生成官网组件入口', () => {
   fixture((repo, docs) => {
     syncSite(repo);
     const overview = fs.readFileSync(path.join(docs, 'overview.md'), 'utf8');
@@ -29,21 +29,23 @@ test('生成独立官网与下载页，并保留 README 文档及其锚点', () 
     assert.match(overview, /\[产品\]\(03-product\.md\)/);
     assert.match(overview, /\[总览\]\(overview\.md#现状\)/);
     assert.match(overview, /title: 总览/);
-    for (const [page, component] of [['index', 'MarketingHome'], ['download', 'DownloadPage']]) {
-      const content = fs.readFileSync(path.join(docs, `${page}.mdx`), 'utf8');
-      assert.match(content, /pageType: custom\nnavbar: false/);
-      assert.ok(content.includes(`from '../website/components/${component}'`));
-      assert.ok(content.includes(`<${component} />`));
-    }
+    const home = fs.readFileSync(path.join(docs, 'index.md'), 'utf8');
+    assert.match(home, /# 匠心开发文档/);
+    assert.match(home, /\[文档总览\]\(overview\.md\)/);
+    assert.doesNotMatch(home, /MarketingHome|DownloadPage/);
+    assert.equal(fs.existsSync(path.join(docs, 'index.mdx')), false);
+    assert.equal(fs.existsSync(path.join(docs, 'download.mdx')), false);
   });
 });
 
 test('只迁移带生成标记的旧首页，重复同步不改变页面', () => {
   fixture((repo, docs) => {
-    fs.writeFileSync(path.join(docs, 'index.md'), `# 旧总览\n<!-- ${MARKER} -->\n`);
+    fs.writeFileSync(path.join(docs, 'index.mdx'), `{/* ${MARKER} */}\n<MarketingHome />\n`);
+    fs.writeFileSync(path.join(docs, 'download.mdx'), `{/* ${MARKER} */}\n<DownloadPage />\n`);
     syncSite(repo);
-    assert.equal(fs.existsSync(path.join(docs, 'index.md')), false);
-    const files = ['index.mdx', 'download.mdx', 'overview.md'];
+    assert.equal(fs.existsSync(path.join(docs, 'index.mdx')), false);
+    assert.equal(fs.existsSync(path.join(docs, 'download.mdx')), false);
+    const files = ['index.md', 'overview.md'];
     const first = files.map(name => fs.readFileSync(path.join(docs, name), 'utf8'));
     syncSite(repo);
     assert.deepEqual(files.map(name => fs.readFileSync(path.join(docs, name), 'utf8')), first);

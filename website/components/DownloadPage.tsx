@@ -2,9 +2,6 @@ import mascot from "../../docs/_images/website/mascot.png";
 import { SiteShell, siteLink } from "./SiteShell";
 import "./download.css";
 
-const REPOSITORY = "https://github.com/CavaiLAB/jiangxin";
-const BUILD_GUIDE = `${REPOSITORY}/blob/main/apps/desktop/README.md#打包`;
-
 function ArrowIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -132,37 +129,22 @@ export default function DownloadPage() {
             <p>客户端发布后，可在这里获取对应版本。</p>
           </div>
           <div className="download-platform-grid">
-            <article className="download-platform-card download-platform-card-featured">
+            <article
+              className="download-platform-card download-platform-card-featured"
+              data-reveal
+            >
               <div className="download-platform-top">
                 <PlatformIcon platform="mac" />
-                <span className="download-platform-status download-platform-status-preview">
-                  开发预览
-                </span>
+                <span className="download-platform-status">暂未提供</span>
               </div>
               <h3>macOS</h3>
-              <p className="download-platform-architecture">Apple 芯片</p>
+              <p className="download-platform-architecture">桌面客户端</p>
               <p className="download-platform-description">
-                已有本机构建方式，公开安装包尚未发布。开发者可按指南体验。
+                目前没有可供下载的 macOS 安装包。
               </p>
-              <a
-                className="download-button download-button-primary"
-                href={BUILD_GUIDE}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                查看构建指南
-                <ArrowIcon />
-              </a>
-              <a
-                className="download-text-link"
-                href={`${REPOSITORY}/releases`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                查看版本发布 <span aria-hidden="true">↗</span>
-              </a>
+              <p className="download-unavailable">安装包尚未发布</p>
             </article>
-            <article className="download-platform-card">
+            <article className="download-platform-card" data-reveal>
               <div className="download-platform-top">
                 <PlatformIcon platform="windows" />
                 <span className="download-platform-status">暂未提供</span>
@@ -174,7 +156,7 @@ export default function DownloadPage() {
               </p>
               <p className="download-unavailable">安装包尚未发布</p>
             </article>
-            <article className="download-platform-card">
+            <article className="download-platform-card" data-reveal>
               <div className="download-platform-top">
                 <PlatformIcon platform="linux" />
                 <span className="download-platform-status">暂未提供</span>
@@ -190,42 +172,48 @@ export default function DownloadPage() {
         </section>
 
         <section
-          className="download-developer download-container"
-          aria-labelledby="download-developer-title"
+          className="download-onboarding download-container"
+          aria-labelledby="download-onboarding-title"
+          data-reveal
         >
-          <div className="download-developer-copy">
-            <span className="download-code-mark" aria-hidden="true">
-              &lt;/&gt;
+          <div className="download-onboarding-copy">
+            <span className="download-workspace-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <rect
+                  x="3"
+                  y="4"
+                  width="18"
+                  height="16"
+                  rx="3"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+                <path
+                  d="M3 9h18M9 9v11m4-7h4m-4 3h3"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
             </span>
             <div>
-              <h2 id="download-developer-title">想先动手探索？</h2>
-              <p>获取项目源码，跟随文档了解匠心，或构建自己的本地开发环境。</p>
-              <p className="download-source-note">
-                源码 ZIP 包用于开发，不是客户端安装包。
+              <h2 id="download-onboarding-title">从你的组织开始使用</h2>
+              <p>
+                如果所在组织已开放匠心，请联系管理员获取平台地址、账号和客户端安装方式。
+                登录后，即可使用组织向你开放的模型与工具。
               </p>
             </div>
           </div>
-          <div className="download-developer-actions">
+          <div className="download-onboarding-actions">
             <a
               className="download-button download-button-outline"
-              href={`${REPOSITORY}/archive/refs/heads/main.zip`}
+              href={siteLink("guide.html")}
             >
-              下载源码 ZIP
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              阅读使用说明
+              <ArrowIcon />
             </a>
-            <a
-              className="download-text-link"
-              href={siteLink("18-quickstart.html")}
-            >
-              阅读快速上手 <span aria-hidden="true">→</span>
+            <a className="download-text-link" href={siteLink("plugins.html")}>
+              了解插件 <span aria-hidden="true">→</span>
             </a>
           </div>
         </section>
@@ -233,6 +221,7 @@ export default function DownloadPage() {
         <section
           className="download-faq download-container"
           aria-labelledby="download-faq-title"
+          data-reveal
         >
           <div className="download-faq-heading">
             <p className="download-eyebrow">你可能想知道</p>
@@ -242,32 +231,20 @@ export default function DownloadPage() {
           <div className="download-faq-list">
             <details>
               <summary>
-                现在可以下载安装匠心吗？<span aria-hidden="true">+</span>
+                现在可以在官网下载客户端吗？<span aria-hidden="true">+</span>
               </summary>
               <p>
-                目前尚未发布公开安装包。开发者可以参考 macOS
-                构建指南在本机体验；正式发布信息会记录在{" "}
-                <a
-                  href={`${REPOSITORY}/releases`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  版本发布页
-                </a>
-                。
+                目前尚未发布公开安装包。如果所在组织已提供客户端，请联系组织管理员获取安装方式。
               </p>
             </details>
             <details>
               <summary>
-                macOS 的开发预览支持哪些电脑？<span aria-hidden="true">+</span>
+                第一次使用，需要准备什么？<span aria-hidden="true">+</span>
               </summary>
               <p>
-                当前本机构建支持搭载 Apple 芯片的
-                Mac。构建产物用于开发体验，尚未签名或公证。准备条件和操作步骤请看{" "}
-                <a href={BUILD_GUIDE} target="_blank" rel="noopener noreferrer">
-                  构建指南
-                </a>
-                。
+                向组织管理员确认平台地址、登录账号和可用的工作空间。
+                连接平台后，可按照 <a href={siteLink("guide.html")}>使用说明</a>
+                开始第一次对话。
               </p>
             </details>
             <details>
@@ -284,10 +261,9 @@ export default function DownloadPage() {
                 在哪里了解使用方式和插件？<span aria-hidden="true">+</span>
               </summary>
               <p>
-                可以从 <a href={siteLink("18-quickstart.html")}>快速上手</a>
-                开始，或浏览{" "}
-                <a href={siteLink("plugins/index.html")}>插件目录</a>
-                ，查看各个插件的功能介绍和使用方式。
+                可以从 <a href={siteLink("guide.html")}>使用说明</a>
+                开始，或浏览 <a href={siteLink("plugins.html")}>插件介绍</a>
+                。实际可用的插件以组织管理员开放的范围为准。
               </p>
             </details>
           </div>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把文档站的构建产物发布到 docs-site 分支。部署环境从这个分支取站点内容，见 website/README.md 的「部署」。
+# 只把开发文档发布到 docs-site 分支；官网由独立托管构建发布。见 website/README.md。
 #
 # 用法（在仓库检出目录里运行，需要对 origin 有推送权限）：
 #   website/scripts/publish.sh <产物目录>
@@ -8,7 +8,7 @@
 # 分支只有一个提交：每次把产物作为无父提交强推，构建产物不在仓库里累积历史，上一次有、这次没有的文件也不会留下。
 set -euo pipefail
 
-BRANCH="${DOCS_BRANCH:-docs-site}"
+BRANCH="docs-site"
 REMOTE="${DOCS_REMOTE:-origin}"
 
 if [[ $# -ne 1 ]]; then
@@ -17,12 +17,16 @@ if [[ $# -ne 1 ]]; then
 fi
 src="$1"
 if [[ ! -f "$src/index.html" ]]; then
-  echo "产物目录 $src 里没有 index.html，先在 website/ 下运行 pnpm build" >&2
+  echo "产物目录 $src 里没有 index.html，请先构建对应站点" >&2
   exit 1
 fi
 
 git_dir="$(git rev-parse --absolute-git-dir)"
 source_sha="$(git rev-parse HEAD)"
+
+# 每份 artifact 都带目标和源提交；重新扫描内容，禁止互换产物或发布旧构建。
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+node "$script_dir/site-output.ts" docs "$src"
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "工作区有没提交的改动，构建产物对不上任何一个提交。提交或还原之后重新构建再发布" >&2
@@ -65,7 +69,7 @@ fi
 rm -f "$index"
 GIT_INDEX_FILE="$index" git -C "$work" --git-dir="$git_dir" add --all --force .
 tree="$(GIT_INDEX_FILE="$index" git --git-dir="$git_dir" write-tree)"
-commit="$(git commit-tree "$tree" -m "docs-site: 发布 ${source_sha:0:12}")"
+commit="$(git commit-tree "$tree" -m "$BRANCH: 发布 ${source_sha:0:12}")"
 
 if ! git push --quiet --force-with-lease="refs/heads/$BRANCH:$lease" "$REMOTE" "$commit:refs/heads/$BRANCH"; then
   echo "推送被拒：$BRANCH 分支在这期间被别的发布更新了。确认主干没有再前进之后重跑" >&2

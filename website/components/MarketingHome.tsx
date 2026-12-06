@@ -4,6 +4,10 @@ import mainView from "../../docs/_images/client-design/main.png";
 import sessionView from "../../docs/_images/client-design/in-session.png";
 import pluginView from "../../docs/_images/client-design/plugins.png";
 import mascot from "../../docs/_images/website/mascot.png";
+import industrialIllustration from "../assets/industrial-collaboration.png";
+import productTour from "../assets/product-tour.mp4";
+import productTourPoster from "../assets/product-tour-poster.png";
+import productTourCaptions from "../assets/product-tour.vtt";
 
 const views = [
   {
@@ -119,6 +123,72 @@ function WorkspacePreview() {
   );
 }
 
+function ProductFilm() {
+  return (
+    <section
+      className="site-film site-container"
+      id="film"
+      aria-labelledby="film-title"
+      data-reveal
+    >
+      <div className="site-film-copy">
+        <span className="site-eyebrow">A CLOSER LOOK</span>
+        <h2 id="film-title">
+          看见协作，
+          <br />
+          发生的样子。
+        </h2>
+        <p>20 秒，看看对话、成果与插件如何在一个工作区里相遇。</p>
+        <span className="site-film-duration">
+          <span aria-hidden="true">▷</span> 00:20 / 产品预览短片
+        </span>
+        <small id="film-description">
+          产品设计示意，具体功能以当前版本为准。点击播放器开始观看，短片无音频。
+        </small>
+        <details className="site-film-transcript" id="film-transcript">
+          <summary>短片文字说明</summary>
+          <ol>
+            <li>
+              <strong>0–6.5 秒 · 一个工作区</strong>
+              <p>左侧浏览会话，中间描述需求，右侧打开文件与工具。</p>
+            </li>
+            <li>
+              <strong>6.5–13 秒 · 清晰的成果</strong>
+              <p>文档、表格、演示稿与数据看板，在同一个工作区查看。</p>
+            </li>
+            <li>
+              <strong>13–20 秒 · 按需启用插件</strong>
+              <p>在插件页了解可用的连接器、技能和应用。</p>
+            </li>
+          </ol>
+        </details>
+      </div>
+      <div className="site-film-player">
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          poster={productTourPoster}
+          width="1280"
+          height="720"
+          aria-label="匠心产品设计预览短片"
+          aria-describedby="film-description film-transcript"
+        >
+          <source src={productTour} type="video/mp4" />
+          <track
+            kind="captions"
+            src={productTourCaptions}
+            srcLang="zh"
+            label="中文说明"
+            default
+          />
+          你的浏览器暂不支持视频播放，可以查看上方产品设计预览。
+        </video>
+      </div>
+    </section>
+  );
+}
+
 function ScenarioIcon({ kind }: { kind: "factory" | "document" | "code" }) {
   return (
     <svg
@@ -175,8 +245,8 @@ export default function MarketingHome() {
             >
               获取匠心 <Arrow />
             </a>
-            <a className="site-button site-button-secondary" href="#platform">
-              探索产品 <Arrow down />
+            <a className="site-button site-button-secondary" href="#film">
+              观看产品短片 <Arrow down />
             </a>
           </div>
           <div className="site-hero-note">
@@ -197,10 +267,12 @@ export default function MarketingHome() {
         </div>
       </section>
       <WorkspacePreview />
+      <ProductFilm />
       <section
         className="site-scenarios"
         id="scenarios"
         aria-labelledby="scenario-title"
+        data-reveal
       >
         <div className="site-container">
           <div className="site-section-heading">
@@ -218,10 +290,20 @@ export default function MarketingHome() {
               让每个团队，都能找到自己的使用方式。
             </p>
           </div>
+          <figure className="site-industry-illustration">
+            <img
+              src={industrialIllustration}
+              width="1774"
+              height="887"
+              alt="工业协作概念插画：机械臂、生产线和数字工具通过蓝青色网络相连"
+              loading="lazy"
+            />
+            <figcaption>连接工具、业务与现场经验 · 场景概念插画</figcaption>
+          </figure>
           <div className="site-scenario-grid">
             <a
               className="site-scenario-card"
-              href={siteLink("02-industrial-forms.html")}
+              href={siteLink("guide.html#conversation")}
             >
               <div className="site-card-top">
                 <span className="site-scenario-icon">
@@ -242,7 +324,7 @@ export default function MarketingHome() {
             </a>
             <a
               className="site-scenario-card"
-              href={siteLink("03-product.html")}
+              href={siteLink("guide.html#start")}
             >
               <div className="site-card-top">
                 <span className="site-scenario-icon site-icon-teal">
@@ -263,10 +345,7 @@ export default function MarketingHome() {
                 了解工作区 <Arrow />
               </div>
             </a>
-            <a
-              className="site-scenario-card"
-              href={siteLink("05-plugin-model.html")}
-            >
+            <a className="site-scenario-card" href={siteLink("plugins.html")}>
               <div className="site-card-top">
                 <span className="site-scenario-icon site-icon-violet">
                   <ScenarioIcon kind="code" />
@@ -288,16 +367,14 @@ export default function MarketingHome() {
             </a>
           </div>
           <p className="site-scenario-note">
-            以上为产品面向的应用方向，具体建设进度见
-            <a href={siteLink("13-roadmap.html")}>
-              产品路线 <Arrow />
-            </a>
+            以上为应用方向示例，实际能力以组织开放的工具与当前版本为准。
           </p>
         </div>
       </section>
       <section
         className="site-foundation site-container"
         aria-labelledby="foundation-title"
+        data-reveal
       >
         <div className="site-foundation-copy">
           <span className="site-eyebrow">DESIGNED FOR TEAMS</span>
@@ -309,8 +386,8 @@ export default function MarketingHome() {
           <p>
             让智能体进入企业的工作方式，也让权限、模型和业务系统有统一的管理入口。
           </p>
-          <a className="site-text-link" href={siteLink("04-architecture.html")}>
-            了解平台架构 <Arrow />
+          <a className="site-text-link" href={siteLink("guide.html#plugins")}>
+            了解如何连接工具 <Arrow />
           </a>
         </div>
         <div className="site-foundation-list">
@@ -340,6 +417,7 @@ export default function MarketingHome() {
       <section
         className="site-start site-container"
         aria-labelledby="start-title"
+        data-reveal
       >
         <div className="site-start-art" aria-hidden="true">
           <span />
@@ -352,7 +430,7 @@ export default function MarketingHome() {
             <br />
             和匠心一起开始。
           </h2>
-          <p>从了解平台，到构建自己的第一个插件。</p>
+          <p>从一件熟悉的工作开始，把目标说给匠心。</p>
           <div className="site-actions">
             <a
               className="site-button site-button-primary"
@@ -362,9 +440,9 @@ export default function MarketingHome() {
             </a>
             <a
               className="site-button site-button-secondary"
-              href={siteLink("18-quickstart.html")}
+              href={siteLink("guide.html")}
             >
-              阅读快速上手
+              查看使用说明
             </a>
           </div>
         </div>

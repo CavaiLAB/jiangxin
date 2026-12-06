@@ -1,6 +1,6 @@
-// 生成官网页面入口与文档总览：README.md → docs/overview.md。
+// 生成独立开发文档的入口与总览：README.md → docs/overview.md。
 //
-// 宣传页与下载页引用 website/components/，三个页面入口都是生成物，不进 git。
+// 官网入口在 website/pages/，不进入 docs/。开发文档的两个入口都是生成物，不进 git。
 // README 里的链接在生成时改写成站内的相对链接。
 // 生成之后检查 docs/_meta.json 列全了 docs/ 顶层的页面。
 //
@@ -36,7 +36,7 @@ function removeOldOutputs(repoRoot: string): void {
   const docsDir = path.join(repoRoot, 'docs');
   const websiteDir = path.join(repoRoot, 'website');
   // 已经通过生成标记检查；移除旧入口和相同路由的另一种扩展名。
-  for (const name of ['index.md', 'download.md', 'overview.mdx']) {
+  for (const name of ['index.mdx', 'download.md', 'download.mdx', 'overview.mdx']) {
     fs.rmSync(path.join(docsDir, name), { force: true });
   }
   const frameworksDir = path.join(docsDir, 'frameworks');
@@ -69,15 +69,22 @@ function generateOverview(repoRoot: string): void {
   fs.writeFileSync(path.join(docsDir, 'overview.md'), `${head}${body.trimEnd()}\n\n<!-- ${MARKER} -->\n`);
 }
 
-function generateMarketingPages(docsDir: string): void {
-  const pages = [
-    { name: 'index', component: 'MarketingHome', title: '匠心工业智能体平台', description: '企业级的 AI 原生平台。人用自然语言说清要什么，智能体把它落成可运行的系统；系统上线后在人的反馈里继续改进。' },
-    { name: 'download', component: 'DownloadPage', title: '下载匠心', description: '匠心客户端下载与使用指南，了解各平台的可用状态、源码和构建方式。' },
-  ];
-  for (const { name, component, title, description } of pages) {
-    const content = `---\ntitle: ${title}\ndescription: ${description}\npageType: custom\nnavbar: false\n---\n\nimport ${component} from '../website/components/${component}';\n\n<${component} />\n\n{/* ${MARKER} */}\n`;
-    fs.writeFileSync(path.join(docsDir, `${name}.mdx`), content);
-  }
+function generateDocsHome(docsDir: string): void {
+  const content = `---
+title: 开发文档
+---
+
+# 匠心开发文档
+
+这里记录匠心平台的架构、插件模型与开发方式。
+
+- [文档总览](overview.md)：了解平台、仓库与开发环境。
+- [快速上手](18-quickstart.md)：启动本机工作区并编写插件。
+- [插件开发文档](plugins/index.md)：查看插件的实现、用法与代码位置。
+
+<!-- ${MARKER} -->
+`;
+  fs.writeFileSync(path.join(docsDir, 'index.md'), content);
 }
 
 /** 一个目录下该出现在侧栏里的条目：页面（不带扩展名）与子目录。以 _ 或 . 开头的和 public 不算。 */
@@ -108,7 +115,7 @@ export function syncSite(repoRoot: string): void {
   assertGeneratedPagesFree(docsDir);
   removeOldOutputs(repoRoot);
   generateOverview(repoRoot);
-  generateMarketingPages(docsDir);
+  generateDocsHome(docsDir);
   assertSidebarComplete(docsDir);
 }
 
@@ -118,7 +125,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (args.length > 0) throw new SyncError(`不认识的参数：${args.join(' ')}\n用法：node scripts/sync.ts`);
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     syncSite(repoRoot);
-    console.log('已生成官网、下载页与文档总览');
+    console.log('已生成开发文档入口与文档总览');
   } catch (error) {
     if (!(error instanceof SyncError)) throw error;
     console.error(`同步失败：${error.message}`);
