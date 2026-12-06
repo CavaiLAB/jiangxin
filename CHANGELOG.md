@@ -41,6 +41,8 @@
 
 ### 管理端与认证页
 
+- 认证页的中英文品牌文案同步为面向工业企业办公协同与应用建设的定位，标题不含 AI 字样时保持完整显示。（[#184](https://github.com/CavaiLAB/jiangxin/pull/184)）
+
 - 桌面登录的浏览器页面默认显示扫码，保留未配置渠道的入口与状态说明，并提供客户端登录、返回提示和语言切换；旧客户端省略显示参数时仍使用专用卡片，工作空间选择与授权确认沿用相同外壳。（[#177](https://github.com/CavaiLAB/jiangxin/pull/177)、[#179](https://github.com/CavaiLAB/jiangxin/pull/179)）
 
 - 从桌面欢迎页打开登录卡片时，四周显示工程字符和连线，网格向卡片中心淡出。（[#172](https://github.com/CavaiLAB/jiangxin/pull/172)）
