@@ -167,7 +167,7 @@ function ProductFilm() {
         <video
           controls
           playsInline
-          preload="none"
+          preload="metadata"
           poster={productTourPoster}
           width="1280"
           height="720"
