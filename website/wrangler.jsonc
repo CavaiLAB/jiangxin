@@ -3,6 +3,7 @@
   "name": "jiangxin-website",
   "compatibility_date": "2026-12-06",
   "workers_dev": true,
+  "routes": [{ "pattern": "zcclaw.cn", "custom_domain": true }],
   "assets": {
     "directory": "./site_build",
     "html_handling": "none",

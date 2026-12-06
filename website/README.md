@@ -102,9 +102,9 @@ pnpm install --frozen-lockfile && pnpm build
 npx wrangler deploy
 ```
 
-`wrangler.jsonc` 只将 `site_build/` 配置为静态资源目录，Wrangler 版本固定在本项目的开发依赖中。`html_handling: none` 保留 `.html` 页面地址，`pages/public/_redirects` 将根路径 `/` 内部重写到 `/index.html`；未知页面使用 `404.html`。可用 `pnpm exec wrangler dev` 检查与部署一致的静态路由。
+`wrangler.jsonc` 将 `site_build/` 配置为静态资源目录，并声明 `zcclaw.cn` 为此 Worker 的自定义域名；`workers_dev: true` 保留独立预览地址。Wrangler 版本固定在本项目的开发依赖中。`html_handling: none` 保留 `.html` 页面地址，`pages/public/_redirects` 将根路径 `/` 内部重写到 `/index.html`；未知页面使用 `404.html`。可用 `pnpm exec wrangler dev` 检查与部署一致的静态路由。
 
-将 `zcclaw.cn` 绑定到此独立 Worker；已有 Worker 上的其他域名继续使用原配置。官网发布不经过 `docs-site` 分支，也不部署 `doc_build/`。CI 的 `public-website` artifact 用于检查与留档，生产官网由 Cloudflare 从 `main` 独立构建发布。
+自定义域名只声明 `zcclaw.cn`；已有 Worker 上的其他域名继续使用原配置。官网发布不经过 `docs-site` 分支，也不部署 `doc_build/`。CI 的 `public-website` artifact 用于检查与留档，生产官网由 Cloudflare 从 `main` 独立构建发布。
 
 开发文档仍由 `.github/workflows/docs-site.yml` 发布：在 PR 中对两个站点运行类型检查、脚本测试和构建，上传 `public-website` 与 `docs-site` 两份独立 artifact；主干触发发布时仅取 `docs-site` artifact，推送到 `docs-site` 分支。原开发文档部署继续从此分支拉取。
 
