@@ -18,9 +18,9 @@ output.parent.mkdir(parents=True, exist_ok=True)
 if not args.font.is_file():
     raise SystemExit('字体文件不存在')
 scenes = [
-    ('main.png', '一个工作区，连接对话与工具'),
-    ('artifacts.png', '让每次协作，都有清晰的成果'),
-    ('plugins.png', '按需启用插件，扩展工作方式'),
+    ('main.png', '匠心智伴 · 任务协作'),
+    ('artifacts.png', '匠心智伴 · 清晰成果'),
+    ('in-session.png', '匠心智搭 · 应用构建'),
 ]
 with tempfile.TemporaryDirectory(prefix='jiangxin-product-tour-') as temporary:
     work = Path(temporary)

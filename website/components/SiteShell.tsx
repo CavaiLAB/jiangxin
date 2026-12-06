@@ -30,7 +30,7 @@ export function SiteShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const titles = {
-    home: "匠心工业智能体平台 · 让想法成为可运行的系统",
+    home: "匠心工业智能体平台 · 匠心智伴与匠心智搭",
     download: "客户端下载 - 匠心工业智能体平台",
     plugins: "插件 - 匠心工业智能体平台",
     guide: "使用说明 - 匠心工业智能体平台",
@@ -163,7 +163,7 @@ export function SiteShell({
                 <span>工业智能体平台</span>
               </span>
             </a>
-            <p>企业级的 AI 原生平台。</p>
+            <p>面向工业企业的办公协同与应用建设。</p>
           </div>
           <div>
             <h2>探索匠心</h2>
@@ -180,14 +180,14 @@ export function SiteShell({
           <div>
             <h2>与匠心一起</h2>
             <p className="site-footer-note">
-              说清目标，连接工具，
+              匠心智伴，协同办公；
               <br />
-              让想法在工作中生长。
+              匠心智搭，构建应用。
             </p>
           </div>
         </div>
         <div className="site-footer-bottom site-container">
-          <span>匠心 · 让想法在工作中生长</span>
+          <span>匠心 · 办公协同与智能搭建</span>
           <span>匠心工业智能体平台 · zcclaw.cn</span>
         </div>
       </footer>
