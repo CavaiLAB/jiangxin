@@ -8,7 +8,7 @@
 
 接着做客户端界面的人和编码代理。读完知道每一块长什么样、哪些定了、哪些做得到、从哪一块开始做。客户端指 Agent 工作区的界面，桌面端与 Web 端共用；管理端不在这一页。
 
-用色、字号、间距照[设计规范](16-design.md)第 3 节，深浅两套都要做。控件用哪一套，见[接手指南](21-handover.md)第 5.1 节。
+用色、字号、间距照[设计规范](16-design.md)第 3 节，深浅两套都要做。控件用哪一套，见[接手指南](21-handover.md)第 5.1 节。本页各节对应的纯静态 HTML 样张放在仓库 [`design/`](https://github.com/CavaiLAB/jiangxin/blob/main/design/README.md) 下，开发时直接打开样张核对结构、字号、圆角和间距，不只凭截图目测。
 
 ## 2 整体
 
@@ -151,4 +151,4 @@
 
 ## 12 接着改设计稿
 
-设计稿的源文件由整理者保管，改设计先提给整理者。这一页的图是从源文件渲染的：设计改了，图和这一页的文字一起换；某一块做出来以后，把那一块的示意图换成真实截图，并把「提议」改成「已有」。
+这一页对应的纯标准静态 HTML 样张已归入仓库 [`design/`](https://github.com/CavaiLAB/jiangxin/blob/main/design/README.md)（客户端外壳 20 张画板在 `design/client-shell/`，登录窗口全流程样张在 `design/desktop-login/specimen.html`，本机运行 `node design/serve.mjs` 即可浏览）。改设计先跟产品负责人确认；设计改了，同步更新 `design/` 下的 HTML 样张、本页渲染图和文字说明；某一块做出来以后，把那一块的示意图换成真实截图，并把「提议」改成「已有」。

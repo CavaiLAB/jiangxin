@@ -112,6 +112,7 @@ pnpm --filter @jx/console dev:auth
 | [`contracts/`](contracts/README.md) | 从 Kun 发布的契约生成的类型（`@jx/contracts`）：收进来的契约原件、生成物，以及同步、生成与核对的脚本 | 已有：收了 Kun 登录渠道的契约，按 Kun 的标签钉住，认证页对着生成的类型在编译期核对；账号接口还没有进 Kun 的公开契约 |
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本：这一版匠心配哪一版 Kun、DSH 与工具链，说明见[版本矩阵](docs/17-versions.md) | 已有。核对是 `pnpm run check` 的第一步，CI 的 `contracts` 工作流也跑 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
+| [`design/`](design/README.md) | 界面设计的静态 HTML 样张（客户端整体外壳 20 张画板、桌面欢迎页与浏览器登录样张、界面用色样张）及本机预览脚本，供前端实现对照结构与样式取值，不进构建产物 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
 | [`website/`](website/README.md) | 官网与开发文档，分别构建、独立发布 | 已有 |
 | `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 十二个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |

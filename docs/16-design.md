@@ -93,7 +93,7 @@
 ### 3.1 色彩
 
 - 中性色、背景层、边框与语义状态色（`--dsw-alias-state-{error,warn,success}-*`）沿用 DSH 的设计变量，深浅两套跟随 `body[data-ds-dark-theme]`。要换灰色时只在 DSH 的 neutral-bluish 色阶里另取一级，不新造灰色值。
-- 色值只放在一处：[`plugins/brand-theme/src/client/palette.ts`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/src/client/palette.ts)。这一节只写角色和变量名。独立宿主用的 `brand-palette.css` 由脚本从它生成，不手改；组件样式里不写色值。
+- 色值只放在一处：[`plugins/brand-theme/src/client/palette.ts`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/brand-theme/src/client/palette.ts)。这一节只写角色和变量名；浅深两套在真实控件上的效果与对比度实测对照，见仓库里的[界面用色样张](https://github.com/CavaiLAB/jiangxin/blob/main/design/color-spec/jiangxin-color-specimen.html)。独立宿主用的 `brand-palette.css` 由脚本从它生成，不手改；组件样式里不写色值。
 
 **主色。** 缺省主色是蓝色，管理端、登录页、工作区三处一起用（已定）；匠心红仍留在管理端的预设主题色里，想用的人可以自己换。主色管这几个角色：
 

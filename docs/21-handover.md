@@ -85,7 +85,7 @@
 
 ### 5.4 客户端界面
 
-- **设计稿。** [客户端界面设计](22-client-design.md)：侧栏、对话区、右侧区域、搜索、成果、日程、插件、设置、登录窗口，每块带示意图，写明哪些已定、哪些是提议、哪些没核对过做不做得到。
+- **设计稿。** [客户端界面设计](22-client-design.md)：侧栏、对话区、右侧区域、搜索、成果、日程、插件、设置、登录窗口，每块带示意图，写明哪些已定、哪些是提议、哪些没核对过做不做得到；对应的静态 HTML 样张在 [`design/`](https://github.com/CavaiLAB/jiangxin/blob/main/design/README.md)。
 - **规范。** [设计规范](16-design.md)。设计稿和规范最后一起定稿（已定），在那以前各页面照现有的做法做。
 - **代码。** 桌面端的壳在 [`apps/desktop/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/desktop/README.md)，Web 端在 [`apps/web/`](https://github.com/CavaiLAB/jiangxin/blob/main/apps/web/README.md)；界面上的东西大多是 DSH 的插件，放进 DSH 留出的位置里，见 [DSH 与企业级平台的对接](09-dsh-integration.md)。
 - **状态。** 登录窗口这一块在做；其余的外壳还没有开工，开工次序是提议，见设计稿那一页。

@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心客户端设计样张 · 日程</title>
+<style>
+body{margin:0}
+.jx{--bg:#FFFFFF;--side:#F9FAFB;--page:#F5F7FA;--card:#FFFFFF;--pop:#FFFFFF;--l1:#0F1115;--l2:#43454A;--l3:#61666B;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.06);--line4:rgba(0,0,0,.16);--hover:rgba(38,49,72,.06);--active:#E4EDFD;--accent:#1664FF;--accent2:#1358E0;--tint:#F3F7FF;--on:#FFFFFF;--bubble:#EDF3FE;--danger:#EC1313;--okfg:#1A7D41;--okbg:#E6FAED;--warnfg:#805220;--warnbg:#FEF5E7;--errfg:#C01313;--errbg:#FEE2E2;--mask:rgba(0,0,0,.24);--shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;color:var(--l1);-webkit-font-smoothing:antialiased}
+.jx[data-theme="dark"]{--bg:#151517;--side:#1B1B1C;--page:#151517;--card:#232324;--pop:#2C2C2E;--l1:#F9FAFB;--l2:#CFD3D6;--l3:#ADB2B8;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.08);--line4:rgba(255,255,255,.2);--hover:rgba(255,255,255,.08);--active:#353638;--accent:#73A2FF;--accent2:#84ADFF;--tint:#303747;--on:#0F1115;--bubble:#2C2C2E;--danger:#F25A5A;--okfg:#78DC9D;--okbg:rgba(34,197,94,.16);--warnfg:#E9BA87;--warnbg:rgba(245,158,11,.16);--errfg:#F7A0A0;--errbg:rgba(242,90,90,.16);--mask:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12)}
+.jx *{box-sizing:border-box}
+.jx button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.jx .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.jx .sm{width:12px;height:12px}
+.jx .ib:hover,.jx .todo:hover{background:var(--hover)}
+.jx .ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:var(--l2);flex:none}
+.jx .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line4);background:var(--card);font-size:13px;white-space:nowrap;flex:none}
+.jx .btn.pri{background:var(--accent);border-color:transparent;color:var(--on)}
+.jx .lg{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--l2);white-space:nowrap}
+.jx .ag{display:grid;grid-template-columns:44px 16px 1fr auto;align-items:center;gap:8px;min-height:32px;font-size:13px}
+.jx .ag>span:first-child{font-size:12px;color:var(--l3);font-variant-numeric:tabular-nums}
+.jx .todo{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 6px;margin:0 -6px;border-radius:8px;font-size:13px;width:calc(100% + 12px)}
+.jx .due{font-size:12px;color:var(--l3);white-space:nowrap}
+.jx .sec{font-size:12px;color:var(--l3);margin:10px 0 2px}
+
+body{margin:0}
+.jx{--bg:#FFFFFF;--side:#F9FAFB;--page:#F5F7FA;--card:#FFFFFF;--pop:#FFFFFF;--l1:#0F1115;--l2:#43454A;--l3:#61666B;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.06);--line4:rgba(0,0,0,.16);--hover:rgba(38,49,72,.06);--active:#E4EDFD;--accent:#1664FF;--accent2:#1358E0;--tint:#F3F7FF;--on:#FFFFFF;--bubble:#EDF3FE;--danger:#EC1313;--okfg:#1A7D41;--okbg:#E6FAED;--warnfg:#805220;--warnbg:#FEF5E7;--errfg:#C01313;--errbg:#FEE2E2;--mask:rgba(0,0,0,.24);--shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;color:var(--l1);-webkit-font-smoothing:antialiased}
+.jx[data-theme="dark"]{--bg:#151517;--side:#1B1B1C;--page:#151517;--card:#232324;--pop:#2C2C2E;--l1:#F9FAFB;--l2:#CFD3D6;--l3:#ADB2B8;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.08);--line4:rgba(255,255,255,.2);--hover:rgba(255,255,255,.08);--active:#353638;--accent:#73A2FF;--accent2:#84ADFF;--tint:#303747;--on:#0F1115;--bubble:#2C2C2E;--danger:#F25A5A;--okfg:#78DC9D;--okbg:rgba(34,197,94,.16);--warnfg:#E9BA87;--warnbg:rgba(245,158,11,.16);--errfg:#F7A0A0;--errbg:rgba(242,90,90,.16);--mask:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12)}
+.jx *{box-sizing:border-box}
+.jx button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.jx .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.jx .row{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:8px;width:100%;color:var(--l1);white-space:nowrap}
+.jx .row:hover,.jx .ib:hover{background:var(--hover)}
+.jx .ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:var(--l2);flex:none}
+.jx .kbd{font-size:12px;color:var(--l3)}
+.jx .ring-t{fill:none;stroke:var(--line4);stroke-width:2.5}
+.jx .ring-v{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:40.7 56.6;transform:rotate(-90deg);transform-origin:12px 12px}
+</style>
+</head>
+<body>
+
+
+<div class="jx" data-theme="light" style="width: 1440px; height: 900px; display: flex; background: var(--bg); overflow: hidden; position: relative">
+
+
+<div class="jx" data-theme="light" style="width: 280px; height: 900px; background: var(--side); box-shadow: inset -1px 0 0 var(--line2); display: flex; flex-direction: column; position: relative; z-index: 5; flex: none">
+
+
+<div style="width: 280px; height: 44px; flex: none; display: flex; align-items: center; padding: 0 8px 0 16px; gap: 2px">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 10px">
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+</div>
+<button class="ib" aria-label="折叠侧栏"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"></path></svg></button>
+<button class="ib" aria-label="后退"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<button class="ib" aria-label="前进" style="color: var(--l3)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+</div>
+
+
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 18px 10px">
+<img src="../../../plugins/brand-theme/src/client/assets/mark-96.png" alt="" style="width: 22px; height: 22px; border-radius: 6px">
+<span style="font-size: 14px; font-weight: 600">匠心工业智能体平台</span>
+</div>
+
+
+<nav aria-label="主导航" style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg><span style="flex: 1">新会话</span><span class="kbd">⌘N</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3"></path></svg><span style="flex: 1">搜索</span><span class="kbd">⌘K</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"></path></svg><span>成果</span></button>
+<button class="row" style="background: var(--active)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span>日程</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"></path></svg><span>插件</span></button>
+</nav>
+
+
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px; margin-top: 14px">
+<div style="height: 28px; display: flex; align-items: center; padding: 0 10px; font-size: 12px; color: var(--l3)">应用</div>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"></path></svg><span>设备台账</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v11M12 5v6M18 5v14"></path></svg><span>开发任务</span></button>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg><span>更多</span></button>
+</div>
+
+
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px; margin-top: 14px; flex: 1; min-height: 0">
+<div style="height: 28px; display: flex; align-items: center; padding: 0 2px 0 10px; font-size: 12px; color: var(--l3)">
+<span style="flex: 1">工作区</span>
+<button class="ib" aria-label="搜索工作区"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3"></path></svg></button>
+<button class="ib" aria-label="筛选与排序"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg></button>
+<button class="ib" aria-label="添加工作区"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2zM12 10v6M9 13h6"></path></svg></button>
+</div>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg><span>默认工作区</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">十一月设备保养计划</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">整理来料检验周报</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">给供应商回信：交期确认</span></button>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg><span>daily-report-plugin</span></button>
+<button class="row" style="padding-left: 36px; background: transparent"><span style="overflow: hidden; text-overflow: ellipsis">给日报加班次筛选</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">修复导出 CSV 的编码</span></button>
+</div>
+
+
+<div style="display: flex; align-items: center; gap: 4px; padding: 8px; border-top: 1px solid var(--line2)">
+<button aria-haspopup="menu" aria-expanded="false" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 8px; background: transparent">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: var(--tint); color: var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex: none">晓</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25">
+<span style="font-size: 13px; font-weight: 600">林晓舟</span>
+<span style="font-size: 12px; color: var(--l3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">华辰精工 · 成员</span>
+</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg>
+</button>
+<button class="ib" aria-label="用量：本周额度剩余 72%" style="width: 36px; height: 36px; background: transparent"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle class="ring-t" cx="12" cy="12" r="9"></circle><circle class="ring-v" cx="12" cy="12" r="9"></circle></svg></button>
+</div>
+
+
+
+
+
+
+
+
+</div>
+
+<main style="flex: 1; min-width: 0; display: flex">
+
+<section aria-label="日历" style="flex: 1; min-width: 0; padding: 24px 20px 20px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px">
+<h1 style="margin: 0 12px 0 0; font-size: 22px; font-weight: 600">日程</h1>
+<button class="ib" aria-label="上个月"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<span style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">2026 年 12 月</span>
+<button class="ib" aria-label="下个月"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+<button class="btn" style="height: 28px">今天</button>
+<div style="flex: 1"></div>
+<div role="tablist" aria-label="视图" style="display: flex; padding: 2px; border-radius: 10px; background: var(--hover); font-size: 13px">
+<button role="tab" aria-selected="true" style="height: 28px; padding: 0 12px; border-radius: 8px; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.14); font-weight: 600">月</button>
+<button role="tab" aria-selected="false" style="height: 28px; padding: 0 12px; border-radius: 8px; color: var(--l2)">周</button>
+<button role="tab" aria-selected="false" style="height: 28px; padding: 0 12px; border-radius: 8px; color: var(--l2)">日</button>
+<button role="tab" aria-selected="false" style="height: 28px; padding: 0 12px; border-radius: 8px; color: var(--l2)">清单</button>
+</div>
+<button class="btn pri" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>新建<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<div role="group" aria-label="显示哪些" style="display: flex; align-items: center; gap: 8px">
+<button class="lg" aria-pressed="true"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>自动化</button>
+<button class="lg" aria-pressed="true"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg>待办</button>
+<button class="lg" aria-pressed="true"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--okfg)"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg>日历里的日程</button>
+<button class="lg" aria-pressed="true"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--warnfg)"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>等你点头</button>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--l3); display: inline-flex; align-items: center; gap: 4px"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>右上角的数字：这一天照例会跑的自动化</span>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden">
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 30px; align-items: center; font-size: 12px; color: var(--l3); background: var(--side); border-bottom: 1px solid var(--line2)">
+<span style="padding-left: 10px">周一</span><span style="padding-left: 10px">周二</span><span style="padding-left: 10px">周三</span><span style="padding-left: 10px">周四</span><span style="padding-left: 10px">周五</span><span style="padding-left: 10px">周六</span><span style="padding-left: 10px">周日</span>
+</div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr)">
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l3); font-weight: 400">30</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: transparent; color: var(--l3); font-size: 12px; width: 100%; min-width: 0; text-decoration: line-through"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 12l2 2 4-4"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备保养提醒</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">12 月 1 日</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: transparent; color: var(--l3); font-size: 12px; width: 100%; min-width: 0; text-decoration: line-through"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 12l2 2 4-4"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">提交月度计划</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">2</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: transparent; color: var(--l3); font-size: 12px; width: 100%; min-width: 0; text-decoration: line-through"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 12l2 2 4-4"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">安全例会</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: var(--accent); color: var(--on); font-weight: 600">3</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">周生产例会</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">来料检验周报</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--warnbg); color: var(--warnfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">采购申请</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">4</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">质量异常周报</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">回复供应商邮件</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">5</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">6</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">7</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备保养提醒</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">8</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">供应商来访</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">9</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">10</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">确认保养计划</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">11</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">质量异常周报</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">12</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">13</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">14</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备保养提醒</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">15</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">月度质量评审</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">安全巡检汇总</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">16</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">17</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">18</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">质量异常周报</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">年终盘点准备</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">19</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">20</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">21</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备保养提醒</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">22</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备年检</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">23</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">24</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">25</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">质量异常周报</span></button>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--hover); color: var(--l1); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">年度培训材料</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">26</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">27</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">28</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--tint); color: var(--accent2); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">设备保养提醒</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">29</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">30</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l1); font-weight: 400">31</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">年终盘点</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: transparent">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l3); font-weight: 400">1 月 1 日</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>2</span>
+</div>
+
+<button style="display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--okbg); color: var(--okfg); font-size: 12px; width: 100%; min-width: 0; text-decoration: none"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">元旦</span></button>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l3); font-weight: 400">2</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+<div style="border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--side)">
+<div style="display: flex; align-items: center; height: 22px">
+<span style="min-width: 22px; height: 22px; border-radius: 11px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; background: transparent; color: var(--l3); font-weight: 400">3</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--l3); font-variant-numeric: tabular-nums"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="width: 11px; height: 11px"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>1</span>
+</div>
+
+</div>
+
+</div>
+</div>
+</section>
+
+<aside aria-label="今天与待办" style="width: 328px; flex: none; border-left: 1px solid var(--line2); background: var(--side); padding: 24px 20px 20px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">今天</h2>
+<span style="font-size: 12px; color: var(--l3)">12 月 3 日 周四</span>
+</div>
+<div class="ag"><span>07:30</span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="color: var(--l3)">库存预警巡检</span><button class="due" style="color: var(--accent2)">看结果</button></div>
+<div class="ag"><span>09:30</span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="color: var(--l3)">待确认催办</span><button class="due" style="color: var(--accent2)">看结果</button></div>
+<div class="ag"><span>10:00</span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--okfg)"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span>周生产例会</span><span class="due">1 小时</span></div>
+<div class="ag"><span>14:00</span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span>整理来料检验周报</span><span class="due">Agent 在做</span></div>
+<div class="ag"><span>17:30</span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span>生产日报汇总</span><span class="due">到点运行</span></div>
+
+<div style="height: 1px; background: var(--line2); margin: 14px 0 12px"></div>
+
+<div style="display: flex; align-items: center; margin-bottom: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600; flex: 1">待办</h2>
+<span style="font-size: 12px; color: var(--l3)">5 项没做完</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line4); background: var(--card)">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M5 12h14M12 5v14"></path></svg>
+<input aria-label="添加待办" placeholder="添加待办，写上时间就排进日历" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: inherit">
+</div>
+
+<div class="sec">我来做</div>
+<button class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--warnfg)"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg><span style="flex: 1">采购申请等你点头</span><span class="due">今天</span></button>
+<button class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="flex: 1">回复供应商交期邮件</span><span class="due">明天</span></button>
+<button class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="flex: 1">确认十二月保养计划</span><span class="due">12 月 10 日</span></button>
+
+<div class="sec">交给 Agent</div>
+<button class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="flex: 1">整理来料检验周报</span><span class="due">今天 14:00 · 在做</span></button>
+<button class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg><span style="flex: 1">汇总安全巡检记录</span><span class="due">12 月 15 日</span></button>
+
+<div class="sec">不排时间</div>
+<div class="todo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"></path></svg><span style="flex: 1">整理车间看板的指标口径</span><button class="due" style="color: var(--accent2)">交给 Agent</button></div>
+
+<div style="flex: 1"></div>
+<button class="todo" style="color: var(--l3)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 12l2 2 4-4"></path></svg><span style="flex: 1">已完成 12 项</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+</aside>
+
+</main>
+</div>
+
+<script>
+(() => {
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme === 'dark' || theme === 'light') {
+    document.querySelectorAll('.jx').forEach((el) => { el.dataset.theme = theme; });
+  }
+})();
+</script>
+</body>
+</html>
