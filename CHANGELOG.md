@@ -41,6 +41,8 @@
 
 ### 管理端与认证页
 
+- 认证页的中英文品牌文案同步为面向工业企业办公协同与应用建设的定位，标题不含 AI 字样时保持完整显示。（[#184](https://github.com/CavaiLAB/jiangxin/pull/184)）
+
 - 桌面登录的浏览器页面默认显示扫码，保留未配置渠道的入口与状态说明，并提供客户端登录、返回提示和语言切换；旧客户端省略显示参数时仍使用专用卡片，工作空间选择与授权确认沿用相同外壳。（[#177](https://github.com/CavaiLAB/jiangxin/pull/177)、[#179](https://github.com/CavaiLAB/jiangxin/pull/179)）
 
 - 从桌面欢迎页打开登录卡片时，四周显示工程字符和连线，网格向卡片中心淡出。（[#172](https://github.com/CavaiLAB/jiangxin/pull/172)）
@@ -105,7 +107,7 @@
 
 ### 文档与工程
 
-- 官网独立使用 `zcclaw.cn`，保留首页、应用场景、插件、使用说明与客户端下载，加入产品预览短片、工业协作插画和适度动效；开发文档与搜索索引独立构建发布。（[#183](https://github.com/CavaiLAB/jiangxin/pull/183)）
+- 官网独立使用 `zcclaw.cn`，保留首页、应用场景、插件、使用说明与客户端下载，突出匠心智伴的办公协同与匠心智搭的智能搭建，加入产品预览短片、办公与应用建设插画和适度动效；开发文档与搜索索引独立构建发布。（[#183](https://github.com/CavaiLAB/jiangxin/pull/183)、[#184](https://github.com/CavaiLAB/jiangxin/pull/184)）
 
 - 官网新增宣传首页与独立下载页，提供产品设计预览、平台下载状态及源码入口，原有文档保留在文档总览中。（[#181](https://github.com/CavaiLAB/jiangxin/pull/181)）
 

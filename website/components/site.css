@@ -298,9 +298,97 @@
   color: #4596d2;
   font-size: 27px;
 }
+.site-pathways {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: -44px auto 76px;
+}
+.site-pathway-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 34px 36px;
+  border: 1px solid #dce7f7;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #f3f7ff, #fff 72%);
+  box-shadow: 0 15px 42px -28px #264f8555;
+}
+.site-pathway-builder {
+  border-color: #d9eae9;
+  background: linear-gradient(135deg, #eef9f8, #fff 72%);
+}
+.site-pathway-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+.site-pathway-top .site-eyebrow {
+  margin: 0;
+}
+.site-pathway-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e0e9fa;
+  border-radius: 14px;
+  color: #215fc8;
+  background: #fff;
+}
+.site-pathway-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.site-pathway-builder .site-pathway-icon {
+  color: #087c80;
+  border-color: #d8ece9;
+}
+.site-pathway-card h2 {
+  font-size: 32px;
+  line-height: 1.4;
+  letter-spacing: -0.6px;
+}
+.site-pathway-role {
+  margin-top: 8px !important;
+  color: #3f5674;
+  font-size: 16px;
+}
+.site-pathway-description {
+  margin: 20px 0 22px !important;
+  color: #5f6f86;
+  font-size: 14px;
+  line-height: 1.9;
+}
+.site-pathway-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+}
+.site-pathway-features li {
+  padding: 4px 10px;
+  border: 1px solid #e4ebf5;
+  border-radius: 6px;
+  background: #ffffffb3;
+  color: #506582;
+  font-size: 12px;
+}
+.site-pathway-card > .site-text-link {
+  min-height: 44px;
+  margin-top: auto;
+}
 .site-workspace {
   position: relative;
-  margin-top: -42px;
   z-index: 2;
 }
 .site-tabs {
@@ -796,6 +884,25 @@
     font-size: 14px;
     gap: 16px;
   }
+  .site-pathways {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: -32px;
+    margin-bottom: 48px;
+  }
+  .site-pathway-card {
+    padding: 26px;
+    border-radius: 16px;
+  }
+  .site-pathway-card h2 {
+    font-size: 28px;
+  }
+  .site-pathway-role {
+    font-size: 14px;
+  }
+  .site-pathway-description {
+    font-size: 13px;
+  }
   .site-tabs {
     gap: 3px;
     margin-bottom: 15px;
@@ -984,7 +1091,7 @@
   height: auto;
   aspect-ratio: 16/9;
 }
-.site-industry-illustration {
+.site-collaboration-illustration {
   margin: 0 0 28px;
   background: #fff;
   border: 1px solid #e1eaf5;
@@ -992,11 +1099,11 @@
   overflow: hidden;
   position: relative;
 }
-.site-industry-illustration img {
+.site-collaboration-illustration img {
   width: 100%;
   height: auto;
 }
-.site-industry-illustration figcaption {
+.site-collaboration-illustration figcaption {
   position: absolute;
   bottom: 18px;
   left: 28px;
@@ -1088,10 +1195,10 @@
   .site-film-copy small {
     margin-top: 12px;
   }
-  .site-industry-illustration {
+  .site-collaboration-illustration {
     border-radius: 14px;
   }
-  .site-industry-illustration figcaption {
+  .site-collaboration-illustration figcaption {
     position: static;
     border: 0;
     border-radius: 0;

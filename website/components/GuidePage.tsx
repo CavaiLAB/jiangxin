@@ -5,18 +5,18 @@ import "./pages.css";
 const prompts = [
   {
     title: "整理资料",
-    tag: "日常办公",
+    tag: "匠心智伴 · 资料处理",
     text: "请根据我提供的资料，整理关键结论、待确认的问题和下一步行动，输出一份简洁清单。",
   },
   {
-    title: "梳理工业场景",
-    tag: "工业现场",
-    text: "我想梳理设备巡检的工作流程。请先帮我列出需要确认的信息，再整理记录字段、处理步骤和人员分工。",
+    title: "推进协作任务",
+    tag: "匠心智伴 · 业务协作",
+    text: "请根据这份会议记录，整理待办任务、负责人、需要确认的事项和下一步安排，先给我检查。",
   },
   {
-    title: "改进工作方法",
-    tag: "协作与改进",
-    text: "这是我们目前的工作流程。请找出重复操作和信息遗漏的环节，先给出改进建议，等我确认后再继续。",
+    title: "搭建业务应用",
+    tag: "匠心智搭 · 应用建设",
+    text: "我想做一个部门任务管理应用，需要任务登记、负责人、进度和查询。请先梳理字段、流程、角色权限和验收条件，等我确认后再分步构建与验证。",
   },
 ];
 function PromptCard({ title, tag, text }: (typeof prompts)[number]) {
@@ -54,7 +54,7 @@ export default function GuidePage() {
         <p>
           登录、选择工作区、说清目标。
           <br />
-          把注意力留给工作，让匠心和你一起推进。
+          用匠心智伴推进工作，用匠心智搭建设应用。
         </p>
         <a
           className="site-button site-button-primary"
@@ -68,8 +68,8 @@ export default function GuidePage() {
         aria-label="使用说明目录"
       >
         <a href="#start">开始使用</a>
-        <a href="#conversation">描述需求</a>
-        <a href="#plugins">使用插件</a>
+        <a href="#companion">匠心智伴</a>
+        <a href="#builder">匠心智搭</a>
         <a href="#faq">常见问题</a>
       </nav>
       <section
@@ -111,6 +111,63 @@ export default function GuidePage() {
             </p>
           </article>
         </div>
+      </section>
+      <section
+        className="public-journeys site-container"
+        aria-label="匠心智伴与匠心智搭的使用思路"
+        data-reveal
+      >
+        <article id="companion" className="public-journey-card">
+          <span className="site-eyebrow">JIANGXIN COMPANION</span>
+          <h2>匠心智伴</h2>
+          <p>企业 AI 工作伙伴，面向任务办理、资料处理和业务协作。</p>
+          <ol>
+            <li>
+              <strong>交代任务与背景</strong>
+              <p>说明要办什么事，提供相关资料、工作范围和预期结果。</p>
+            </li>
+            <li>
+              <strong>一起推进处理</strong>
+              <p>
+                查看整理出的内容与任务步骤；涉及业务工具操作时，确认对象与权限。
+              </p>
+            </li>
+            <li>
+              <strong>核对结果并反馈</strong>
+              <p>检查结论和交付内容，补充意见，让后续协作更贴合实际工作。</p>
+            </li>
+          </ol>
+          <a className="site-text-link" href="#conversation">
+            试着描述一项工作 <Arrow />
+          </a>
+        </article>
+        <article id="builder" className="public-journey-card">
+          <span className="site-eyebrow">JIANGXIN BUILDER</span>
+          <h2>匠心智搭</h2>
+          <p>面向自然语言驱动的业务应用构建、验证与维护。</p>
+          <ol>
+            <li>
+              <strong>先说清业务需求</strong>
+              <p>描述使用者、要解决的问题、数据字段、业务流程和权限范围。</p>
+            </li>
+            <li>
+              <strong>分步构建与验证</strong>
+              <p>从小范围的界面与流程开始，逐步检查功能、数据和验收条件。</p>
+            </li>
+            <li>
+              <strong>确认后持续维护</strong>
+              <p>
+                关键变更由人确认，结合使用反馈继续调整，让应用逐步贴近业务。
+              </p>
+            </li>
+          </ol>
+          <a className="site-text-link" href="#conversation">
+            试着描述一个应用 <Arrow />
+          </a>
+        </article>
+        <p className="public-journey-note">
+          以上为使用思路，具体可执行操作以组织开放的能力与当前版本为准。
+        </p>
       </section>
       <section
         id="conversation"

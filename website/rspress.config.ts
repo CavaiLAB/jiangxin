@@ -12,7 +12,7 @@ export default defineConfig({
   siteOrigin: 'https://zcclaw.cn',
   lang: 'zh',
   title: '匠心工业智能体平台',
-  description: '企业级的 AI 原生平台。人用自然语言说清要什么，智能体把它落成可运行的系统；系统上线后在人的反馈里继续改进。',
+  description: '面向工业企业办公协同与应用建设的企业级 AI 原生平台。匠心智伴协助任务办理、资料处理与业务协作；匠心智搭面向自然语言驱动的应用构建、验证与维护。',
   route: { cleanUrls: false },
   search: false,
   llms: false,

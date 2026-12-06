@@ -63,9 +63,9 @@ export default function DownloadPage() {
             让匠心，<span>与你一起工作。</span>
           </h1>
           <p className="download-intro">
-            在熟悉的桌面上，与智能体对话、探索和协作。
+            在熟悉的桌面上，与匠心智伴协作、与匠心智搭构建。
             <br />
-            把你的想法，带进每一天的工作。
+            从日常任务与资料，到业务应用的持续改进。
           </p>
           <p className="download-release-note">
             <span aria-hidden="true" />
@@ -111,7 +111,9 @@ export default function DownloadPage() {
                 fetchPriority="high"
               />
               <p className="download-preview-greeting">你好，我是匠心</p>
-              <p className="download-preview-subtitle">企业级的 AI 原生平台</p>
+              <p className="download-preview-subtitle">
+                办公有智伴 · 搭建有智搭
+              </p>
             </div>
             <figcaption>客户端界面示意</figcaption>
           </figure>

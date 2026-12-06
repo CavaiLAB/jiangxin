@@ -88,9 +88,11 @@ function PageShell({ children, width }: { children: ReactNode; width: LayoutWidt
         <aside className="jx-brand-panel" aria-label={t('product.name')}>
           <div className="jx-brand-inner">
             <div className="jx-hero">
-              <h2>
-                {tagline.slice(0, emphasis)}
-                <strong>{tagline.slice(emphasis)}</strong>
+              <h2 className={emphasis < 0 ? 'jx-product-heading' : undefined}>
+                {emphasis < 0 ? tagline : <>
+                  {tagline.slice(0, emphasis)}
+                  <strong>{tagline.slice(emphasis)}</strong>
+                </>}
               </h2>
               <p>{t('product.taglineRest')}</p>
               <img src={workcellUrl} alt="" width={950} height={761} />

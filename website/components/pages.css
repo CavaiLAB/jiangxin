@@ -472,3 +472,77 @@
     animation-delay: 0.18s;
   }
 }
+
+.public-journeys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+  padding-bottom: 64px;
+}
+.public-journey-card {
+  padding: 32px;
+  border: 1px solid #dee8f5;
+  border-radius: 20px;
+  background: #f6f9ff;
+  scroll-margin-top: 100px;
+}
+.public-journey-card:nth-child(2) {
+  background: #f1faf9;
+  border-color: #d7edeb;
+}
+.public-journey-card h2 {
+  font-size: 30px;
+  margin: 12px 0;
+}
+.public-journey-card > p {
+  color: #596b84;
+  font-size: 15px;
+  line-height: 1.9;
+}
+.public-journey-card ol {
+  list-style: none;
+  padding: 0;
+  margin: 26px 0;
+  counter-reset: journey;
+}
+.public-journey-card li {
+  counter-increment: journey;
+  position: relative;
+  padding-left: 30px;
+  margin-top: 22px;
+}
+.public-journey-card li::before {
+  content: counter(journey);
+  position: absolute;
+  left: 0;
+  color: #1858ce;
+  font-size: 14px;
+}
+.public-journey-card li strong {
+  font-size: 16px;
+  font-weight: 550;
+}
+.public-journey-card li p {
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #596b84;
+}
+.public-journey-card .site-text-link {
+  font-size: 14px;
+  display: inline-flex;
+}
+.public-journey-note {
+  grid-column: 1/-1;
+  color: #5f6f86;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .public-journeys {
+    grid-template-columns: 1fr;
+    padding-bottom: 46px;
+  }
+  .public-journey-card {
+    padding: 26px;
+  }
+}

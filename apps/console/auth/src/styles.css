@@ -151,6 +151,10 @@ body[data-ds-dark-theme] {
   font-weight: inherit;
 }
 
+.jx-hero h2.jx-product-heading {
+  font-size: clamp(27px, 2.5vw, 40px);
+}
+
 .jx-hero p {
   position: relative;
   z-index: 1;
