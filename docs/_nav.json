@@ -1,6 +1,5 @@
 [
-  { "text": "官网", "link": "/", "activeMatch": "^/(index(\\.html)?)?$" },
-  { "text": "下载", "link": "/download", "activeMatch": "^/download" },
+  { "text": "开发文档", "link": "/", "activeMatch": "^/(index(\\.html)?)?$" },
   { "text": "文档总览", "link": "/overview", "activeMatch": "^/overview" },
   { "text": "快速上手", "link": "/18-quickstart", "activeMatch": "^/18-quickstart" },
   { "text": "插件", "link": "/plugins/", "activeMatch": "^/plugins(/|$)" },

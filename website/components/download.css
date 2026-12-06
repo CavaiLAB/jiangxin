@@ -278,10 +278,6 @@
   font-size: 11px;
   white-space: nowrap;
 }
-.download-platform-status-preview {
-  color: #2854b7;
-  background: #edf3ff;
-}
 .download-platform-card h3 {
   font-size: 25px;
   font-weight: 600;
@@ -320,14 +316,6 @@
   width: 18px;
   height: 18px;
 }
-.download-page .download-button-primary {
-  width: 100%;
-  color: #fff;
-  background: var(--download-blue);
-}
-.download-page .download-button-primary:hover {
-  background: #174dcc;
-}
 .download-page .download-button-outline {
   color: #264a83;
   border-color: #cbd9ee;
@@ -349,10 +337,6 @@
 .download-page .download-text-link:hover {
   text-decoration: underline;
 }
-.download-platform-card .download-text-link {
-  align-self: center;
-  margin-top: 14px;
-}
 .download-unavailable {
   display: flex;
   justify-content: center;
@@ -365,7 +349,7 @@
   color: #596b84;
   font-size: 13px;
 }
-.download-developer {
+.download-onboarding {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -375,12 +359,12 @@
   border-radius: 16px;
   background: #f3f7fc;
 }
-.download-developer-copy {
+.download-onboarding-copy {
   display: flex;
   align-items: flex-start;
   gap: 20px;
 }
-.download-code-mark {
+.download-workspace-mark {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -391,27 +375,23 @@
   border-radius: 12px;
   color: var(--download-blue);
   background: #fff;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.1em;
 }
-.download-developer h2 {
+.download-workspace-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.download-onboarding h2 {
   margin: 1px 0 8px;
   font-size: 20px;
   letter-spacing: -0.02em;
 }
-.download-developer p {
+.download-onboarding p {
   max-width: 570px;
   color: var(--download-muted);
   font-size: 13px;
   line-height: 1.9;
 }
-.download-developer .download-source-note {
-  margin-top: 5px;
-  color: #596b84;
-  font-size: 11px;
-}
-.download-developer-actions {
+.download-onboarding-actions {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -566,21 +546,21 @@
     min-height: 0;
     margin: 18px 0 23px !important;
   }
-  .download-developer {
+  .download-onboarding {
     display: block;
     margin-top: 20px;
     padding: 25px;
   }
-  .download-developer-copy {
+  .download-onboarding-copy {
     display: block;
   }
-  .download-code-mark {
+  .download-workspace-mark {
     margin-bottom: 18px;
   }
-  .download-developer h2 {
+  .download-onboarding h2 {
     font-size: 20px;
   }
-  .download-developer-actions {
+  .download-onboarding-actions {
     align-items: flex-start;
     margin-top: 23px;
   }

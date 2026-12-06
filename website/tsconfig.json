@@ -18,5 +18,5 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["scripts", "rspress.config.ts", "components", "env.d.ts"]
+  "include": ["scripts", "rspress*.config.ts", "components", "env.d.ts"]
 }

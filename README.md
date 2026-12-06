@@ -108,7 +108,7 @@ pnpm --filter @jx/console dev:auth
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本：这一版匠心配哪一版 Kun、DSH 与工具链，说明见[版本矩阵](docs/17-versions.md) | 已有。核对是 `pnpm run check` 的第一步，CI 的 `contracts` 工作流也跑 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
-| [`website/`](website/README.md) | 文档站，只放本仓库的文档 | 已有 |
+| [`website/`](website/README.md) | 官网与开发文档，分别构建、独立发布 | 已有 |
 | `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 十二个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
 
@@ -171,7 +171,7 @@ Kun 的发布情况与安装入口，见 [Kun 的仓库](https://github.com/Cava
 | [版本矩阵](docs/17-versions.md) | 这一版匠心配哪一版 Kun、DSH 与工具链；每一项从哪来、怎么核对、升级时动哪里 |
 | [术语表](docs/glossary.md) | 名字与常用术语各指什么 |
 
-这些文档聚成了一个站点，在本机跑起来的办法见 [website/README.md](website/README.md)。
+这些开发文档聚成了[独立文档站](https://jiangxin.zcclaw.cn/)，与面向使用者的[匠心官网](https://zcclaw.cn/)分别构建和发布。在本机跑起来的办法见 [website/README.md](website/README.md)。
 
 ## 参与
 

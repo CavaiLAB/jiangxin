@@ -7,7 +7,9 @@
 # 依赖：各项目各自安装（website/ 用 pnpm；产品的代码见 AGENTS.md）
 node_modules/
 
-# 文档站的构建产物
+# 官网与开发文档各自的构建产物
+/website/site_build/
+/website/.wrangler/
 /website/doc_build/
 
 # 任务看板的生成物：由 tools/pm.py build 生成，不进 git。见 pm/README.md

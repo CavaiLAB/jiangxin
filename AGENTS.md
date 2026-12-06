@@ -64,7 +64,7 @@
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本，说明见 [docs/17-versions.md](docs/17-versions.md) | 只用 Node 自带模块。`pnpm run versions:check`，也是 `pnpm run check` 的第一步 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | — |
 
-这张表不列文档站、CI 和还没有建的部署清单：文档站 `website/` 见下面的「文档站」，CI 见「改代码时守这几条」里讲 CI 的那一条，部署清单放 `deploy/`，目录还没有建。同一批目录也列在 [README.md](README.md) 的「现状」和 [docs/15-packages.md](docs/15-packages.md) 第 2 节，三处各管一面：有哪些目录、各放什么，以 README 为准；怎么装依赖、跑哪些检查，以这张表为准；到了哪一步、以后往哪去，以 docs/15 为准。目录有增减或改了用途，三处一起改。
+这张表不列文档站、CI 和还没有建的部署清单：官网与开发文档 `website/` 见下面的「官网与开发文档」，CI 见「改代码时守这几条」里讲 CI 的那一条，部署清单放 `deploy/`，目录还没有建。同一批目录也列在 [README.md](README.md) 的「现状」和 [docs/15-packages.md](docs/15-packages.md) 第 2 节，三处各管一面：有哪些目录、各放什么，以 README 为准；怎么装依赖、跑哪些检查，以这张表为准；到了哪一步、以后往哪去，以 docs/15 为准。目录有增减或改了用途，三处一起改。
 
 登录、工作区和管理端等产品页面都在本仓库重新设计，认证与会话用 Kun 的接口；全部前端页面（管理端与认证页）均基于 Cordis 插件实现。界面照匠心自己的设计规范：以 DSH 的视觉变量和组件为底，加匠心的主色（缺省是蓝色，匠心红留作管理端可选的主题色），匠心自己定品牌色、版式和各场景的用法，不另起一套取值（已定）。落到代码上就是 DSH 原语优先，缺失部分由 `@jx/ui-kit` 补齐，品牌配色由 `@jx/brand-theme` 提供。各个页面放在哪个目录，见 [docs/15-packages.md](docs/15-packages.md)；写界面先看 [docs/16-design.md](docs/16-design.md)。
 
@@ -85,7 +85,7 @@
   - 停进程只按自己记下的 PID，停之前确认那还是自己起的进程；不用 `pkill`、`killall` 这类按名字结束进程的命令。
   - 不连线上环境：部署好的平台、集群，以及它们的数据库与缓存。
 - CI 有十二个工作流，在 `.github/workflows/` 下：
-  - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再构建文档站，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，把站点发布到 `docs-site` 分支。
+  - `docs-site`：每个 PR 都跑，做站点脚本的类型检查与单测，再分别构建官网与开发文档，死链与失效的锚点会让它失败；根目录的 `README.md`、`docs/`、`website/` 或这个工作流在 `main` 上有变更时，只把开发文档发布到 `docs-site` 分支；官网由 Cloudflare 从主干独立构建。
   - `frontend`：前端工作区（`apps/console/`、`packages/`、`plugins/`、`examples/`，以及根上的 `package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig.base.json`）、`brand/`、根目录的 `README.md`，或覆盖率的脚本与阈值有改动时，在 PR 上和推到 `main` 时跑：先跑微信确认小程序的测试与预览构建，再在仓库根跑全量类型检查与单测（单测里含认证页的无障碍自动检查），查各包单测的覆盖率阈值，最后构建。
   - `workspace`：改到 `apps/web/`、`services/workspace/` 或 `distribution/` 的 PR 上跑：校验 `apps/web/local/` 的 Compose 配置，在容器里试它的转发规则；对着钉住提交的 Kun 源码发布工作区服务；构建托管实例的镜像（`apps/web/managed/`），在镜像里经启动器把实例起三次冒烟（设置读写与重启后保留、不提供 MCP 服务器的管理、权限的默认值固定、只能使用平台开放的模型），顺带跑一次发行目录的启动前检查。
   - `contracts`：改到 `contracts/`、版本矩阵，或矩阵读到的那些文件（几个 `package.json` 与锁文件、`pnpm-workspace.yaml`、托管实例的 `Dockerfile`、工作区服务的 README 与项目文件、`workspace` 工作流）时，在 PR 上和推到 `main` 时跑：核对版本矩阵与各处的来源，核对收进来的契约与生成的类型，再跑全量类型检查。
@@ -102,16 +102,16 @@
 - 仓库里的 shell 脚本，变量后面紧跟中文或全角标点时写 `${名字}`，不写 `$名字`。macOS 上的 bash 在 UTF-8 的语言环境下会把后面那个字的第一个字节读进变量名，脚本报变量未定义就退出；没设语言的环境里看不出来。改了 shell 脚本跑 `node tools/check-shell-vars.mjs`（CI 的 `checks` 工作流每个 PR 也跑），启动用的脚本再在 `LANG=zh_CN.UTF-8` 下跑一遍。
 - 代码里的标识符用英文，注释和说明用中文。
 
-## 文档站
+## 官网与开发文档
 
-`website/` 是用 Rspress 搭的官网与文档站，提供宣传首页、下载页以及本仓库的文档。用法与约束见 [website/README.md](website/README.md)。
+`website/` 共用 Rspress 和依赖，独立构建官网 `https://zcclaw.cn` 与开发文档 `https://jiangxin.zcclaw.cn`。官网只有首页、插件、使用说明和下载页，应用场景位于首页，不引入开发文档或其搜索索引。用法与约束见 [website/README.md](website/README.md)。
 
-- 站点文档的来源只有根目录的 `README.md` 和 `docs/`；宣传与下载页面组件放在 `website/components/`。代码旁边的 README 不进站点；`docs/` 里要指向它们（或仓库里任何 `docs/` 以外的文件）时，写完整的 GitHub 地址（`https://github.com/CavaiLAB/jiangxin/blob/main/<路径>`），写相对路径会被当成死链。根目录的 `README.md` 里照常写相对路径。`docs/` 里只放平台层面的内容：裁定、产品里有什么、术语；工程上的说明写在代码旁边。
-- `docs/index.mdx`、`docs/download.mdx` 与 `docs/overview.md` 是生成物，不进 git，不要手改。宣传与下载页改 `website/components/`，文档总览改根目录的 `README.md`。同步脚本只清理带生成标记的旧 `docs/index.md`，遇到人工同名文件会停止。Kun 的文档在 Kun 的仓库里，站点导航里的「Kun」链到那里。
-- 改了 `README.md` 或 `docs/` 下的文档，在 `website/` 下跑 `pnpm build`：死链和失效的锚点会让构建失败。PR 上 CI 跑的是同样的检查。
+- 开发文档的来源只有根目录的 `README.md` 和 `docs/`；官网入口在 `website/pages/`，页面组件放在 `website/components/`。代码旁边的 README 不进站点；`docs/` 里要指向它们（或仓库里任何 `docs/` 以外的文件）时，写完整的 GitHub 地址（`https://github.com/CavaiLAB/jiangxin/blob/main/<路径>`），写相对路径会被当成死链。根目录的 `README.md` 里照常写相对路径。`docs/` 里只放平台层面的内容：裁定、产品里有什么、术语；工程上的说明写在代码旁边。
+- `docs/index.md` 与 `docs/overview.md` 是生成物，不进 git，不要手改。官网页面改 `website/components/`，文档总览改根目录的 `README.md`。同步脚本安全清理带生成标记的旧官网入口，遇到人工同名文件会停止。Kun 的文档在 Kun 的仓库里，站点导航里的「Kun」链到那里。
+- 改了 `README.md` 或 `docs/` 下的文档，在 `website/` 下跑 `pnpm build:docs`：死链和失效的锚点会让构建失败。PR 上 CI 跑的是同样的检查。
 - 图用 Mermaid 语法写在 `` ```mermaid `` 代码块里。站点在构建时把它渲染成静态图，画不出来构建会失败；站点上的排版和 GitHub 上不一样。
-- 文档、站点项目或站点工作流的变更合并到 `main` 后，CI 把站点发布到 `docs-site` 分支。那个分支是发布产物，不要在上面提交。
+- 文档、站点项目或站点工作流的变更合并到 `main` 后，CI 只把开发文档发布到 `docs-site` 分支；官网由 Cloudflare 从主干独立构建。那个分支是发布产物，不要在上面提交。
 - `docs/` 顶层新增页面，在 `docs/_meta.json` 里登记。
 - 每做一个匠心插件，在同一个 PR 里给文档站的[插件目录](docs/plugins/index.md)增加独立条目。写清「功能介绍」「如何使用」「代码位置」，链接到具体实现文件。宿主内注册的插件与示例也要登记。插件入口、用法或源码位置变更时同步更新，移除时同步清理。
-- 图片放在 `docs/_images/` 下，用相对路径引用；放在 `docs/` 之外的带不进站点。界面示意图要写明是示意，图里不出现真实的企业、人名与数据。
+- 文档图片放在 `docs/_images/` 下，用相对路径引用。官网可按需导入设计图，原创插画与预览短片放在 `website/assets/`，来源和制作方式写在 `website/media/README.md`。界面示意图要写明是示意，图里不出现真实的企业、人名与数据。
 - 改了 `website/scripts/`，跑 `pnpm test` 与 `pnpm typecheck`。

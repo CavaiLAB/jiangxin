@@ -1,45 +1,26 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@rspress/core';
-import { remarkDiagrams } from './scripts/remark-diagrams.ts';
-import { remarkRepoLinks } from './scripts/remark-repo-links.ts';
-import { REPO_URL } from './scripts/site-map.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 文档只有一份，就是仓库根目录的 docs/。宣传页、下载页与文档总览由 scripts/sync.ts 生成。
-const docsDir = path.join(here, '..', 'docs');
-
-// 部署在子路径下时用 DOCS_BASE 指定，例如 /jiangxin/
-const base = process.env.DOCS_BASE ?? '/';
-
-// 导航写在 docs/_nav.json，侧栏写在 docs/_meta.json：两个文件都在时，Rspress 给整站生成一张侧栏。
-// 配置里一旦写 nav 或 sidebar，它就不再读这两个文件。
+// 官网只扫描四个公开页面；开发文档由 rspress.docs.config.ts 独立构建。
 export default defineConfig({
-  root: docsDir,
-  base,
+  root: path.join(here, 'pages'),
+  outDir: path.join(here, 'site_build'),
+  base: process.env.SITE_BASE ?? '/',
+  siteOrigin: 'https://zcclaw.cn',
   lang: 'zh',
   title: '匠心工业智能体平台',
   description: '企业级的 AI 原生平台。人用自然语言说清要什么，智能体把它落成可运行的系统；系统上线后在人的反馈里继续改进。',
-  logoText: '匠心工业智能体平台',
-  // 产物里的链接带 .html，任何静态服务器都能直接打开
   route: { cleanUrls: false },
-  markdown: {
-    // 死链与失效的锚点在构建时报错
-    link: { checkDeadLinks: true, checkAnchors: true },
-    remarkPlugins: [
-      [remarkRepoLinks, { docsDir }],
-      // ```mermaid 代码块在构建时渲染成静态 SVG，页面不带图表脚本
-      [remarkDiagrams, { docsDir }],
-    ],
+  search: false,
+  llms: false,
+  markdown: { link: { checkDeadLinks: true, checkAnchors: true } },
+  builderConfig: {
+    performance: { buildCache: false },
+    // 视频和字幕都作为独立资源输出，字幕不使用 data URL。
+    output: { dataUriLimit: { media: 0 } },
   },
-  // 图表的颜色与字体接到站点的主题上
-  globalStyles: path.join(here, 'styles', 'diagrams.css'),
-  // 不用持久的构建缓存：缓存命中的页面不会重新编译，指向它的失效锚点就查不出来。
-  // 站点很小，每次全量构建只要一两秒。
-  builderConfig: { performance: { buildCache: false } },
-  themeConfig: {
-    socialLinks: [{ icon: 'github', mode: 'link', content: REPO_URL }],
-    enableScrollToTop: true,
-  },
+  themeConfig: { nav: [], sidebar: {}, enableScrollToTop: false },
 });

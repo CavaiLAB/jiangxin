@@ -7,10 +7,15 @@
   "packageManager": "pnpm@12.9.1",
   "scripts": {
     "sync": "node scripts/sync.ts",
-    "dev": "node scripts/sync.ts && rspress dev",
-    "build": "node scripts/sync.ts && rspress build",
+    "dev": "rspress dev",
+    "dev:docs": "pnpm sync && rspress dev -c rspress.docs.config.ts",
+    "build": "pnpm build:site",
+    "build:site": "rspress build && node scripts/site-output.ts website site_build --stamp",
+    "build:docs": "pnpm sync && rspress build -c rspress.docs.config.ts && node scripts/site-output.ts docs doc_build --stamp",
+    "build:all": "pnpm build:site && pnpm build:docs",
     "preview": "rspress preview",
-    "site:publish": "pnpm build && bash scripts/publish.sh doc_build",
+    "preview:docs": "rspress preview -c rspress.docs.config.ts",
+    "docs:publish": "pnpm build:docs && bash scripts/publish.sh doc_build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test scripts/*.test.ts && bash scripts/publish.test.sh"
   },
@@ -27,7 +32,8 @@
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "wrangler": "4.171.0"
   },
   "engines": {
     "node": ">=22.18.0"
