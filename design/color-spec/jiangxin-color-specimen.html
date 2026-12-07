@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心界面用色样张</title>
+<style>
+/* 布局：上面是说明和切换（吸顶），中间是浅色、深色两块并排的界面片段，下面是逐项对照表。 */
+:root {
+  --pg-bg: #eef0f3; --pg-fg: #0f1115; --pg-muted: #555a61; --pg-line: #d0d5dc; --pg-card: #ffffff;
+  --pg-accent: #1664ff; --pg-on-accent: #ffffff; --pg-pass: #1a7d41; --pg-fail: #c01313;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pg-bg: #0c0d0f; --pg-fg: #f3f4f6; --pg-muted: #a6abb2; --pg-line: #2b2e33; --pg-card: #17181a;
+    --pg-accent: #73a2ff; --pg-on-accent: #0f1115; --pg-pass: #78da9d; --pg-fail: #f58a8a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --pg-bg: #0c0d0f; --pg-fg: #f3f4f6; --pg-muted: #a6abb2; --pg-line: #2b2e33; --pg-card: #17181a;
+  --pg-accent: #73a2ff; --pg-on-accent: #0f1115; --pg-pass: #78da9d; --pg-fail: #f58a8a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--pg-bg); color: var(--pg-fg); font-family: var(--font); font-size: 14px; line-height: 1.6; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--pg-bg); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 22px; }
+h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 650; text-wrap: balance; }
+.lede { margin: 6px 0 0; max-width: 66ch; color: var(--pg-muted); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--pg-bg); padding-block: 10px; border-bottom: 1px solid var(--pg-line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 11px; background: var(--pg-card); border: 1px solid var(--pg-line); }
+.seg button { font: inherit; font-size: 13px; line-height: 20px; padding: 5px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--pg-muted); cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--pg-accent); color: var(--pg-on-accent); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--pg-accent); outline-offset: 2px; }
+.bar p { margin: 0; flex: 1 1 100%; min-width: 0; color: var(--pg-muted); font-size: 13px; }
+.screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .screens { grid-template-columns: minmax(0, 1fr); } }
+.screen { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.screen > .cap { font-size: 12px; letter-spacing: 0.08em; color: var(--pg-muted); }
+section { display: flex; flex-direction: column; gap: 10px; }
+section p, section li { max-width: 70ch; margin: 0; }
+section ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+.note { color: var(--pg-muted); font-size: 13px; }
+.tbl-scroll { overflow-x: auto; border: 1px solid var(--pg-line); border-radius: 12px; background: var(--pg-card); }
+table.cmp { border-collapse: collapse; width: 100%; color: inherit; font-size: 13px; }
+table.cmp.wide { min-width: 940px; }
+table.cmp th, table.cmp td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--pg-line); vertical-align: middle; white-space: nowrap; }
+table.cmp tr:last-child td { border-bottom: 0; }
+table.cmp th { font-weight: 600; color: var(--pg-muted); font-size: 12px; }
+table.cmp td.role { white-space: normal; min-width: 170px; }
+.rt { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+.rt i { width: 22px; height: 16px; border-radius: 4px; border: 1px solid var(--pg-line); display: inline-grid; place-items: center; }
+.rt i b { width: 12px; height: 6px; border-radius: 2px; }
+.rt.pass { color: var(--pg-pass); } .rt.fail { color: var(--pg-fail); font-weight: 700; } .rt.na { color: var(--pg-muted); }
+
+/* ---- 样张：两套固定的色板。灰阶取自 DSH 的主题；蓝色主色与底色分层按匠心规范取值 ---- */
+.scr { border: 1px solid var(--pg-line); border-radius: 14px; overflow: hidden; background: var(--bg-base); color: var(--l-primary); font-size: 13px; line-height: 20px; }
+.scr[data-mode="light"] {
+  --bg-base: #ffffff; --layer1: #ffffff; --platform: #f5f6f7; --hover: rgba(38, 49, 72, 0.06); --pill-active: rgba(38, 49, 72, 0.06);
+  --l-primary: #0f1115; --l-secondary: #61666b; --l-tertiary: #81858c; --l-dimmed: #e1e5ee;
+  --b-l2: rgba(0, 0, 0, 0.10); --b-l3: rgba(0, 0, 0, 0.12); --b-l4: rgba(0, 0, 0, 0.16); --pill-border: #979da6;
+  --brand-fill: #1664ff; --brand-hover: color-mix(in srgb, #1664ff 88%, black); --on-brand: #ffffff; --accent: #1664ff; --link: #1664ff; --brand-tint: color-mix(in srgb, #1664ff 10%, #ffffff);
+  --err: #ec1313; --ok: #22c55e; --warn: #f59e0b; --warn-label: #dd8629; --thumb: #ffffff;
+  --n600: #81858c; --page-ref: #f5f7fa; --sec-ref: #43454a; --ph-ref: #61666b; --edge-ref: #cfd3d6; color-scheme: light;
+}
+.scr[data-mode="dark"] {
+  --bg-base: #151517; --layer1: #232324; --platform: #353638; --hover: rgba(255, 255, 255, 0.08); --pill-active: rgba(255, 255, 255, 0.08);
+  --l-primary: #f9fafb; --l-secondary: #cfd3d6; --l-tertiary: #adb2b8; --l-dimmed: #43454a;
+  --b-l2: rgba(255, 255, 255, 0.12); --b-l3: rgba(255, 255, 255, 0.16); --b-l4: rgba(255, 255, 255, 0.20); --pill-border: #81858c;
+  --brand-fill: #73a2ff; --brand-hover: color-mix(in srgb, #73a2ff 88%, white); --on-brand: #0f1115; --accent: #73a2ff; --link: #73a2ff; --brand-tint: color-mix(in srgb, #73a2ff 16%, #232324);
+  --err: #f25a5a; --ok: #22c55e; --warn: #f59e0b; --warn-label: #dd8629; --thumb: #f9fafb;
+  --n600: #81858c; --page-ref: #151517; --sec-ref: #cfd3d6; --ph-ref: #adb2b8; --edge-ref: rgba(255, 255, 255, 0.20); color-scheme: dark;
+}
+/* 主色：匠心红是现在的缺省 */
+[data-accent="red"] .scr[data-mode="light"] { --brand-fill: #bd3f2b; --brand-hover: #a63522; --accent: #bd3f2b; --link: #b23a26; --brand-tint: #fbeae5; }
+[data-accent="red"] .scr[data-mode="dark"] { --brand-fill: #f0806a; --brand-hover: #f4a08b; --accent: #ec6d55; --link: #f29480; --brand-tint: #3a1f1a; }
+/* 三档：只换这几个角色的取值 */
+[data-scheme="now"] .scr { --ctl-edge: var(--b-l4); --ctl-w: 0.5px; --ph: var(--l-dimmed); --hint: var(--l-tertiary); --btn-edge: var(--b-l3); --sw-off: var(--b-l3);
+  --tag-ok: var(--ok); --tag-warn: var(--warn); --tag-err: var(--err); --ring: 0 0 0 0 transparent; --ring-err: 0 0 0 0 transparent; }
+[data-scheme="ref"] .scr, [data-scheme="refclear"] .scr { --bg-base: var(--page-ref); --l-secondary: var(--sec-ref); --ph: var(--ph-ref); --hint: var(--ph-ref);
+  --tag-ok: color-mix(in srgb, var(--ok) 60%, var(--l-primary)); --tag-warn: color-mix(in srgb, var(--warn-label) 55%, var(--l-primary)); --tag-err: color-mix(in srgb, var(--err) 80%, var(--l-primary)); }
+[data-scheme="ref"] .scr { --ctl-edge: var(--edge-ref); --ctl-w: 1px; --btn-edge: var(--edge-ref); --sw-off: var(--edge-ref); --ring: 0 0 0 0 transparent; --ring-err: 0 0 0 0 transparent; }
+[data-scheme="refclear"] .scr { --ctl-edge: var(--n600); --ctl-w: 0.5px; --btn-edge: var(--n600); --sw-off: var(--n600);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent); --ring-err: 0 0 0 3px color-mix(in srgb, var(--err) 26%, transparent); }
+[data-scheme="ref"] .scr-body, [data-scheme="refclear"] .scr-body { margin: 10px; border-radius: 12px; background: var(--layer1); }
+@supports (corner-shape: superellipse(1.5)) { .scr, .scr *, .scr *::before { corner-shape: superellipse(1.5); } }
+.scr .round { corner-shape: round; }
+.scr-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.scr h3 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
+.scr h4 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.scr .desc { margin: 2px 0 0; color: var(--l-secondary); font-size: 12px; line-height: 18px; }
+.hd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 12px; }
+.hd > div:first-child { min-width: 0; flex: 1 1 220px; }
+.hd-act { display: flex; gap: 6px; }
+.btn { font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--l-primary); font-size: 14px; line-height: 22px; cursor: pointer; white-space: nowrap; }
+.btn.sm { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; line-height: 18px; }
+.btn.primary { background: var(--brand-fill); color: var(--on-brand); }
+.btn.primary:hover { background: var(--brand-hover); }
+.btn.outline { box-shadow: inset 0 0 0 var(--ctl-w) var(--btn-edge); }
+.btn.outline:hover { background: var(--hover); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 18px; color: var(--l-secondary); background: var(--layer1); }
+.pill b { font-weight: 400; color: var(--hint); font-variant-numeric: tabular-nums; }
+.pill.active { color: var(--l-primary); background: var(--pill-active); box-shadow: inset 0 0 0 1px var(--pill-border); }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.frame { box-sizing: content-box; display: flex; align-items: center; gap: 6px; min-height: 32px; min-width: 0; padding: 0 8px; border: var(--ctl-w) solid var(--ctl-edge); border-radius: 12px; background: var(--layer1); color: var(--l-primary); font-size: 14px; line-height: 22px; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.frame input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; padding: 5px 0; background: transparent; color: inherit; font: inherit; }
+.frame input::placeholder { color: var(--ph); opacity: 1; }
+.frame .ph { color: var(--ph); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frame svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--l-tertiary); }
+.frame:focus-within, .frame.is-focus { border-color: var(--accent); box-shadow: var(--ring); }
+.frame.is-error { border-color: var(--err); }
+.frame.is-error:focus-within { border-color: var(--err); box-shadow: var(--ring-err); }
+.frame.is-off { opacity: 0.5; cursor: not-allowed; }
+.frame.is-off input { cursor: not-allowed; }
+.frame.sel { flex: 0 1 132px; justify-content: space-between; cursor: default; }
+.frame.multi { flex: 1 1 200px; flex-wrap: wrap; gap: 4px 4px; padding: 5px 8px; min-height: 22px; }
+.frame.multi input { flex: 1 1 64px; padding: 0; min-width: 64px; }
+.frame.date { flex: 1 1 170px; justify-content: space-between; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 8px; border-radius: 999px; background: var(--platform); color: var(--l-secondary); font-size: 11px; line-height: 17px; font-weight: 500; white-space: nowrap; }
+.chip svg { width: 12px; height: 12px; color: currentColor; }
+.tbl-wrap { border: 0.5px solid var(--b-l3); border-radius: 12px; background: var(--layer1); overflow: hidden; }
+.tbl-x { overflow-x: auto; }
+.scr table { border-collapse: collapse; width: 100%; min-width: 440px; color: inherit; font-size: 13px; line-height: 20px; }
+.scr th { text-align: left; font-weight: 500; font-size: 12px; color: var(--l-secondary); padding: 8px 10px; border-bottom: 0.5px solid var(--b-l3); white-space: nowrap; }
+.scr td { padding: 9px 10px; border-bottom: 0.5px solid var(--b-l2); white-space: nowrap; }
+.scr tr:last-child td { border-bottom: 0; }
+.scr tr.on td { background: var(--brand-tint); }
+.scr td.num, .scr th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scr td .none { color: var(--hint); }
+.scr input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--brand-fill); vertical-align: -3px; }
+.tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 17px; font-weight: 500; white-space: nowrap; }
+.tag.ok { color: var(--tag-ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.tag.warn { color: var(--tag-warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.tag.err { color: var(--tag-err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.tag.idle { color: var(--l-secondary); background: var(--platform); }
+.tbl-foot { padding: 8px 10px; border-top: 0.5px solid var(--b-l3); color: var(--hint); font-size: 12px; line-height: 18px; }
+.form { border-top: 0.5px solid var(--b-l2); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 520px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label, .field .lab { color: var(--l-secondary); font-size: 12px; line-height: 18px; }
+.field .hint { color: var(--hint); font-size: 12px; line-height: 18px; }
+.field .msg { display: flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--err) 80%, var(--l-primary)); font-size: 12px; line-height: 18px; }
+.field .msg svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.toggles { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.tog { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.sw { position: relative; width: 36px; height: 20px; padding: 2px; border: 0; border-radius: 999px; background: var(--sw-off); cursor: pointer; flex: 0 0 auto; }
+.sw span { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--thumb); transition: transform 120ms ease; }
+.sw[aria-checked="true"] { background: var(--brand-fill); }
+.sw[aria-checked="true"] span { transform: translateX(16px); background: var(--on-brand); }
+.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.form-act { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .frame, .sw span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>匠心界面用色样张</h1>
+    <p class="lede">浅色、深色各一套，管的是颜色和控件的各种状态。定稿方案采用蓝色主色、浅灰页面底配白色卡片；灰阶沿用 DSH 的色阶，不另造新灰色值。页面提供三档方案切换与主色切换，输入框与开关可直接交互试用。</p>
+  </header>
+
+  <div class="bar">
+    <div class="seg" role="radiogroup" aria-label="看哪一版" id="seg">
+      <button type="button" role="radio" aria-checked="false" data-s="now" id="s-now">现状</button>
+      <button type="button" role="radio" aria-checked="false" data-s="ref" id="s-ref">参考款</button>
+      <button type="button" role="radio" aria-checked="true" data-s="refclear" id="s-refclear">参考款 · 边框加深</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="主色" id="acc">
+      <button type="button" role="radio" aria-checked="true" data-a="blue" id="a-blue">蓝色</button>
+      <button type="button" role="radio" aria-checked="false" data-a="red" id="a-red">匠心红</button>
+    </div>
+    <p id="note" aria-live="polite"></p>
+  </div>
+
+  <main class="screens" id="stage" data-scheme="ref" data-accent="blue">
+    <div class="screen"><div class="cap">浅色</div><div class="scr" data-mode="light"><div class="scr-body" id="scr-light"></div></div></div>
+    <div class="screen"><div class="cap">深色</div><div class="scr" data-mode="dark"><div class="scr-body" id="scr-dark"></div></div></div>
+  </main>
+
+  <section>
+    <h2>三档各是什么</h2>
+    <ul>
+      <li><strong>现状</strong>：照 DSH 原样。白底，输入框的边和占位文字很淡。</li>
+      <li><strong>参考款</strong>（2026-12-02 定的是这一档）：页面底是浅灰，内容放在白色圆角卡片上；字段名加深一级；占位和小字加深到读得清；输入框保持轻边框，未强制到 3:1 门槛。</li>
+      <li><strong>参考款 · 边框加深</strong>（备选，没有选）：配色同上，只把输入框、关着的开关、次要按钮的边加深到一眼看得出，聚焦时多一圈外环。</li>
+    </ul>
+    <p class="note">两档参考款里，状态标签（运行中、检修中、故障）的字都加深了，现状浅色下绿字、黄字很难读。「主色」可以在蓝色和匠心红之间切，看同一套灰配两种主色的样子。</p>
+    <p class="note">没有跟着改的：圆角和控件的形状。圆角沿用 DSH 的 12px，字体、字号、间距保持不变；深色按同一套层级与对比度思路配出。</p>
+  </section>
+
+  <section>
+    <h2>浅灰底配白卡片的基准量值</h2>
+    <p class="note">定色时实测的基准取值与 DSH 灰阶映射关系如下：</p>
+    <div class="tbl-scroll">
+      <table class="cmp" id="refTbl">
+        <thead><tr><th>用在哪</th><th>色值</th><th>对比度</th><th>DSH 色阶里最近的一级</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>逐项对照</h2>
+    <p class="note">数字是对比度，由这个页面按上面两块样张实际用的颜色算出来，跟着「主色」的选择变。门槛照 WCAG 2.2 的 AA：文字 4.5，控件的边界 3。红色的是没过。</p>
+    <div class="tbl-scroll">
+      <table class="cmp wide" id="cmp">
+        <thead><tr><th>用在哪</th><th>门槛</th><th>现状 · 浅</th><th>现状 · 深</th><th>参考款 · 浅</th><th>参考款 · 深</th><th>边框加深 · 浅</th><th>边框加深 · 深</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>定了以后怎么落地</h2>
+    <p>主色换成蓝色，是把管理端主题色的缺省值和品牌配色表里的那组红换掉，匠心红留作一个可选的主题色。灰阶的几处只是换成 DSH 色阶里另一级现成的灰。页面底和白卡片要改管理端外壳的样式。对应规则已写入 docs/16-design.md 第 3.1 节与 plugins/brand-theme。</p>
+  </section>
+</div>
+
+<template id="tpl">
+  <div class="hd">
+    <div><h3>设备台账</h3><p class="desc">筛选、表格、表单都是匠心的组件，数据是示例。</p></div>
+    <div class="hd-act"><button class="btn sm outline" type="button">刷新</button><button class="btn sm outline" type="button">导出 CSV</button></div>
+  </div>
+  <div class="pills">
+    <span class="pill active round">全部 <b>18</b></span><span class="pill round">运行中 <b>12</b></span><span class="pill round">待机 <b>3</b></span><span class="pill round">检修中 <b>2</b></span><span class="pill round">故障 <b>1</b></span>
+  </div>
+  <div class="filters">
+    <div class="frame sel"><span>全部车间</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5 8 10l4-3.5"/></svg></div>
+    <div class="frame multi">
+      <span class="chip round">动力设备<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg></span>
+      <span class="chip round">工业机器人<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg></span>
+      <input type="text" data-id="cat" aria-label="设备类别" placeholder="再选一类">
+    </div>
+    <div class="frame date"><span class="ph">上次保养：不限</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg></div>
+    <button class="btn outline" type="button">更多筛选</button>
+  </div>
+  <div class="tbl-wrap">
+    <div class="tbl-x">
+      <table>
+        <thead><tr><th><input type="checkbox" data-id="all" aria-label="全选"></th><th>设备编号</th><th>设备名称</th><th>状态</th><th>上次保养</th><th class="num">累计运行（小时）</th></tr></thead>
+        <tbody>
+          <tr><td><input type="checkbox" data-id="r1" aria-label="选择 EQ-0006"></td><td>EQ-0006</td><td>1 号焊接机器人</td><td><span class="tag ok round">运行中</span></td><td>2026-11-06</td><td class="num">20,417</td></tr>
+          <tr><td><input type="checkbox" data-id="r2" aria-label="选择 EQ-0003"></td><td>EQ-0003</td><td>五轴加工中心</td><td><span class="tag warn round">检修中</span></td><td>2026-11-18</td><td class="num">8,415</td></tr>
+          <tr class="on"><td><input type="checkbox" data-id="r3" aria-label="选择 EQ-0007" checked></td><td>EQ-0007</td><td>2 号焊接机器人</td><td><span class="tag err round">故障</span></td><td>2026-08-21</td><td class="num">19,880</td></tr>
+          <tr><td><input type="checkbox" data-id="r4" aria-label="选择 EQ-0014"></td><td>EQ-0014</td><td>光谱分析仪</td><td><span class="tag idle round">待机</span></td><td><span class="none">未保养</span></td><td class="num">96</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tbl-foot">共 18 台，当前显示 4 台，已选 1 台</div>
+  </div>
+  <div class="form">
+    <h4>筛选设备</h4>
+    <div class="fields">
+      <div class="field"><label data-for="name">设备名称</label><div class="frame"><input type="text" data-id="name" placeholder="输入名称搜索"></div><span class="hint">空着的样子，支持模糊匹配</span></div>
+      <div class="field"><label data-for="code">设备编号</label><div class="frame"><input type="text" data-id="code" value="EQ-0007"></div><span class="hint">填了内容的样子</span></div>
+      <div class="field"><label data-for="shop">所在车间</label><div class="frame is-focus"><input type="text" data-id="shop" value="焊装车间"></div><span class="hint">聚焦时的样子</span></div>
+      <div class="field"><label data-for="kw">额定功率（kW）</label><div class="frame is-error"><input type="text" data-id="kw" value="十五" aria-invalid="true"></div><span class="msg"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.5"/><path d="M7 4.2v3.2M7 9.6v.2"/></svg>要填数字，例如 15</span></div>
+      <div class="field"><label data-for="memo">备注</label><div class="frame is-off"><input type="text" data-id="memo" placeholder="停用的设备不能填备注" disabled></div><span class="hint">禁用的样子</span></div>
+      <div class="field"><span class="lab">其他条件</span>
+        <div class="toggles">
+          <span class="tog"><button class="sw round" type="button" role="switch" aria-checked="true" data-id="sw1" aria-label="只看超期未保养"><span class="round"></span></button>只看超期未保养</span>
+          <span class="tog"><button class="sw round" type="button" role="switch" aria-checked="false" data-id="sw2" aria-label="包含停用设备"><span class="round"></span></button>包含停用设备</span>
+        </div>
+      </div>
+    </div>
+    <div class="form-act"><button class="btn outline" type="button">取消</button><button class="btn primary" type="button">应用</button></div>
+  </div>
+</template>
+
+<script>
+(function () {
+  var tpl = document.getElementById('tpl');
+  ['light', 'dark'].forEach(function (mode) {
+    var host = document.getElementById('scr-' + mode);
+    host.appendChild(tpl.content.cloneNode(true));
+    host.querySelectorAll('[data-id]').forEach(function (el) { el.id = el.getAttribute('data-id') + '-' + mode; });
+    host.querySelectorAll('label[data-for]').forEach(function (el) { el.htmlFor = el.getAttribute('data-for') + '-' + mode; });
+    host.querySelectorAll('.sw').forEach(function (sw) {
+      sw.addEventListener('click', function () { sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); });
+    });
+  });
+
+  var notes = {
+    now: '现状：照 DSH 原样。白底，输入框的边和占位文字很淡，浅色下占位文字的对比度只有 1.26。',
+    ref: '参考款（2026-12-02 已定方案）：浅灰页面底配白色卡片，次要文字与占位文字加深，输入框保持轻边框。',
+    refclear: '参考款 · 边框加深（备选，没有选）：配色同参考款，只把输入框、开关、次要按钮的边加深到看得清，聚焦多一圈外环。'
+  };
+  var stage = document.getElementById('stage'), note = document.getElementById('note');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('#seg button'));
+  function apply(s) {
+    if (!notes[s]) s = 'ref';
+    stage.setAttribute('data-scheme', s);
+    note.textContent = notes[s];
+    buttons.forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-s') === s ? 'true' : 'false'); });
+    try { localStorage.setItem('jx-specimen-scheme-v3', s); } catch (e) {}
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { apply(b.getAttribute('data-s')); }); });
+  var saved = null; try { saved = localStorage.getItem('jx-specimen-scheme-v3'); } catch (e) {}
+  apply(saved || 'ref');
+
+  /* 对比度：颜色与样张里用的是同一组数，现算。 */
+  function rgba(c) {
+    var m = /^#([0-9a-f]{6})$/i.exec(c);
+    if (m) { var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255, 1]; }
+    m = /^rgba?\(([^)]+)\)$/.exec(c);
+    var p = m[1].split(',').map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  }
+  function over(fg, bg) { var a = fg[3]; return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1]; }
+  function mix(a, b, pa) { return [a[0] * pa + b[0] * (1 - pa), a[1] * pa + b[1] * (1 - pa), a[2] * pa + b[2] * (1 - pa), 1]; }
+  function lum(c) { function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hex(c) { return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(c[i]).toString(16)).slice(-2); }).join(''); }
+  var L = { base: '#ffffff', ctl: '#ffffff', pri: '#0f1115', sec: '#61666b', ter: '#81858c', dim: '#e1e5ee', l3: 'rgba(0,0,0,0.12)', l4: 'rgba(0,0,0,0.16)', n600: '#81858c', sec2: '#43454a', hint2: '#61666b', edge2: '#cfd3d6', on: '#ffffff', ok: '#22c55e', warn: '#f59e0b', warnl: '#dd8629', err: '#ec1313' };
+  var D = { base: '#151517', ctl: '#232324', pri: '#f9fafb', sec: '#cfd3d6', ter: '#adb2b8', dim: '#43454a', l3: 'rgba(255,255,255,0.16)', l4: 'rgba(255,255,255,0.20)', n600: '#81858c', sec2: '#cfd3d6', hint2: '#adb2b8', edge2: 'rgba(255,255,255,0.20)', on: '#0f1115', ok: '#22c55e', warn: '#f59e0b', warnl: '#dd8629', err: '#f25a5a' };
+  function c(t, k) { return rgba(t[k]); }
+  function on(t, k, bg) { return over(rgba(t[k]), rgba(t[bg])); }
+  function tint(t, key, pct) { var x = rgba(t[key]); x[3] = pct; return over(x, rgba(t.ctl)); }
+  function tagMix(t, key, pct) { return mix(rgba(t[key]), rgba(t.pri), pct); }
+  /* 每行：名称、门槛、现状、参考款、边框加深。各给一个函数，传入色板，返回 [前景, 背景]。 */
+  var rows = [
+    ['主要文字', 4.5, function (t) { return [c(t, 'pri'), c(t, 'base')]; }, function (t) { return [c(t, 'pri'), c(t, 'ctl')]; }, null],
+    ['字段名、表头、说明', 4.5, function (t) { return [c(t, 'sec'), c(t, 'base')]; }, function (t) { return [c(t, 'sec2'), c(t, 'ctl')]; }, null],
+    ['提示和页脚的小字', 4.5, function (t) { return [c(t, 'ter'), c(t, 'base')]; }, function (t) { return [c(t, 'hint2'), c(t, 'ctl')]; }, null],
+    ['占位文字', 4.5, function (t) { return [c(t, 'dim'), c(t, 'ctl')]; }, function (t) { return [c(t, 'hint2'), c(t, 'ctl')]; }, null],
+    ['输入类控件的边框', 3, function (t) { return [on(t, 'l4', 'ctl'), c(t, 'ctl')]; }, function (t) { return [on(t, 'edge2', 'ctl'), c(t, 'ctl')]; }, function (t) { return [c(t, 'n600'), c(t, 'ctl')]; }],
+    ['关着的开关', 3, function (t) { return [on(t, 'l3', 'base'), c(t, 'base')]; }, function (t) { return [on(t, 'edge2', 'ctl'), c(t, 'ctl')]; }, function (t) { return [c(t, 'n600'), c(t, 'ctl')]; }],
+    ['次要按钮的边', 0, function (t) { return [on(t, 'l3', 'base'), c(t, 'base')]; }, function (t) { return [on(t, 'edge2', 'ctl'), c(t, 'ctl')]; }, function (t) { return [c(t, 'n600'), c(t, 'ctl')]; }],
+    ['状态标签的字：运行中', 4.5, function (t) { return [c(t, 'ok'), tint(t, 'ok', 0.10)]; }, function (t) { return [tagMix(t, 'ok', 0.6), tint(t, 'ok', 0.10)]; }, null],
+    ['状态标签的字：检修中', 4.5, function (t) { return [c(t, 'warn'), tint(t, 'warn', 0.12)]; }, function (t) { return [tagMix(t, 'warnl', 0.55), tint(t, 'warn', 0.12)]; }, null],
+    ['状态标签的字：故障', 4.5, function (t) { return [c(t, 'err'), tint(t, 'err', 0.10)]; }, function (t) { return [tagMix(t, 'err', 0.8), tint(t, 'err', 0.10)]; }, null],
+    ['聚焦时的边框（边框加深一档再加外环）', 3, function (t) { return [c(t, 'accent'), c(t, 'ctl')]; }, null, null],
+    ['主按钮上的字', 4.5, function (t) { return [c(t, 'on'), c(t, 'fill')]; }, null, null],
+    ['链接', 4.5, function (t) { return [c(t, 'link'), c(t, 'base')]; }, function (t) { return [c(t, 'link'), c(t, 'ctl')]; }, null]
+  ];
+  function cell(pair, min) {
+    var r = ratio(pair[0], pair[1]);
+    var cls = min === 0 ? 'na' : (r + 0.005 >= min ? 'pass' : 'fail');
+    return '<td><span class="rt ' + cls + '"><i style="background:' + hex(pair[1]) + '"><b style="background:' + hex(pair[0]) + '"></b></i>' + r.toFixed(2) + '</span></td>';
+  }
+  var body = document.querySelector('#cmp tbody');
+  function render() {
+    var html = '';
+    rows.forEach(function (row) {
+      var now = row[2], ref = row[3] || row[2], rc = row[4] || ref;
+      html += '<tr><td class="role">' + row[0] + '</td><td>' + (row[1] === 0 ? '不设' : row[1]) + '</td>' +
+        cell(now(L), row[1]) + cell(now(D), row[1]) + cell(ref(L), row[1]) + cell(ref(D), row[1]) + cell(rc(L), row[1]) + cell(rc(D), row[1]) + '</tr>';
+    });
+    body.innerHTML = html;
+  }
+
+  /* 基准取值与 DSH 灰阶映射，对比度现算。 */
+  var refRows = [
+    ['主色：主按钮、链接', '#1664ff', '#ffffff', '主色不在 DSH 的灰阶里，直接用它'],
+    ['页面底色', '#f6f6fc', null, '#f5f7fa'],
+    ['正文', '#0c0d0e', '#ffffff', '#0f1115'],
+    ['字段名', '#42464e', '#ffffff', '#43454a'],
+    ['占位和说明文字', '#737a87', '#ffffff', '#61666b（比它深一点，过 4.5）'],
+    ['输入框的边', '#dde2e9', '#ffffff', '#cfd3d6'],
+    ['标签的底', '#f1f3f5', null, '#f1f3f5（完全一样）']
+  ];
+  document.querySelector('#refTbl tbody').innerHTML = refRows.map(function (r) {
+    var sw = '<span class="rt na"><i style="background:' + (r[2] || '#ffffff') + '"><b style="background:' + r[1] + '"></b></i>' + r[1] + '</span>';
+    var ratioCell = r[2] ? '<span class="rt na">' + ratio(rgba(r[1]), rgba(r[2])).toFixed(2) + '</span>' : '<span class="rt na">底色，不比</span>';
+    return '<tr><td class="role">' + r[0] + '</td><td>' + sw + '</td><td>' + ratioCell + '</td><td>' + r[3] + '</td></tr>';
+  }).join('');
+
+  /* 主色：两种主色各自在浅深两套下的取值，和上面样式里写的是同一组。 */
+  var accents = {
+    blue: { L: { accent: '#1664ff', fill: '#1664ff', link: '#1664ff' }, D: { accent: '#73a2ff', fill: '#73a2ff', link: '#73a2ff' } },
+    red: { L: { accent: '#bd3f2b', fill: '#bd3f2b', link: '#b23a26' }, D: { accent: '#ec6d55', fill: '#f0806a', link: '#f29480' } }
+  };
+  var accButtons = Array.prototype.slice.call(document.querySelectorAll('#acc button'));
+  function applyAccent(a) {
+    if (!accents[a]) a = 'blue';
+    stage.setAttribute('data-accent', a);
+    ['accent', 'fill', 'link'].forEach(function (k) { L[k] = accents[a].L[k]; D[k] = accents[a].D[k]; });
+    accButtons.forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-a') === a ? 'true' : 'false'); });
+    try { localStorage.setItem('jx-specimen-accent-v2', a); } catch (e) {}
+    render();
+  }
+  accButtons.forEach(function (b) { b.addEventListener('click', function () { applyAccent(b.getAttribute('data-a')); }); });
+  var savedAccent = null; try { savedAccent = localStorage.getItem('jx-specimen-accent-v2'); } catch (e) {}
+  applyAccent(savedAccent || 'blue');
+})();
+</script>
+</body>
+</html>

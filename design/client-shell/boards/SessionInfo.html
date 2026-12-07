@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心客户端设计样张 · 会话信息</title>
+<style>
+body{margin:0}
+.jx{--bg:#FFFFFF;--side:#F9FAFB;--page:#F5F7FA;--card:#FFFFFF;--pop:#FFFFFF;--l1:#0F1115;--l2:#43454A;--l3:#61666B;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.06);--line4:rgba(0,0,0,.16);--hover:rgba(38,49,72,.06);--accent:#1664FF;--warnfg:#805220;--shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);--c1:#1664FF;--c2:#F97316;--c3:#10B981;--c4:#EAB308;--c5:#8A9099;--c6:#B4B9C0;--c7:#D5D8DD;--c8:#ECEEF1;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5;color:var(--l1);-webkit-font-smoothing:antialiased}
+.jx[data-theme="dark"]{--bg:#151517;--side:#1B1B1C;--page:#151517;--card:#232324;--pop:#2C2C2E;--l1:#F9FAFB;--l2:#CFD3D6;--l3:#ADB2B8;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.08);--line4:rgba(255,255,255,.2);--hover:rgba(255,255,255,.08);--accent:#73A2FF;--warnfg:#E9BA87;--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12);--c1:#73A2FF;--c2:#FB923C;--c3:#34D399;--c4:#FACC15;--c5:#9AA0A8;--c6:#70757D;--c7:#55595F;--c8:#3A3C40}
+.jx *{box-sizing:border-box}
+.jx button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.jx .ic{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.jx .hd{display:flex;align-items:center;gap:4px;width:100%;height:28px;font-weight:600}
+.jx .hd .v{font-weight:400;color:var(--l3);margin-left:auto;white-space:nowrap}
+.jx .sec{height:28px;display:flex;align-items:center;font-weight:600}
+.jx .hr{height:1px;background:var(--line2);margin:10px 0}
+.jx .r{display:flex;align-items:center;gap:10px;height:24px;color:var(--l2);font-variant-numeric:tabular-nums}
+.jx .r .dot{width:10px;height:10px;border-radius:2px;flex:none}
+.jx .r .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jx .r .k{width:52px;text-align:right}
+.jx .r .p{width:44px;text-align:right}
+.jx .out{display:flex;align-items:center;gap:10px;width:100%;height:30px;border-radius:6px;color:var(--l1)}
+.jx .out:hover,.jx .hd:hover{background:var(--hover)}
+.jx .out .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jx .out .m{color:var(--l3);white-space:nowrap}
+</style>
+</head>
+<body>
+
+
+<section class="jx" data-theme="light" aria-label="会话信息" style="width: 320px; height: auto; padding: 12px 16px 14px; background: var(--pop); border-radius: 12px; box-shadow: var(--shadow); border-left: 0; overflow: hidden">
+
+<button class="hd">环境<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M9 18l6-6-6-6"></path></svg><span class="v">本机 · daily-report-plugin</span></button>
+
+<div class="hr"></div>
+
+<div class="sec">上下文</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; height: 22px; font-variant-numeric: tabular-nums"><span>已用 19%</span><span style="color: var(--l3)">24.3K / 128K</span></div>
+<div role="img" aria-label="上下文已用 19%，共 128K" style="display: flex; gap: 2px; height: 4px; margin: 4px 0 8px; border-radius: 2px; overflow: hidden; background: var(--c8)">
+
+<span style="width: 8%; background: var(--c1); border-radius: 2px"></span>
+
+<span style="width: 4.4%; background: var(--c2); border-radius: 2px"></span>
+
+<span style="width: 2.9%; background: var(--c3); border-radius: 2px"></span>
+
+<span style="width: 2%; background: var(--c4); border-radius: 2px"></span>
+
+<span style="width: 1%; background: var(--c5); border-radius: 2px"></span>
+
+<span style="width: 0.7%; background: var(--c6); border-radius: 2px"></span>
+
+</div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c1)"></span><span class="n">消息</span><span class="k">10.2K</span><span class="p">8.0%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c2)"></span><span class="n">系统工具</span><span class="k">5.6K</span><span class="p">4.4%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c3)"></span><span class="n">连接器工具</span><span class="k">3.7K</span><span class="p">2.9%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c4)"></span><span class="n">系统提示</span><span class="k">2.6K</span><span class="p">2.0%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c5)"></span><span class="n">技能</span><span class="k">1.3K</span><span class="p">1.0%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c6)"></span><span class="n">记忆</span><span class="k">0.9K</span><span class="p">0.7%</span></div>
+
+<div style="height: 8px"></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c7)"></span><span class="n">自动压缩预留</span><span class="k">4.1K</span><span class="p">3.2%</span></div>
+
+<div class="r"><span class="dot" aria-hidden="true" style="background: var(--c8)"></span><span class="n">剩余空间</span><span class="k">99.6K</span><span class="p">77.8%</span></div>
+
+<div style="height: 6px"></div>
+<button class="r" style="width: 100%"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 10px; height: 10px"><path d="M9 18l6-6-6-6"></path></svg><span class="n">连接器工具</span><span style="color: var(--l3)">42</span></button>
+<button class="r" style="width: 100%"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 10px; height: 10px"><path d="M9 18l6-6-6-6"></path></svg><span class="n">记忆文件</span><span style="color: var(--l3)">2</span></button>
+
+<div class="hr"></div>
+
+<button class="hd">连接器<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M9 18l6-6-6-6"></path></svg><span class="v" style="color: var(--warnfg)">3 个已连接，1 个要重新连接</span></button>
+
+<div class="hr"></div>
+
+<div class="sec">成果</div>
+
+<button class="out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: var(--l2)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"></path></svg><span class="n">班次筛选改动说明</span><span class="m">文档</span></button>
+
+<button class="out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: var(--l2)"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20"></path></svg><span class="n">日报列表预览</span><span class="m">页面</span></button>
+
+<button class="out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: var(--l2)"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path></svg><span class="n">ReportFilters.tsx</span><span class="m">代码</span></button>
+
+<button class="out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: var(--l2)"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path></svg><span class="n">summary.test.ts</span><span class="m">代码</span></button>
+
+<button class="out" style="color: var(--l3)"><span style="width: 16px"></span><span class="n">显示更多</span></button>
+
+</section>
+
+<script>
+(() => {
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme === 'dark' || theme === 'light') {
+    document.querySelectorAll('.jx').forEach((el) => { el.dataset.theme = theme; });
+  }
+})();
+</script>
+</body>
+</html>

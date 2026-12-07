@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心客户端设计样张 · 插件页面 · 设备台账</title>
+<style>
+body{margin:0}
+.jx{--bg:#FFFFFF;--side:#F9FAFB;--page:#F5F7FA;--card:#FFFFFF;--pop:#FFFFFF;--l1:#0F1115;--l2:#43454A;--l3:#61666B;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.06);--line4:rgba(0,0,0,.16);--hover:rgba(38,49,72,.06);--active:#E4EDFD;--accent:#1664FF;--accent2:#1358E0;--tint:#F3F7FF;--on:#FFFFFF;--bubble:#EDF3FE;--danger:#EC1313;--okfg:#1A7D41;--okbg:#E6FAED;--warnfg:#805220;--warnbg:#FEF5E7;--errfg:#C01313;--errbg:#FEE2E2;--mask:rgba(0,0,0,.24);--shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;color:var(--l1);-webkit-font-smoothing:antialiased}
+.jx[data-theme="dark"]{--bg:#151517;--side:#1B1B1C;--page:#151517;--card:#232324;--pop:#2C2C2E;--l1:#F9FAFB;--l2:#CFD3D6;--l3:#ADB2B8;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.08);--line4:rgba(255,255,255,.2);--hover:rgba(255,255,255,.08);--active:#353638;--accent:#73A2FF;--accent2:#84ADFF;--tint:#303747;--on:#0F1115;--bubble:#2C2C2E;--danger:#F25A5A;--okfg:#78DC9D;--okbg:rgba(34,197,94,.16);--warnfg:#E9BA87;--warnbg:rgba(245,158,11,.16);--errfg:#F7A0A0;--errbg:rgba(242,90,90,.16);--mask:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12)}
+.jx *{box-sizing:border-box}
+.jx button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.jx .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.jx .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line4);background:var(--card);font-size:13px;white-space:nowrap}
+.jx .tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:12px;white-space:nowrap}
+.jx .tr{display:grid;grid-template-columns:120px 1.4fr 1fr 1fr 96px 120px 150px;align-items:center;height:40px;padding:0 4px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.jx .tr>span{padding:0 12px;overflow:hidden;text-overflow:ellipsis}
+
+body{margin:0}
+.jx{--bg:#FFFFFF;--side:#F9FAFB;--page:#F5F7FA;--card:#FFFFFF;--pop:#FFFFFF;--l1:#0F1115;--l2:#43454A;--l3:#61666B;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.06);--line4:rgba(0,0,0,.16);--hover:rgba(38,49,72,.06);--active:#E4EDFD;--accent:#1664FF;--accent2:#1358E0;--tint:#F3F7FF;--on:#FFFFFF;--bubble:#EDF3FE;--danger:#EC1313;--okfg:#1A7D41;--okbg:#E6FAED;--warnfg:#805220;--warnbg:#FEF5E7;--errfg:#C01313;--errbg:#FEE2E2;--mask:rgba(0,0,0,.24);--shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;color:var(--l1);-webkit-font-smoothing:antialiased}
+.jx[data-theme="dark"]{--bg:#151517;--side:#1B1B1C;--page:#151517;--card:#232324;--pop:#2C2C2E;--l1:#F9FAFB;--l2:#CFD3D6;--l3:#ADB2B8;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.08);--line4:rgba(255,255,255,.2);--hover:rgba(255,255,255,.08);--active:#353638;--accent:#73A2FF;--accent2:#84ADFF;--tint:#303747;--on:#0F1115;--bubble:#2C2C2E;--danger:#F25A5A;--okfg:#78DC9D;--okbg:rgba(34,197,94,.16);--warnfg:#E9BA87;--warnbg:rgba(245,158,11,.16);--errfg:#F7A0A0;--errbg:rgba(242,90,90,.16);--mask:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12)}
+.jx *{box-sizing:border-box}
+.jx button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.jx .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.jx .row{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:8px;width:100%;color:var(--l1);white-space:nowrap}
+.jx .row:hover,.jx .ib:hover{background:var(--hover)}
+.jx .ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:var(--l2);flex:none}
+.jx .kbd{font-size:12px;color:var(--l3)}
+.jx .ring-t{fill:none;stroke:var(--line4);stroke-width:2.5}
+.jx .ring-v{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:40.7 56.6;transform:rotate(-90deg);transform-origin:12px 12px}
+</style>
+</head>
+<body>
+
+
+<div class="jx" data-theme="light" style="width: 1440px; height: 900px; display: flex; background: var(--page); overflow: hidden; position: relative">
+
+
+<div class="jx" data-theme="light" style="width: 280px; height: 900px; background: var(--side); box-shadow: inset -1px 0 0 var(--line2); display: flex; flex-direction: column; position: relative; z-index: 5; flex: none">
+
+
+<div style="width: 280px; height: 44px; flex: none; display: flex; align-items: center; padding: 0 8px 0 16px; gap: 2px">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 10px">
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+</div>
+<button class="ib" aria-label="折叠侧栏"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"></path></svg></button>
+<button class="ib" aria-label="后退"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<button class="ib" aria-label="前进" style="color: var(--l3)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+</div>
+
+
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 18px 10px">
+<img src="../../../plugins/brand-theme/src/client/assets/mark-96.png" alt="" style="width: 22px; height: 22px; border-radius: 6px">
+<span style="font-size: 14px; font-weight: 600">匠心工业智能体平台</span>
+</div>
+
+
+<nav aria-label="主导航" style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg><span style="flex: 1">新会话</span><span class="kbd">⌘N</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3"></path></svg><span style="flex: 1">搜索</span><span class="kbd">⌘K</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"></path></svg><span>成果</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18"></path></svg><span>日程</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"></path></svg><span>插件</span></button>
+</nav>
+
+
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px; margin-top: 14px">
+<div style="height: 28px; display: flex; align-items: center; padding: 0 10px; font-size: 12px; color: var(--l3)">应用</div>
+<button class="row" style="background: var(--active)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"></path></svg><span>设备台账</span></button>
+<button class="row" style="background: transparent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v11M12 5v6M18 5v14"></path></svg><span>开发任务</span></button>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg><span>更多</span></button>
+</div>
+
+
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px; margin-top: 14px; flex: 1; min-height: 0">
+<div style="height: 28px; display: flex; align-items: center; padding: 0 2px 0 10px; font-size: 12px; color: var(--l3)">
+<span style="flex: 1">工作区</span>
+<button class="ib" aria-label="搜索工作区"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3"></path></svg></button>
+<button class="ib" aria-label="筛选与排序"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg></button>
+<button class="ib" aria-label="添加工作区"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2zM12 10v6M9 13h6"></path></svg></button>
+</div>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg><span>默认工作区</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">十一月设备保养计划</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">整理来料检验周报</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">给供应商回信：交期确认</span></button>
+<button class="row"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--accent)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg><span>daily-report-plugin</span></button>
+<button class="row" style="padding-left: 36px; background: transparent"><span style="overflow: hidden; text-overflow: ellipsis">给日报加班次筛选</span></button>
+<button class="row" style="padding-left: 36px; color: var(--l2)"><span style="overflow: hidden; text-overflow: ellipsis">修复导出 CSV 的编码</span></button>
+</div>
+
+
+<div style="display: flex; align-items: center; gap: 4px; padding: 8px; border-top: 1px solid var(--line2)">
+<button aria-haspopup="menu" aria-expanded="false" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 8px; background: transparent">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: var(--tint); color: var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex: none">晓</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25">
+<span style="font-size: 13px; font-weight: 600">林晓舟</span>
+<span style="font-size: 12px; color: var(--l3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">华辰精工 · 成员</span>
+</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--l3)"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg>
+</button>
+<button class="ib" aria-label="用量：本周额度剩余 72%" style="width: 36px; height: 36px; background: transparent"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle class="ring-t" cx="12" cy="12" r="9"></circle><circle class="ring-v" cx="12" cy="12" r="9"></circle></svg></button>
+</div>
+
+
+
+
+
+
+
+
+</div>
+
+<main style="flex: 1; min-width: 0; padding: 20px 24px; display: flex">
+<div style="flex: 1; min-width: 0; background: var(--card); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">设备台账</h1>
+<p style="margin: 4px 0 0; font-size: 13px; color: var(--l2)">企业界面插件样板：台账数据由插件的宿主一半提供，表格、筛选和抽屉用的是 @jx/ui-kit 的组件。</p>
+</div>
+<button class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"></path></svg>刷新</button>
+<button class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path></svg>导出 CSV</button>
+</div>
+<div role="tablist" aria-label="按状态" style="display: flex; gap: 4px; font-size: 13px">
+<button role="tab" aria-selected="true" style="height: 26px; padding: 0 10px; border-radius: 999px; background: var(--hover); border: 1px solid var(--line)">全部 18</button>
+<button role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border-radius: 999px; color: var(--l2)">运行中 12</button>
+<button role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border-radius: 999px; color: var(--l2)">待机 3</button>
+<button role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border-radius: 999px; color: var(--l2)">检修中 2</button>
+<button role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border-radius: 999px; color: var(--l2)">故障 1</button>
+</div>
+<div style="display: flex; gap: 8px">
+<button class="btn" style="width: 144px; justify-content: space-between">全部车间<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<input aria-label="类别" placeholder="全部类别，可以输入搜索" style="width: 208px; height: 32px; border-radius: 8px; border: 1px solid var(--line4); background: var(--card); padding: 0 10px; font: inherit; font-size: 13px; color: inherit">
+<button class="btn" style="width: 224px; justify-content: flex-start; color: var(--l3)">上次保养：不限</button>
+<button class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>更多筛选</button>
+</div>
+<div style="flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden">
+<div role="table" aria-label="设备台账" style="font-size: 13px">
+<div role="row" class="tr" style="color: var(--l2)"><span role="columnheader">设备编号</span><span role="columnheader">设备名称</span><span role="columnheader">类别</span><span role="columnheader">车间</span><span role="columnheader">状态</span><span role="columnheader">上次保养</span><span role="columnheader" style="text-align: right">累计运行（小时）</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0001</span><span role="cell">1 号数控车床</span><span role="cell">数控机床</span><span role="cell">机加一车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-10-28</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">12,840</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0002</span><span role="cell">2 号数控车床</span><span role="cell">数控机床</span><span role="cell">机加一车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-11-03</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">11,962</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0003</span><span role="cell">五轴加工中心</span><span role="cell">数控机床</span><span role="cell">机加一车间</span><span role="cell"><span class="tag" style="background: var(--warnbg); color: var(--warnfg)">检修中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-11-18</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">8,415</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0004</span><span role="cell">立式加工中心</span><span role="cell">数控机床</span><span role="cell">机加二车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-09-30</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">15,230</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0005</span><span role="cell">龙门铣床</span><span role="cell">数控机床</span><span role="cell">机加二车间</span><span role="cell"><span class="tag" style="background: var(--hover); color: var(--l2)">待机</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-10-12</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">9,876</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0006</span><span role="cell">1 号焊接机器人</span><span role="cell">工业机器人</span><span role="cell">焊装车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-11-06</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">20,417</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0007</span><span role="cell">2 号焊接机器人</span><span role="cell">工业机器人</span><span role="cell">焊装车间</span><span role="cell"><span class="tag" style="background: var(--errbg); color: var(--errfg)">故障</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-08-21</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">19,880</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0008</span><span role="cell">搬运机器人</span><span role="cell">工业机器人</span><span role="cell">焊装车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-10-19</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">7,302</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0009</span><span role="cell">码垛机器人</span><span role="cell">工业机器人</span><span role="cell">总装车间</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-11-11</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">5,120</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0010</span><span role="cell">1 号空压机</span><span role="cell">动力设备</span><span role="cell">动力站</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-10-05</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">31,045</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0011</span><span role="cell">2 号空压机</span><span role="cell">动力设备</span><span role="cell">动力站</span><span role="cell"><span class="tag" style="background: var(--hover); color: var(--l2)">待机</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-10-05</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">28,770</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0012</span><span role="cell">冷却水循环泵</span><span role="cell">动力设备</span><span role="cell">动力站</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-09-14</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">26,390</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0013</span><span role="cell">三坐标测量机</span><span role="cell">检测设备</span><span role="cell">质检中心</span><span role="cell"><span class="tag" style="background: var(--okbg); color: var(--okfg)">运行中</span></span><span role="cell" style="font-variant-numeric: tabular-nums">2026-11-01</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">4,208</span></div>
+
+<div role="row" class="tr"><span role="cell" style="font-variant-numeric: tabular-nums">EQ-0014</span><span role="cell">光谱分析仪</span><span role="cell">检测设备</span><span role="cell">质检中心</span><span role="cell"><span class="tag" style="background: var(--hover); color: var(--l2)">待机</span></span><span role="cell" style="font-variant-numeric: tabular-nums">未保养</span><span role="cell" style="text-align: right; font-variant-numeric: tabular-nums">96</span></div>
+
+</div>
+</div>
+<div style="font-size: 12px; color: var(--l3)">共 18 台，当前显示 14 台。数据来自宿主接口 POST /api/jx-workbench/equipment/list</div>
+</div>
+</main>
+</div>
+
+<script>
+(() => {
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme === 'dark' || theme === 'light') {
+    document.querySelectorAll('.jx').forEach((el) => { el.dataset.theme = theme; });
+  }
+})();
+</script>
+</body>
+</html>

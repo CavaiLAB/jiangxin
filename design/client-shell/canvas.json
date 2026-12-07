@@ -1,0 +1,229 @@
+{
+  "title": "匠心客户端界面设计",
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 8520,
+      "text": "主界面、右侧区域、会话信息",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 4840,
+      "text": "侧栏、账号菜单、折叠与用量",
+      "w": 240,
+      "x": 0,
+      "y": 960
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "搜索、成果、日程",
+      "w": 240,
+      "x": 0,
+      "y": 2220
+    },
+    "t4": {
+      "kind": "title1",
+      "maxW": 6000,
+      "text": "插件与设置",
+      "w": 240,
+      "x": 0,
+      "y": 3480
+    },
+    "t5": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "开发任务插件",
+      "w": 240,
+      "x": 0,
+      "y": 4740
+    }
+  },
+  "order": [
+    "Main.html",
+    "Code.html",
+    "HomeDark.html",
+    "CodeInfo.html",
+    "CodeInfoDocked.html",
+    "RightPane.html",
+    "SessionInfo.html",
+    "Sidebar.html",
+    "AccountMenu.html",
+    "Collapsed.html",
+    "Ledger.html",
+    "Search.html",
+    "Artifacts.html",
+    "Scheduled.html",
+    "Plugins.html",
+    "Settings.html",
+    "SettingsUsage.html",
+    "SettingsAccount.html",
+    "DevTasks.html",
+    "DevTaskDetail.html"
+  ],
+  "boards": {
+    "Main.html": {
+      "h": 900,
+      "title": "新会话 · 右侧新标签页",
+      "w": 1440,
+      "x": 0,
+      "y": 0,
+      "file": "boards/Main.html"
+    },
+    "Code.html": {
+      "h": 900,
+      "title": "会话中 · 右侧区域",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "file": "boards/Code.html"
+    },
+    "HomeDark.html": {
+      "h": 900,
+      "title": "新会话（深色）",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "file": "boards/HomeDark.html"
+    },
+    "CodeInfo.html": {
+      "h": 900,
+      "title": "会话中 · 会话信息",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "file": "boards/CodeInfo.html"
+    },
+    "CodeInfoDocked.html": {
+      "h": 900,
+      "title": "会话中 · 会话信息固定在侧边",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "file": "boards/CodeInfoDocked.html"
+    },
+    "RightPane.html": {
+      "h": 900,
+      "title": "右侧区域 · 新标签页",
+      "w": 520,
+      "x": 7600,
+      "y": 0,
+      "file": "boards/RightPane.html"
+    },
+    "SessionInfo.html": {
+      "h": 640,
+      "title": "会话信息",
+      "w": 320,
+      "x": 8200,
+      "y": 0,
+      "file": "boards/SessionInfo.html"
+    },
+    "Sidebar.html": {
+      "h": 900,
+      "title": "侧栏（展开）",
+      "w": 280,
+      "x": 0,
+      "y": 1260,
+      "file": "boards/Sidebar.html"
+    },
+    "AccountMenu.html": {
+      "h": 900,
+      "title": "账号菜单",
+      "w": 1440,
+      "x": 360,
+      "y": 1260,
+      "file": "boards/AccountMenu.html"
+    },
+    "Collapsed.html": {
+      "h": 900,
+      "title": "侧栏折叠 · 用量提示",
+      "w": 1440,
+      "x": 1880,
+      "y": 1260,
+      "file": "boards/Collapsed.html"
+    },
+    "Ledger.html": {
+      "h": 900,
+      "title": "插件页面 · 设备台账",
+      "w": 1440,
+      "x": 3400,
+      "y": 1260,
+      "file": "boards/Ledger.html"
+    },
+    "Search.html": {
+      "h": 900,
+      "title": "搜索",
+      "w": 1440,
+      "x": 0,
+      "y": 2520,
+      "file": "boards/Search.html"
+    },
+    "Artifacts.html": {
+      "h": 900,
+      "title": "成果",
+      "w": 1440,
+      "x": 1520,
+      "y": 2520,
+      "file": "boards/Artifacts.html"
+    },
+    "Scheduled.html": {
+      "h": 900,
+      "title": "日程 · 日历与待办",
+      "w": 1440,
+      "x": 3040,
+      "y": 2520,
+      "file": "boards/Scheduled.html"
+    },
+    "Plugins.html": {
+      "h": 900,
+      "title": "插件",
+      "w": 1440,
+      "x": 0,
+      "y": 3780,
+      "file": "boards/Plugins.html"
+    },
+    "Settings.html": {
+      "h": 900,
+      "title": "设置 · 桌面应用",
+      "w": 1440,
+      "x": 1520,
+      "y": 3780,
+      "file": "boards/Settings.html"
+    },
+    "SettingsUsage.html": {
+      "h": 900,
+      "title": "设置 · 用量",
+      "w": 1440,
+      "x": 3040,
+      "y": 3780,
+      "file": "boards/SettingsUsage.html"
+    },
+    "SettingsAccount.html": {
+      "h": 900,
+      "title": "设置 · 账号",
+      "w": 1440,
+      "x": 4560,
+      "y": 3780,
+      "file": "boards/SettingsAccount.html"
+    },
+    "DevTasks.html": {
+      "h": 900,
+      "title": "开发任务 · 看板",
+      "w": 1440,
+      "x": 0,
+      "y": 5040,
+      "file": "boards/DevTasks.html"
+    },
+    "DevTaskDetail.html": {
+      "h": 900,
+      "title": "开发任务 · 详情与交给 Agent",
+      "w": 1440,
+      "x": 1520,
+      "y": 5040,
+      "file": "boards/DevTaskDetail.html"
+    }
+  }
+}

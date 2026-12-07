@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心桌面登录：客户端与浏览器</title>
+<style>
+:root{
+  --bg:#FFFFFF; --side:#F9FAFB; --page:#F5F7FA; --field:#F3F5F8;
+  --l1:#0F1115; --l2:#43454A; --l3:#61666B; --l4:#8A9099;
+  --line:rgba(0,0,0,.1); --line2:rgba(0,0,0,.06);
+  --hover:rgba(38,49,72,.06); --active:#E4EDFD;
+  --accent:#1664FF; --accent2:#1358E0; --tint:#F3F7FF;
+  --cyan:#12B8D0; --cyan2:#2FD4C8;
+  --ok:#1A7D41; --danger:#D92D20;
+  --shadow-pop:0 12px 32px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.1);
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#E7EAF0;font-family:var(--font);color:var(--l1);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 页面上的每一张图 */
+.sheet{padding:36px 40px 40px;display:flex;flex-direction:column;gap:18px;width:max-content}
+.sheet>header h1{margin:0;font-size:20px;font-weight:650;letter-spacing:.2px}
+.sheet>header p{margin:4px 0 0;color:var(--l3);font-size:13px}
+.row-frames{display:flex;gap:24px;align-items:flex-start}
+.cap{font-size:12.5px;color:var(--l3);margin-top:8px;max-width:1120px}
+.cap b{color:var(--l1);font-weight:600}
+
+/* 窗口 */
+.win{position:relative;width:1120px;height:720px;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 22px 60px rgba(15,23,42,.18)}
+.lights{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:30}
+.lights i{width:12px;height:12px;border-radius:50%;display:block;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+
+/* 科技感背景：浅底、网格、代码字符、神经网络连线、两团光 */
+.tech{position:absolute;inset:0;overflow:hidden;background:
+  radial-gradient(680px 400px at 90% 106%, rgba(47,212,200,.22), transparent 70%),
+  radial-gradient(560px 360px at 4% -8%, rgba(22,100,255,.13), transparent 70%),
+  radial-gradient(1000px 560px at 50% 125%, rgba(18,184,208,.12), transparent 70%),
+  linear-gradient(180deg,#FFFFFF 0%,#F7FAFF 58%,#EDF6FF 100%)}
+.tech::before{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(22,100,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(22,100,255,.06) 1px,transparent 1px);
+  background-size:36px 36px;
+  -webkit-mask-image:radial-gradient(ellipse 72% 68% at 50% 46%,transparent 34%,#000 82%);
+          mask-image:radial-gradient(ellipse 72% 68% at 50% 46%,transparent 34%,#000 82%)}
+.glyphs{position:absolute;inset:0;pointer-events:none}
+.glyphs span{position:absolute;font-family:var(--mono);white-space:nowrap;letter-spacing:.3px}
+.net{position:absolute;pointer-events:none}
+
+/* 欢迎页 */
+.welcome{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:24px}
+.hero{position:relative;width:360px;height:292px}
+.hero .holo{position:absolute;inset:0;width:360px;height:360px;overflow:visible}
+.hero .mascot{position:absolute;left:62px;top:2px;width:236px;height:236px;filter:drop-shadow(0 16px 22px rgba(16,40,90,.16))}
+.chip{position:absolute;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border-radius:999px;background:rgba(255,255,255,.78);border:1px solid rgba(22,100,255,.14);box-shadow:0 8px 20px rgba(22,100,255,.10);font-size:12px;color:var(--l2);white-space:nowrap;backdrop-filter:blur(6px)}
+.chip svg{width:14px;height:14px;color:var(--accent)}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan2);box-shadow:0 0 0 3px rgba(47,212,200,.18)}
+.welcome h1{margin:6px 0 0;font-size:30px;font-weight:700;letter-spacing:.6px}
+.welcome .lead{margin:8px 0 0;font-size:15px;color:var(--l3);display:flex;align-items:center;gap:2px}
+.caret{display:inline-block;width:2px;height:17px;background:var(--accent);margin-left:3px;border-radius:1px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.pill{margin-top:28px;min-width:220px;height:44px;border:0;border-radius:22px;color:#fff;font-size:15px;font-weight:600;letter-spacing:2px;
+  background:linear-gradient(90deg,#1664FF 0%,#2B78FF 55%,#14A6E0 100%);
+  box-shadow:0 10px 24px rgba(22,100,255,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.ghost{margin-top:12px;border:0;background:none;font-size:13px;color:var(--l3)}
+.ghost:hover{color:var(--accent)}
+
+/* 登录卡片 */
+.scrim{position:absolute;inset:0;background:rgba(255,255,255,.18)}
+.carded .welcome{opacity:0}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.card{position:relative;width:400px;min-height:548px;display:flex;flex-direction:column;background:rgba(255,255,255,.97);border-radius:20px;padding:26px 36px 20px;
+  box-shadow:0 0 0 1px rgba(15,17,21,.06),0 26px 64px rgba(16,40,90,.16),0 4px 12px rgba(16,40,90,.06)}
+.card::before{content:"";position:absolute;left:28px;right:28px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent) 30%,var(--cyan2) 70%,transparent);opacity:.85}
+.x{position:absolute;top:14px;right:14px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--l4);display:grid;place-items:center}
+.x:hover{background:var(--hover);color:var(--l2)}
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;color:var(--l2)}
+.brand img{width:34px;height:34px}
+.card h2{margin:18px 0 0;text-align:center;font-size:20px;font-weight:650;letter-spacing:.3px}
+.card .hint{margin:4px 0 0;text-align:center;font-size:13px;color:var(--l3)}
+
+.qrbox{position:relative;width:208px;height:208px;margin:18px auto 0;padding:13px;border-radius:14px;background:#fff;border:1px solid var(--line2)}
+.qrbox .qr{display:block}
+.qrbox .crn{position:absolute;width:20px;height:20px;border-color:var(--accent);border-style:solid;border-width:0}
+.qrbox .crn.tl{left:-1px;top:-1px;border-left-width:2.5px;border-top-width:2.5px;border-top-left-radius:14px}
+.qrbox .crn.tr{right:-1px;top:-1px;border-right-width:2.5px;border-top-width:2.5px;border-top-right-radius:14px;border-color:var(--cyan)}
+.qrbox .crn.bl{left:-1px;bottom:-1px;border-left-width:2.5px;border-bottom-width:2.5px;border-bottom-left-radius:14px;border-color:var(--cyan)}
+.qrbox .crn.br{right:-1px;bottom:-1px;border-right-width:2.5px;border-bottom-width:2.5px;border-bottom-right-radius:14px}
+.qrbox .scan{position:absolute;left:13px;right:13px;top:13px;height:44px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(22,100,255,0) 0%,rgba(22,100,255,.10) 70%,rgba(47,212,200,.55) 100%);
+  border-bottom:1.5px solid rgba(47,212,200,.9);animation:scan 2.8s ease-in-out infinite}
+@keyframes scan{0%{transform:translateY(0)}50%{transform:translateY(138px)}100%{transform:translateY(0)}}
+.badge{position:absolute;top:-11px;right:-18px;z-index:2;background:var(--accent);color:#fff;font-size:11px;font-weight:600;line-height:20px;padding:0 8px;border-radius:10px 10px 10px 3px;box-shadow:0 4px 10px rgba(22,100,255,.3)}
+.qr-over{position:absolute;inset:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.72);backdrop-filter:blur(3px);text-align:center}
+.qr-over .okc{width:44px;height:44px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(22,100,255,.3);margin-bottom:6px}
+.qr-over .okc svg{width:24px;height:24px;stroke-width:2.4}
+.qr-over b{font-size:15px;font-weight:650}
+.qr-over small{font-size:12px;color:var(--l3)}
+.qr-over a{font-size:12px;color:var(--accent);margin-top:6px;text-decoration:none}
+.qr-over .refresh{margin-top:10px;height:30px;padding:0 14px;border-radius:15px;border:1px solid rgba(22,100,255,.35);background:#fff;color:var(--accent);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.qr-over .refresh svg{width:15px;height:15px}
+
+.divider{display:flex;align-items:center;gap:12px;color:var(--l4);font-size:12px;margin:22px 0 14px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line2)}
+.methods{display:flex;justify-content:center;gap:30px}
+.methods button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0}
+.methods .mi{width:44px;height:44px;border-radius:50%;background:var(--field);border:1px solid var(--line2);display:grid;place-items:center;color:var(--l2)}
+.methods .mi svg{width:20px;height:20px}
+.methods button:hover .mi{background:var(--tint);color:var(--accent);border-color:rgba(22,100,255,.2)}
+.methods em{font-style:normal;font-size:12px;color:var(--l3)}
+.terms{margin:auto 0 0;padding-top:18px;text-align:center;font-size:12px;color:var(--l4)}
+.terms a,.agree a{color:var(--accent);text-decoration:none}
+
+.head{position:relative;display:flex;align-items:center;justify-content:center;height:34px;margin-top:2px}
+.head h3{margin:0;font-size:17px;font-weight:650}
+.back{position:absolute;left:-8px;top:2px;width:30px;height:30px;border:0;border-radius:8px;background:none;display:grid;place-items:center;color:var(--l2)}
+.back:hover{background:var(--hover)}
+.lead-s{margin:10px 0 2px;text-align:center;font-size:13px;color:var(--l3)}
+.field{display:flex;align-items:center;height:48px;border-radius:12px;background:var(--field);padding:0 14px;gap:10px;font-size:14px;margin-top:12px;border:1px solid transparent}
+.field.focus{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(22,100,255,.12)}
+.field .ph{color:var(--l4)}
+.field .val{color:var(--l1);letter-spacing:.3px}
+.field .suf{margin-left:auto;color:var(--l3)}
+.field .pre{display:flex;align-items:center;gap:3px;padding-right:10px;border-right:1px solid var(--line);color:var(--l1);font-weight:500}
+.field .pre svg{width:14px;height:14px;color:var(--l4)}
+.field .act{margin-left:auto;color:var(--accent);font-size:13px;font-weight:500;white-space:nowrap}
+.field .act.wait{color:var(--l4);font-weight:400}
+.field .cur{display:inline-block;width:1.5px;height:18px;background:var(--accent);margin-left:1px;vertical-align:-3px;animation:blink 1.1s steps(1) infinite}
+.field > svg{color:var(--l4)}
+.note{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--l3)}
+.note svg{width:14px;height:14px;color:var(--cyan)}
+.primary{width:100%;height:48px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;margin-top:20px;box-shadow:0 8px 20px rgba(22,100,255,.22)}
+.primary:disabled{background:#C9CDD4;box-shadow:none;cursor:default}
+.agree{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;font-size:12px;color:var(--l3)}
+.agree .box{width:14px;height:14px;border:1px solid #B5BBC5;border-radius:4px;background:#fff;display:grid;place-items:center}
+.agree .box.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.agree .box svg{width:10px;height:10px;stroke-width:3}
+.agree a{color:var(--l2);text-decoration:underline dashed rgba(0,0,0,.35);text-underline-offset:3px}
+.bottom{margin-top:auto;padding-top:18px}
+.bottom .divider{margin:0 0 12px}
+.methods.sm{gap:26px}
+.methods.sm .mi{width:38px;height:38px}
+.methods.sm .mi svg{width:18px;height:18px}
+.alt{margin:0;padding-top:14px;text-align:center;font-size:12px;color:var(--l4)}
+.alt a{color:var(--l3);text-decoration:none}
+.alt a:hover{color:var(--accent)}
+
+.seg{display:flex;background:var(--field);border-radius:12px;padding:4px;margin-top:20px}
+.seg button{flex:1;height:36px;border:0;border-radius:9px;background:transparent;color:var(--l3);font-size:14px}
+.seg button.on{background:#fff;color:var(--l1);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.06)}
+.results{margin-top:10px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:#fff}
+.res{display:flex;align-items:center;gap:10px;padding:9px 12px}
+.res+.res{border-top:1px solid var(--line2)}
+.res.on{background:var(--tint)}
+.res .av{width:30px;height:30px;border-radius:8px;background:#EAF1FF;color:var(--accent2);display:grid;place-items:center;font-weight:650;font-size:13px;flex:none}
+.res b{display:block;font-size:13px;font-weight:600}
+.res b mark{background:none;color:var(--accent)}
+.res small{display:block;font-size:12px;color:var(--l3)}
+.res .ok{margin-left:auto;color:var(--accent)}
+
+/* 状态墙 */
+.tiles{display:grid;grid-template-columns:repeat(3,472px);gap:20px}
+.tile{position:relative;height:640px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.14)}
+.tile .label{position:absolute;left:16px;top:14px;z-index:5;font-size:12px;color:var(--l2);background:rgba(255,255,255,.85);border:1px solid var(--line2);border-radius:999px;padding:2px 10px}
+
+/* 客户端主界面（照「匠心客户端界面设计」的侧栏） */
+.side{position:absolute;left:0;top:0;bottom:0;width:264px;background:var(--side);border-right:1px solid var(--line2);display:flex;flex-direction:column;padding:48px 8px 0}
+.brandrow{display:flex;align-items:center;gap:8px;padding:0 8px;height:34px;font-size:13px;font-weight:650}
+.brandrow img{width:22px;height:22px}
+.seg.small{margin:8px 4px 6px;padding:3px;border-radius:9px}
+.seg.small button{height:28px;font-size:13px;border-radius:7px}
+.srow{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:13px;color:var(--l1)}
+.srow kbd{margin-left:auto;font-family:var(--font);font-size:12px;color:var(--l4)}
+.srow svg.ic{width:17px;height:17px;color:var(--l2)}
+.srow.sub{padding-left:37px;color:var(--l2)}
+.srow.act{background:var(--active);color:var(--l1)}
+.sect{padding:14px 10px 4px;font-size:12px;color:var(--l3)}
+.foot{margin-top:auto;display:flex;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--line2)}
+.acct{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:42px;padding:0 8px;border:0;border-radius:8px;background:none;text-align:left}
+.acct.open,.acct:hover{background:var(--hover)}
+.av{width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--accent2);display:grid;place-items:center;font-size:13px;font-weight:650;flex:none}
+.av.gray{background:#EEF0F3;color:var(--l4)}
+.av.gray svg{width:16px;height:16px}
+.who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.who b{font-size:13px;font-weight:600}
+.who small{font-size:12px;color:var(--l3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct > svg.ic{width:16px;height:16px;color:var(--l3)}
+.ring{width:36px;height:36px;border:0;border-radius:8px;background:none;display:grid;place-items:center}
+.login-chip{margin-left:auto;height:28px;padding:0 12px;border-radius:14px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center}
+.dsh-main{position:absolute;left:264px;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dsh-main h2{margin:10px 0 0;font-size:24px;font-weight:650}
+.dsh-main .hi img{width:72px;height:72px}
+.composer{margin-top:22px;width:600px;height:104px;border-radius:16px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px 16px;color:var(--l4);font-size:14px;position:relative;background:#fff}
+.composer .send{position:absolute;right:12px;bottom:12px;width:30px;height:30px;border-radius:50%;background:#D6DAE0;display:grid;place-items:center;color:#fff}
+.menu{position:absolute;z-index:20;width:248px;background:#fff;border-radius:12px;box-shadow:var(--shadow-pop);padding:6px}
+.mhead{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+.mhead .av{width:34px;height:34px;font-size:14px}
+.mhead b{display:block;font-size:13px;font-weight:600}
+.mhead small{display:block;font-size:12px;color:var(--l3)}
+.mws{display:flex;align-items:center;justify-content:space-between;margin:0 2px 4px;padding:7px 8px;border-radius:8px;background:var(--page);font-size:12px;color:var(--l3)}
+.mws b{color:var(--l1);font-weight:600}
+.sep{height:1px;background:var(--line2);margin:5px 4px}
+.mitem{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:13px;color:var(--l1)}
+.mitem svg.ic{width:16px;height:16px;color:var(--l2)}
+.mitem.hl{background:var(--hover)}
+.mitem kbd{margin-left:auto;font-family:var(--font);font-size:12px;color:var(--l4)}
+.mini{position:relative;width:300px;border-radius:12px;overflow:hidden;background:var(--side);box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 14px 36px rgba(15,23,42,.14);padding:0 8px}
+.mini .foot{margin-top:0}
+.mini-title{font-size:12px;color:var(--l3);padding:10px 4px 0}
+
+body.static .scan{animation:none;transform:translateY(54px)}
+body.static .caret,body.static .cur{animation:none}
+body.static .orbit-dot{display:none}
+@media (prefers-reduced-motion: reduce){.scan,.caret,.cur{animation:none}}
+
+/* ②③④ 使用浏览器窗口，客户端的原生窗口按钮仅用于 ①⑤。 */
+.browser-frame{height:820px;display:flex;flex-direction:column}
+.browser-toolbar{position:relative;z-index:10;height:48px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;background:#F3F5F8;border-bottom:1px solid var(--line);color:var(--l3);font-size:13px}
+.browser-nav{font-size:20px;letter-spacing:6px;white-space:nowrap}
+.browser-address{height:30px;flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;background:white;border:1px solid var(--line2);font-size:11px;overflow:hidden;white-space:nowrap;color:var(--l3)}
+.browser-page{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:48px 24px 26px;overflow:auto}
+.browser-page>.center{position:relative;left:auto;top:auto;transform:none;z-index:1}
+.browser-page>.tech{pointer-events:none}
+.browser-frame .x{display:none}
+.browser-language{position:absolute;right:16px;top:12px;z-index:5;border:0;background:transparent;color:var(--l3);font-size:12px;padding:6px 8px}
+.browser-context{text-align:center;font-size:12px;color:var(--l3);margin:6px 0 0}
+.browser-return{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line2);text-align:center;font-size:12px;color:var(--l3)}
+.browser-frame .brand{font-size:14px}
+.browser-frame .card{min-height:548px}
+.flow-card{min-height:0!important}
+.flow-card h2{margin-top:18px}
+.flow-options{display:grid;gap:10px;margin:22px 0}
+.flow-option{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);background:white;border-radius:12px;padding:14px;text-align:left}
+.flow-option .av{border-radius:9px}
+.flow-option b,.flow-option small{display:block}
+.flow-option small{font-size:12px;color:var(--l3);margin-top:2px}
+.flow-facts{display:grid;grid-template-columns:86px 1fr;gap:14px 10px;font-size:13px;margin:24px 0}
+.flow-facts dt{color:var(--l3)}
+.flow-facts dd{margin:0;overflow-wrap:anywhere}
+.flow-warning{padding:12px;border-radius:10px;background:#F3F7FF;color:#43454A;font-size:12px}
+.flow-actions{display:flex;gap:10px;margin-top:20px}
+.flow-actions button{flex:1;margin:0}
+.flow-secondary{height:44px;border-radius:12px;border:1px solid var(--line);background:white}
+.flow-success{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:var(--ok);background:#EAF8EF;margin:30px auto 0}
+.flow-success svg{width:30px;height:30px}
+.flow-card .primary{margin-top:22px}
+.flow-card .flow-actions button{height:48px;margin:0}
+
+.unavailable-tiles{grid-template-columns:repeat(2,472px);width:max-content}
+.availability-shot{display:block;width:400px;height:auto;border-radius:20px;box-shadow:0 26px 64px rgba(16,40,90,.16)}
+</style>
+</head>
+<body>
+
+<!-- 图标 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="16" cy="8" r="4"/><path d="m13 11-9 9H1v-3l9-9"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="m3.5 7 8.5 6 8.5-6"/></symbol>
+    <symbol id="i-sso" viewBox="0 0 24 24"><path d="M4 21V5.5A2.5 2.5 0 0 1 6.5 3h6A2.5 2.5 0 0 1 15 5.5V21"/><path d="M15 9h2.5A2.5 2.5 0 0 1 20 11.5V21"/><path d="M8 7.5h3M8 11.5h3M8 15.5h3"/><path d="M2.5 21h19"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 1 1 4 0V6h3.5a1 1 0 0 1 1 1v3.5H17a2 2 0 1 0 0 4h1.5V18a1 1 0 0 1-1 1H14v-1.5a2 2 0 1 0-4 0V19H6.5a1 1 0 0 1-1-1v-3.5H7a2 2 0 1 0 0-4H5.5V7a1 1 0 0 1 1-1H10z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M5 8h13l-3.5-3.5M19 16H6l3.5 3.5"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9.5 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h3.5"/><path d="m15.5 16.5 4.5-4.5-4.5-4.5"/><path d="M20 12H9.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6-5.6-2L10.1 9z"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h3v3h-3zM20.5 14v2M17 20.5h3.5V19"/></symbol>
+  </defs>
+</svg>
+
+<template id="t-holo">
+  <svg class="holo" viewBox="0 0 360 360" aria-hidden="true">
+    <defs>
+      <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2FD4C8" stop-opacity=".30"/><stop offset="1" stop-color="#1664FF" stop-opacity="0"/></linearGradient>
+      <radialGradient id="disc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2FD4C8" stop-opacity=".42"/><stop offset=".6" stop-color="#12B8D0" stop-opacity=".14"/><stop offset="1" stop-color="#12B8D0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1664FF"/><stop offset="1" stop-color="#2FD4C8"/></linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <polygon points="98,246 262,246 222,26 138,26" fill="url(#beam)"/>
+    <ellipse cx="180" cy="148" rx="168" ry="50" transform="rotate(-12 180 148)" fill="none" stroke="#1664FF" stroke-opacity=".20" stroke-width="1"/>
+    <ellipse cx="180" cy="148" rx="150" ry="40" transform="rotate(10 180 148)" fill="none" stroke="#12B8D0" stroke-opacity=".22" stroke-width="1" stroke-dasharray="2 6"/>
+    <ellipse cx="180" cy="248" rx="128" ry="26" fill="url(#disc)"/>
+    <ellipse cx="180" cy="248" rx="128" ry="26" fill="none" stroke="url(#ring)" stroke-opacity=".55" stroke-width="1.3"/>
+    <ellipse cx="180" cy="248" rx="98" ry="19" fill="none" stroke="url(#ring)" stroke-opacity=".45" stroke-width="1.2"/>
+    <ellipse cx="180" cy="248" rx="68" ry="12.5" fill="none" stroke="url(#ring)" stroke-opacity=".38" stroke-width="1.1"/>
+    <ellipse cx="180" cy="248" rx="150" ry="31" fill="none" stroke="#1664FF" stroke-opacity=".18" stroke-width="1" stroke-dasharray="1.5 7"/>
+    <g filter="url(#glow)">
+      <circle cx="26" cy="168" r="3.4" fill="#1664FF"/>
+      <circle cx="334" cy="116" r="3" fill="#2FD4C8"/>
+      <circle cx="300" cy="250" r="2.6" fill="#12B8D0"/>
+      <circle cx="58" cy="246" r="2.2" fill="#1664FF" fill-opacity=".7"/>
+    </g>
+    <g fill="#12B8D0" fill-opacity=".55">
+      <path d="M52 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+      <path d="M314 46l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#1664FF" fill-opacity=".45"/>
+    </g>
+    <circle class="orbit-dot" r="3" fill="#2FD4C8" filter="url(#glow)">
+      <animateMotion dur="9s" repeatCount="indefinite" path="M12,183 a168,50 -12 1,0 336,-70 a168,50 -12 1,0 -336,70"/>
+    </circle>
+  </svg>
+</template>
+
+<template id="t-welcome">
+  <div class="tech"><div class="glyphs"></div><svg class="net net-a"></svg><svg class="net net-b"></svg></div>
+  <div class="welcome">
+    <div class="hero">
+      <!-- holo -->
+      <img class="mascot" src="../../brand/source/icon-1024.png" alt="">
+      <span class="chip" style="left:-74px;top:62px"><svg class="ic"><use href="#i-spark"/></svg>说清要什么</span>
+      <span class="chip" style="right:-92px;top:116px"><svg class="ic"><use href="#i-cube"/></svg>落成可运行的系统</span>
+      <span class="chip" style="left:-52px;top:192px"><svg class="ic"><use href="#i-loop"/></svg>在反馈里继续改进</span>
+    </div>
+    <h1>你好，我是匠心</h1>
+    <p class="lead">企业级的 AI 原生平台<span class="caret"></span></p>
+    <button class="pill">登录</button>
+    <button class="ghost">先不登录，直接进入</button>
+  </div>
+</template>
+
+<template id="t-qr-card">
+  <div class="card">
+    <div class="brand"><img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="">匠心工业智能体平台</div>
+    <h2>微信扫码登录</h2>
+    <p class="hint">打开微信，扫一扫登录</p>
+    <div class="qrbox"><span class="badge">上次登录</span><div class="qr"></div><i class="scan"></i><i class="crn tl"></i><i class="crn tr"></i><i class="crn bl"></i><i class="crn br"></i></div>
+    <div class="divider">其他登录方式</div>
+    <div class="methods">
+      <button><span class="mi"><svg class="ic"><use href="#i-phone"/></svg></span><em>手机号</em></button>
+      <button><span class="mi"><svg class="ic"><use href="#i-mail"/></svg></span><em>邮箱</em></button>
+      <button><span class="mi"><svg class="ic"><use href="#i-sso"/></svg></span><em>企业 SSO</em></button>
+      <button><span class="mi"><svg class="ic"><use href="#i-key"/></svg></span><em>账号密码</em></button>
+    </div>
+    <p class="terms">登录即表示已阅读并同意 <a href="#">用户服务协议</a> 和 <a href="#">隐私政策</a></p>
+  </div>
+</template>
+
+<!-- 1 欢迎页 -->
+<section class="sheet" id="s-welcome">
+  <header><h1>① 没登录时打开客户端：欢迎页</h1><p>主窗口先显示欢迎页。点「登录」后在系统浏览器完成 ②③④；客户端显示等待进度，可取消，也可选「先不登录，直接进入」。</p></header>
+  <div class="win" id="f-welcome"><div class="lights"><i></i><i></i><i></i></div></div>
+  <div class="cap"><b>AI 元素：</b>吉祥物站在全息底座上，背后一道投影光，两条轨道环绕；三枚标签是定位那句话的三段。<b>科技感：</b>浅色网格、淡淡的代码与工业字符（agent.plan()、OPC UA、PLC、Δt 12ms…）、角落里的神经网络连线、底部一团青色光。「先不登录，直接进入」保留现在的行为。</div>
+</section>
+
+<!-- 2 登录卡片 -->
+<section class="sheet" id="s-login">
+  <header><h1>② 浏览器：登录匠心客户端</h1><p>系统浏览器独立展示工程网格与居中卡片。以微信扫码为主界面。其他登录方式入口保留，未配置时显示明确提示，可由管理员完成配置后重新检查。</p></header>
+  <div class="win browser-frame" id="f-login"></div>
+  <div class="cap"><b>这是浏览器页面，不是客户端弹窗。</b> 浏览器沿用身份服务已有的会话；已有会话时可直接进入 ④ 的授权确认。微信尚未配置时，码区显示暂不可用。手机号、邮箱、企业 SSO 和账号密码保留在「其他登录方式」；未就绪渠道可进入卡片查看说明。客户端不接收密码、验证码或浏览器 Cookie。</div>
+</section>
+
+<!-- 3 各种状态 -->
+<section class="sheet" id="s-states">
+  <header><h1>③ 浏览器：其他登录方式与扫码状态</h1><p>所有状态都在浏览器的同一卡片中切换，左上角返回默认登录方式；表单填写完整并勾选协议后才能提交。</p></header>
+  <div class="tiles">
+    <div class="tile" id="t1"><span class="label">手机号：已发验证码，倒计时中</span></div>
+    <div class="tile" id="t2"><span class="label">邮箱：还没填验证码，按钮置灰</span></div>
+    <div class="tile" id="t3"><span class="label">SSO：缺省填好配置的企业域名</span></div>
+    <div class="tile" id="t4"><span class="label">SSO：按企业名称搜索</span></div>
+    <div class="tile" id="t5"><span class="label">扫码：已扫，等手机上确认</span></div>
+    <div class="tile" id="t6"><span class="label">扫码：二维码过期</span></div>
+  </div>
+  <h2 id="s-channel-states" style="margin:12px 0 0;font-size:17px">未配置的渠道也保留入口</h2>
+  <p style="margin:0;color:var(--l3);font-size:13px">以下卡片来自实际身份服务页面：码区或状态区说明暂不可用，其他登录方式仍可切换；重新检查后可使用已就绪的真实渠道。</p>
+  <div class="tiles unavailable-tiles">
+    <div class="tile" id="t-unavailable-wechat"><span class="label">微信尚未配置：扫码主界面保留</span></div>
+    <div class="tile" id="t-unavailable-email"><span class="label">邮箱尚未配置：入口与状态页保留</span></div>
+    <div class="tile" id="t-unavailable-sso"><span class="label">企业 SSO 尚未配置：说明后可切换</span></div>
+    <div class="tile" id="t-unavailable-sms"><span class="label">手机号尚未配置：保留其他登录方式</span></div>
+  </div>
+  <div class="cap"><b>企业域名</b>就是现有的租户代码，后缀按平台域名显示；管理员可以设一个默认企业域名，私有部署填上自家的，员工直接点「前往企业登录页面」。<b>搜索</b>只列开通了企业 SSO、允许被搜到的企业。企业认证在当前浏览器中继续，完成后回到此登录流程；页面里不再提供重复的「在浏览器中登录」入口。</div>
+</section>
+
+<!-- 4 账号与退出 -->
+<!-- 4 系统浏览器里的工作空间、授权与成功回跳 -->
+<section class="sheet" id="s-complete">
+  <header><h1>④ 浏览器：选择工作空间、确认授权、登录成功</h1><p>这些步骤仍在浏览器中完成。先确认身份与工作空间，再允许本次客户端登录；成功后点「打开 匠心」返回原窗口。</p></header>
+  <div class="tiles">
+    <div class="tile" id="f-select"><span class="label">需要时：选择工作空间</span></div>
+    <div class="tile" id="f-consent"><span class="label">每次客户端登录：确认授权</span></div>
+    <div class="tile" id="f-success"><span class="label">浏览器成功页：打开客户端</span></div>
+  </div>
+  <div class="cap">浏览器已有有效会话时可直接显示授权确认；工作空间选项、应用名称和账号均取自身份服务。点「拒绝」时回到客户端显示原因；点「允许」后由客户端校验并完成登录，浏览器才显示成功页。开发启动通过本次回调入口唤回原窗口，安装版通过「打开 匠心」唤回。</div>
+</section>
+
+<section class="sheet" id="s-account">
+  <header><h1>⑤ 客户端：侧栏账号与退出登录</h1><p>浏览器认证完成后回到客户端，账号固定在侧栏底部。菜单展示当前账号、工作空间和「退出登录」。</p></header>
+  <div class="row-frames">
+    <div class="win" id="f-account"><div class="lights"><i></i><i></i><i></i></div>
+      <aside class="side">
+        <div class="brandrow"><img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="">匠心工业智能体平台</div>
+        <div class="seg small"><button class="on">办公</button><button>编程</button></div>
+        <div class="srow"><svg class="ic"><use href="#i-plus"/></svg>新会话<kbd>⌘N</kbd></div>
+        <div class="srow"><svg class="ic"><use href="#i-search"/></svg>搜索<kbd>⌘K</kbd></div>
+        <div class="srow"><svg class="ic"><use href="#i-box"/></svg>成果</div>
+        <div class="srow"><svg class="ic"><use href="#i-clock"/></svg>自动化任务</div>
+        <div class="srow"><svg class="ic"><use href="#i-puzzle"/></svg>插件</div>
+        <div class="sect">工作区</div>
+        <div class="srow"><svg class="ic" style="color:var(--accent)"><use href="#i-folder"/></svg>默认工作区</div>
+        <div class="srow sub act">十一月设备保养计划</div>
+        <div class="srow sub">整理来料检验周报</div>
+        <div class="srow sub">给供应商回信：交期确认</div>
+        <div class="foot">
+          <button class="acct open"><span class="av">晓</span><span class="who"><b>林晓舟</b><small>华辰精工 · 成员</small></span><svg class="ic"><use href="#i-updown"/></svg></button>
+          <button class="ring" aria-label="用量"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#E3E6EB" stroke-width="2.4"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="#1664FF" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="38.4 53.4" transform="rotate(-90 12 12)"/></svg></button>
+        </div>
+      </aside>
+      <main class="dsh-main">
+        <div class="hi"><img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt=""></div>
+        <h2>有什么可以帮你？</h2>
+        <div class="composer">给匠心布置一件事，比如「把十一月的保养计划排进日历」<span class="send"><svg class="ic" style="width:16px;height:16px"><use href="#i-send"/></svg></span></div>
+      </main>
+      <div class="menu" style="left:12px;bottom:62px">
+        <div class="mhead"><span class="av">晓</span><div><b>林晓舟</b><small>linxiaozhou@huachen.example</small></div></div>
+        <div class="mws"><span>工作空间</span><b>华辰精工</b></div>
+        <div class="sep"></div>
+        <div class="mitem hl"><svg class="ic"><use href="#i-logout"/></svg>退出登录</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="mini"><div class="mini-title">没登录（选了「先不登录」或登录过期）</div>
+        <div class="foot"><button class="acct"><span class="av gray"><svg class="ic"><use href="#i-user"/></svg></span><span class="who"><b>未登录</b><small>登录后才能用平台的模型</small></span><span class="login-chip">登录</span></button></div>
+      </div>
+      <div class="cap" style="max-width:300px;margin-top:0">点「退出登录」：清掉客户端的登录、通知平台结束客户端会话，回到 ① 的欢迎页。浏览器会话独立保留。<br><br>点「登录」：在系统浏览器开始 ②③④。要更换工作空间，退出客户端后重新登录。<br><br>菜单里的操作要有人真的点了才算，令牌不进页面。</div>
+    </div>
+  </div>
+</section>
+
+<script>
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function qrSVG(size, seed){
+  const n=25, r=rng(seed);
+  const m=[...Array(n)].map(()=>Array(n).fill(0)), fixed=[...Array(n)].map(()=>Array(n).fill(false));
+  const finder=(x,y)=>{for(let i=-1;i<=7;i++)for(let j=-1;j<=7;j++){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=n||yy>=n)continue;fixed[yy][xx]=true;
+    const ring=(i>=0&&i<=6&&(j===0||j===6))||(j>=0&&j<=6&&(i===0||i===6));const core=i>=2&&i<=4&&j>=2&&j<=4;m[yy][xx]=(ring||core)?1:0}};
+  finder(0,0);finder(n-7,0);finder(0,n-7);
+  const ax=n-9, ay=n-9;
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){fixed[ay+j][ax+i]=true;const ring=i===0||i===4||j===0||j===4;m[ay+j][ax+i]=(ring||(i===2&&j===2))?1:0}
+  for(let i=8;i<n-8;i++){fixed[6][i]=fixed[i][6]=true;m[6][i]=m[i][6]=i%2===0?1:0}
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!fixed[y][x])m[y][x]=r()<0.47?1:0;
+  const s=size/n; let d='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(m[y][x])d+=`M${(x*s).toFixed(2)} ${(y*s).toFixed(2)}h${s.toFixed(2)}v${s.toFixed(2)}h-${s.toFixed(2)}z`;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" shape-rendering="crispEdges"><path d="${d}" fill="#0F1115"/></svg>`;
+}
+
+const GLYPHS=['agent.plan()','tool_call','{ }','=>','fn','await run()','</>','λ','∑','∂','0x1F','PLC','MES','OPC UA','Δt 12ms','rpm 1450','yield 98.2%','SELECT *','embed()','[ ]','if ( )','⟨ctx⟩','σ','→','∞','WMS','APS','LLM','tokens','0101','∫','ε','torque','ctx.memory','plan → act'];
+function scatter(el, seed, count, avoid){
+  const r=rng(seed); let placed=0, tries=0; el.textContent='';
+  const W=el.clientWidth||1120, H=el.clientHeight||720, boxes=[];
+  while(placed<count && tries<count*60){
+    tries++; const x=0.02+r()*0.9, y=0.06+r()*0.88;
+    const dx=(x+0.04-avoid.cx)/avoid.rx, dy=(y-avoid.cy)/avoid.ry; if(dx*dx+dy*dy<1) continue;
+    const text=GLYPHS[Math.floor(r()*GLYPHS.length)], fs=10+Math.floor(r()*5);
+    const bx=x*W-10, by=y*H-8, bw=text.length*fs*0.64+20, bh=fs*1.5+16;
+    if(boxes.some(b=>bx<b.x+b.w && bx+bw>b.x && by<b.y+b.h && by+bh>b.y)) continue;
+    boxes.push({x:bx,y:by,w:bw,h:bh});
+    const s=document.createElement('span');
+    const cyan=r()<0.45, a=(0.16+r()*0.22).toFixed(2);
+    s.textContent=text;
+    s.style.left=(x*100).toFixed(1)+'%'; s.style.top=(y*100).toFixed(1)+'%';
+    s.style.fontSize=fs+'px';
+    s.style.color=`rgba(${cyan?'16,170,196':'22,100,255'},${a})`;
+    if(r()<0.3) s.style.filter='blur(0.7px)';
+    el.appendChild(s); placed++;
+  }
+}
+
+function constellation(svg, seed, w, h, n){
+  const r=rng(seed); const pts=[...Array(n)].map(()=>[8+r()*(w-16), 8+r()*(h-16)]);
+  svg.setAttribute('width',w); svg.setAttribute('height',h); svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  let out='';
+  pts.forEach((p,i)=>{
+    const near=pts.map((q,j)=>[j,Math.hypot(p[0]-q[0],p[1]-q[1])]).filter(([j])=>j!==i).sort((a,b)=>a[1]-b[1]).slice(0,2);
+    near.forEach(([j])=>{if(j>i) out+=`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${pts[j][0].toFixed(1)}" y2="${pts[j][1].toFixed(1)}" stroke="rgba(22,100,255,.16)" stroke-width="1"/>`});
+  });
+  pts.forEach((p,i)=>{const big=i%4===0; out+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${big?3:1.8}" fill="${big?'rgba(47,212,200,.65)':'rgba(22,100,255,.35)'}"/>`});
+  svg.innerHTML=out;
+}
+
+function techInto(container, seed, opts){
+  const tech=container.querySelector('.tech');
+  scatter(tech.querySelector('.glyphs'), seed, opts.count, opts.avoid);
+  const a=tech.querySelector('.net-a'), b=tech.querySelector('.net-b');
+  if(a){constellation(a, seed+1, opts.netW||240, opts.netH||150, 9); a.style.right='26px'; a.style.top='36px';}
+  if(b){constellation(b, seed+2, opts.netW||220, opts.netH||140, 8); b.style.left='22px'; b.style.bottom='30px';}
+}
+
+function mountWelcome(win, seed){
+  win.insertAdjacentHTML('beforeend', document.getElementById('t-welcome').innerHTML);
+  win.querySelector('.hero').insertAdjacentHTML('afterbegin', document.getElementById('t-holo').innerHTML);
+  techInto(win, seed, {count:46, avoid:{cx:.5, cy:.5, rx:.27, ry:.46}});
+}
+function qrCard(seed){
+  const t=document.createElement('div'); t.innerHTML=document.getElementById('t-qr-card').innerHTML;
+  t.querySelector('.qr').innerHTML=qrSVG(180, seed); return t.firstElementChild;
+}
+function tileBg(tile, seed){
+  tile.insertAdjacentHTML('afterbegin','<div class="tech"><div class="glyphs"></div><svg class="net net-a"></svg></div>');
+  techInto(tile, seed, {count:22, avoid:{cx:.5, cy:.5, rx:.5, ry:.48}, netW:150, netH:100});
+}
+function centerIn(tile, card){const c=document.createElement('div'); c.className='center'; c.appendChild(card); tile.appendChild(c);}
+const CHECK='<svg class="ic"><use href="#i-check"/></svg>';
+function agree(on){return `<div class="agree"><span class="box ${on?'on':''}">${on?CHECK:''}</span>我已阅读并同意 <a href="#">用户服务协议</a> 和 <a href="#">隐私政策</a></div>`}
+const M={qr:['i-qr','微信扫码'],phone:['i-phone','手机号'],mail:['i-mail','邮箱'],sso:['i-sso','企业 SSO'],password:['i-key','账号密码']};
+function others(keys, alt){
+  if(!keys.includes('password'))keys=[...keys,'password'];
+  return `<div class="bottom"><div class="divider">其他登录方式</div><div class="methods sm">${keys.map(k=>`<button><span class="mi"><svg class="ic"><use href="#${M[k][0]}"/></svg></span><em>${M[k][1]}</em></button>`).join('')}</div><p class="alt">${alt}</p></div>`;
+}
+function subCard(title, body){
+  const d=document.createElement('div'); d.className='card';
+  d.innerHTML=`<div class="head"><button class="back" aria-label="返回扫码登录"><svg class="ic"><use href="#i-back"/></svg></button><h3>${title}</h3></div>${body}`;
+  return d;
+}
+
+// ① 欢迎页
+mountWelcome(document.getElementById('f-welcome'), 11);
+
+// ② 系统浏览器里的独立登录页面
+const fl=document.getElementById('f-login');
+tileBg(fl, 11);
+const c2=document.createElement('div'); c2.className='center'; c2.appendChild(qrCard(7)); fl.appendChild(c2);
+
+// ③ 各种状态
+const T=id=>document.getElementById(id);
+['t1','t2','t3','t4','t5','t6'].forEach((id,i)=>tileBg(T(id), 30+i));
+
+centerIn(T('t1'), subCard('手机号登录', `
+  <p class="lead-s">用手机号和验证码登录</p>
+  <div class="field"><span class="pre">+86<svg class="ic"><use href="#i-chev"/></svg></span><span class="val">138 0013 8000</span></div>
+  <div class="field focus"><span class="val">4829<span class="cur"></span></span><span class="act wait">48 秒后重发</span></div>
+  <button class="primary">登录</button>${agree(true)}
+  ${others(['qr','mail','sso'],'没有账号？请联系企业管理员开通')}`));
+
+centerIn(T('t2'), subCard('邮箱登录', `
+  <p class="lead-s">验证码会发到你的工作邮箱</p>
+  <div class="field"><span class="val">linxiaozhou@huachen.example</span></div>
+  <div class="field"><span class="ph">请输入验证码</span><span class="act">获取验证码</span></div>
+  <button class="primary" disabled>登录</button>${agree(false)}
+  ${others(['qr','phone','sso'],'没有账号？请联系企业管理员开通')}`));
+
+centerIn(T('t3'), subCard('SSO 登录', `
+  <div class="seg"><button class="on">企业域名登录</button><button>搜索企业域名</button></div>
+  <div class="field" style="margin-top:16px"><span class="val">huachen</span><span class="suf">.jiangxin.example</span></div>
+  <div class="note"><svg class="ic"><use href="#i-info"/></svg>已按管理员的配置填好，也可以改成别的企业</div>
+  <button class="primary">前往企业登录页面</button>${agree(true)}
+  ${others(['qr','phone','mail'],'在当前浏览器前往企业登录页，完成后继续')}`));
+
+centerIn(T('t4'), subCard('SSO 登录', `
+  <div class="seg"><button>企业域名登录</button><button class="on">搜索企业域名</button></div>
+  <div class="field focus" style="margin-top:16px"><svg class="ic"><use href="#i-search"/></svg><span class="val">华辰<span class="cur"></span></span></div>
+  <div class="results">
+    <div class="res on"><span class="av">华</span><span><b><mark>华辰</mark>精工科技有限公司</b><small>huachen.jiangxin.example</small></span><svg class="ic ok"><use href="#i-check"/></svg></div>
+    <div class="res"><span class="av">华</span><span><b><mark>华辰</mark>智能装备有限公司</b><small>hczb.jiangxin.example</small></span></div>
+  </div>
+  <button class="primary">前往企业登录页面</button>${agree(true)}
+  <p class="alt" style="margin-top:auto">只列开通了企业 SSO、允许被搜到的企业</p>`));
+
+const s5=qrCard(7); s5.querySelector('.badge').remove(); s5.querySelector('.scan').remove();
+s5.querySelector('.qrbox').insertAdjacentHTML('beforeend',`<div class="qr-over"><span class="okc">${CHECK}</span><b>扫码成功</b><small>请在手机上点「确认登录」</small><a href="#">重新扫码</a></div>`);
+centerIn(T('t5'), s5);
+
+const s6=qrCard(7); s6.querySelector('.badge').remove(); s6.querySelector('.scan').remove();
+s6.querySelector('.qr').style.opacity='.18';
+s6.querySelector('.qrbox').insertAdjacentHTML('beforeend',`<div class="qr-over" style="background:rgba(255,255,255,.55)"><b>二维码已过期</b><small>为了安全，二维码 2 分钟内有效</small><button class="refresh"><svg class="ic"><use href="#i-refresh"/></svg>点击刷新</button></div>`);
+centerIn(T('t6'), s6);
+
+
+// ④ 浏览器里的后续页面。账号区仍属于客户端，单列为 ⑤。
+const brand=()=>'<div class="brand"><img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="">匠心工业智能体平台</div>';
+function flowCard(body){const d=document.createElement('div');d.className='card flow-card';d.innerHTML=brand()+body;return d;}
+centerIn(T('f-select'),flowCard(`<h2>选择工作空间</h2><p class="hint">选择这次要进入的工作空间</p><div class="flow-options"><button class="flow-option"><span class="av">华</span><span><b>华辰精工</b><small>林晓舟 · 成员</small></span></button><button class="flow-option"><span class="av">华</span><span><b>华辰智能装备</b><small>林晓舟 · 成员</small></span></button></div><button class="flow-secondary">返回登录</button>`));
+centerIn(T('f-consent'),flowCard(`<h2>确认登录</h2><p class="hint">匠心客户端请求用你的账号登录</p><dl class="flow-facts"><dt>应用</dt><dd>匠心工业智能体平台桌面端</dd><dt>账号</dt><dd>林晓舟</dd><dt>工作空间</dt><dd>华辰精工</dd><dt>登录结果交给</dt><dd>这台电脑上的匠心客户端</dd></dl><p class="flow-warning">只有你自己刚刚在客户端点了登录，才点「允许」。</p><div class="flow-actions"><button class="flow-secondary">拒绝</button><button class="primary">允许</button></div><p class="hint" style="font-size:12px;margin-top:16px">每次客户端登录，都要在这里确认一次。</p>`));
+centerIn(T('f-success'),flowCard(`<div class="flow-success">${CHECK}</div><h2>登录成功</h2><p class="hint">请返回 匠心 继续使用</p><button class="primary">打开 匠心</button><p class="hint" style="margin-top:16px;font-size:12px">打开后可关闭此浏览器页面。</p>`));
+['f-select','f-consent','f-success'].forEach((id,i)=>tileBg(T(id),60+i));
+function browserFrame(host,address){
+  host.classList.add('browser-frame');
+  const page=document.createElement('div');page.className='browser-page';
+  while(host.firstChild)page.appendChild(host.firstChild);
+  const toolbar=document.createElement('div');toolbar.className='browser-toolbar';
+  toolbar.innerHTML=`<span class="browser-nav" aria-hidden="true">‹ › ↻</span><span class="browser-address"><span aria-hidden="true">◇</span>${address}</span><span aria-hidden="true">⋮</span>`;
+  host.append(toolbar,page);
+  if(host.id!=='f-success')page.insertAdjacentHTML('beforeend','<button class="browser-language">◎ English</button>');
+  host.querySelectorAll('.card').forEach(card=>{
+    if(!card.querySelector('.brand'))card.insertAdjacentHTML('afterbegin',brand());
+    if(host.id!=='f-success'){
+      card.querySelector('.brand').insertAdjacentHTML('afterend','<p class="browser-context">登录匠心客户端</p>');
+      card.insertAdjacentHTML('beforeend','<p class="browser-return">在浏览器完成登录后，请返回匠心继续使用。</p>');
+    }
+  });
+}
+['f-login','t1','t2','t3','t4','t5','t6','f-select','f-consent','f-success'].forEach(id=>browserFrame(T(id),id==='f-success'?'127.0.0.1 / 登录完成':id==='f-consent'?'identity.example / 确认登录':id==='f-select'?'identity.example / 选择工作空间':'identity.example / 登录'));
+
+
+[['wechat','wechat'],['email','email'],['sso','sso'],['sms','sms']].forEach(([id,file],i)=>{
+  const tile=T('t-unavailable-'+id);tileBg(tile,80+i);
+  const img=document.createElement('img');img.className='availability-shot';img.src='assets/channel-'+file+'-unavailable.png';img.alt='实际浏览器登录页：'+id+' 未配置状态';
+  centerIn(tile,img);browserFrame(tile,'identity.example / 登录');
+});
+
+if (new URLSearchParams(location.search).has('static')) document.body.classList.add('static');
+</script>
+</body>
+</html>
