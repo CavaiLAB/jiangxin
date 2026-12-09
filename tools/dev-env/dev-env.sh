@@ -658,6 +658,7 @@ prepare_build() {
 }
 
 run_platform_jobs() {
+  local bootstrap="${1:-1}"
   platform_args
   local arg
   if [ -f "${SECRETS}/connections-host.args" ]; then
@@ -678,7 +679,7 @@ run_platform_jobs() {
     "--Migrations:GatewayAudit:FunctionOwner=${GW_WRITER_ROLE}" ${vault_migration_arg:+"${vault_migration_arg}"} ${vault_args[@]+"${vault_args[@]}"}
   if [ -n "${vault_migration_arg}" ]; then rm -f "${SECRETS}/connections-vault-migration"; fi
   run_job system-revisions "安装并激活系统组件修订（--install-system-revisions）" --install-system-revisions
-  if [ ! -f "${STATE}/bootstrapped" ]; then
+  if [ "${bootstrap}" = 1 ] && [ ! -f "${STATE}/bootstrapped" ]; then
     # 引导口令照 Kun 的做法从文件读；平台运营首登换掉它以后，种子脚本把这个文件删掉。
     [ -f "${SECRETS}/bootstrap-operator-password" ] || write_secret "${SECRETS}/bootstrap-operator-password" "Jx7-$(random_hex 12)"
     run_job bootstrap-operator "引导首个平台运营账号（--bootstrap-operator）" --bootstrap-operator \
@@ -861,7 +862,7 @@ aspire_service() {
     aspire-migrate)
       wait_containers
       create_roles
-      run_platform_jobs ;;
+      run_platform_jobs "${JX_DEVENV_AUTO_SEED:-0}" ;;
     aspire-platform)
       platform_args
       cd "${STATE}"

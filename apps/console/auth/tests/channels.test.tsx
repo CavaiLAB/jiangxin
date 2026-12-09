@@ -168,4 +168,40 @@ describe('验证码与注册', () => {
     expect(screen.queryByRole('button', { name: '注册账号' })).toBeNull()
     minimalHost.dispose()
   })
+
+  it('展示企业自定义品牌，邮箱登录拦截非企业后缀，并对匹配 SSO 域名的企业邮箱智能引导一键跳转 SSO', async () => {
+    const api = fakeApi({
+      loginDirectory: async () => directory({
+        methods: ['email', 'sso', 'password'],
+        flags: { email: true, sms: false, wechat: false, registration: false },
+        sso: { defaultDomain: 'huachen', domainSuffix: null, searchEnabled: false, emailDomains: ['huachen.com'] },
+        emailPolicy: { enterpriseOnly: true, allowedDomains: ['huachen.com'] },
+        enterprise: {
+          name: '华辰精密制造股份有限公司',
+          shortName: '华辰智造',
+          code: 'huachen',
+          logoDataUrl: null,
+          portalTitle: '华辰智造 · 匠心工作区',
+          welcomeMessage: '欢迎登录华辰企业智能体工作区。',
+        },
+      }),
+    })
+    const { user } = renderAt(entry, api)
+    expect(await screen.findByText('华辰智造 · 匠心工作区')).toBeTruthy()
+    expect(screen.getByText('仅允许以下企业邮箱登录：@huachen.com')).toBeTruthy()
+
+    // 非白名单外部邮箱：本地直接拦截并提示，不调用 requestCode
+    await user.type(screen.getByLabelText('邮箱'), 'visitor@example.org')
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('当前仅允许使用企业邮箱（@huachen.com）获取验证码。')
+    expect(api.requestCode).not.toHaveBeenCalled()
+
+    // 输入属于 SSO 关联域名的企业邮箱：立即出现 SSO 智能引导卡片，一键切换至 SSO 登录并预填默认企业标识
+    await user.clear(screen.getByLabelText('邮箱'))
+    await user.type(screen.getByLabelText('邮箱'), 'engineer@huachen.com')
+    expect(await screen.findByText(/企业邮箱 @huachen.com 已启用企业单点登录/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '前往企业单点登录' }))
+    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
+    expect((screen.getByLabelText('企业域名') as HTMLInputElement).value).toBe('huachen')
+  })
 })

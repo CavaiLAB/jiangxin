@@ -2,18 +2,21 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type React
 import { Building2, ChevronRight, ChevronsUpDown, Layers3, LogOut, Moon, PanelLeft, Settings, Sun } from 'lucide-react'
 import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
+import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { Session } from './api'
 import { AppearanceSettings, schemes, useAppearance } from './appearance'
-import { routePath, signInPath, type ConsoleRoute } from './console-route'
+import { routePath, type ConsoleRoute } from './console-route'
 
-export function ConsoleShell({ pages, activePage, navigate, session, loggingOut, logout, children }: {
+export function ConsoleShell({ pages, activePage, navigate, session, enterprise, loggingOut, logout, switchWorkspace, children }: {
   pages: readonly JxPageDescriptor[]
   activePage: JxPageDescriptor | undefined
   navigate(route: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>): void
   session: Session
+  enterprise?: EnterpriseProfile | null
   loggingOut: boolean
   logout(): void
+  switchWorkspace?(): void
   children: ReactNode
 }) {
   const { appearance, change } = useAppearance()
@@ -42,12 +45,11 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
   const workspace = session.tenantId ? '租户 ' + session.tenantId : '平台管理'
   const initial = Array.from(name)[0]?.toUpperCase()
   const identityLabel = session.tenantId ? '租户身份' : '平台身份'
-  const workspaceHref = signInPath(true)
 
   const accountItems: readonly MenuEntry[] = [
     { type: 'label', id: 'account-summary', text: `${name} · ${workspace}` },
     { type: 'separator', id: 'account-sep' },
-    { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} /> },
+    { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} />, disabled: loggingOut },
     { id: 'settings', label: '主题设置', icon: <Settings size={15} /> },
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
@@ -55,7 +57,7 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
   function onAccountSelect(id: string) {
     setSidebarAccountOpen(false)
     setToolbarAccountOpen(false)
-    if (id === 'workspace') location.assign(workspaceHref)
+    if (id === 'workspace') (switchWorkspace ?? logout)()
     if (id === 'settings') setSettings(true)
     if (id === 'logout') logout()
   }
@@ -115,7 +117,11 @@ export function ConsoleShell({ pages, activePage, navigate, session, loggingOut,
     <a className="console-skip" href="#console-main">跳至页面内容</a>
     <aside className="console-sidebar" aria-label="管理端侧栏">
       <a className="console-brand" aria-label="匠心 工业智能体平台 · 管理端首页" href={routePath(homeRoute)} onClick={e => navigate(homeRoute, e)}>
-        <img src={brand} alt="" /><span className="sidebar-copy"><strong>匠心</strong><small>工业智能体平台</small></span>
+        <EnterpriseLogoCanvas dataUrl={enterprise?.configured ? enterprise.logoDataUrl : null} fallbackSrc={brand} />
+        <span className="sidebar-copy">
+          <strong>{enterprise?.configured ? enterprise.shortName : '匠心'}</strong>
+          <small>{enterprise?.configured ? '匠心管理控制台' : '工业智能体平台'}</small>
+        </span>
       </a>
       <nav aria-label="管理端导航" className="console-navigation">
         <p className="sidebar-caption">平台管理</p>

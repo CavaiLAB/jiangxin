@@ -7,6 +7,7 @@ import { App } from '../src/App'
 import { createApi, RequestError, type Catalog } from '../src/api'
 import { signInPath } from '../src/console-route'
 import { createConsoleHost } from '../src/host'
+import { apiError, CHOICES, directory, fakeApi, selection } from '../../auth/tests/fake-identity'
 
 const integrations: Integrations = {
   revision: 1, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null },
@@ -30,15 +31,17 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
 
-it('模型服务和集成中心共用已认证外壳，页签支持前进、后退和重新打开', async () => {
+it('概览、模型服务和集成中心共用已认证外壳，页签支持前进、后退和重新打开', async () => {
   const user = userEvent.setup()
   const api = testApi()
   const host = await createConsoleHost(api)
   const mounted = render(<App host={host} api={api} />)
-  await screen.findByRole('heading', { name: '模型服务' })
+  await screen.findByRole('heading', { name: '你好，管理员' })
   const nav = screen.getByRole('navigation', { name: '管理端导航' })
-  await user.click(within(nav).getByRole('link', { name: '集成中心' }))
-  await screen.findByRole('heading', { name: '集成中心' })
+  await user.click(within(nav).getByRole('link', { name: '模型服务' }))
+  await screen.findByRole('heading', { name: '模型服务' })
+  await user.click(within(nav).getByRole('link', { name: '消息与验证码' }))
+  await screen.findByRole('heading', { name: '消息与验证码' })
   expect(screen.getByRole('navigation', { name: '管理端导航' })).toBe(nav)
   await user.click(screen.getByRole('tab', { name: '短信服务' }))
   await user.click(screen.getByRole('tab', { name: '邮件服务' }))
@@ -63,13 +66,14 @@ it('旧模块的迟到响应不会改写当前模块，模块权限拒绝后侧�
   let finish!: (value: Catalog) => void
   api.catalog.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
   api.integrations.mockRejectedValueOnce(new RequestError(403))
+  history.replaceState(null, '', '/admin/?section=models')
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
   const nav = await screen.findByRole('navigation', { name: '管理端导航' })
-  await user.click(within(nav).getByRole('link', { name: '集成中心' }))
+  await user.click(within(nav).getByRole('link', { name: '消息与验证码' }))
   await screen.findByRole('heading', { name: '需要平台管理权限' })
   await act(async () => finish(emptyCatalog))
-  expect(within(nav).getByRole('link', { name: '集成中心' }).getAttribute('aria-current')).toBe('page')
+  expect(within(nav).getByRole('link', { name: '消息与验证码' }).getAttribute('aria-current')).toBe('page')
   expect(screen.queryByRole('heading', { name: '模型服务' })).toBeNull()
   await user.click(within(nav).getByRole('link', { name: '模型服务' }))
   await screen.findByRole('heading', { name: '模型服务' })
@@ -83,7 +87,7 @@ it('退出没成时留在管理端并提示重试，不显示成已退出', asyn
   const api = { ...testApi(), logout: vi.fn<() => Promise<string>>().mockRejectedValue(new RequestError(502)) }
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
-  await screen.findByRole('heading', { name: '模型服务' })
+  await screen.findByRole('heading', { name: '你好，管理员' })
   await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
   await user.click(await screen.findByRole('menuitem', { name: '退出登录' }))
   expect((await screen.findByRole('alert')).textContent).toContain('退出未完成，请重试。')
@@ -110,31 +114,176 @@ it('旧的集成中心与添加供应商书签仍然有效，退出后重新登�
   expect((await screen.findByRole('tab', { selected: true })).textContent).toBe('供应商配置')
   center.unmount()
   history.replaceState(null, '', '/admin/?section=integrations&signed-out')
-  render(<App host={host} api={api} />)
-  expect((await screen.findByRole('link', { name: '登录管理端' })).getAttribute('href')).toBe('/auth/login?returnTo=%2Fadmin%2F%3Fsection%3Dintegrations')
+  const user = userEvent.setup()
+  const idApi = fakeApi({
+    firstRun: async () => 'complete',
+    loginDirectory: async () => directory({ methods: ['password'], flags: { registration: false, email: false, sms: false, wechat: false } }),
+  })
+  render(<App host={host} api={api} identityApi={idApi} />)
+  await screen.findByRole('heading', { name: '欢迎登录匠心' })
+  expect(screen.getByRole('tab', { name: '账号登录' })).toBeTruthy()
+  expect(screen.getByRole('tab', { name: '手机号登录' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '微信' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '邮箱' })).toBeTruthy()
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
-  expect(api.session).toHaveBeenCalledTimes(2)
+  await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'ops')
+  await user.type(screen.getByLabelText('密码'), 'Secret-123!')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  expect((await screen.findByRole('tab', { selected: true })).textContent).toBe('供应商配置')
+  expect(location.search).toBe('?section=integrations')
+  expect(api.session).toHaveBeenCalledTimes(3)
   host.dispose()
 })
 
-it('「登录方式」排在集成中心后面，地址可以直接打开；没有平台管理权限时与集成中心的提示一致', async () => {
+it('未初始化时在管理端右侧手动创建超级管理员，完成后原地切换到欢迎登录界面', async () => {
+  const user = userEvent.setup()
+  const api = { ...testApi(), session: vi.fn<() => Promise<{ subject: string; displayName: string }>>().mockRejectedValueOnce(new RequestError(401)).mockResolvedValue({ subject: 'admin', displayName: '超管' }) }
+  const idApi = fakeApi({
+    firstRun: async () => 'local',
+    loginDirectory: async () => directory({ methods: ['password'], flags: { registration: false, email: false, sms: false, wechat: false } }),
+  })
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} identityApi={idApi} />)
+  await screen.findByRole('heading', { name: '创建超级管理员' })
+  await user.type(screen.getByLabelText('用户名'), 'superadmin')
+  await user.type(screen.getByLabelText('创建密码'), 'Strong-Pass-9!')
+  await user.type(screen.getByLabelText('确认密码'), 'Strong-Pass-9!')
+  await user.click(screen.getByRole('button', { name: '创建超级管理员' }))
+  expect(idApi.createFirstOperator).toHaveBeenCalledWith({ username: 'superadmin', password: 'Strong-Pass-9!' }, expect.any(AbortSignal))
+  await screen.findByRole('heading', { name: '欢迎登录匠心' })
+  expect(screen.getByText('现在可以使用超级管理员账号和密码登录管理端。')).toBeTruthy()
+  expect(location.pathname).toBe('/admin/')
+  host.dispose()
+})
+
+it('「企业信息」与「登录方式」同属企业与身份组，地址可直接打开；无平台管理权限时与集成中心提示一致', async () => {
   const user = userEvent.setup()
   const api = testApi()
   const host = await createConsoleHost(api)
   const first = render(<App host={host} api={api} />)
   const nav = await screen.findByRole('navigation', { name: '管理端导航' })
   const labels = within(nav).getAllByRole('link').map(link => link.getAttribute('aria-label'))
-  expect(labels.indexOf('登录方式')).toBe(labels.indexOf('集成中心') + 1)
+  expect(labels).toEqual(['概览', '企业信息', '门户与品牌', '登录方式', '消息与验证码', '模型服务'])
   await user.click(within(nav).getByRole('link', { name: '登录方式' }))
   await screen.findByRole('heading', { name: '登录方式', level: 1 })
   expect(location.search).toBe('?section=login-methods')
   expect(within(nav).getByRole('link', { name: '登录方式' }).getAttribute('href')).toBe('/admin/?section=login-methods')
   expect(document.title).toBe('登录方式 · 匠心管理端')
+
+  // 从登录方式的手机号未绑定状态一键跳到消息与验证码（短信服务），再一键回跳登录方式
+  await user.click(screen.getByRole('button', { name: '去配置短信通道 →' }))
+  await screen.findByRole('heading', { name: '消息与验证码', level: 1 })
+  expect(location.search).toBe('?section=integrations&tab=sms')
+  await user.click(screen.getByRole('button', { name: '前往登录方式' }))
+  await screen.findByRole('heading', { name: '登录方式', level: 1 })
+  expect(location.search).toBe('?section=login-methods')
   first.unmount()
   api.loginMethods.mockRejectedValueOnce(new RequestError(403))
   render(<App host={host} api={api} />)
   await screen.findByRole('heading', { name: '需要平台管理权限' })
   expect(screen.getByRole('alert').textContent).toBe('此账号没有平台管理权限。')
-  expect(api.loginMethods).toHaveBeenCalledTimes(2)
+  expect(api.loginMethods).toHaveBeenCalledTimes(5)
+  host.dispose()
+})
+
+it('点击「切换工作空间」进入空间选择页且不退出当前会话，取消后原地返回，确认后切换空间会话', async () => {
+  const user = userEvent.setup()
+  const api = {
+    ...testApi(),
+    logout: vi.fn<() => Promise<string>>(),
+  }
+  const idApi = fakeApi({
+    beginSwitch: async () => selection([
+      { key: 'platform', membershipId: null, tenantId: null, tenantCode: null, tenantName: null, displayName: '超级管理员', platform: true, tenantAdmin: false },
+      ...CHOICES,
+    ]),
+  })
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} identityApi={idApi} />)
+  await screen.findByRole('heading', { name: '你好，管理员' })
+
+  await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: '切换工作空间' }))
+
+  await screen.findByRole('heading', { name: '请选择登录空间' })
+  expect(api.logout).not.toHaveBeenCalled()
+  expect(idApi.beginSwitch).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('当前登录')).toBeTruthy()
+  expect(screen.getByText('平台超级管理员')).toBeTruthy()
+
+  // 展开标签说明
+  await user.click(screen.getByRole('button', { name: /标签说明/ }))
+  expect(screen.getByRole('note').textContent).toContain('标识你当前正在使用或上一次进入的工作空间')
+
+  // 点击取消：直接回到控制台，会话没有被销毁
+  await user.click(screen.getByRole('button', { name: '取消，返回当前控制台' }))
+  await screen.findByRole('heading', { name: '你好，管理员' })
+  expect(api.logout).not.toHaveBeenCalled()
+
+  // 再次进入切换空间并选择企业组织确认登录
+  await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: '切换工作空间' }))
+  await screen.findByRole('heading', { name: '请选择登录空间' })
+  await user.click(screen.getByRole('button', { name: /甲方科技/ }))
+  await user.click(screen.getByRole('button', { name: '登录' }))
+
+  expect(idApi.select).toHaveBeenCalledWith(expect.objectContaining({ membershipId: 'm-acme' }), expect.any(AbortSignal))
+  await screen.findByRole('heading', { name: '你好，管理员' })
+  expect(api.logout).not.toHaveBeenCalled()
+  host.dispose()
+})
+
+it('同源登录遇多身份时展示空间选择卡片，切换空间支持失败重试、票据过期自动刷新与切换其他账号登录', async () => {
+  const user = userEvent.setup()
+  let authed = false
+  const api = {
+    ...testApi(),
+    session: vi.fn(async () => {
+      if (!authed) throw new RequestError(401)
+      return { subject: 'operator', tenantId: 't-acme', membershipId: 'm-acme', displayName: '管理员' }
+    }),
+    logout: vi.fn(async () => { authed = false; return '' }),
+  }
+  const multiChoices = [
+    { key: 'platform', membershipId: null, tenantId: null, tenantCode: null, tenantName: null, displayName: '超级管理员', platform: true, tenantAdmin: false },
+    ...CHOICES,
+  ]
+  const idApi = fakeApi({
+    firstRun: async () => 'complete',
+    loginDirectory: async () => directory({ methods: ['password'] }),
+    login: async () => selection(multiChoices),
+    select: vi.fn(async () => { authed = true; return { kind: 'authenticated' as const } }),
+    beginSwitch: vi.fn()
+      .mockRejectedValueOnce(apiError(503, 'UNAVAILABLE'))
+      .mockResolvedValue(selection(multiChoices)),
+  })
+
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} identityApi={idApi} />)
+
+  // 1. 同源登录返回多空间时直接进入空间选择页
+  await screen.findByRole('heading', { name: '欢迎登录匠心' })
+  await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'ops')
+  await user.type(screen.getByLabelText('密码'), 'Secret-123!')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByRole('heading', { name: '请选择登录空间' })
+  await user.click(screen.getByRole('button', { name: /乙方贸易/ }))
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByRole('heading', { name: '你好，管理员' })
+
+  // 2. 发起切换首次 503 失败 -> 点击重试恢复 -> 票据过期自动刷新 -> 切换其他账号登录
+  await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: '切换工作空间' }))
+  expect(await screen.findByText('暂时无法读取可切换的工作空间，当前登录会话保持不变。')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '重试' }))
+  await screen.findByRole('heading', { name: '请选择登录空间' })
+
+  idApi.select.mockRejectedValueOnce(apiError(400, 'LOGIN_TICKET_INVALID'))
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  expect(await screen.findByText(/选择票据已过期，已为你刷新空间列表/)).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: '切换其他账号登录' }))
+  await waitFor(() => expect(api.logout).toHaveBeenCalledTimes(1))
+  await screen.findByRole('heading', { name: '欢迎登录匠心' })
   host.dispose()
 })

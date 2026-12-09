@@ -961,6 +961,27 @@ body[data-ds-dark-theme] .jx-compact-shell {
   object-fit: contain;
 }
 
+.jx-brand-initial {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-1));
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l2));
+  color: var(--dsw-alias-button-primary-hover);
+  font-size: 16px;
+  font-weight: 700;
+  flex: none;
+}
+
+.jx-brand-initial-lg {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
 .jx-cc-title {
   margin: 18px 0 0;
   text-align: center;

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匠心管理端独立设计样张（10 张标准 HTML 画板）</title>
+<style>
+  body { margin: 0; padding: 32px 40px 56px; background: #f5f7fa; color: #0f1115; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p.sub { margin: 0 0 26px; color: #61666b; max-width: 980px; }
+  h2.sec { margin: 28px 0 14px; font-size: 16px; color: #1d2129; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; }
+  .card { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #e1e5ee; border-radius: 12px; padding: 14px; text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+  .card:hover { border-color: #1664ff; box-shadow: 0 8px 24px rgba(22,100,255,.1); }
+  .meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .meta span { font-size: 12px; color: #61666b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .thumb-wrap { height: 225px; background: #eef1f6; border-radius: 8px; overflow: hidden; position: relative; }
+  .thumb-wrap iframe { border: 0; width: 1440px; height: 900px; transform: scale(0.25); transform-origin: 0 0; pointer-events: none; background: #fff; }
+</style>
+</head>
+<body>
+  <h1>匠心管理端独立设计样张（10 张标准 HTML 画板）</h1>
+  <p class="sub">与客户端设计目录完全隔离，按管理端真实链路从「01 首次创建超级管理员 → 02 账号/手机号登录 → 03 企业单点登录与扫码 → 04 多组织身份选择 → 05/06 概览首页 → 07 企业信息设置 → 08 本地模型服务接入 → 09 插件与技能分类统一管理 → 10 登录方式与集成中心」完整展开。</p>
+
+  <h2 class="sec">一、首次初始化与管理端同源登录（从登录开始）</h2>
+  <div class="grid">
+    <a class="card" href="./boards/01-FirstRun.html" target="_blank" rel="noopener"><div class="meta"><strong>01 · 首次启动：创建超级管理员</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/01-FirstRun.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/02-LoginAccount.html" target="_blank" rel="noopener"><div class="meta"><strong>02 · 管理端登录：账号与手机号</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/02-LoginAccount.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/03-LoginSsoWechat.html" target="_blank" rel="noopener"><div class="meta"><strong>03 · 管理端登录：企业 SSO 与扫码</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/03-LoginSsoWechat.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/04-SelectOrg.html" target="_blank" rel="noopener"><div class="meta"><strong>04 · 登录：多组织与平台身份选择</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/04-SelectOrg.html" loading="lazy"></iframe></div></a>
+  </div>
+
+  <h2 class="sec">二、管理端概览首页与企业信息设置</h2>
+  <div class="grid">
+    <a class="card" href="./boards/05-HomeOnboarding.html" target="_blank" rel="noopener"><div class="meta"><strong>05 · 概览首页：待设置企业信息态</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/05-HomeOnboarding.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/06-HomeActive.html" target="_blank" rel="noopener"><div class="meta"><strong>06 · 概览首页：常态工作台与账号浮层</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/06-HomeActive.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/07-EnterpriseInfo.html" target="_blank" rel="noopener"><div class="meta"><strong>07 · 企业与身份：企业信息设置</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/07-EnterpriseInfo.html" loading="lazy"></iframe></div></a>
+  </div>
+
+  <h2 class="sec">三、本地模型服务、插件与技能分类管理、登录与集成</h2>
+  <div class="grid">
+    <a class="card" href="./boards/08-ModelServices.html" target="_blank" rel="noopener"><div class="meta"><strong>08 · 服务管理：本地模型服务接入</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/08-ModelServices.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/09-PluginsAndSkills.html" target="_blank" rel="noopener"><div class="meta"><strong>09 · 服务管理：插件与技能分类管理</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/09-PluginsAndSkills.html" loading="lazy"></iframe></div></a>
+    <a class="card" href="./boards/10-AuthAndIntegrations.html" target="_blank" rel="noopener"><div class="meta"><strong>10 · 登录方式编排与通知集成</strong><span>1440×900</span></div><div class="thumb-wrap"><iframe src="./boards/10-AuthAndIntegrations.html" loading="lazy"></iframe></div></a>
+  </div>
+</body>
+</html>

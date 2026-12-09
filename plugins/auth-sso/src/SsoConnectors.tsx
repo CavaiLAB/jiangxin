@@ -16,11 +16,13 @@ export function SsoConnectors({
   t,
   inspectError,
   api,
-}: Pick<AuthChannelViewProps, 't' | 'inspectError' | 'api'>) {
+  ssoDefaultDomain,
+  ssoOpenSignal,
+}: Pick<AuthChannelViewProps, 't' | 'inspectError' | 'api' | 'ssoDefaultDomain' | 'ssoOpenSignal'>) {
   const id = useId()
   const tenantRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
-  const [tenant, setTenant] = useState('')
+  const [tenant, setTenant] = useState(() => ssoDefaultDomain ?? '')
   const [tenantMissing, setTenantMissing] = useState(false)
   const [connectors, setConnectors] = useState<AuthConnector[]>([])
   const [listedFor, setListedFor] = useState<string | null>(null)
@@ -30,6 +32,17 @@ export function SsoConnectors({
   const code = tenant.trim()
 
   useEffect(() => () => beginning.current?.abort(), [])
+
+  useEffect(() => {
+    if (ssoDefaultDomain && !tenant) setTenant(ssoDefaultDomain)
+  }, [ssoDefaultDomain, tenant])
+
+  useEffect(() => {
+    if (ssoOpenSignal && ssoOpenSignal > 0) {
+      setOpen(true)
+      window.setTimeout(() => tenantRef.current?.focus(), 0)
+    }
+  }, [ssoOpenSignal])
 
   useEffect(() => {
     if (!open) return

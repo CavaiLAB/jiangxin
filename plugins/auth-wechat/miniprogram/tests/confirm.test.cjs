@@ -65,3 +65,34 @@ test('同一小程序中重新扫码时旧请求不能确认新场景，游客�
   preview.controller.authorize({ detail: { code: 'ignored' } })
   assert.equal(preview.requests.length, 0)
 })
+
+test('已绑定微信支持一键快速确认；未绑定微信收到 phone_required 后平滑引导授权手机号完成绑定', () => {
+  const { controller, requests } = page()
+  controller.onLoad({ scene })
+  assert.equal(controller.data.needsPhone, false)
+  controller.quickConfirm()
+  assert.equal(requests.length, 1)
+  assert.deepEqual({ ...requests[0].data }, { scene, js_code: 'sample-login-code' })
+
+  // 首次未绑定：服务端返回 200 phone_required，场景不失效并引导手机号授权
+  requests[0].success({ statusCode: 200, data: { status: 'phone_required' } })
+  assert.equal(controller.data.stage, 'confirm')
+  assert.equal(controller.data.needsPhone, true)
+  assert.equal(controller.scene, scene)
+
+  // 随后提交手机号授权完成绑定
+  controller.authorize({ detail: { code: 'sample-phone-code' } })
+  assert.equal(requests.length, 2)
+  assert.deepEqual({ ...requests[1].data }, { scene, js_code: 'sample-login-code', phone_code: 'sample-phone-code' })
+  requests[1].success({ statusCode: 204 })
+  assert.equal(controller.data.stage, 'done')
+
+  // 已绑定微信再次扫码直接一键确认成功
+  const nextScene = 'c'.repeat(32)
+  controller.onLoad({ scene: nextScene })
+  controller.quickConfirm()
+  assert.equal(requests.length, 3)
+  assert.deepEqual({ ...requests[2].data }, { scene: nextScene, js_code: 'sample-login-code' })
+  requests[2].success({ statusCode: 204 })
+  assert.equal(controller.data.stage, 'done')
+})

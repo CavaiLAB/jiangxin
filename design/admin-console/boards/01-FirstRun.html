@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · 首次启动：创建超级管理员</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.steps-bar {
+  display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-3);
+}
+.step-chip { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; }
+.step-chip.active { color: var(--brand); font-weight: 600; }
+.step-num {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bg-base); border: 1px solid var(--border-l2);
+  display: inline-grid; place-items: center; font-size: 12px; font-weight: 650;
+}
+.step-chip.active .step-num { background: var(--brand); border-color: var(--brand); color: #FFF; }
+.step-line { width: 32px; height: 1px; background: var(--border-l2); }
+.mode-note {
+  padding: 10px 13px; border-radius: 8px;
+  background: var(--brand-tint); color: var(--ink-2);
+  font-size: 12.5px; line-height: 1.55;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+</style>
+</head>
+<body>
+<div class="auth-shell" data-auth-shell>
+  <main class="auth-main">
+    <section class="auth-box">
+      <div class="steps-bar" aria-label="初始化步骤">
+        <span class="step-chip active"><span class="step-num">1</span>创建账号</span>
+        <span class="step-line"></span>
+        <span class="step-chip"><span class="step-num">2</span>进入登录</span>
+      </div>
+
+      <div>
+        <h1 class="auth-title">创建超级管理员</h1>
+        <p class="auth-sub">首次启动匠心平台，请创建首位超级管理员账号。创建完成后将在当前右侧直接切换至管理端登录。</p>
+      </div>
+
+      <div class="mode-note">
+        <span id="mode-text">当前为本机回环直连，免填部署安装密钥</span>
+        <button type="button" class="btn-outline btn-sm" id="toggle-key">预览远程密钥态</button>
+      </div>
+
+      <form style="display:flex;flex-direction:column;gap:15px" onsubmit="return false">
+        <div class="auth-field">
+          <label for="su-user">用户名</label>
+          <input id="su-user" class="auth-input" type="text" value="superadmin" placeholder="请输入超级管理员用户名">
+        </div>
+
+        <div class="auth-field">
+          <label for="su-pw">创建密码</label>
+          <input id="su-pw" class="auth-input" type="password" value="Strong-Pass-2026!" placeholder="请输入至少 8 位密码">
+        </div>
+
+        <div class="auth-field">
+          <label for="su-pw2">确认密码</label>
+          <input id="su-pw2" class="auth-input" type="password" value="Strong-Pass-2026!" placeholder="请再次输入密码">
+        </div>
+
+        <div class="auth-field" id="key-field" style="display:none">
+          <label for="su-key">安装密钥（first-run.key）</label>
+          <input id="su-key" class="auth-input" type="password" placeholder="从服务端密钥目录读取 first-run.key">
+          <p class="auth-hint">非本机直连首次初始化须校验服务端生成的安装密钥，防止远程抢注。</p>
+        </div>
+
+        <button type="submit" class="auth-submit" style="margin-top:6px">创建超级管理员</button>
+      </form>
+    </section>
+  </main>
+</div>
+<script src="../shared.js"></script>
+<script>
+const btn = document.getElementById('toggle-key');
+const kf = document.getElementById('key-field');
+const mt = document.getElementById('mode-text');
+btn.addEventListener('click', () => {
+  const remote = kf.style.display === 'none';
+  kf.style.display = remote ? 'flex' : 'none';
+  mt.textContent = remote ? '远程访问模式：需验证服务端 first-run.key' : '当前为本机回环直连，免填部署安装密钥';
+  btn.textContent = remote ? '切回本机免密钥态' : '预览远程密钥态';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · 服务管理：插件与技能（分类统一管理 + DSH 运行时绑定）</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.page-head h1 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -0.02em; }
+.page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
+.runtime-bar {
+  padding: 15px 22px; border-radius: 12px;
+  background: var(--bg-base); border: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+}
+.rb-stats { display: flex; align-items: center; gap: 30px; }
+.rb-stats span { display: block; font-size: 11.5px; color: var(--ink-3); }
+.rb-stats b { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13.5px; font-weight: 650; }
+.filter-head {
+  padding: 15px 22px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="plugins" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>服务管理</span><span>›</span><strong>插件与技能</strong></div>
+      <div class="tb-right">
+        <button type="button" class="tb-icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main">
+      <div class="page-head">
+        <div>
+          <h1>插件与技能</h1>
+          <p>在一个目录中按分类统一管理面向 DSH 工作区的业务连接器（MCP）、技能包（Skills）与界面插件，不重复拆散菜单。</p>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button type="button" class="btn-outline"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>登记 MCP 连接器</button>
+          <button type="button" class="btn-primary"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>导入插件 / Skill 包</button>
+        </div>
+      </div>
+
+      <section class="runtime-bar">
+        <div class="rb-stats">
+          <div><span>Agent 运行时底座</span><b>DSH <span class="pill ok">发行版已锁定</span></b></div>
+          <div><span>工作区默认本地模型</span><b>qwen2.5-72b-instruct-awq <a href="./08-ModelServices.html" style="font-size:12px;font-weight:500">切换</a></b></div>
+          <div><span>已启用扩展分类</span><b>连接器 3 &nbsp;·&nbsp; 技能 3 &nbsp;·&nbsp; 界面插件 2</b></div>
+        </div>
+        <button type="button" class="btn-outline btn-sm">查看成员连接授权（42）</button>
+      </section>
+
+      <section class="card" style="overflow:hidden">
+        <div class="filter-head">
+          <div class="seg-bar">
+            <button type="button" class="seg-btn active" data-cat="all">全部 (8)</button>
+            <button type="button" class="seg-btn" data-cat="connector">连接器 · MCP (3)</button>
+            <button type="button" class="seg-btn" data-cat="skill">技能 · Skills (3)</button>
+            <button type="button" class="seg-btn" data-cat="ui">工作区界面插件 (2)</button>
+          </div>
+          <div class="tb-search" style="width:240px">
+            <svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>
+            <span>搜索连接器、技能或插件标识…</span>
+          </div>
+        </div>
+
+        <table class="console-table" id="plugin-table">
+          <thead>
+            <tr>
+              <th>名称 / 标识</th>
+              <th>分类</th>
+              <th>来源与接入协议</th>
+              <th>适用 / 连接情况</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-row="connector">
+              <td><strong style="display:block;font-weight:550">MES 生产工单与工序服务</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.huachen-mes</code></td>
+              <td><span class="pill blue">连接器 · MCP</span></td>
+              <td>内网 MCP · OAuth 成员代持授权</td>
+              <td>24 名成员已连接</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">成员授权</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="connector">
+              <td><strong style="display:block;font-weight:550">研发代码仓与缺陷工单</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.internal-git</code></td>
+              <td><span class="pill blue">连接器 · MCP</span></td>
+              <td>内网 MCP · OAuth 成员代持授权</td>
+              <td>18 名成员已连接</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">成员授权</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="skill">
+              <td><strong style="display:block;font-weight:550">工艺规程与质量标准核对</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.process-spec-audit</code></td>
+              <td><span class="pill purple">技能 · Skill</span></td>
+              <td>企业导入（plugin-import） · DSH 技能目录</td>
+              <td>全员工作区可用</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="skill">
+              <td><strong style="display:block;font-weight:550">班次交接与生产日报整理</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.shift-handover</code></td>
+              <td><span class="pill purple">技能 · Skill</span></td>
+              <td>平台内置技能 · DSH 技能目录</td>
+              <td>生产部工作区可用</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="skill">
+              <td><strong style="display:block;font-weight:550">Office 文档与表格结构化提取</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.office-transform</code></td>
+              <td><span class="pill purple">技能 · Skill</span></td>
+              <td>平台内置技能 · DSH 技能目录</td>
+              <td>全员工作区可用</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="ui">
+              <td><strong style="display:block;font-weight:550">设备台账工作台</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">@jx/enterprise-workbench</code></td>
+              <td><span class="pill teal">工作区界面插件</span></td>
+              <td>DSH Cordis 宿主插件 · 侧栏入口</td>
+              <td>设备工程组启用</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">配置</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
+            </tr>
+            <tr data-row="ui">
+              <td><strong style="display:block;font-weight:550">MCP 交互界面渲染器</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">@jx/mcp-apps</code></td>
+              <td><span class="pill teal">工作区界面插件</span></td>
+              <td>DSH 对话与右侧「界面」页签渲染</td>
+              <td>全员默认开启</td>
+              <td><span class="dot-status ok">已启用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">配置</button></td>
+            </tr>
+            <tr data-row="connector">
+              <td><strong style="display:block;font-weight:550">ERP 物料库存查询连接器</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.erp-inventory</code></td>
+              <td><span class="pill blue">连接器 · MCP</span></td>
+              <td>内网 MCP · Bearer 凭据</td>
+              <td>0 名成员连接</td>
+              <td><span class="dot-status">已停用</span></td>
+              <td><button type="button" class="btn-outline btn-sm">启用</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="../shared.js"></script>
+<script>
+document.querySelectorAll('[data-cat]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const cat = btn.getAttribute('data-cat');
+    document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('[data-row]').forEach((r) => {
+      r.style.display = (cat === 'all' || r.getAttribute('data-row') === cat) ? '' : 'none';
+    });
+  });
+});
+</script>
+</body>
+</html>

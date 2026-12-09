@@ -62,6 +62,7 @@ var redis = builder.AddContainer("redis", "redis", "7-alpine")
     .WithEndpoint(port: infra.RedisPort, targetPort: 6379, scheme: "tcp", isProxied: false)
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 
+var autoSeed = Environment.GetEnvironmentVariable("JX_DEVENV_AUTO_SEED") == "1";
 var build = KunResource("build");
 var migrate = KunResource("migrate").WaitForCompletion(build).WaitFor(postgres).WaitFor(redis);
 var mock = builder.AddExecutable("mock-model", "node", repo, "tools/mock-model/server.mjs")
@@ -73,7 +74,6 @@ var mock = builder.AddExecutable("mock-model", "node", repo, "tools/mock-model/s
 var platform = KunResource("platform")
     .WithHttpEndpoint(port: endpoints.Issuer.Port, isProxied: false)
     .WithHttpHealthCheck("/readyz")
-    .WithUrl(new Uri(endpoints.Issuer, "/login/").AbsoluteUri, "认证页")
     .WaitForCompletion(migrate);
 var gateway = KunResource("gateway")
     .WithHttpEndpoint(port: endpoints.Gateway.Port, isProxied: false)
@@ -81,8 +81,11 @@ var gateway = KunResource("gateway")
     .WithHttpHealthCheck("/readyz", endpointName: "http")
     .WithUrl(endpoints.Admin, "管理端")
     .WaitFor(platform);
-builder.AddExecutable("seed", "node", repo, Path.Combine(devEnv, "lib", "seed.mjs"), state)
-    .WaitFor(gateway).WaitFor(mock);
+if (autoSeed)
+{
+    builder.AddExecutable("seed", "node", repo, Path.Combine(devEnv, "lib", "seed.mjs"), state)
+        .WaitFor(gateway).WaitFor(mock);
+}
 
 // 两个入口各自写回宿主托管的目录，浏览器刷新时继续使用真实的同源登录与会话。
 foreach (var entry in new[] { "admin", "auth" })
@@ -92,14 +95,17 @@ foreach (var entry in new[] { "admin", "auth" })
 }
 
 Console.WriteLine($"platform（桌面登录） {endpoints.Issuer}  gateway（平台 API） {endpoints.Gateway}");
-Console.WriteLine($"管理端 {endpoints.Admin}（seed 成功后可登录），账号文件 {Path.Combine(state, "accounts.json")}");
+Console.WriteLine(autoSeed
+    ? $"管理端 {endpoints.Admin}（seed 成功后可登录），账号文件 {Path.Combine(state, "accounts.json")}"
+    : $"管理端 {endpoints.Admin}（首次启动请在页面右侧手动创建超级管理员；需要自动预置演示数据时设 JX_DEVENV_AUTO_SEED=1）");
 await builder.Build().RunAsync();
 return 0;
 
 IResourceBuilder<ExecutableResource> KunResource(string name) =>
     builder.AddExecutable(name, "bash", repo, script, $"aspire-{name}")
         .WithEnvironment("JX_DEVENV_STATE", state)
-        .WithEnvironment("JX_DEVENV_KUN_ROOT", kun);
+        .WithEnvironment("JX_DEVENV_KUN_ROOT", kun)
+        .WithEnvironment("JX_DEVENV_AUTO_SEED", autoSeed ? "1" : "0");
 
 record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure);
 record Upstream(Uri BaseUrl);

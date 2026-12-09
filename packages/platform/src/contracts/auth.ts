@@ -91,11 +91,28 @@ export function defaultWebLoginMethod(methods: readonly AuthMethodId[], legacyDi
   return methods[0]
 }
 
-/** 企业 SSO 的设置：默认企业域名（租户代码）、只用于显示的域名后缀、能不能按企业名称搜索。 */
+/** 企业 SSO 的设置：默认企业域名（租户代码）、只用于显示的域名后缀、能不能按企业名称搜索、关联企业邮箱域名。 */
 export interface AuthSsoSettings {
   readonly defaultDomain: string | null
   readonly domainSuffix: string | null
   readonly searchEnabled: boolean
+  readonly emailDomains?: readonly string[]
+}
+
+/** 邮箱验证码登录的企业后缀限制策略。 */
+export interface AuthEmailPolicy {
+  readonly enterpriseOnly: boolean
+  readonly allowedDomains: readonly string[]
+}
+
+/** 当前公司的公开企业品牌摘要（不含内部联系人信息）。 */
+export interface AuthEnterpriseBranding {
+  readonly name: string
+  readonly shortName: string
+  readonly code: string | null
+  readonly logoDataUrl: string | null
+  readonly portalTitle: string
+  readonly welcomeMessage: string | null
 }
 
 /**
@@ -170,6 +187,16 @@ export interface AuthChannelViewProps {
   readonly onClearNotice: () => void
   /** Web、桌面和弹窗登录卡片提供的共用控件。独立注册等完整页面传 null。 */
   readonly compact: AuthCompactProps | null
+  /** 邮箱验证码登录的企业后缀白名单策略（不限制时为 null）。 */
+  readonly emailPolicy?: AuthEmailPolicy | null
+  /** 企业 SSO 关联的企业邮箱后缀列表，用于在邮箱登录识别企业邮箱后一键引导至 SSO。 */
+  readonly ssoEmailDomains?: readonly string[]
+  /** 检测到 SSO 关联企业邮箱时，一键切换到企业单点登录。 */
+  readonly onSwitchToSso?: (() => void) | null
+  /** 网页端单点登录面板预填的默认企业标识。 */
+  readonly ssoDefaultDomain?: string | null
+  /** 网页端从邮箱智能分流切回时自动展开单点登录面板的递增信号。 */
+  readonly ssoOpenSignal?: number
 }
 
 /** 紧凑排版里渠道的登记：在「其他登录方式」一排里叫什么、用什么图标。 */

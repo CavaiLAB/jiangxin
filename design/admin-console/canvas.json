@@ -1,0 +1,117 @@
+{
+  "title": "匠心管理端整体界面设计（从首次初始化与登录开始）",
+  "notes": {
+    "g1": {
+      "kind": "title1",
+      "text": "一、首次初始化与管理端同源登录（从登录开始）",
+      "x": 0,
+      "y": -220
+    },
+    "g2": {
+      "kind": "title1",
+      "text": "二、概览首页与企业信息设置",
+      "x": 0,
+      "y": 1040
+    },
+    "g3": {
+      "kind": "title1",
+      "text": "三、本地模型服务、插件与技能分类管理、登录方式与通知集成",
+      "x": 0,
+      "y": 2300
+    }
+  },
+  "order": [
+    "01-FirstRun.html",
+    "02-LoginAccount.html",
+    "03-LoginSsoWechat.html",
+    "04-SelectOrg.html",
+    "05-HomeOnboarding.html",
+    "06-HomeActive.html",
+    "07-EnterpriseInfo.html",
+    "08-ModelServices.html",
+    "09-PluginsAndSkills.html",
+    "10-AuthAndIntegrations.html"
+  ],
+  "boards": {
+    "01-FirstRun.html": {
+      "title": "01 · 首次启动：创建超级管理员",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 0,
+      "file": "boards/01-FirstRun.html"
+    },
+    "02-LoginAccount.html": {
+      "title": "02 · 管理端登录：账号与手机号",
+      "w": 1440,
+      "h": 900,
+      "x": 1540,
+      "y": 0,
+      "file": "boards/02-LoginAccount.html"
+    },
+    "03-LoginSsoWechat.html": {
+      "title": "03 · 管理端登录：企业 SSO 与扫码",
+      "w": 1440,
+      "h": 900,
+      "x": 3080,
+      "y": 0,
+      "file": "boards/03-LoginSsoWechat.html"
+    },
+    "04-SelectOrg.html": {
+      "title": "04 · 登录：多组织与平台身份选择",
+      "w": 1440,
+      "h": 900,
+      "x": 4620,
+      "y": 0,
+      "file": "boards/04-SelectOrg.html"
+    },
+    "05-HomeOnboarding.html": {
+      "title": "05 · 概览首页：待设置企业信息态",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 1260,
+      "file": "boards/05-HomeOnboarding.html"
+    },
+    "06-HomeActive.html": {
+      "title": "06 · 概览首页：常态工作台与账号浮层",
+      "w": 1440,
+      "h": 900,
+      "x": 1540,
+      "y": 1260,
+      "file": "boards/06-HomeActive.html"
+    },
+    "07-EnterpriseInfo.html": {
+      "title": "07 · 企业与身份：企业信息设置",
+      "w": 1440,
+      "h": 900,
+      "x": 3080,
+      "y": 1260,
+      "file": "boards/07-EnterpriseInfo.html"
+    },
+    "08-ModelServices.html": {
+      "title": "08 · 服务管理：本地模型服务接入",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 2520,
+      "file": "boards/08-ModelServices.html"
+    },
+    "09-PluginsAndSkills.html": {
+      "title": "09 · 服务管理：插件与技能分类管理",
+      "w": 1440,
+      "h": 900,
+      "x": 1540,
+      "y": 2520,
+      "file": "boards/09-PluginsAndSkills.html"
+    },
+    "10-AuthAndIntegrations.html": {
+      "title": "10 · 登录方式编排与通知集成",
+      "w": 1440,
+      "h": 900,
+      "x": 3080,
+      "y": 2520,
+      "file": "boards/10-AuthAndIntegrations.html"
+    }
+  }
+}
