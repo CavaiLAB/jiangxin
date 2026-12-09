@@ -21,7 +21,7 @@
 pnpm dev
 ```
 
-命令通过 .NET 运行项目钉住的 Aspire CLI 17.0.0。第一次会下载所需的工具和镜像、准备前端依赖并构建 Kun。Dashboard 和资源服务通过本机回环 HTTP 通信，终端给出带登录令牌的 Dashboard 链接。等 `seed` 成功退出，在 Dashboard 的 `gateway` 上点「管理端」，用平台运营账号 `ops` 登录。管理端使用本机网关的 HTTPS 证书，浏览器第一次访问会提示确认。AppHost 的项目格式见 [Aspire 官方 C# 示例](https://aspire.dev/get-started/aspire-sdk/)。
+命令通过 .NET 运行项目钉住的 Aspire CLI 17.0.0。第一次会下载所需的工具和镜像、准备前端依赖并构建 Kun。Dashboard 和资源服务通过本机回环 HTTP 通信，终端给出带登录令牌的 Dashboard 链接。等 `gateway` 就绪后，在 Dashboard 的 `gateway` 上点「管理端」：首次启动数据库尚未创建超级管理员，直接在页面右侧填写用户名和密码完成超级管理员初始化，随后原地登录进入管理端。若希望启动时自动预置平台运营 `ops`、演示工作空间 `demo`（管理员 `demoadmin`）和模拟模型数据，可运行 `JX_DEVENV_AUTO_SEED=1 pnpm dev` 并等 `seed` 成功退出。管理端使用本机网关的 HTTPS 证书，浏览器第一次访问会提示确认。AppHost 的项目格式见 [Aspire 官方 C# 示例](https://aspire.dev/get-started/aspire-sdk/)。
 
 需要联调桌面端时，在**另一个终端**的匠心仓库根运行：
 
@@ -31,7 +31,7 @@ pnpm dev:desktop
 
 第一次运行会安装 Electron 与 DSH。检测到本机 Aspire 正在运行时，桌面端读取该实例的身份服务和网关地址。也可以先单独打开桌面壳，平台就绪后退出并重新启动客户端即可联调。用演示工作空间管理员 `demoadmin` 登录后可调用本机开放的模型。连接另一套开发平台时，可以显式传入 `JX_DESKTOP_PLATFORM_ISSUER` 和 `JX_DESKTOP_PLATFORM_GATEWAY` 两个地址。
 
-- Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 和 `seed` 是一次性任务。平台和网关的健康检查通过后才做种子数据。
+- Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 是一次性任务（设 `JX_DEVENV_AUTO_SEED=1` 时还会跑一次性任务 `seed`，在平台和网关的健康检查通过后写入种子数据）。
 - Aspire 每次启动先构建当前检出的登录页与管理端，然后启动平台服务。`admin-watch` 和 `auth-watch` 继续监听源码，改完等对应资源打印构建完成即可刷新。
 - Aspire 的本机身份服务固定在 `http://127.0.0.1:54562/`。从桌面欢迎页点「登录」，浏览器会在这个地址打开本次授权请求。Dashboard 的 `platform` 显示同一端口。若端口已被其他服务占用，启动会报错。可用 `lsof -nP -iTCP:54562 -sTCP:LISTEN` 查看占用者。网关及管理端使用本次实例发布的 `gateway` 地址。
 - 桌面欢迎页的「登录」会在身份服务的 `/login` 打开客户端卡片。平台会检查每个已为客户端打开的渠道是否可用。所有渠道均不可用时会回退到账号密码，因此只显示一种方式。平台超管可以在管理端「服务管理 → 登录方式」查看各渠道的具体原因。微信扫码还需要为身份服务配置小程序，见[微信扫码登录确认页](../../plugins/auth-wechat/miniprogram/README.md)。

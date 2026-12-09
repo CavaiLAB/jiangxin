@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 · 登录方式与集成中心（衔接现有管理端已实现页面）</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.page-head h1 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -0.02em; }
+.page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
+.switch-pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px;
+}
+.sw {
+  width: 34px; height: 20px; border-radius: 999px; background: var(--border-l3);
+  position: relative; display: inline-block;
+}
+.sw.on { background: var(--brand); }
+.sw::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%; background: #FFF;
+}
+.sw.on::after { left: 16px; }
+.sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld label { font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
+.fld input {
+  height: 35px; padding: 0 11px; border-radius: 7px;
+  border: 1px solid var(--border-l3); background: var(--bg-elevated); font-size: 13px; color: var(--ink-1);
+}
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="login-methods" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>企业与身份</span><span>›</span><strong>登录方式与通知集成</strong></div>
+      <div class="tb-right">
+        <button type="button" class="tb-icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main">
+      <div class="page-head">
+        <div>
+          <h1>登录方式配置</h1>
+          <p>沿用现有管理端已实现的登录渠道编排：按网页管理端与桌面客户端分别控制五种登录方式的开放状态、显示顺序、企业单点登录检索与协议链接。</p>
+        </div>
+      </div>
+
+      <section class="card" style="overflow:hidden">
+        <table class="console-table">
+          <thead>
+            <tr>
+              <th>登录方式（按优先级排序）</th>
+              <th>渠道就绪状态</th>
+              <th>网页管理端</th>
+              <th>桌面客户端</th>
+              <th>排序</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>微信扫码</strong></td>
+              <td><span class="pill warn">未配置小程序凭据</span> <span style="font-size:12px;color:var(--ink-3);margin-left:6px">前往集成中心配置</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>首选</span></td>
+              <td><button type="button" class="btn-outline btn-sm">↑</button> <button type="button" class="btn-outline btn-sm">↓</button></td>
+            </tr>
+            <tr>
+              <td><strong>账号密码</strong></td>
+              <td><span class="dot-status ok">内置可用</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>首选</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><button type="button" class="btn-outline btn-sm">↑</button> <button type="button" class="btn-outline btn-sm">↓</button></td>
+            </tr>
+            <tr>
+              <td><strong>手机号验证码</strong></td>
+              <td><span class="dot-status ok">短信通道已绑定（集成中心）</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><button type="button" class="btn-outline btn-sm">↑</button> <button type="button" class="btn-outline btn-sm">↓</button></td>
+            </tr>
+            <tr>
+              <td><strong>邮箱验证码</strong></td>
+              <td><span class="dot-status ok">SMTP 邮件通道已绑定</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><button type="button" class="btn-outline btn-sm">↑</button> <button type="button" class="btn-outline btn-sm">↓</button></td>
+            </tr>
+            <tr>
+              <td><strong>企业单点登录（SSO）</strong></td>
+              <td><span class="dot-status ok">已登记 OIDC 身份源（huachen）</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><span class="switch-pill"><i class="sw on"></i>开启</span></td>
+              <td><button type="button" class="btn-outline btn-sm">↑</button> <button type="button" class="btn-outline btn-sm">↓</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="sub-grid">
+        <section class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:13px">
+          <strong style="font-size:15px">企业单点登录与名称检索</strong>
+          <div class="fld"><label>默认企业域名标识</label><input type="text" value="huachen"></div>
+          <div class="fld"><label>企业名称模糊搜索</label><input type="text" value="已开启（允许登录页按企业名称检索已开通 SSO 的组织）" readonly></div>
+        </section>
+
+        <section class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:13px">
+          <strong style="font-size:15px">服务条款与隐私政策（HTTPS）</strong>
+          <div class="fld"><label>服务条款链接</label><input type="url" value="https://legal.huachen.example/terms"></div>
+          <div class="fld"><label>隐私政策链接</label><input type="url" value="https://legal.huachen.example/privacy"></div>
+        </section>
+      </div>
+    </main>
+    <footer class="settings-dock" aria-label="固定底部保存操作栏">
+      <span class="settings-dock-status">吸底固定操作栏：不随长页面滚动，修改顶部开关或排序后可随时点击保存</span>
+      <button type="button" class="btn-outline">放弃修改</button>
+      <button type="button" class="btn-primary">保存</button>
+    </footer>
+  </div>
+</div>
+<script src="../shared.js"></script>
+</body>
+</html>

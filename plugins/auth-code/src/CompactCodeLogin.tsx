@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, KeyRound } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AuthChannelViewProps, AuthCodeChallenge, AuthCompactProps } from '@jx/platform/contracts'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
-import { digits, useSeconds } from './CodeLogin.tsx'
+import { digits, extractEmailDomain, isEmailDomainDisallowed, useSeconds } from './CodeLogin.tsx'
 
 /**
  * 紧凑排版的手机号、邮箱验证码登录：一页里填账号、点「获取验证码」、填六位码、登录。
@@ -21,7 +21,13 @@ export function CompactCodeLogin({
   notice,
   onAuthenticated,
   compact,
-}: Pick<AuthChannelViewProps, 't' | 'setDocumentTitle' | 'describeError' | 'inspectError' | 'api' | 'notice' | 'onAuthenticated'> & {
+  emailPolicy,
+  ssoEmailDomains,
+  onSwitchToSso,
+}: Pick<
+  AuthChannelViewProps,
+  't' | 'setDocumentTitle' | 'describeError' | 'inspectError' | 'api' | 'notice' | 'onAuthenticated' | 'emailPolicy' | 'ssoEmailDomains' | 'onSwitchToSso'
+> & {
   mode: 'sms' | 'email'
   compact: AuthCompactProps
 }) {
@@ -33,6 +39,7 @@ export function CompactCodeLogin({
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<'send' | 'login' | null>(null)
   const [error, setError] = useState<unknown>(null)
+  const [domainRejected, setDomainRejected] = useState(false)
   const [expiresAt, setExpiresAt] = useState(0)
   const [resendAt, setResendAt] = useState(0)
   const remaining = useSeconds(expiresAt)
@@ -69,8 +76,21 @@ export function CompactCodeLogin({
     }
   }
 
+  const typedDomain = !phone ? extractEmailDomain(identifier) : null
+  const matchedSsoDomain = !phone && typedDomain && onSwitchToSso && (ssoEmailDomains ?? []).includes(typedDomain)
+    ? typedDomain
+    : null
+  const allowedDomainsLabel = !phone && emailPolicy?.enterpriseOnly && emailPolicy.allowedDomains.length > 0
+    ? emailPolicy.allowedDomains.map(d => '@' + d).join('、')
+    : null
+
   const send = () => {
     if (identifier.trim() === '' || wait > 0) return
+    if (!phone && isEmailDomainDisallowed(identifier, emailPolicy)) {
+      setDomainRejected(true)
+      return
+    }
+    setDomainRejected(false)
     void run('send', async (signal) => {
       // 清掉上一轮的码。请求在途时，用户已经粘贴的新码应当保留。
       setCode('')
@@ -97,13 +117,22 @@ export function CompactCodeLogin({
 
   const info = error ? inspectError(error) : null
   const codeError = info?.isApiError && ['INVALID_CREDENTIALS', 'LOGIN_TICKET_INVALID'].includes(info.code ?? '')
-  const problem = error ? (codeError ? t('code.invalid') : describeError(error)) : notice ? describeError(notice) : null
+  const serverDomainError = !phone && allowedDomainsLabel !== null && info?.isApiError && info.status === 400 && info.code === 'INPUT_INVALID'
+  const problem = domainRejected || serverDomainError
+    ? t('code.domainNotAllowed', { domains: allowedDomainsLabel ?? '' })
+    : error
+      ? (codeError ? t('code.invalid') : describeError(error))
+      : notice
+        ? describeError(notice)
+        : null
   const expired = challenge !== null && remaining === 0
 
   return (
     <section className="jx-cc-view">
       {compact.header(t(phone ? 'compact.sms.title' : 'compact.email.title'))}
-      <p className="jx-cc-lead">{t(phone ? 'compact.sms.lead' : 'compact.email.lead')}</p>
+      <p className="jx-cc-lead">
+        {allowedDomainsLabel ? t('code.enterpriseDomainsHint', { domains: allowedDomainsLabel }) : t(phone ? 'compact.sms.lead' : 'compact.email.lead')}
+      </p>
       <form onSubmit={submit} aria-busy={busy !== null} className="jx-cc-form" noValidate>
         <label className="jx-cc-field">
           {phone && <span className="jx-cc-prefix" aria-hidden="true">+86</span>}
@@ -128,9 +157,21 @@ export function CompactCodeLogin({
               setResendAt(0)
               setExpiresAt(0)
               setError(null)
+              setDomainRejected(false)
             }}
           />
         </label>
+        {matchedSsoDomain && onSwitchToSso && (
+          <Notice tone="neutral" role="status" className="jx-cc-notice">
+            <KeyRound size={15} aria-hidden="true" />
+            <NoticeDescription>
+              {t('code.ssoMatched', { domain: matchedSsoDomain })}{' '}
+              <Button type="button" size="sm" variant="outline" onClick={onSwitchToSso}>
+                {t('code.goToSso')}
+              </Button>
+            </NoticeDescription>
+          </Notice>
+        )}
         <div className="jx-cc-field">
           <input
             ref={codeField}

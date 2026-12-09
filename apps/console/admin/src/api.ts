@@ -1,7 +1,8 @@
 import { connectionSessions, standardCsrfHeader, type CsrfReply } from '../../shared/connection-session.ts'
 import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport, type WorkspaceSession } from '@jx/connections/types'
 import type {
-  Connection, DeliveryTemplate, Integrations, IntegrationsApi, LoginMethodSettings, LoginMethodSettingsInput, Scene,
+  Connection, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, LoginMethodSettings, LoginMethodSettingsInput, Scene,
+  TestEmailInput, TestEmailResult,
 } from '@jx/integrations'
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
@@ -29,7 +30,8 @@ export {
   type UpstreamWrite,
 } from '@jx/model-services'
 export type {
-  Channel, Connection, DeliveryTemplate, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput, Scene,
+  Channel, Connection, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput, Scene,
+  TestEmailInput, TestEmailResult,
 } from '@jx/integrations'
 
 export interface Session {
@@ -96,8 +98,11 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       write('/api/integrations/routes/' + scene, 'PUT', { templateId, revision }),
     removeIntegration: (section: 'connections' | 'templates', id: string, revision: number) =>
       write('/api/integrations/' + section + '/' + encodeURIComponent(id), 'DELETE', { revision }),
+    testEmail: (input: TestEmailInput) => write<TestEmailResult>('/api/integrations/test-email', 'POST', input),
     loginMethods: (signal?: AbortSignal) => request<LoginMethodSettings>('/api/integrations/login-methods', { signal }),
     saveLoginMethods: (input: LoginMethodSettingsInput) => write('/api/integrations/login-methods', 'PUT', input),
+    enterprise: (signal?: AbortSignal) => request<EnterpriseProfile>('/api/integrations/enterprise', { signal }),
+    saveEnterprise: (input: EnterpriseProfileInput) => write('/api/integrations/enterprise', 'PUT', input),
     async catalog(signal?: AbortSignal): Promise<Catalog> {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams', { signal }), request<Model[]>(prefix + '/models', { signal })])
       return { upstreams, models }

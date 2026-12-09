@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · 概览首页：首次进入（待完善企业信息）</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.home-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.home-hero h1 { margin: 2px 0 0; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+.home-sub { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
+.dsh-card {
+  width: 384px; padding: 14px 18px; border-radius: 12px;
+  border: 1px solid var(--border-l2); background: var(--bg-base);
+}
+.dsh-code {
+  margin-top: 8px; padding: 6px 10px; border-radius: 7px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  font-family: var(--mono); font-size: 12px; color: var(--ink-2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.setup-strip {
+  padding: 16px 20px; border-radius: 12px;
+  background: var(--brand-tint); border: 1px solid rgba(22, 100, 255, 0.25);
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+}
+.setup-ico {
+  width: 38px; height: 38px; border-radius: 10px; background: var(--brand); color: #FFF;
+  display: grid; place-items: center; flex: none;
+}
+.wb-pillars { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border-l2); }
+.wb-pillar { padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wb-pillar + .wb-pillar { border-left: 1px solid var(--border-l2); }
+.wb-kpis { margin-top: 13px; display: flex; gap: 28px; }
+.wb-kpis b { display: block; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wb-kpis span { font-size: 12px; color: var(--ink-3); }
+.wb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wb-link {
+  height: 46px; padding: 0 22px;
+  border-right: 1px solid var(--border-l1); border-bottom: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13.5px; color: var(--ink-1); text-decoration: none;
+}
+.wb-link:nth-child(3n) { border-right: 0; }
+.wb-link:nth-last-child(-n+3) { border-bottom: 0; }
+.wb-link:hover { background: var(--bg-base); color: var(--brand); text-decoration: none; }
+.duo-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+.row-box {
+  padding: 11px 14px; border-radius: 9px; background: var(--bg-base);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="home" data-ent-configured="false">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>平台管理</span><span>›</span><strong>概览首页</strong></div>
+      <div class="tb-right">
+        <div class="tb-search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg><span>搜索模型、连接器或技能…</span></div>
+        <button type="button" class="tb-icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main">
+      <div class="home-hero">
+        <div>
+          <h1>你好，superadmin</h1>
+          <div class="home-sub">
+            <span class="pill blue">超级管理员</span>
+            <span>Agent 运行时：DSH（已就绪） · 尚未完善企业资料与本地模型节点</span>
+          </div>
+        </div>
+        <div class="dsh-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600">
+            <span>DSH 客户端 / Web 工作区接入地址</span>
+            <span class="pill ok">同源网关</span>
+          </div>
+          <div class="dsh-code">
+            <span>https://localhost:47918</span>
+            <svg class="ic" style="width:14px;height:14px"><use href="#i-copy"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <section class="setup-strip">
+        <div style="display:flex;align-items:center;gap:14px">
+          <span class="setup-ico"><svg class="ic" style="width:18px;height:18px"><use href="#i-org"/></svg></span>
+          <div>
+            <strong style="font-size:15px;display:flex;align-items:center;gap:8px">欢迎使用匠心管理端，请先设置企业信息 <span class="pill warn">待设置</span></strong>
+            <span style="font-size:12.5px;color:var(--ink-2)">设置企业名称、简称、Logo、管理员联系方式与门户展示后，成员登录页和客户端将显示您的企业品牌。</span>
+          </div>
+        </div>
+        <a class="btn-primary" href="./07-EnterpriseInfo.html" style="text-decoration:none">设置企业信息 →</a>
+      </section>
+
+      <h2 style="margin:2px 0 -8px;font-size:16.5px;font-weight:650">我的工作台</h2>
+      <section class="card" style="overflow:hidden">
+        <div class="wb-pillars">
+          <div class="wb-pillar">
+            <div>
+              <strong style="font-size:15.5px;display:flex;align-items:center;gap:8px"><svg class="ic" style="color:var(--brand)"><use href="#i-boxes"/></svg>本地与兼容模型服务</strong>
+              <div class="wb-kpis">
+                <div><b>0</b><span>已接入本地推理节点</span></div>
+                <div><b>0</b><span>已向 DSH 开放模型</span></div>
+              </div>
+            </div>
+            <a class="btn-dark" href="./08-ModelServices.html" style="text-decoration:none">接入本地模型 →</a>
+          </div>
+          <div class="wb-pillar">
+            <div>
+              <strong style="font-size:15.5px;display:flex;align-items:center;gap:8px"><svg class="ic" style="color:var(--brand)"><use href="#i-blocks"/></svg>插件与技能（DSH 扩展）</strong>
+              <div class="wb-kpis">
+                <div><b>0</b><span>连接器（MCP）</span></div>
+                <div><b>2</b><span>内置技能（Skills）</span></div>
+                <div><b>2</b><span>界面插件</span></div>
+              </div>
+            </div>
+            <a class="btn-dark" href="./09-PluginsAndSkills.html" style="text-decoration:none">管理插件 →</a>
+          </div>
+        </div>
+        <div class="wb-grid">
+          <a class="wb-link" href="./07-EnterpriseInfo.html"><span>设置企业信息与门户品牌</span><span style="color:var(--ink-4)">↗</span></a>
+          <a class="wb-link" href="./08-ModelServices.html"><span>添加内网本地模型节点</span><span style="color:var(--ink-4)">↗</span></a>
+          <a class="wb-link" href="./09-PluginsAndSkills.html"><span>导入 DSH 技能包（Skills）</span><span style="color:var(--ink-4)">↗</span></a>
+          <a class="wb-link" href="./09-PluginsAndSkills.html"><span>登记企业 MCP 连接器</span><span style="color:var(--ink-4)">↗</span></a>
+          <a class="wb-link" href="./10-AuthAndIntegrations.html"><span>配置登录方式与企业 SSO</span><span style="color:var(--ink-4)">↗</span></a>
+          <a class="wb-link" href="./10-AuthAndIntegrations.html"><span>配置短信与邮件集成服务</span><span style="color:var(--ink-4)">↗</span></a>
+        </div>
+      </section>
+
+      <div class="duo-grid">
+        <section class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:14.5px">本地模型节点状态</strong>
+            <a href="./08-ModelServices.html" style="font-size:12.5px">添加节点 →</a>
+          </div>
+          <div class="row-box">
+            <span style="color:var(--ink-3);font-size:13px">尚未接入本地模型服务，平台不内置云端私有模型，请先添加企业内网推理端点。</span>
+          </div>
+        </section>
+
+        <section class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:12px">
+          <strong style="font-size:14.5px">最近初始化记录</strong>
+          <div class="row-box">
+            <span style="font-size:13px">创建平台超级管理员 superadmin 并登录管理端</span>
+            <span style="font-size:12px;color:var(--ink-4)">刚刚</span>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="../shared.js"></script>
+</body>
+</html>

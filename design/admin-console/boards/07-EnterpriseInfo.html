@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · 企业与身份：企业信息设置</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.page-head h1 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+.page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
+.ent-layout { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 20px; align-items: start; }
+.form-card { padding: 20px 22px; display: flex; flex-direction: column; gap: 15px; }
+.form-card h2 { margin: 0; font-size: 15.5px; font-weight: 650; }
+.form-card p.sub { margin: -9px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.logo-box {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px; border-radius: 10px; background: var(--bg-base); border: 1px dashed var(--border-l3);
+}
+.logo-orb {
+  width: 48px; height: 48px; border-radius: 11px; background: var(--brand); color: #FFF;
+  font-size: 20px; font-weight: 700; display: grid; place-items: center; flex: none;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld.full { grid-column: 1 / -1; }
+.fld label { font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
+.fld label i { color: var(--danger); font-style: normal; }
+.fld input, .fld select, .fld textarea {
+  height: 35px; padding: 0 11px; border-radius: 7px;
+  border: 1px solid var(--border-l3); background: var(--bg-elevated);
+  font-size: 13.5px; color: var(--ink-1); outline: none;
+}
+.fld textarea { height: 60px; padding: 7px 11px; resize: none; }
+.fld input:focus, .fld textarea:focus, .fld select:focus { border-color: var(--brand); }
+.fld input[readonly] { background: var(--bg-base); color: var(--ink-3); font-family: var(--mono); }
+.portal-mock {
+  border-radius: 10px; padding: 16px;
+  background: var(--wash); border: 1px solid var(--brand-card-border);
+  display: flex; flex-direction: column; gap: 12px;
+}
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="enterprise" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>企业与身份</span><span>›</span><strong>企业信息</strong></div>
+      <div class="tb-right">
+        <button type="button" class="tb-icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main">
+      <div class="page-head">
+        <div>
+          <h1>企业信息 <span class="pill ok">保存后实时生效</span></h1>
+          <p>配置企业基础资料、管理员联系方式，以及成员在登录页与 DSH 客户端看到的品牌展示信息。</p>
+        </div>
+      </div>
+
+      <div class="ent-layout">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <section class="card form-card">
+            <h2>企业基础资料</h2>
+            <p class="sub">用于管理端组织显示、多组织登录选择卡片与单点登录企业检索识别。</p>
+            <div class="logo-box">
+              <div class="logo-orb" id="f-orb">华</div>
+              <div style="flex:1">
+                <b style="font-size:13.5px;display:block">企业标志（Logo）</b>
+                <span style="font-size:12px;color:var(--ink-3)">支持 PNG / SVG / WebP，建议 256×256px 以上；未上传时默认取企业简称首字。</span>
+              </div>
+              <button type="button" class="btn-outline btn-sm">上传标志</button>
+            </div>
+            <div class="grid-2">
+              <div class="fld"><label for="in-full">企业全称 <i>*</i></label><input id="in-full" type="text" value="华辰精工科技有限公司"></div>
+              <div class="fld"><label for="in-short">企业简称 <i>*</i></label><input id="in-short" type="text" value="华辰精工"></div>
+              <div class="fld"><label for="in-code">组织代码</label><input id="in-code" type="text" value="huachen" readonly></div>
+              <div class="fld">
+                <label for="in-ind">所属行业</label>
+                <select id="in-ind">
+                  <option selected>高端装备与离散制造</option>
+                  <option>汽车及零部件</option>
+                  <option>电子与半导体</option>
+                  <option>流程工业与新材料</option>
+                  <option>通用企业办公</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="card form-card">
+            <h2>联系人与客户端门户展示</h2>
+            <p class="sub">用于接收服务异常告警，并定制成员在登录页与 DSH 工作区看到的展示标题和欢迎语。</p>
+            <div class="grid-2">
+              <div class="fld"><label for="in-admin">管理员联系人 <i>*</i></label><input id="in-admin" type="text" value="林晓舟"></div>
+              <div class="fld"><label for="in-phone">联系电话 <i>*</i></label><input id="in-phone" type="tel" value="138 0013 8000"></div>
+              <div class="fld"><label for="in-mail">通知邮箱 <i>*</i></label><input id="in-mail" type="email" value="it-admin@huachen.example"></div>
+              <div class="fld"><label for="in-portal">客户端与登录页展示名称 <i>*</i></label><input id="in-portal" type="text" value="华辰精工 · 智能体工作区"></div>
+              <div class="fld full"><label for="in-welcome">工作区欢迎语</label><textarea id="in-welcome">连接企业内网本地模型、业务系统连接器与工程技能，协同处理日常任务。</textarea></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="card form-card">
+          <h2>门户与客户端展示预览</h2>
+          <div class="portal-mock">
+            <div style="display:flex;align-items:center;gap:9px">
+              <span class="logo-orb" id="pv-orb" style="width:30px;height:30px;border-radius:7px;font-size:13.5px">华</span>
+              <b id="pv-title" style="font-size:13.5px">华辰精工 · 智能体工作区</b>
+            </div>
+            <div style="padding:12px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-l2)">
+              <strong style="font-size:13.5px;display:block">欢迎登录</strong>
+              <p id="pv-welcome" style="margin:4px 0 10px;font-size:12px;color:var(--ink-3);line-height:1.5">连接企业内网本地模型、业务系统连接器与工程技能，协同处理日常任务。</p>
+              <div style="height:28px;border-radius:5px;background:var(--bg-base);border:1px solid var(--border-l2);margin-bottom:7px;padding:0 9px;display:flex;align-items:center;font-size:11.5px;color:var(--ink-4)">请输入企业账号</div>
+              <div style="height:29px;border-radius:6px;background:var(--brand);color:#FFF;display:grid;place-items:center;font-size:12px;font-weight:550">登录</div>
+            </div>
+          </div>
+          <span style="font-size:12px;color:var(--ink-3);line-height:1.55">服务条款与隐私政策链接直接复用「登录方式」页配置，保存后对登录门户与 DSH 客户端同步生效。</span>
+        </section>
+      </div>
+    </main>
+    <footer class="settings-dock" aria-label="固定底部保存操作栏">
+      <span class="settings-dock-status">吸底固定操作栏：修改上方任意字段后可直接保存，无需滚动至页面最底部</span>
+      <button type="button" class="btn-outline">放弃修改</button>
+      <button type="button" class="btn-primary">保存企业信息</button>
+    </footer>
+  </div>
+</div>
+<script src="../shared.js"></script>
+<script>
+const s = document.getElementById('in-short'), p = document.getElementById('in-portal'), w = document.getElementById('in-welcome');
+s.addEventListener('input', () => { const c = Array.from(s.value.trim())[0] || '企'; document.getElementById('f-orb').textContent = c; document.getElementById('pv-orb').textContent = c; });
+p.addEventListener('input', () => { document.getElementById('pv-title').textContent = p.value.trim() || '企业智能体工作区'; });
+w.addEventListener('input', () => { document.getElementById('pv-welcome').textContent = w.value.trim() || '登录企业账号，进入工作空间。'; });
+</script>
+</body>
+</html>

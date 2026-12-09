@@ -1,10 +1,26 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CircleAlert, CircleCheck } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleCheck, KeyRound } from 'lucide-react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { AuthChannelViewProps, AuthCodeChallenge } from '@jx/platform/contracts'
+import type { AuthChannelViewProps, AuthCodeChallenge, AuthEmailPolicy } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldLabel, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 
 export type CodeMode = 'email' | 'sms' | 'register'
+
+/** 提取邮箱里的域名部分（小写，不含 @）；还没有合法的 @域名 时返回 null。 */
+export function extractEmailDomain(value: string): string | null {
+  const trimmed = value.trim().toLowerCase()
+  const at = trimmed.lastIndexOf('@')
+  if (at <= 0 || at === trimmed.length - 1) return null
+  const domain = trimmed.slice(at + 1)
+  return domain.includes('.') && !/\s/.test(domain) ? domain : null
+}
+
+export function isEmailDomainDisallowed(value: string, policy?: AuthEmailPolicy | null): boolean {
+  if (!policy?.enterpriseOnly || policy.allowedDomains.length === 0) return false
+  const domain = extractEmailDomain(value)
+  if (!domain) return false
+  return !policy.allowedDomains.includes(domain)
+}
 
 /** 只留数字（全角数字先换成半角），最多六位。 */
 export function digits(value: string) {
@@ -108,7 +124,13 @@ export function CodeLogin({
   api,
   onBack,
   onAuthenticated,
-}: Pick<AuthChannelViewProps, 't' | 'setDocumentTitle' | 'describeError' | 'inspectError' | 'api' | 'onBack' | 'onAuthenticated'> & {
+  emailPolicy,
+  ssoEmailDomains,
+  onSwitchToSso,
+}: Pick<
+  AuthChannelViewProps,
+  't' | 'setDocumentTitle' | 'describeError' | 'inspectError' | 'api' | 'onBack' | 'onAuthenticated' | 'emailPolicy' | 'ssoEmailDomains' | 'onSwitchToSso'
+> & {
   mode: CodeMode
 }) {
   const id = useId()
@@ -131,6 +153,7 @@ export function CodeLogin({
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const [domainRejected, setDomainRejected] = useState(false)
   const [expiresAt, setExpiresAt] = useState(0)
   const [resendAt, setResendAt] = useState(0)
   const remaining = useSeconds(expiresAt)
@@ -196,8 +219,21 @@ export function CodeLogin({
     }
   }
 
-  const send = () =>
-    run(async (signal) => {
+  const typedDomain = !phone ? extractEmailDomain(identifier) : null
+  const matchedSsoDomain = mode === 'email' && typedDomain && onSwitchToSso && (ssoEmailDomains ?? []).includes(typedDomain)
+    ? typedDomain
+    : null
+  const allowedDomainsLabel = emailPolicy?.enterpriseOnly && emailPolicy.allowedDomains.length > 0
+    ? emailPolicy.allowedDomains.map(d => '@' + d).join('、')
+    : null
+
+  const send = () => {
+    if (!phone && isEmailDomainDisallowed(identifier, emailPolicy)) {
+      setDomainRejected(true)
+      return Promise.resolve()
+    }
+    setDomainRejected(false)
+    return run(async (signal) => {
       const next = await api.requestCode(
         { identifier: identifier.trim(), channel, purpose: registration ? 'register' : 'login' },
         signal,
@@ -211,6 +247,7 @@ export function CodeLogin({
       setEditing(false)
       setChallenge(next)
     })
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -267,11 +304,19 @@ export function CodeLogin({
     errorInfo?.isApiError &&
     ['INVALID_CREDENTIALS', 'LOGIN_TICKET_INVALID'].includes(errorInfo.code ?? '')
   const registrationConflict = registration && errorInfo?.isApiError && errorInfo.code === 'IDENTIFIER_IN_USE'
-  const feedback = codeError
-    ? t('code.invalid')
-    : registrationConflict
-      ? t('registration.conflict')
-      : describeError(error)
+  const serverDomainError =
+    !phone &&
+    allowedDomainsLabel !== null &&
+    errorInfo?.isApiError &&
+    errorInfo.status === 400 &&
+    errorInfo.code === 'INPUT_INVALID'
+  const feedback = domainRejected || serverDomainError
+    ? t('code.domainNotAllowed', { domains: allowedDomainsLabel ?? '' })
+    : codeError
+      ? t('code.invalid')
+      : registrationConflict
+        ? t('registration.conflict')
+        : describeError(error)
 
   return (
     <section className="jx-step" aria-labelledby={id + '-heading'}>
@@ -298,7 +343,7 @@ export function CodeLogin({
           </p>
         )
       )}
-      {error ? (
+      {error || domainRejected ? (
         <Notice tone="danger" role="alert">
           <CircleAlert aria-hidden="true" />
           <NoticeDescription>{feedback}</NoticeDescription>
@@ -340,9 +385,24 @@ export function CodeLogin({
                   setResendAt(0)
                   setExpiresAt(0)
                   setError(null)
+                  setDomainRejected(false)
                 }}
               />
+              {!phone && allowedDomainsLabel && (
+                <FieldDescription>{t('code.enterpriseDomainsHint', { domains: allowedDomainsLabel })}</FieldDescription>
+              )}
             </Field>
+            {matchedSsoDomain && onSwitchToSso && (
+              <Notice tone="neutral" role="status">
+                <KeyRound size={16} aria-hidden="true" />
+                <NoticeDescription>
+                  {t('code.ssoMatched', { domain: matchedSsoDomain })}{' '}
+                  <Button type="button" size="sm" variant="outline" onClick={onSwitchToSso}>
+                    {t('code.goToSso')}
+                  </Button>
+                </NoticeDescription>
+              </Notice>
+            )}
             {registration && (
               <>
                 <Field>

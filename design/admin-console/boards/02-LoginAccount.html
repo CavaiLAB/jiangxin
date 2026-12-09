@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · 管理端登录：账号与手机号登录</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.welcome-head { text-align: center; }
+.sso-row { display: flex; justify-content: flex-end; margin-top: -6px; }
+.sso-link {
+  border: 0; background: none; padding: 2px 0;
+  font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 3px;
+}
+.sso-link:hover { color: var(--brand); }
+.code-input-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; }
+.init-banner {
+  padding: 10px 13px; border-radius: 8px;
+  background: var(--ok-bg); color: var(--ok);
+  font-size: 12.5px; font-weight: 500;
+}
+</style>
+</head>
+<body>
+<div class="auth-shell" data-auth-shell>
+  <main class="auth-main">
+    <section class="auth-box">
+      <div class="welcome-head">
+        <h1 class="auth-title">欢迎登录匠心</h1>
+        <p class="auth-sub">登录管理员账号，进入管理控制台。</p>
+      </div>
+
+      <div class="init-banner">✓ 超级管理员已创建，现在可以直接使用该账号和密码登录管理端。</div>
+
+      <div class="line-tabs" role="tablist">
+        <button type="button" class="line-tab active" data-tab="pw">账号登录</button>
+        <button type="button" class="line-tab" data-tab="sms">手机号登录</button>
+      </div>
+
+      <!-- 账号密码表单 -->
+      <form id="pane-pw" style="display:flex;flex-direction:column;gap:16px" onsubmit="return false">
+        <div class="auth-field">
+          <label for="lg-id">账号</label>
+          <input id="lg-id" class="auth-input" type="text" placeholder="请输入用户名、手机号或邮箱" value="superadmin">
+        </div>
+        <div class="auth-field">
+          <label for="lg-pw">密码</label>
+          <input id="lg-pw" class="auth-input" type="password" placeholder="请输入登录密码" value="••••••••••••">
+        </div>
+        <button type="submit" class="auth-submit" style="margin-top:4px">登录</button>
+      </form>
+
+      <!-- 手机号验证码表单 -->
+      <form id="pane-sms" style="display:none;flex-direction:column;gap:16px" onsubmit="return false">
+        <div class="auth-field">
+          <label for="lg-phone">手机号</label>
+          <input id="lg-phone" class="auth-input" type="tel" placeholder="请输入已绑定的管理员手机号">
+        </div>
+        <div class="auth-field">
+          <label for="lg-code">短信验证码</label>
+          <div class="code-input-wrap">
+            <input id="lg-code" class="auth-input" type="text" placeholder="6 位验证码">
+            <button type="button" class="btn-outline" style="height:44px;justify-content:center">获取验证码</button>
+          </div>
+        </div>
+        <button type="submit" class="auth-submit" style="margin-top:4px">登录</button>
+      </form>
+
+      <div class="sso-row">
+        <a class="sso-link" href="./03-LoginSsoWechat.html">企业单点登录 ›</a>
+      </div>
+
+      <div class="divider-text">其他登录方式</div>
+
+      <div class="social-duo">
+        <button type="button" class="social-btn" onclick="location.href='./03-LoginSsoWechat.html'">
+          <span style="color:#16A34A;font-weight:700">●</span> 微信
+        </button>
+        <button type="button" class="social-btn">
+          <svg class="ic"><use href="#i-mail"/></svg> 邮箱
+        </button>
+      </div>
+
+      <p class="terms-copy">登录即表示已阅读并同意 <a href="#terms">服务条款</a> 和 <a href="#privacy">隐私政策</a></p>
+    </section>
+  </main>
+</div>
+<script src="../shared.js"></script>
+<script>
+document.querySelectorAll('[data-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-tab');
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('pane-pw').style.display = mode === 'pw' ? 'flex' : 'none';
+    document.getElementById('pane-sms').style.display = mode === 'sms' ? 'flex' : 'none';
+  });
+});
+</script>
+</body>
+</html>

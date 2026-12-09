@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
 it('平台身份没有连接器入口，收藏的直达地址也不读取成员或合计', async () => {
   const api = apiFor(null), host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
-  await screen.findByRole('heading', { name: '模型服务' })
+  await screen.findByRole('heading', { name: '你好，operator' })
   expect(screen.queryByRole('link', { name: '连接器' })).toBeNull()
   expect(api.tenantConnectionUsage).not.toHaveBeenCalled()
   expect(api.memberGrants).not.toHaveBeenCalled()

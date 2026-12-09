@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · 管理端登录：企业单点登录与微信扫码</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.back-btn {
+  align-self: flex-start; border: 0; background: none; padding: 0;
+  font-size: 13px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px;
+}
+.back-btn:hover { color: var(--brand); }
+.ent-hit {
+  padding: 12px 14px; border-radius: 9px; border: 1px solid var(--border-l2);
+  background: var(--bg-elevated); display: flex; align-items: center; gap: 12px; cursor: pointer;
+}
+.ent-hit.selected { border-color: var(--brand); box-shadow: inset 0 0 0 0.5px var(--brand); }
+.ent-av {
+  width: 34px; height: 34px; border-radius: 8px; background: var(--brand-tint); color: var(--brand);
+  font-weight: 650; display: grid; place-items: center; flex: none;
+}
+.qr-frame {
+  width: 204px; height: 204px; margin: 8px auto; border-radius: 14px;
+  border: 1px solid var(--border-l2); background: #FFFFFF;
+  display: grid; place-items: center; padding: 16px;
+}
+.qr-mock {
+  width: 100%; height: 100%;
+  background-image:
+    radial-gradient(#111827 42%, transparent 45%),
+    linear-gradient(90deg, rgba(22,100,255,0.08), rgba(22,100,255,0.08));
+  background-size: 14px 14px, 100% 100%;
+  border-radius: 6px;
+}
+</style>
+</head>
+<body>
+<div class="auth-shell" data-auth-shell>
+  <main class="auth-main">
+    <section class="auth-box">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <a class="back-btn" href="./02-LoginAccount.html"><svg class="ic"><use href="#i-back"/></svg>返回账号登录</a>
+        <div class="seg-bar">
+          <button type="button" class="seg-btn active" data-mode="sso">企业单点登录</button>
+          <button type="button" class="seg-btn" data-mode="qr">微信扫码</button>
+        </div>
+      </div>
+
+      <!-- 企业 SSO 面板 -->
+      <div id="view-sso" style="display:flex;flex-direction:column;gap:18px">
+        <div>
+          <h1 class="auth-title">企业单点登录</h1>
+          <p class="auth-sub">输入企业组织代码或按企业名称搜索已开通的身份源。</p>
+        </div>
+
+        <div class="auth-field">
+          <label for="sso-q">企业名称或域名标识</label>
+          <input id="sso-q" class="auth-input" type="text" value="华辰">
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="ent-hit selected">
+            <span class="ent-av">华</span>
+            <div style="flex:1;min-width:0">
+              <b style="display:block;font-size:14px">华辰精工科技有限公司</b>
+              <span style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">huachen · 企业 OIDC 身份源</span>
+            </div>
+            <span class="pill blue">已选中</span>
+          </div>
+          <div class="ent-hit">
+            <span class="ent-av">华</span>
+            <div style="flex:1;min-width:0">
+              <b style="display:block;font-size:14px">华辰智能装备研究院</b>
+              <span style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">hc-equip · 企业 SAML / OIDC</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="auth-submit">前往企业身份源登录</button>
+      </div>
+
+      <!-- 微信扫码面板 -->
+      <div id="view-qr" style="display:none;flex-direction:column;gap:14px;text-align:center">
+        <div>
+          <h1 class="auth-title">微信扫码登录</h1>
+          <p class="auth-sub">打开微信扫一扫小程序码，在手机上确认登录管理端。</p>
+        </div>
+        <div class="qr-frame"><div class="qr-mock"></div></div>
+        <p class="auth-hint">二维码 2 分钟内有效 · 仅限已绑定管理员权限的微信账号</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../shared.js"></script>
+<script>
+document.querySelectorAll('[data-mode]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const m = b.getAttribute('data-mode');
+    document.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('active', x === b));
+    document.getElementById('view-sso').style.display = m === 'sso' ? 'flex' : 'none';
+    document.getElementById('view-qr').style.display = m === 'qr' ? 'flex' : 'none';
+  });
+});
+document.querySelectorAll('.ent-hit').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.ent-hit').forEach((c) => c.classList.toggle('selected', c === card));
+  });
+});
+</script>
+</body>
+</html>

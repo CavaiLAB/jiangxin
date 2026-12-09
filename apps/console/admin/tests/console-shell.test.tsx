@@ -28,7 +28,7 @@ async function renderShell() {
   const api = testApi()
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
-  await screen.findByRole('heading', { name: '模型服务' })
+  await screen.findByRole('heading', { name: '你好，管理员' })
   return host
 }
 

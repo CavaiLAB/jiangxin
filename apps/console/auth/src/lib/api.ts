@@ -86,6 +86,22 @@ export interface SsoSettings {
   domainSuffix: string | null
   /** 能不能按企业名称搜索。 */
   searchEnabled: boolean
+  /** 关联的企业邮箱后缀列表（用于邮箱登录智能引导跳转 SSO）。 */
+  emailDomains?: readonly string[]
+}
+
+export interface EmailPolicy {
+  enterpriseOnly: boolean
+  allowedDomains: readonly string[]
+}
+
+export interface EnterpriseBranding {
+  name: string
+  shortName: string
+  code: string | null
+  logoDataUrl: string | null
+  portalTitle: string
+  welcomeMessage: string | null
 }
 
 export interface TermsLinks {
@@ -94,14 +110,15 @@ export interface TermsLinks {
 }
 
 /**
- * 紧凑排版读的登录方式目录：原来的四个开关，加上这个客户端形态下可用且打开的方式（按顺序）、企业 SSO 的设置与协议链接。
- * 身份服务还没有这几个新字段时，methods 是 null，由页面按四个开关推出来；sso 与 terms 取缺省（不预填、不能搜、不显示协议）。
+ * 紧凑排版读的登录方式目录：原来的四个开关，加上这个客户端形态下可用且打开的方式（按顺序）、企业 SSO 的设置、邮箱后缀策略、公开企业品牌与协议链接。
  */
 export interface LoginDirectory {
   flags: LoginMethods
   methods: readonly LoginMethodId[] | null
   sso: SsoSettings
   terms: TermsLinks
+  emailPolicy?: EmailPolicy | null
+  enterprise?: EnterpriseBranding | null
 }
 
 /** 按名称搜到的企业。 */
@@ -270,6 +287,23 @@ function shortText(value: unknown, max: number): string | null {
   return text.length > 0 && text.length <= max && !/[\u0000-\u001f\u007f-\u009f]/.test(text) ? text : null
 }
 
+function safeDomainList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const result: string[] = []
+  for (const item of value) {
+    const clean = shortText(item, 253)?.toLowerCase().replace(/^@/, '') ?? null
+    if (clean && /^[a-z0-9.-]+$/.test(clean) && clean.includes('.') && !result.includes(clean)) {
+      result.push(clean)
+    }
+  }
+  return result.slice(0, 32)
+}
+
+function safeLogoDataUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 400_000) return null
+  return /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : null
+}
+
 /** 登录方式目录的新字段。认不出的方式丢掉，重复的只留第一个；字段不是数组时当作没给。 */
 export function parseLoginDirectory(data: Record<string, unknown>): LoginDirectory {
   const flags = { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
@@ -279,6 +313,28 @@ export function parseLoginDirectory(data: Record<string, unknown>): LoginDirecto
     : null
   const sso = isRecord(data.sso) ? data.sso : {}
   const terms = isRecord(data.terms) ? data.terms : {}
+  const rawEmailPolicy = isRecord(data.email_policy) ? data.email_policy : null
+  const allowedDomains = rawEmailPolicy ? safeDomainList(rawEmailPolicy.allowed_domains) : []
+  const emailPolicy: EmailPolicy | null =
+    rawEmailPolicy?.enterprise_only === true && allowedDomains.length > 0
+      ? { enterpriseOnly: true, allowedDomains }
+      : null
+  const rawEnterprise = isRecord(data.enterprise) ? data.enterprise : null
+  const entName = rawEnterprise ? shortText(rawEnterprise.name, 120) : null
+  const entShort = rawEnterprise ? shortText(rawEnterprise.short_name, 40) : null
+  const entTitle = rawEnterprise ? shortText(rawEnterprise.portal_title, 80) : null
+  const enterprise: EnterpriseBranding | null =
+    entName && entShort && entTitle
+      ? {
+          name: entName,
+          shortName: entShort,
+          code: shortText(rawEnterprise?.code, 64),
+          logoDataUrl: safeLogoDataUrl(rawEnterprise?.logo_data_url),
+          portalTitle: entTitle,
+          welcomeMessage: shortText(rawEnterprise?.welcome_message, 200),
+        }
+      : null
+  const ssoEmailDomains = safeDomainList(sso.email_domains)
   return {
     flags,
     methods,
@@ -286,11 +342,14 @@ export function parseLoginDirectory(data: Record<string, unknown>): LoginDirecto
       defaultDomain: shortText(sso.default_domain, 100),
       domainSuffix: shortText(sso.domain_suffix, 253),
       searchEnabled: sso.search_enabled === true,
+      ...(ssoEmailDomains.length > 0 ? { emailDomains: ssoEmailDomains } : {}),
     },
     terms: {
       serviceUrl: validateLinkUrl(terms.service_url),
       privacyUrl: validateLinkUrl(terms.privacy_url),
     },
+    ...(emailPolicy ? { emailPolicy } : {}),
+    ...(enterprise ? { enterprise } : {}),
   }
 }
 
@@ -417,8 +476,11 @@ export function parseConsent(raw: unknown): ConsentRequest {
   }
 }
 
-export function createIdentityApi(options: { fetch?: Fetch } = {}): IdentityApi {
+const DEFAULT_API_BASE = API_BASE
+
+export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi {
   const doFetch: Fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
+  const API_BASE = options.baseUrl ?? DEFAULT_API_BASE
 
   async function send(path: string, init: RequestInit): Promise<Response> {
     try {

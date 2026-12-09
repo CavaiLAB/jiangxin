@@ -90,10 +90,12 @@ export function directory(overrides: Partial<Omit<LoginDirectory, 'flags' | 'sso
   return {
     methods: overrides.methods ?? null,
     flags: { registration: false, email: false, sms: false, wechat: false, ...overrides.flags },
-    sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false, ...overrides.sso },
+    sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false, emailDomains: [], ...overrides.sso },
     terms: {
       serviceUrl: (overrides.terms?.serviceUrl ?? null) as LinkUrl | null,
       privacyUrl: (overrides.terms?.privacyUrl ?? null) as LinkUrl | null,
     },
+    emailPolicy: overrides.emailPolicy ?? null,
+    enterprise: overrides.enterprise ?? null,
   }
 }
