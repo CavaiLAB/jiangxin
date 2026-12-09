@@ -8,7 +8,14 @@ import type { EnterpriseProfile, EnterpriseProfileInput, IntegrationsApi } from 
 export const ENTERPRISE_UPDATED_EVENT = 'jx:enterprise-updated'
 export const MAX_LOGO_BYTES = 256 * 1024
 const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function isValidEmail(value: string): boolean {
+  if (value.length > 254 || /\s/.test(value)) return false
+  const at = value.indexOf('@')
+  if (at <= 0 || at !== value.lastIndexOf('@')) return false
+  const labels = value.slice(at + 1).split('.')
+  return labels.length >= 2 && labels.every(label => label.length > 0)
+}
 
 export const PRESET_INDUSTRIES = [
   '高端装备制造',
@@ -424,7 +431,7 @@ export function EnterpriseInfoSettings({
       next.contactPhone = '请填写有效的联系电话（4–20 位数字）。'
     }
     const email = draft.contactEmail.trim()
-    if (!email || !EMAIL_PATTERN.test(email)) next.contactEmail = '请填写有效的企业通知邮箱。'
+    if (!email || !isValidEmail(email)) next.contactEmail = '请填写有效的企业通知邮箱。'
     setInvalid(next)
     return Object.keys(next).length === 0
   }
