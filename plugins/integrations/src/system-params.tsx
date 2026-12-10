@@ -604,7 +604,7 @@ export function SystemParamsPage({
                     onChange={v => updateBasic('systemName', v)}
                     disabled={busy}
                     maxLength={80}
-                    placeholder="例如：匠心工业智能体平台"
+                    placeholder="例如：匠心工业平台"
                     error={invalid.systemName}
                   />
                   <ParamTextField

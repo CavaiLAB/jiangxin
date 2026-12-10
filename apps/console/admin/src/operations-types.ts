@@ -450,6 +450,59 @@ export interface MenuItem {
   dataSchemes: MenuDataScheme[]
 }
 
+export type ApplicationKind = 'console' | 'client' | 'official' | 'external' | 'lowcode'
+export type ApplicationAccessPolicy = 'admin_only' | 'all_members_default' | 'role_granted'
+
+export interface AppCenterInput {
+  code?: string
+  name: string
+  kind?: ApplicationKind
+  icon?: string
+  oidcClientId?: string | null
+  entryUrl?: string | null
+  accessPolicy?: ApplicationAccessPolicy
+  enabled?: boolean
+  sortOrder?: number
+  description?: string
+}
+
+export interface AppCenterItem {
+  code: string
+  name: string
+  kind: ApplicationKind
+  icon: string
+  oidcClientId: string | null
+  entryUrl: string | null
+  accessPolicy: ApplicationAccessPolicy
+  enabled: boolean
+  isBuiltin: boolean
+  operatorControlled?: boolean
+  sortOrder: number
+  description: string
+  systemScope?: 'system' | 'app'
+  menuCount?: number
+  totalNodeCount?: number
+  buttonCount?: number
+}
+
+export interface AuthorizedClientApp {
+  code: string
+  name: string
+  kind: ApplicationKind
+  icon: string
+  entryUrl: string | null
+  description: string
+}
+
+export interface ConsoleAccessStatus {
+  allowed: boolean
+  isPlatform: boolean
+  isAdministrator: boolean
+  workspaceName?: string | null
+  consoleMenuIds: string[]
+  authorizedApps: AuthorizedClientApp[]
+}
+
 export interface GrantSet {
   menuIds: string[]
   buttonIds: string[]
@@ -457,6 +510,7 @@ export interface GrantSet {
   formIds: string[]
   dataSchemeIds: string[]
   agentServiceIds: string[]
+  appCodes?: string[]
 }
 
 export type AuthorizeSubjectType = 'org' | 'position' | 'role' | 'permissionGroup'
@@ -466,6 +520,7 @@ export interface SubjectAuthorizeOverview {
   grant: GrantSet
   ceiling: GrantSet
   maxPermissions: number | null
+  applications?: AppCenterItem[]
   menus: MenuItem[]
   agentServices: AgentService[]
 }
@@ -500,6 +555,7 @@ export interface PermissionGroup {
 }
 
 export interface RbacDirectory {
+  applications?: AppCenterItem[]
   roles: Role[]
   identities: IdentityBundle[]
   actions?: ActionItem[]
@@ -1054,7 +1110,10 @@ export interface OperationsApi {
   actions(tenant: string, query?: Paging & { type?: string }, signal?: AbortSignal): Promise<PageResult<ActionItem>>
   saveAction(tenant: string, input: ActionItemInput, id?: string): Promise<ActionItem>
   deleteAction(tenant: string, id: string): Promise<void>
-  menus(tenant: string, query?: { systemScope?: string; appCode?: string; category?: string; enabled?: string; q?: string }, signal?: AbortSignal): Promise<{ items: MenuItem[]; apps: { appCode: string; appName: string }[] }>
+  apps(tenant: string, signal?: AbortSignal): Promise<Items<AppCenterItem>>
+  saveApp(tenant: string, input: AppCenterInput, code?: string): Promise<AppCenterItem>
+  deleteApp(tenant: string, code: string): Promise<void>
+  menus(tenant: string, query?: { systemScope?: string; appCode?: string; category?: string; enabled?: string; q?: string }, signal?: AbortSignal): Promise<{ items: MenuItem[]; apps: { appCode: string; appName: string; kind?: ApplicationKind; enabled?: boolean; systemScope?: 'system' | 'app' }[] }>
   saveMenu(tenant: string, input: MenuItemInput, id?: string): Promise<MenuItem>
   deleteMenu(tenant: string, id: string): Promise<void>
   exportMenuTemplate(tenant: string, id: string): Promise<{ formatVersion: string; menu: MenuItem }>

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import {
-  BellRing, Bot, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  AppWindow, BellRing, Bot, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
   Network, Plug, Puzzle, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
@@ -15,6 +15,7 @@ import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
 import { ActionsManagement } from './pages/ActionsManagement'
 import { AgentServices } from './pages/AgentServices'
+import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
 import { IdentitiesManagement } from './pages/IdentitiesManagement'
 import { McpServices } from './pages/McpServices'
@@ -60,6 +61,15 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     Component: createConsoleHomeRoute(api),
   })
   const operations = api.operations ?? {}
+  host.pages.register({
+    id: 'app-center',
+    label: '应用中心',
+    group: '应用中心',
+    order: 10,
+    routes: ['app-center'],
+    icon: () => createElement(AppWindow, { 'aria-hidden': true }),
+    Component: (props: JxPageProps) => createElement(AppCenter, { ...props, api: operations, oidcApplications: api.applications }),
+  })
   for (const { id, routes, label, group, Icon, View, order } of workbenches) {
     host.pages.register({
       id,

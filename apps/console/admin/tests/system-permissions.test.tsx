@@ -1174,3 +1174,267 @@ it('覆盖双图标库（Bootstrap Icons / Simple Icons / 系统精选）、菜�
   expect(container.querySelectorAll('.jx-form-col').length).toBe(2)
   expect(container.querySelector('.jx-theme-icon')).toBeTruthy()
 })
+
+it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空间级开通与外部 MES 接入）、多应用菜单切换与应用级准入矩阵', async () => {
+  const user = userEvent.setup()
+  const appsList = [
+    {
+      code: 'mainSystem',
+      name: '平台管理后台',
+      kind: 'console' as const,
+      icon: 'bi:shield-lock-fill',
+      oidcClientId: 'qian-gateway',
+      entryUrl: '/admin/',
+      accessPolicy: 'admin_only' as const,
+      enabled: true,
+      isBuiltin: true,
+      operatorControlled: true,
+      sortOrder: 1,
+      description: '企业组织与多应用权限管理后台',
+      menuCount: 19,
+      totalNodeCount: 24,
+      buttonCount: 42,
+    },
+    {
+      code: 'dsh_client',
+      name: 'DSH 客户端',
+      kind: 'client' as const,
+      icon: 'bi:terminal-fill',
+      oidcClientId: 'jiangxin-desktop',
+      entryUrl: null,
+      accessPolicy: 'all_members_default' as const,
+      enabled: true,
+      isBuiltin: true,
+      operatorControlled: true,
+      sortOrder: 2,
+      description: '全员默认开通的智能体桌面与工作区客户端',
+      menuCount: 3,
+      totalNodeCount: 4,
+      buttonCount: 4,
+    },
+    {
+      code: 'ota_market',
+      name: 'OTA 软件市场',
+      kind: 'official' as const,
+      icon: 'bi:cloud-arrow-up-fill',
+      oidcClientId: 'ota-market',
+      entryUrl: 'https://ota.deepsingularity.cn',
+      accessPolicy: 'role_granted' as const,
+      enabled: false,
+      isBuiltin: true,
+      operatorControlled: true,
+      sortOrder: 3,
+      description: '官方版本分发与终端升级中心',
+      menuCount: 7,
+      totalNodeCount: 7,
+      buttonCount: 13,
+    },
+  ]
+
+  const saveApp = vi.fn<OperationsApi['saveApp']>(async (_t, input, code) => {
+    if (code) {
+      const idx = appsList.findIndex(a => a.code === code)
+      if (idx >= 0) {
+        appsList[idx] = { ...appsList[idx]!, ...input, enabled: input.enabled ?? appsList[idx]!.enabled } as typeof appsList[number]
+        return appsList[idx]!
+      }
+    }
+    const created = {
+      code: input.code ?? 'mes_prod',
+      name: input.name,
+      kind: (input.kind ?? 'external') as 'external',
+      icon: input.icon ?? 'bi:box-seam-fill',
+      oidcClientId: input.oidcClientId ?? null,
+      entryUrl: input.entryUrl ?? null,
+      accessPolicy: (input.accessPolicy ?? 'role_granted') as 'role_granted',
+      enabled: input.enabled ?? true,
+      isBuiltin: false,
+      operatorControlled: false,
+      sortOrder: input.sortOrder ?? 20,
+      description: input.description ?? '',
+      menuCount: 0,
+      totalNodeCount: 0,
+      buttonCount: 0,
+    }
+    appsList.push(created as unknown as typeof appsList[number])
+    return created
+  })
+  const deleteApp = vi.fn<OperationsApi['deleteApp']>(async (_t, code) => {
+    const idx = appsList.findIndex(a => a.code === code)
+    if (idx >= 0) appsList.splice(idx, 1)
+  })
+  const menus = vi.fn<OperationsApi['menus']>(async (_t, query) => ({
+    items: query?.appCode === 'mes_prod' ? [] : sampleMenus,
+    apps: appsList.map(a => ({ appCode: a.code, appName: a.name, kind: a.kind, enabled: a.enabled })),
+  }))
+  const saveMenu = vi.fn<OperationsApi['saveMenu']>(async (_t, body) => ({
+    ...sampleMenus[1]!,
+    ...body,
+    id: 'mes-menu-1',
+    systemScope: body.systemScope ?? 'app',
+    appCode: body.appCode ?? 'mes_prod',
+    appName: body.appName ?? 'MES 制造执行系统',
+  }))
+  const saveSubjectAuthorize = vi.fn<OperationsApi['saveSubjectAuthorize']>(async (_t, subjectType, subjectId, draft) => ({
+    subjectType,
+    subjectId,
+    grant: {
+      menuIds: draft.menuIds ?? [],
+      buttonIds: draft.buttonIds ?? [],
+      columnIds: draft.columnIds ?? [],
+      formIds: draft.formIds ?? [],
+      dataSchemeIds: draft.dataSchemeIds ?? [],
+      agentServiceIds: draft.agentServiceIds ?? [],
+      appCodes: draft.appCodes ?? [],
+    },
+    truncated: false,
+    maxPermissions: null,
+    message: '权限配置已保存。',
+  }))
+
+  await mountConsole('?section=home', {
+    apps: async () => ({ items: [...appsList] }),
+    saveApp,
+    deleteApp,
+    menus,
+    saveMenu,
+    rbac: async () => ({
+      applications: [...appsList],
+      roles: [
+        { id: 'role-member', code: 'role.space_member', name: '使用者', category: 'user', dataScope: 'self', menuIds: [], actionCodes: [], isSystem: true, bindings: [] },
+      ],
+      identities: [],
+    }),
+    subjectAuthorize: async (_t, subjectType, subjectId): Promise<SubjectAuthorizeOverview> => ({
+      subjectType,
+      subjectId,
+      applications: [...appsList],
+      menus: sampleMenus,
+      agentServices: [],
+      maxPermissions: null,
+      grant: { menuIds: ['menu-dir', 'menu-order'], buttonIds: [], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: [], appCodes: ['dsh_client', 'mes_prod'] },
+      ceiling: { menuIds: sampleMenus.map(m => m.id), buttonIds: ['btn-add'], columnIds: [], formIds: ['frm-qty'], dataSchemeIds: ['ds-dept'], agentServiceIds: [], appCodes: ['mainSystem', 'dsh_client', 'mes_prod', 'ota_market'] },
+    }),
+    saveSubjectAuthorize,
+  })
+
+  // 1. 默认平台品牌为「匠心工业平台」，系统参数更新事件实时刷新顶栏品牌与页脚
+  expect(screen.getByRole('link', { name: '匠心工业平台 · 管理端首页' })).toBeTruthy()
+  fireEvent(window, new CustomEvent(SYSTEM_SETTINGS_UPDATED_EVENT, {
+    detail: {
+      ...defaultSystemSettings,
+      basic: { ...defaultSystemSettings.basic, systemName: '匠心智造云平台', copyright: '© 2026 匠心智造云平台' },
+    },
+  }))
+  await waitFor(() => expect(screen.getByRole('link', { name: '匠心智造云平台 · 管理端首页' })).toBeTruthy())
+
+  // 2. 切换至一级模块「应用中心」（单页模块自动收起左侧冗余导航栏）
+  await user.click(screen.getByRole('button', { name: '应用中心' }))
+  expect(await screen.findByText('OTA 软件市场')).toBeTruthy()
+  expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
+  expect(screen.getByText('当前空间未开通')).toBeTruthy()
+
+  // 平台超管一键为当前企业空间开通 OTA 软件市场
+  await user.click(screen.getByRole('button', { name: '为本空间开通' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ enabled: true }), 'ota_market'))
+
+  // 新建外部独立业务应用 MES 制造执行系统
+  await user.click(screen.getByRole('button', { name: '新建应用' }))
+  const appModal = within(screen.getByRole('dialog', { name: '新建应用' }))
+  await user.type(appModal.getByLabelText('应用名称'), 'MES 制造执行系统')
+  await user.type(appModal.getByLabelText('应用编码'), 'mes_prod')
+  await user.type(appModal.getByLabelText('访问入口'), 'https://mes.example.test')
+  await user.type(appModal.getByLabelText('说明'), '车间工单执行与设备采集系统')
+  await user.click(appModal.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    code: 'mes_prod',
+    name: 'MES 制造执行系统',
+    entryUrl: 'https://mes.example.test',
+  }), undefined))
+
+  // 分类筛选与搜索，并从 MES 卡片一键跳转至该应用的菜单管理
+  await user.click(screen.getByRole('button', { name: '外部业务应用' }))
+  const mesCard = within(await screen.findByRole('listitem'))
+  expect(mesCard.getByText('MES 制造执行系统')).toBeTruthy()
+  await user.click(mesCard.getByRole('button', { name: '菜单与权限' }))
+
+  // 3. 菜单管理自动聚焦到 MES 制造执行系统，在此应用下新建页面菜单自动携带 systemScope='app' & appCode='mes_prod'
+  const appBar = within(await screen.findByRole('region', { name: '所属应用切换' }))
+  expect(appBar.getByRole('button', { name: 'MES 制造执行系统' }).getAttribute('aria-pressed')).toBe('true')
+  await user.click(screen.getByRole('button', { name: '新建菜单' }))
+  const mModal = within(screen.getByRole('dialog', { name: '新建菜单' }))
+  await user.click(mModal.getByLabelText('上级'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '顶级节点' }))
+  await user.type(mModal.getByLabelText('名称'), '工单执行看板')
+  await user.type(mModal.getByLabelText('编码'), 'mes.workorder')
+  await user.click(mModal.getByLabelText('图标'))
+  const picker = within(await screen.findByRole('dialog', { name: '选择菜单图标' }))
+  await user.click(await picker.findByRole('button', { name: 'bi:grid-fill' }))
+  await user.click(mModal.getByLabelText('类型'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '页面' }))
+  await user.type(mModal.getByLabelText('路由地址'), 'mes/workorder')
+  await user.type(mModal.getByLabelText('页面地址'), 'mes/workorder/index')
+  await user.click(mModal.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(saveMenu).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    systemScope: 'app',
+    appCode: 'mes_prod',
+    appName: 'MES 制造执行系统',
+    code: 'mes.workorder',
+    type: 2,
+  }), undefined))
+
+  // 4. 权限管理矩阵支持应用级访问准入勾选（勾选/取消应用准入并保存 appCodes）
+  await user.click(screen.getByRole('button', { name: '系统管理' }))
+  const sysNav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(sysNav.getByRole('link', { name: '权限管理' }))
+  await user.click(await screen.findByRole('button', { name: /角色/ }))
+  await user.click(await screen.findByRole('button', { name: /使用者/ }))
+  const appAccessGroup = within(await screen.findByRole('group', { name: '应用访问准入' }))
+  const otaCheckbox = within(appAccessGroup.getByText('OTA 软件市场').closest('label')!).getByRole('checkbox')
+  await user.click(otaCheckbox)
+  await user.click(screen.getByRole('button', { name: '保存权限' }))
+  await waitFor(() => expect(saveSubjectAuthorize).toHaveBeenCalledWith(
+    space.tenantId,
+    'role',
+    'role-member',
+    expect.objectContaining({
+      appCodes: expect.arrayContaining(['ota_market']),
+    }),
+  ))
+})
+
+it('普通员工（仅客户端权限）访问平台管理后台时拦截并展示已授权客户端与业务应用引导页', async () => {
+  const user = userEvent.setup()
+  history.replaceState(null, '', '/admin/')
+  const logout = vi.fn(async () => '/admin/?signed-out')
+  const api = {
+    ...createApi(),
+    session: async () => ({ subject: 'worker-01', displayName: '李作业员', kind: 'user', tenantId: space.tenantId, membershipId: 'm-worker' }),
+    consoleAccess: async () => ({
+      allowed: false,
+      isPlatform: false,
+      isAdministrator: false,
+      workspaceName: space.name,
+      consoleMenuIds: [],
+      authorizedApps: [
+        { code: 'dsh_client', name: 'DSH 客户端', kind: 'client' as const, icon: 'bi:terminal-fill', entryUrl: null, description: '全员默认开通的智能体客户端' },
+        { code: 'mes_prod', name: 'MES 制造执行系统', kind: 'external' as const, icon: 'bi:boxes', entryUrl: 'https://mes.example.test', description: '车间生产执行系统' },
+      ],
+    }),
+    logout,
+  } as ReturnType<typeof createApi>
+
+  const host = await createConsoleHost(api)
+  disposeHosts.push(() => host.dispose())
+  render(<App host={host} api={api} />)
+
+  const gate = within(await screen.findByRole('region', { name: '仅限平台管理员访问' }))
+  expect(gate.getByRole('heading', { name: '仅限平台管理员访问' })).toBeTruthy()
+  expect(gate.getByText('DSH 客户端')).toBeTruthy()
+  expect(gate.getByText('MES 制造执行系统')).toBeTruthy()
+  expect(gate.getByRole('link', { name: '打开应用' }).getAttribute('href')).toBe('https://mes.example.test')
+  expect(screen.queryByRole('tablist', { name: '工作区页签' })).toBeNull()
+
+  await user.click(gate.getByRole('button', { name: '退出并切换管理员账号' }))
+  await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+})

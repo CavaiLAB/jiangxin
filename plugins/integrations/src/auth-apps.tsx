@@ -463,7 +463,7 @@ export function AuthApplicationsManager({
 
   const brandName = enterprise?.configured && enterprise.shortName.trim()
     ? enterprise.shortName.trim()
-    : enterprise?.portalTitle?.trim() || '匠心工业智能体平台'
+    : enterprise?.portalTitle?.trim() || '匠心工业平台'
   const logoDataUrl = enterprise?.configured ? enterprise.logoDataUrl : null
   const emailDomains = loginMethods?.email?.enterpriseOnly ? (loginMethods.email.allowedDomains ?? []) : []
 

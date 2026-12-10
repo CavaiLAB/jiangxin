@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
 import { ENTERPRISE_UPDATED_EVENT, SYSTEM_SETTINGS_UPDATED_EVENT, type EnterpriseProfile, type SystemSettings } from '@jx/integrations'
-import { Boxes, CircleAlert, RefreshCw } from 'lucide-react'
+import { Boxes, Building2, CircleAlert, ExternalLink, LogOut, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
 import type { StandaloneHost } from '@jx/platform/standalone'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import type { IdentityApi } from '../../auth/src/lib/api'
-import { createApi, RequestError, type ConsoleApi, type Session } from './api'
+import { createApi, RequestError, type ConsoleAccessStatus, type ConsoleApi, type Session } from './api'
 import { ConsoleAuthGate, defaultConsoleIdentityApi } from './ConsoleAuthGate'
 import { ConsoleShell } from './ConsoleShell'
 import { ConsoleWorkspaceSwitchGate } from './ConsoleWorkspacePicker'
@@ -16,7 +16,7 @@ import { useConsoleRoute, workbenchRoutes, type ConsoleRoute } from './console-r
 import { useAppearance } from './appearance'
 import { useWorkspaceTabs } from './workspace-tabs'
 import { NotificationProvider } from './notifications'
-import { WorkbenchContext, type InvitationTarget } from './pages/workbench'
+import { renderMenuIcon, WorkbenchContext, type InvitationTarget } from './pages/workbench'
 import type { OperationsApi } from './api'
 
 const noOperations: Partial<OperationsApi> = {}
@@ -24,7 +24,89 @@ const noOperations: Partial<OperationsApi> = {}
 const defaultApi = createApi()
 type AccessState = 'loading' | 'failed' | 'forbidden'
 type AccessNotice = { mode: AccessState; error?: string }
-type Auth = AccessNotice | { mode: 'unauthenticated' } | { mode: 'ready'; session: Session }
+type Auth =
+  | AccessNotice
+  | { mode: 'unauthenticated' }
+  | { mode: 'client-only'; session: Session; access: ConsoleAccessStatus }
+  | { mode: 'ready'; session: Session }
+
+function ClientOnlyAccessGate({
+  session,
+  access,
+  loggingOut,
+  logoutError,
+  onSwitchWorkspace,
+  onLogout,
+}: {
+  session: Session
+  access: ConsoleAccessStatus
+  loggingOut: boolean
+  logoutError: string
+  onSwitchWorkspace(): void
+  onLogout(): void
+}) {
+  const userLabel = session.displayName || session.subject
+  const rawApps = Array.isArray(access.authorizedApps) ? access.authorizedApps : []
+  const apps = rawApps.length > 0
+    ? rawApps
+    : [{
+      code: 'dsh_client',
+      name: 'DSH 客户端',
+      kind: 'client' as const,
+      icon: 'bi:terminal-fill',
+      entryUrl: null,
+      description: '面向企业全员默认开放的智能体工作台与桌面协同客户端。',
+    }]
+
+  return <main className="jx-client-only-gate">
+    <section className="jx-client-only-card" aria-label="仅限平台管理员访问">
+      <div className="jx-client-only-head">
+        <span className="jx-client-only-badge-icon" aria-hidden><ShieldAlert size={22} /></span>
+        <div>
+          <h1>仅限平台管理员访问</h1>
+          <p>
+            当前登录账号 <strong>{userLabel}</strong>
+            {access.workspaceName ? <>（{access.workspaceName}）</> : null}
+            默认仅开通客户端与业务应用权限，无需登录平台管理后台。
+          </p>
+        </div>
+      </div>
+
+      {logoutError && <p className="jx-work-status" role="alert">{logoutError}</p>}
+
+      <div className="jx-client-only-apps">
+        <span className="jx-client-only-apps-title">当前账号已开通的客户端与应用</span>
+        {apps.map(app => (
+          <div key={app.code} className="jx-client-only-app-row">
+            <div className="jx-client-only-app-info">
+              <span className="jx-app-card-icon" aria-hidden>{renderMenuIcon(app.icon || 'AppWindow', 18)}</span>
+              <div>
+                <strong>{app.name}</strong>
+                <small>{app.description || '已授权访问该应用客户端'}</small>
+              </div>
+            </div>
+            {app.entryUrl ? (
+              <a className="jx-app-launch-link" href={app.entryUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={13} aria-hidden />打开应用
+              </a>
+            ) : (
+              <span className="jx-muted" style={{ fontSize: 12, flex: 'none' }}>请从桌面客户端登录使用</span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="jx-client-only-actions">
+        <Button variant="outline" disabled={loggingOut} icon={<Building2 size={14} />} onClick={onSwitchWorkspace}>
+          切换工作空间
+        </Button>
+        <Button variant="primary" disabled={loggingOut} icon={<LogOut size={14} />} onClick={onLogout}>
+          {loggingOut ? '正在退出…' : '退出并切换管理员账号'}
+        </Button>
+      </div>
+    </section>
+  </main>
+}
 
 function StatusPanel({ state, retry, onReauthenticate }: { state: AccessNotice; retry(): void; onReauthenticate(): void }) {
   const headings: Record<AccessState, string> = {
@@ -65,6 +147,8 @@ export function App({
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false)
   const [enterprise, setEnterprise] = useState<EnterpriseProfile | null>(null)
   const [standingEnabled, setStandingEnabled] = useState(true)
+  const [systemName, setSystemName] = useState('匠心工业平台')
+  const [systemCopyright, setSystemCopyright] = useState('© 2026 匠心工业平台')
   const expire = useCallback(() => {
     setSwitchingWorkspace(false)
     setAuth({ mode: 'unauthenticated' })
@@ -96,16 +180,27 @@ export function App({
   useEffect(() => {
     if (auth.mode !== 'ready' || !api.systemSettings) {
       setStandingEnabled(true)
+      setSystemName('匠心工业平台')
+      setSystemCopyright('© 2026 匠心工业平台')
       return
     }
     const abort = new AbortController()
     void api.systemSettings(abort.signal).then(
-      next => { if (!abort.signal.aborted) setStandingEnabled(next?.basic?.standingSwitch !== false) },
-      () => { /* 读取失败时默认展示身份管理 */ },
+      next => {
+        if (abort.signal.aborted) return
+        setStandingEnabled(next?.basic?.standingSwitch !== false)
+        if (next?.basic?.systemName?.trim()) setSystemName(next.basic.systemName.trim())
+        if (next?.basic?.copyright?.trim()) setSystemCopyright(next.basic.copyright.trim())
+      },
+      () => { /* 读取失败时默认展示身份管理与默认平台品牌 */ },
     )
     const onSettingsUpdated = (event: Event) => {
       const detail = (event as CustomEvent<SystemSettings | undefined>).detail
-      if (detail?.basic) setStandingEnabled(detail.basic.standingSwitch !== false)
+      if (detail?.basic) {
+        setStandingEnabled(detail.basic.standingSwitch !== false)
+        if (detail.basic.systemName?.trim()) setSystemName(detail.basic.systemName.trim())
+        if (detail.basic.copyright?.trim()) setSystemCopyright(detail.basic.copyright.trim())
+      }
     }
     window.addEventListener(SYSTEM_SETTINGS_UPDATED_EVENT, onSettingsUpdated)
     return () => {
@@ -131,8 +226,26 @@ export function App({
       setAuth({ mode: 'unauthenticated' })
     } else {
       setAuth({ mode: 'loading' })
-      api.session(abort.signal).then(session => {
-        if (!abort.signal.aborted) setAuth({ mode: 'ready', session })
+      api.session(abort.signal).then(async session => {
+        if (abort.signal.aborted) return
+        if (api.consoleAccess) {
+          try {
+            const access = await api.consoleAccess(abort.signal)
+            if (abort.signal.aborted) return
+            if (access && access.allowed === false) {
+              setAuth({ mode: 'client-only', session, access })
+              return
+            }
+          } catch (accessErr) {
+            if (abort.signal.aborted) return
+            if (accessErr instanceof RequestError && accessErr.status === 401) {
+              setAuth({ mode: 'unauthenticated' })
+              return
+            }
+            /* 测试桩未实现 console-access 或旧服务端未升级时回退标准会话准入，由具体业务接口继续鉴权 */
+          }
+        }
+        setAuth({ mode: 'ready', session })
       }).catch(error => {
         if (abort.signal.aborted) return
         if (error instanceof RequestError && error.status === 401) { setAuth({ mode: 'unauthenticated' }); return }
@@ -168,10 +281,7 @@ export function App({
   if (auth.mode === 'unauthenticated') {
     return <ConsoleAuthGate host={host} identityApi={identityApi} onAuthenticated={handleAuthenticated} />
   }
-  if (auth.mode !== 'ready') {
-    return <main className="console-gate"><StatusPanel state={auth} retry={() => retry(n => n + 1)} onReauthenticate={() => void logout()} /></main>
-  }
-  if (switchingWorkspace) {
+  if (switchingWorkspace && (auth.mode === 'ready' || auth.mode === 'client-only')) {
     return (
       <ConsoleWorkspaceSwitchGate
         identityApi={identityApi}
@@ -184,29 +294,47 @@ export function App({
       />
     )
   }
+  if (auth.mode === 'client-only') {
+    return (
+      <ClientOnlyAccessGate
+        session={auth.session}
+        access={auth.access}
+        loggingOut={loggingOut}
+        logoutError={logoutError}
+        onSwitchWorkspace={() => setSwitchingWorkspace(true)}
+        onLogout={() => void logout()}
+      />
+    )
+  }
+  if (auth.mode !== 'ready') {
+    return <main className="console-gate"><StatusPanel state={auth} retry={() => retry(n => n + 1)} onReauthenticate={() => void logout()} /></main>
+  }
   const storageKey = JSON.stringify([auth.session.subject, auth.session.tenantId ?? '', auth.session.membershipId ?? ''])
   return <NotificationProvider key={storageKey} api={api.operations ?? noOperations} onError={handleAccessError}>
     <AdminWorkspace storageKey={storageKey} pages={visiblePages} activePage={activePage} route={route} navigate={navigate}
-      navigatePage={handlePageNavigate} session={auth.session} enterprise={enterprise} onAccessError={handleAccessError}
-      logoutError={logoutError} loggingOut={loggingOut} logout={() => void logout()} switchWorkspace={() => setSwitchingWorkspace(true)} />
+      navigatePage={handlePageNavigate} session={auth.session} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
+      onAccessError={handleAccessError} logoutError={logoutError} loggingOut={loggingOut} logout={() => void logout()}
+      switchWorkspace={() => setSwitchingWorkspace(true)} />
   </NotificationProvider>
 }
 
-function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, enterprise, onAccessError,
+function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, enterprise, systemName, systemCopyright, onAccessError,
   logoutError, loggingOut, logout, switchWorkspace }: {
   storageKey: string; pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor
   route: ConsoleRoute; navigate: ReturnType<typeof useConsoleRoute>['navigate']; navigatePage(route: string): void
-  session: Session; enterprise: EnterpriseProfile | null; onAccessError(error: unknown): void
+  session: Session; enterprise: EnterpriseProfile | null; systemName: string; systemCopyright: string; onAccessError(error: unknown): void
   logoutError: string; loggingOut: boolean; logout(): void; switchWorkspace(): void
 }) {
   const { appearance, change } = useAppearance()
   const [tenantId, selectTenant] = useState('')
   const [spaceVersion, setSpaceVersion] = useState(0)
   const [invitationTarget, setInvitationTarget] = useState<InvitationTarget | null>(null)
+  const [focusedAppCode, setFocusedAppCode] = useState('')
   const refreshSpaces = useCallback(() => setSpaceVersion(value => value + 1), [])
   const tabs = useWorkspaceTabs({ storageKey, pages, active: activePage, route, preferences: appearance, navigate })
   return <ConsoleShell pages={pages} activePage={activePage} activeRoute={route} navigate={navigate}
-    session={session} enterprise={enterprise} loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
+    session={session} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
+    loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
     appearance={appearance} change={change} tabs={tabs} onAccessError={onAccessError}>
     {logoutError && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{logoutError}</NoticeDescription></Notice>}
     <ConnectorWorkspace.Provider value={session}>
@@ -220,7 +348,10 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
         return <div id={'workspace-panel-' + page.id} key={page.id} role={appearance.tabsVisible ? 'tabpanel' : undefined}
           aria-labelledby={appearance.tabsVisible ? 'workspace-tab-' + page.id : undefined} hidden={!active}
           className={workbench ? 'jx-workspace-view jx-workbench-view' : 'jx-workspace-view'}>
-          <WorkbenchContext.Provider value={{ session, active, tenantId, selectTenant, spaceVersion, refreshSpaces, invitationTarget, setInvitationTarget }}>
+          <WorkbenchContext.Provider value={{
+            session, active, tenantId, selectTenant, spaceVersion, refreshSpaces,
+            invitationTarget, setInvitationTarget, focusedAppCode, setFocusedAppCode,
+          }}>
             <page.Component key={tabs.generation[page.id] ?? 0} route={pageRoute} navigate={navigatePage} onAccessError={onAccessError} />
           </WorkbenchContext.Provider>
         </div>

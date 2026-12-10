@@ -19,6 +19,7 @@ export const WorkbenchContext = createContext<{
   session: Session; active: boolean; tenantId: string; spaceVersion: number
   selectTenant(id: string): void; refreshSpaces(): void
   invitationTarget: InvitationTarget | null; setInvitationTarget(target: InvitationTarget | null): void
+  focusedAppCode?: string; setFocusedAppCode?(code: string): void
 } | null>(null)
 
 export function required<T>(method: T | undefined): T {

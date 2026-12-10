@@ -218,6 +218,7 @@ function PermissionGroupAuthorizeDrawer({ api, tenant, group, close, onError }: 
     {overview.data && (
       <AuthorizeMatrixPanel
         subjectLabel={`权限集合 · ${group.name}`}
+        applications={overview.data.applications}
         menus={overview.data.menus}
         agentServices={overview.data.agentServices}
         grant={overview.data.grant}

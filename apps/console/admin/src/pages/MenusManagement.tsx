@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useId, useState, type CSSProperties } from 'react'
 import { Button, Menu, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
@@ -11,7 +11,7 @@ import { MenuResourceConfigPanel } from './menu-resources'
 import { triggerJsonDownload } from './permission-import-export'
 import {
   Badge, collectSubtreeIds, EmptyBox, field, FormValidationError, IconPickerBox, PermissionSpaceBar,
-  ReadStatus, renderMenuIcon, required, SelectBox,
+  ReadStatus, renderMenuIcon, required, Segments, SelectBox,
   SelectField, Table, TreeSelectField, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace, type TreeOptionNode,
 } from './workbench'
@@ -56,7 +56,14 @@ function MenusWorkbench({ tenant, api, onError }: {
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
+  const ctx = useContext(WorkbenchContext)
   const statusSelectId = useId()
+  const [selectedAppCode, setSelectedAppCode] = useState<string>(() => {
+    if (ctx?.focusedAppCode) return ctx.focusedAppCode
+    const urlApp = new URLSearchParams(location.search).get('app')
+    return urlApp?.trim() || 'mainSystem'
+  })
+  const [category, setCategory] = useState<'Web' | 'App'>('Web')
   const [filter, setFilter] = useState<{ q: string; enabled: '' | 'true' | 'false' }>({ q: '', enabled: '' })
   const [closedIds, setClosedIds] = useState<string[]>([])
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; target?: MenuItem; parentId?: string | null } | null>(null)
@@ -65,11 +72,55 @@ function MenusWorkbench({ tenant, api, onError }: {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const exportAction = useAction(onError)
 
-  const menusState = useRead(
-    JSON.stringify(['menus-mgmt', tenant, 'system', 'Web']),
-    signal => api.menus?.(tenant, { systemScope: 'system', category: 'Web' }, signal),
+  useEffect(() => {
+    if (ctx?.focusedAppCode) {
+      setSelectedAppCode(ctx.focusedAppCode)
+      setCategory('Web')
+      ctx.setFocusedAppCode?.('')
+    }
+  }, [ctx?.focusedAppCode])
+
+  const appsCatalogState = useRead(
+    api.apps ? JSON.stringify(['menus-apps', tenant]) : '',
+    signal => (api.apps ? api.apps(tenant, signal) : Promise.resolve(undefined)),
     onError,
   )
+
+  const isMainSystem = selectedAppCode === 'mainSystem'
+  const effectiveCategory = isMainSystem ? 'Web' : category
+
+  const menusState = useRead(
+    JSON.stringify(['menus-mgmt', tenant, selectedAppCode, effectiveCategory]),
+    signal => api.menus?.(
+      tenant,
+      isMainSystem
+        ? { systemScope: 'system', category: 'Web' }
+        : { systemScope: 'app', appCode: selectedAppCode, category: effectiveCategory },
+      signal,
+    ),
+    onError,
+  )
+
+  const appOptions = (() => {
+    const map = new Map<string, { code: string; name: string; enabled: boolean }>()
+    map.set('mainSystem', { code: 'mainSystem', name: '平台管理后台', enabled: true })
+    map.set('dsh_client', { code: 'dsh_client', name: 'DSH 客户端', enabled: true })
+    for (const a of appsCatalogState.data?.items ?? []) {
+      map.set(a.code, { code: a.code, name: a.name, enabled: a.enabled })
+    }
+    for (const a of menusState.data?.apps ?? []) {
+      if (!map.has(a.appCode)) {
+        map.set(a.appCode, { code: a.appCode, name: a.appName || a.appCode, enabled: a.enabled ?? true })
+      }
+    }
+    return [...map.values()]
+  })()
+
+  const activeAppMeta = appOptions.find(a => a.code === selectedAppCode) ?? {
+    code: selectedAppCode,
+    name: selectedAppCode === 'mainSystem' ? '平台管理后台' : selectedAppCode,
+    enabled: true,
+  }
 
   const allItems = menusState.data?.items ?? []
   const kw = filter.q.trim().toLocaleLowerCase()
@@ -125,6 +176,41 @@ function MenusWorkbench({ tenant, api, onError }: {
   }
 
   return <>
+    <div className="jx-work-toolbar jx-menus-app-bar" role="region" aria-label="所属应用切换">
+      <div className="jx-tools jx-menus-app-tabs">
+        <span className="jx-menus-app-label">所属应用</span>
+        {appOptions.map(app => (
+          <button
+            key={app.code}
+            type="button"
+            className="jx-app-switch-pill"
+            data-active={app.code === selectedAppCode || undefined}
+            aria-pressed={app.code === selectedAppCode}
+            onClick={() => {
+              setSelectedAppCode(app.code)
+              if (app.code === 'mainSystem') setCategory('Web')
+            }}
+          >
+            <span>{app.name}</span>
+            {!app.enabled && <Badge tone="neutral">未开通</Badge>}
+          </button>
+        ))}
+      </div>
+      {!isMainSystem && (
+        <div className="jx-tools">
+          <Segments
+            label="终端分类"
+            options={[
+              { id: 'Web', label: 'WEB 菜单' },
+              { id: 'App', label: '移动端菜单' },
+            ]}
+            value={category}
+            change={setCategory}
+          />
+        </div>
+      )}
+    </div>
+
     <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
       e.preventDefault()
       const form = new FormData(e.currentTarget)
@@ -234,6 +320,9 @@ function MenusWorkbench({ tenant, api, onError }: {
       <MenuFormModal
         api={api}
         tenant={tenant}
+        targetAppCode={selectedAppCode}
+        targetAppName={activeAppMeta.name}
+        targetCategory={effectiveCategory}
         allMenus={allItems}
         editing={editor.target}
         defaultParentId={editor.parentId ?? null}
@@ -290,10 +379,13 @@ function toParentMenuTreeNodes(menus: MenuItem[], excludeRootId?: string): TreeO
 }
 
 function MenuFormModal({
-  api, tenant, allMenus, editing, defaultParentId, close, saved, onError,
+  api, tenant, targetAppCode, targetAppName, targetCategory, allMenus, editing, defaultParentId, close, saved, onError,
 }: {
   api: Partial<OperationsApi>
   tenant: string
+  targetAppCode: string
+  targetAppName: string
+  targetCategory: 'Web' | 'App'
   allMenus: MenuItem[]
   editing?: MenuItem
   defaultParentId: string | null
@@ -349,12 +441,14 @@ function MenuFormModal({
       ? (rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`)
       : (type === 7 ? rawPage : '')
 
+    const resolvedAppCode = editing?.appCode ?? targetAppCode
+    const resolvedScope = editing?.systemScope ?? (resolvedAppCode === 'mainSystem' ? 'system' : 'app')
     await required(api.saveMenu)(tenant, {
       parentId: parentId === TOP_ROOT_VALUE ? null : parentId,
-      systemScope: editing?.systemScope ?? 'system',
-      appCode: editing?.appCode ?? 'system',
-      appName: editing?.appName ?? '平台控制台',
-      category: editing?.category ?? 'Web',
+      systemScope: resolvedScope,
+      appCode: resolvedScope === 'system' ? 'mainSystem' : resolvedAppCode,
+      appName: editing?.appName ?? targetAppName,
+      category: editing?.category ?? targetCategory,
       name,
       code,
       icon,
