@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ChevronDown, ChevronRight, Folder, Save } from 'lucide-react'
-import type { AgentService, DataScopePlanView, GrantSet, MenuItem } from '../api'
+import type { AgentService, AppCenterItem, DataScopePlanView, GrantSet, MenuItem } from '../api'
 import { Badge, EmptyBox, Segments } from './workbench'
 
 const MENU_STEPS = [
@@ -45,8 +45,17 @@ function collectBranchIds(nodes: AuthTreeNode[]): string[] {
   return out
 }
 
-function buildMenuTreeNodes(menus: MenuItem[], ceilingSet: Set<string>, readOnly: boolean, checkedFilter?: Set<string>): AuthTreeNode[] {
-  const filtered = checkedFilter ? menus.filter(m => checkedFilter.has(m.id)) : menus
+function buildMenuTreeNodes(
+  menus: MenuItem[],
+  ceilingSet: Set<string>,
+  readOnly: boolean,
+  checkedFilter?: Set<string>,
+  disabledAppCodes?: Set<string>,
+): AuthTreeNode[] {
+  const baseMenus = disabledAppCodes?.size
+    ? menus.filter(m => !disabledAppCodes.has(m.appCode))
+    : menus
+  const filtered = checkedFilter ? baseMenus.filter(m => checkedFilter.has(m.id)) : baseMenus
   const byParent = new Map<string | null, MenuItem[]>()
   const ids = new Set(filtered.map(m => m.id))
   for (const m of filtered) {
@@ -75,14 +84,18 @@ function buildMenuTreeNodes(menus: MenuItem[], ceilingSet: Set<string>, readOnly
     const webRoots = (byParent.get(null) ?? []).filter(m => m.systemScope === 'app' && m.appCode === code && m.category === 'Web').map(toNode)
     const mobileRoots = (byParent.get(null) ?? []).filter(m => m.systemScope === 'app' && m.appCode === code && m.category === 'App').map(toNode)
     const sub: AuthTreeNode[] = []
-    if (webRoots.length) sub.push({ id: `virtual:${code}:web`, label: 'WEB 菜单', disabled: readOnly, children: webRoots })
-    if (mobileRoots.length) sub.push({ id: `virtual:${code}:app`, label: 'APP 菜单', disabled: readOnly, children: mobileRoots })
-    return { id: `virtual:app:${code}`, label: appName, disabled: readOnly, children: sub }
+    if (webRoots.length && mobileRoots.length) {
+      sub.push({ id: `virtual:${code}:web`, label: 'WEB 菜单', disabled: readOnly, children: webRoots })
+      sub.push({ id: `virtual:${code}:app`, label: 'APP 菜单', disabled: readOnly, children: mobileRoots })
+    } else {
+      sub.push(...webRoots, ...mobileRoots)
+    }
+    return { id: `virtual:app:${code}`, label: appName, code, disabled: readOnly, children: sub }
   }).filter(g => g.children.length > 0)
 
   const groups: AuthTreeNode[] = []
-  if (sysRoots.length) groups.push({ id: 'virtual:XTCD', label: '系统菜单', disabled: readOnly, children: sysRoots })
-  if (appGroups.length) groups.push({ id: 'virtual:YYCD', label: '应用菜单', disabled: readOnly, children: appGroups })
+  if (sysRoots.length) groups.push({ id: 'virtual:XTCD', label: '平台管理后台（仅管理员准入）', code: 'mainSystem', disabled: readOnly, children: sysRoots })
+  if (appGroups.length) groups.push({ id: 'virtual:YYCD', label: '客户端与业务应用菜单', disabled: readOnly, children: appGroups })
   return groups
 }
 
@@ -148,6 +161,7 @@ function buildResourceTreeNodes(
 
 export function AuthorizeMatrixPanel({
   subjectLabel,
+  applications,
   menus,
   agentServices,
   grant,
@@ -161,6 +175,7 @@ export function AuthorizeMatrixPanel({
   onSave,
 }: {
   subjectLabel: string
+  applications?: AppCenterItem[]
   menus: MenuItem[]
   agentServices: AgentService[]
   grant: GrantSet
@@ -182,6 +197,34 @@ export function AuthorizeMatrixPanel({
     setDraft(grant)
   }, [grant])
 
+  const disabledAppCodes = new Set(
+    (applications ?? []).filter(a => a.enabled === false).map(a => a.code),
+  )
+
+  const availableApps = (() => {
+    const map = new Map<string, { code: string; name: string; badge?: string }>()
+    for (const a of applications ?? []) {
+      if (a.enabled === false) continue
+      map.set(a.code, {
+        code: a.code,
+        name: a.name,
+        badge: a.accessPolicy === 'admin_only' ? '仅管理员' : a.accessPolicy === 'all_members_default' ? '客户端' : undefined,
+      })
+    }
+    for (const m of menus) {
+      if (disabledAppCodes.has(m.appCode)) continue
+      const code = m.systemScope === 'system' ? 'mainSystem' : m.appCode
+      if (!map.has(code)) {
+        map.set(code, {
+          code,
+          name: m.systemScope === 'system' ? '平台管理后台' : (m.appName || code),
+          badge: m.systemScope === 'system' ? '仅管理员' : undefined,
+        })
+      }
+    }
+    return [...map.values()]
+  })()
+
   const effectiveCeiling: GrantSet = ceiling ?? {
     menuIds: menus.map(m => m.id),
     buttonIds: menus.flatMap(m => m.buttons.map(b => b.id)),
@@ -189,11 +232,50 @@ export function AuthorizeMatrixPanel({
     formIds: menus.flatMap(m => m.forms.map(f => f.id)),
     dataSchemeIds: menus.flatMap(m => m.dataSchemes.map(s => s.id)),
     agentServiceIds: agentServices.map(a => a.id),
+    appCodes: availableApps.map(a => a.code),
   }
 
   const checkedMenuSet = new Set(draft.menuIds)
+  const menuById = new Map(menus.map(m => [m.id, m]))
   const menuParentMap = new Map(menus.map(m => [m.id, m.parentId]))
   const nonDirSelectedCount = menus.filter(m => m.type !== 1 && checkedMenuSet.has(m.id)).length
+
+  const derivedMenuAppCodes = new Set(
+    draft.menuIds
+      .map(id => menuById.get(id))
+      .filter((m): m is MenuItem => Boolean(m))
+      .map(m => (m.systemScope === 'system' ? 'mainSystem' : m.appCode)),
+  )
+  const checkedAppCodes = new Set([...(draft.appCodes ?? []), ...derivedMenuAppCodes])
+
+  function isAppAllowedInCeiling(appCode: string): boolean {
+    if (!ceiling) return true
+    if (ceiling.appCodes?.includes(appCode)) return true
+    return menus.some(m => (m.systemScope === 'system' ? 'mainSystem' : m.appCode) === appCode && ceiling.menuIds.includes(m.id))
+  }
+
+  function toggleAppAccess(appCode: string, nextChecked: boolean) {
+    if (readOnly) return
+    setDraft(prev => {
+      const nextApps = new Set(prev.appCodes ?? [])
+      for (const id of prev.menuIds) {
+        const m = menuById.get(id)
+        if (m) nextApps.add(m.systemScope === 'system' ? 'mainSystem' : m.appCode)
+      }
+      if (nextChecked) {
+        nextApps.add(appCode)
+        return { ...prev, appCodes: [...nextApps] }
+      }
+      nextApps.delete(appCode)
+      const remainingMenuIds = prev.menuIds.filter(id => {
+        const m = menuById.get(id)
+        if (!m) return false
+        const code = m.systemScope === 'system' ? 'mainSystem' : m.appCode
+        return code !== appCode
+      })
+      return { ...prev, menuIds: remainingMenuIds, appCodes: [...nextApps] }
+    })
+  }
 
   const currentNodes: AuthTreeNode[] = (() => {
     if (topTab === 'extension') {
@@ -217,7 +299,7 @@ export function AuthorizeMatrixPanel({
       }]
     }
     if (step === 0) {
-      return buildMenuTreeNodes(menus, new Set(effectiveCeiling.menuIds), readOnly, readOnly ? checkedMenuSet : undefined)
+      return buildMenuTreeNodes(menus, new Set(effectiveCeiling.menuIds), readOnly, readOnly ? checkedMenuSet : undefined, disabledAppCodes)
     }
     const kind = MENU_STEPS[step]?.key as 'button' | 'column' | 'form' | 'resource'
     const cSet = new Set(
@@ -239,7 +321,7 @@ export function AuthorizeMatrixPanel({
       .filter(group => group.children.length > 0)
   })()
 
-  const activeFieldKey: keyof GrantSet = topTab === 'extension'
+  const activeFieldKey: 'menuIds' | 'buttonIds' | 'columnIds' | 'formIds' | 'dataSchemeIds' | 'agentServiceIds' = topTab === 'extension'
     ? 'agentServiceIds'
     : step === 0 ? 'menuIds'
       : step === 1 ? 'buttonIds'
@@ -252,7 +334,7 @@ export function AuthorizeMatrixPanel({
   function updateFieldIds(nextIds: string[]) {
     if (readOnly) return
     if (activeFieldKey === 'menuIds') {
-      // 自动带上已选子菜单的所有上级目录节点
+      // 自动带上已选子菜单的所有上级目录节点，并同步已勾选菜单所属的应用准入
       const withAncestors = new Set(nextIds.filter(id => !id.startsWith('virtual:')))
       for (const id of [...withAncestors]) {
         let p = menuParentMap.get(id)
@@ -261,7 +343,26 @@ export function AuthorizeMatrixPanel({
           p = menuParentMap.get(p) ?? null
         }
       }
-      setDraft(prev => ({ ...prev, menuIds: [...withAncestors] }))
+      setDraft(prev => {
+        const prevMenuApps = new Set(
+          prev.menuIds
+            .map(id => menuById.get(id))
+            .filter((m): m is MenuItem => Boolean(m))
+            .map(m => (m.systemScope === 'system' ? 'mainSystem' : m.appCode)),
+        )
+        const nextMenuApps = new Set(
+          [...withAncestors]
+            .map(id => menuById.get(id))
+            .filter((m): m is MenuItem => Boolean(m))
+            .map(m => (m.systemScope === 'system' ? 'mainSystem' : m.appCode)),
+        )
+        const appOnlyCodes = (prev.appCodes ?? []).filter(code => !prevMenuApps.has(code))
+        return {
+          ...prev,
+          menuIds: [...withAncestors],
+          appCodes: [...new Set([...appOnlyCodes, ...nextMenuApps])],
+        }
+      })
     } else {
       setDraft(prev => ({ ...prev, [activeFieldKey]: nextIds.filter(id => !id.startsWith('virtual:')) }))
     }
@@ -385,6 +486,42 @@ export function AuthorizeMatrixPanel({
     {notice && <p className="jx-work-status" role="status">{notice}</p>}
 
     <div className="jx-auth-tree-body">
+      {topTab === 'menu' && step === 0 && availableApps.length > 0 && (
+        <div className="jx-auth-app-access-box" role="group" aria-label="应用访问准入">
+          <div className="jx-auth-app-access-head">
+            <span>应用级访问准入</span>
+            <span className="jx-muted">普通员工默认仅开通 DSH 客户端；勾选「平台管理后台」后方可进入管理端</span>
+          </div>
+          <div className="jx-auth-app-access-list">
+            {availableApps
+              .filter(app => !readOnly || checkedAppCodes.has(app.code))
+              .map(app => {
+                const checked = checkedAppCodes.has(app.code)
+                const allowed = isAppAllowedInCeiling(app.code)
+                return (
+                  <label
+                    key={app.code}
+                    className="jx-auth-app-chip"
+                    data-checked={checked || undefined}
+                    data-disabled={readOnly || !allowed || undefined}
+                  >
+                    {!readOnly && (
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!allowed}
+                        onChange={e => toggleAppAccess(app.code, e.target.checked)}
+                      />
+                    )}
+                    <span>{app.name}</span>
+                    {app.badge && <Badge tone={app.badge === '仅管理员' ? 'amber' : 'blue'}>{app.badge}</Badge>}
+                  </label>
+                )
+              })}
+          </div>
+        </div>
+      )}
+
       {currentNodes.length > 0 ? (
         <ul className="jx-auth-tree-list" aria-label="权限项树">
           {renderTree(currentNodes)}

@@ -4,6 +4,7 @@ export type IntegrationTab = 'providers' | 'sms' | 'email'
 export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
 export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
 export const workbenchRoutes = [
+  'app-center',
   'agent-services',
   'mcp-services',
   'plugins',

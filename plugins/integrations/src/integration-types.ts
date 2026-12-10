@@ -286,9 +286,9 @@ export interface SystemSettingsInput {
 export const defaultSystemSettings: SystemSettings = {
   revision: 0,
   basic: {
-    systemName: '匠心工业智能体平台',
+    systemName: '匠心工业平台',
     systemVersion: 'v1.0.0',
-    copyright: '© 2026 匠心工业智能体平台',
+    copyright: '© 2026 匠心工业平台',
     companyAddress: null,
     systemDescription: null,
     standingSwitch: true,

@@ -10,7 +10,7 @@ import type {
 } from '@jx/model-services'
 import { RequestError } from '@jx/platform/contracts'
 
-import type { OperationsApi } from './operations-types'
+import type { ConsoleAccessStatus, OperationsApi } from './operations-types'
 
 export type * from './operations-types'
 export { RequestError }
@@ -57,6 +57,7 @@ const prefix = '/api/model-gateway'
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
   session(signal?: AbortSignal): Promise<Session>
+  consoleAccess?(signal?: AbortSignal): Promise<ConsoleAccessStatus>
   logout(): Promise<string>
 }
 
@@ -167,6 +168,9 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     actions: (tenant, params, signal) => read(query(org(tenant, '/rbac/actions'), params), { items: [], total: 0 }, signal),
     saveAction: (tenant, input, id) => save(org(tenant, '/rbac/actions'), input, id),
     deleteAction: (tenant, id) => write(org(tenant, '/rbac/actions' + segment(id)), 'DELETE'),
+    apps: (tenant, signal) => read(org(tenant, '/apps'), { items: [] }, signal),
+    saveApp: (tenant, input, code) => save(org(tenant, '/apps'), input, code),
+    deleteApp: (tenant, code) => write(org(tenant, '/apps' + segment(code)), 'DELETE'),
     menus: (tenant, params, signal) => read(query(org(tenant, '/rbac/menus'), params), { items: [], apps: [] }, signal),
     saveMenu: (tenant, input, id) => save(org(tenant, '/rbac/menus'), input, id),
     deleteMenu: (tenant, id) => write(org(tenant, '/rbac/menus' + segment(id)), 'DELETE'),
@@ -226,6 +230,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   return {
     operations,
     session,
+    consoleAccess: signal => request<ConsoleAccessStatus>('/api/integrations/console-access', { signal }),
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
     tenantConnectionUsage: signal => request<UsageReport>('/api/connections/admin/usage', { signal }),

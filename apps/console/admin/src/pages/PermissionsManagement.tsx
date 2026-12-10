@@ -246,6 +246,7 @@ function PermissionsWorkbench({ tenant, api, onError }: {
             <AuthorizeMatrixPanel
               key={`${selected.subjectType}:${selected.subjectId}`}
               subjectLabel={`${selected.label}（${selected.subjectType === 'org' ? '组织' : selected.subjectType === 'position' ? '岗位' : '角色'}）`}
+              applications={authOverview.data.applications}
               menus={authOverview.data.menus}
               agentServices={authOverview.data.agentServices}
               grant={authOverview.data.grant ?? emptyGrant}

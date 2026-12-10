@@ -14,6 +14,7 @@ import { WorkspaceBar, type TabsController } from './workspace-tabs'
 
 const modules = [
   { id: 'home', label: '控制台', en: 'Console', Icon: House },
+  { id: 'apps', label: '应用中心', en: 'App Center', Icon: AppWindow },
   { id: 'intelligence', label: '智能中心', en: 'Intelligence', Icon: Bot },
   { id: 'integrations', label: '集成与门户', en: 'Integrations', Icon: Layers3 },
   { id: 'system', label: '系统管理', en: 'Administration', Icon: ShieldCheck },
@@ -21,12 +22,13 @@ const modules = [
 type Module = typeof modules[number]['id']
 function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
+  if (page.id === 'app-center') return 'apps'
   if (['agent-services', 'models', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
-  home: 'Overview', models: 'Model services', 'agent-services': 'Agent services',
+  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'agent-services': 'Agent services',
   'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
   'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
@@ -35,7 +37,7 @@ const english: Record<string, string> = {
   actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',
 }
 
-export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, enterprise, loggingOut, logout, switchWorkspace, children,
+export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, enterprise, systemName, systemCopyright, loggingOut, logout, switchWorkspace, children,
   appearance, change, tabs, onAccessError }: {
   pages: readonly JxPageDescriptor[]
   activePage: JxPageDescriptor | undefined
@@ -43,6 +45,8 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   navigate(route: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>): void
   session: Session
   enterprise?: EnterpriseProfile | null
+  systemName?: string
+  systemCopyright?: string
   loggingOut: boolean
   logout(): void
   switchWorkspace(): void
@@ -160,9 +164,11 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
   const schemeItems: readonly MenuEntry[] = schemes.map(({ value, name: label, Icon }) => ({ id: value, label, icon: <Icon size={15} /> }))
-  const brandLink = <a className="console-brand" aria-label="匠心 工业智能体平台 · 管理端首页" href={routePath('home')} onClick={e => navigate('home', e)}>
+  const platformTitle = systemName?.trim() || '匠心工业平台'
+  const footerText = systemCopyright?.trim() || platformTitle
+  const brandLink = <a className="console-brand" aria-label={platformTitle + ' · 管理端首页'} href={routePath('home')} onClick={e => navigate('home', e)}>
     <EnterpriseLogoCanvas dataUrl={enterprise?.configured ? enterprise.logoDataUrl : null} fallbackSrc={brand} />
-    <span className="sidebar-copy"><strong>{enterprise?.configured ? enterprise.shortName : '匠心'}</strong><small>管理控制台</small></span>
+    <span className="sidebar-copy"><strong>{enterprise?.configured ? enterprise.shortName : platformTitle}</strong><small>管理控制台</small></span>
   </a>
   const navLink = (page: JxPageDescriptor) => {
     const target = (tabs.tabs.find(tab => tab.id === page.id)?.route ?? page.routes[0]) as ConsoleRoute
@@ -269,7 +275,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
         {appearance.transitionLoading && progress && <span role="status" className="jx-visually-hidden">正在切换页面</span>}
         {children}
       </main>
-      {appearance.footer && <footer className="jx-console-footer">匠心工业智能体平台</footer>}
+      {appearance.footer && <footer className="jx-console-footer">{footerText}</footer>}
     </div>
     {(!hasHeader || full) && <Button className="jx-restore-button" variant="outline" onClick={restore} icon={<Minimize size={16} />}>还原布局</Button>}
     {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
