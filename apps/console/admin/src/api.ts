@@ -144,6 +144,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     publish: (id, deployment) => write(forDeployment(id, deployment, ':publish'), 'POST', {}),
   }
   const operations: OperationsApi = {
+    platformModelRoles: signal => request(prefix + '/platform-roles', { signal }),
+    savePlatformModelRole: role => write(prefix + '/platform-roles' + segment(role.code), 'PUT', role),
     spaces: signal => read(spaces, { items: [] }, signal),
     createSpace: input => write(spaces, 'POST', input),
     organizationDirectory: (tenant, signal) => read(org(tenant, '/directory'), { organizations: [], positions: [], groups: [] }, signal),

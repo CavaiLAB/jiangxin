@@ -71,6 +71,8 @@ interface ProviderDraft {
   credentialMode?: 'apiKey' | 'secretRef'
   credential?: string
   apiKeys?: DraftApiKey[]
+  managementBaseUrl?: string
+  managementToken?: string
   fallback?: string
   selected?: string[]
   sourceId?: string
@@ -183,12 +185,14 @@ export function ProviderForm({
   for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
 
   const isSelfHosted = preset.id === 'gpuworks'
+  const isGpuWorks = item ? item.provider === 'gpuworks' : isSelfHosted
   const selected = draft.selected ?? item?.candidateModels ?? []
   const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
   const upstreamId = item?.id ?? draft.id ?? suggestedId
   const connectionMode: ConnectionMode = isSelfHosted ? 'internal' : 'public'
   const credentialMode = draft.credentialMode ?? (item?.credentialRef ? 'secretRef' : 'apiKey')
   const keyRows = draft.apiKeys ?? initialKeyRows(item)
+  const managementBaseUrl = draft.managementBaseUrl ?? item?.managementBaseUrl ?? ''
   const defaultFallback = draft.fallback ?? ''
 
   const supplier: Upstream = item ?? {
@@ -355,6 +359,9 @@ export function ProviderForm({
       provider: item?.provider ?? (isSelfHosted ? 'gpuworks' : 'openai-compatible'),
       connectionMode,
       ...(apiKeysPayload !== undefined ? { apiKeys: apiKeysPayload } : {}),
+      ...(isGpuWorks && (draft.managementBaseUrl !== undefined || draft.managementToken?.trim())
+        ? { managementBaseUrl: managementBaseUrl.trim(), ...(draft.managementToken?.trim() ? { managementToken: draft.managementToken.trim() } : {}) }
+        : {}),
       revision: item?.revision ?? 0,
       candidateModels: selected,
     }
@@ -492,6 +499,22 @@ export function ProviderForm({
               />
             )}
           </div>
+          {isGpuWorks && <div className="api-keys-block">
+            <TextField label="GPUWorks 管理地址" name="managementBaseUrl" type="url"
+              value={managementBaseUrl} onChange={event => patch({ managementBaseUrl: event.target.value })}
+              placeholder="http://gpuworks.example.test:18800" />
+            <label className="form-field">
+              <span>GPUWorks 平台令牌</span>
+              <PasswordInput
+                aria-label="GPUWorks 平台令牌"
+                autoComplete="off"
+                placeholder={item?.managementTokenMask ? `已保存 ${item.managementTokenMask}（留空保留）` : 'gwp_…'}
+                value={draft.managementToken ?? ''}
+                onChange={event => patch({ managementToken: event.target.value })}
+                showLabel="显示令牌"
+              />
+            </label>
+          </div>}
         </section>
 
         <ProviderModelPicker

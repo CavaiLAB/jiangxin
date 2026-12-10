@@ -211,7 +211,7 @@ test('目录延迟返回时保留手填地址，切换供应商时模型和草�
   expect((screen.getByRole('checkbox', { name: /remote-a/ }) as HTMLInputElement).checked).toBe(true)
 })
 
-test('仅匠心预设使用自托管连接并带入已生效的地址和同步模型，无需手动选择连接方式', async () => {
+test('匠心自托管连接带入同步模型并独立提交 GPUWorks 管理凭据', async () => {
   const user = userEvent.setup(), read = vi.fn(), save = vi.fn()
   const existing: Upstream = { ...supplier, id: 'gpuworks', provider: 'gpuworks', baseUrl: 'https://local.example/v1', discovered: ['site-model'] }
   const preset = { id: 'gpuworks', label: 'Jiangxin-匠心模型服务', group: '自托管', icon: null, url: '' }
@@ -219,15 +219,36 @@ test('仅匠心预设使用自托管连接并带入已生效的地址和同步�
   expect((screen.getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe(existing.baseUrl)
   expect((screen.getByLabelText('连接编号') as HTMLInputElement).value).toBe('gpuworks-2')
   expect(screen.queryByRole('group', { name: '连接方式' })).toBeNull()
+  await user.type(screen.getByLabelText('GPUWorks 管理地址'), 'http://gpuworks.example.test:18800')
+  await user.type(screen.getByLabelText('GPUWorks 平台令牌'), 'gwp_fixture-token')
   await user.click(screen.getByRole('checkbox', { name: '选择 site-model' }))
   await user.click(screen.getByRole('button', { name: '保存供应商' }))
   expect(save).toHaveBeenCalledWith(expect.objectContaining({
     provider: 'gpuworks',
     connectionMode: 'internal',
+    managementBaseUrl: 'http://gpuworks.example.test:18800',
+    managementToken: 'gwp_fixture-token',
     baseUrl: existing.baseUrl,
     candidateModels: ['site-model'],
   }))
   expect(read).not.toHaveBeenCalled()
+})
+
+test('编辑 GPUWorks 供应商仅显示已存管理令牌的掩码，留空时保持已有绑定', async () => {
+  const user = userEvent.setup(), save = vi.fn()
+  const item: Upstream = {
+    ...supplier, id: 'gpuworks', provider: 'gpuworks',
+    managementBaseUrl: 'http://gpuworks.example.test:18800', managementTokenMask: 'gw••••1234',
+  }
+  const preset = { id: 'gpuworks', label: 'Jiangxin-匠心模型服务', group: '自托管', icon: null, url: '' }
+  render(<ProviderForm item={item} preset={preset} choose={vi.fn()} readDirectory={vi.fn()} save={save} close={vi.fn()} busy={false} />)
+  expect((screen.getByLabelText('GPUWorks 管理地址') as HTMLInputElement).value).toBe(item.managementBaseUrl)
+  const token = screen.getByLabelText('GPUWorks 平台令牌') as HTMLInputElement
+  expect(token.value).toBe('')
+  expect(token.placeholder).toContain('gw••••1234')
+  await user.click(screen.getByRole('button', { name: '保存供应商' }))
+  expect(save.mock.calls[0]?.[0]).not.toHaveProperty('managementToken')
+  expect(save.mock.calls[0]?.[0]).not.toHaveProperty('managementBaseUrl')
 })
 
 test('多选模态下拉、核心能力开关与采用参考配置协同工作，新建模型默认向全部租户开放并上线', async () => {
