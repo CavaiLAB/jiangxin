@@ -1,7 +1,7 @@
 ---
 id: JX-ADM-036
 title: 管理端「算力与推理」二期：模型文件、调度分析、试验场、请求追踪
-status: doing
+status: review
 stage: MX
 area: ADM
 wave: 6
@@ -30,9 +30,12 @@ updated: 2026-12-11
 
 - [ ] 四块各自在假接口与真实 Kun 上走通，权限点在「菜单管理」里可配
 - [ ] 试验场的调用出现在 Kun 的用量记录里
-- [ ] `pnpm --filter @jx/console check` 通过
+- [x] `pnpm --filter @jx/console check` 通过
 
 ## 进度日志
 
 - 2026-12-11 antigravity：创建任务
 - 2026-12-11 cody：一期通过假接口与 Kun 宿主契约验收，开始二期各页面。
+
+- 2026-12-11 cody：假接口验收模型文件下载与登记、GPU 调度占用、用量到追踪及连续两轮试验场。在 Kun 宿主和 PostgreSQL 验证请求记录和二期管理接口。生产联调仍待正式接入条件，Kun 补充接口见 S1-MGW-027。
+- 2026-12-11 cody：二期页面与 Kun 契约已核对，实网验收待接入。
