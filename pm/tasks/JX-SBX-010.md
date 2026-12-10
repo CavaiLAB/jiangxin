@@ -1,7 +1,7 @@
 ---
 id: JX-SBX-010
 title: jx-sandbox 首版工作桌面、办公与开发工具
-status: review
+status: done
 stage: MX
 area: SBX
 wave: 7
@@ -30,3 +30,4 @@ updated: 2026-12-10
 - 2026-12-10 codex：创建任务
 - 2026-12-10 codex：开始首版工作桌面与应用验收
 - 2026-12-10 codex：首版镜像与网页已在本机 Docker 核对，断网办公和工具链冒烟通过，提交评审
+- 2026-12-10 codex：已合入 PR #189，首版工作桌面与断网验收完成
