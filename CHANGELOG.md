@@ -41,6 +41,8 @@
 
 ### 管理端与认证页
 
+- 「角色与身份权限」可以为平台成员配置算力与推理菜单及操作权限。（[#208](https://github.com/CavaiLAB/jiangxin/pull/208)）
+
 - 匠心自托管模型供应商可在线配置 GPUWorks 的内网管理地址和平台令牌。（[#207](https://github.com/CavaiLAB/jiangxin/pull/207)）
 - 「算力与推理」可管理模型文件、查看节点副本、加速卡占用、调度原因和请求追踪，「模型服务」试验场支持多轮对话。（[#205](https://github.com/CavaiLAB/jiangxin/pull/205)、[#206](https://github.com/CavaiLAB/jiangxin/pull/206)）
 - 「算力与推理」提供计算资源、监控、用量和推理部署管理，自托管服务的部署就绪后可登记为模型目录候选。（[#203](https://github.com/CavaiLAB/jiangxin/pull/203)、[#204](https://github.com/CavaiLAB/jiangxin/pull/204)）
