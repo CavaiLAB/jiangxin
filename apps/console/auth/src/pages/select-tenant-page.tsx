@@ -3,7 +3,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
 import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
 import { TenantChooser } from '../components/tenant-chooser.tsx'
-import type { LoginTicket, WorkspaceChoice } from '../lib/api.ts'
+import { onlyPendingWorkspaces, type LoginTicket, type WorkspaceChoice } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
 import { loginPageUrl, parseAuthorizeEntry, type AuthorizeEntry } from '../lib/entry.ts'
 import { describeError, errorAction, isAbort } from '../lib/errors.ts'
@@ -74,6 +74,7 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
 
   if (phase.name === 'choose') {
     const choose = async (choice: WorkspaceChoice) => {
+      if (choice.pending) return
       setBusyKey(choice.key)
       setStepError(null)
       inflight.current?.abort()
@@ -102,8 +103,16 @@ export function SwitchFlow({ entry }: { entry: AuthorizeEntry }) {
       }
     }
     return (
-      <AuthLayout width="wide" compact={entry.compact}>
-        <TenantChooser choices={phase.choices} busyKey={busyKey} error={stepError?.kind === 'expired' ? t('select.expired') : stepError ? describeError(stepError.error, t) : null} onChoose={choice => void choose(choice)} actions={cancel} />
+      <AuthLayout width="wide" compact={entry.compact || (onlyPendingWorkspaces(phase.choices) && 'web')}>
+        <TenantChooser
+          choices={phase.choices}
+          busyKey={busyKey}
+          error={stepError?.kind === 'expired' ? t('select.expired') : stepError ? describeError(stepError.error, t) : null}
+          onChoose={choice => void choose(choice)}
+          onRecheck={load}
+          onSwitchAccount={() => navigation.replace(loginPageUrl(entry.returnUrl))}
+          actions={cancel}
+        />
       </AuthLayout>
     )
   }

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { directory, fakeApi } from './fake-identity.ts'
+import { directory, fakeApi, invitation, pendingWorkspace, selection } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
 // 无障碍的自动检查：在 jsdom 里把认证页的各个页面渲染出来，用 axe-core 扫一遍，和浏览器流程一样
@@ -59,6 +59,24 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
   it('选择工作空间', async () => {
     renderAt(SWITCH_URL, fakeApi())
     await screen.findByRole('button', { name: '乙方贸易' })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('核验邀请与提交入组申请', async () => {
+    renderAt('/login/invite?token=inv_example', fakeApi())
+    await screen.findByRole('heading', { name: '验证邮箱并提交入组申请' })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('邀请待审批的进度卡', async () => {
+    renderAt('/login/invite?token=inv_example', fakeApi({ getInvitation: async () => invitation({ status: 'pending_approval' }) }))
+    await screen.findByRole('heading', { name: '加入申请已提交，等待审批' })
+    expect(await blockingViolations()).toEqual([])
+  })
+
+  it('选择工作空间时只有待审批的组织', async () => {
+    renderAt(SWITCH_URL, fakeApi({ beginSwitch: async () => selection([pendingWorkspace()]) }))
+    await screen.findByRole('heading', { name: '加入组织的申请正在审批中' })
     expect(await blockingViolations()).toEqual([])
   })
 

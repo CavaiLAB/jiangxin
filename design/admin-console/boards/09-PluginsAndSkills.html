@@ -3,167 +3,485 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>09 · 服务管理：插件与技能（分类统一管理 + DSH 运行时绑定）</title>
+<title>09 · 智能中心：插件市场（企业市场目录 · 导入安全扫描 · 分发范围 · 提交审核）</title>
 <link rel="stylesheet" href="../shared.css">
 <style>
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.page-head h1 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -0.02em; }
+.page-head h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 .page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
 .runtime-bar {
-  padding: 15px 22px; border-radius: 12px;
-  background: var(--bg-base); border: 1px solid var(--border-l2);
-  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 14px 20px; border-radius: 12px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
 }
-.rb-stats { display: flex; align-items: center; gap: 30px; }
+.rb-stats { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
 .rb-stats span { display: block; font-size: 11.5px; color: var(--ink-3); }
 .rb-stats b { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13.5px; font-weight: 650; }
-.filter-head {
-  padding: 15px 22px; border-bottom: 1px solid var(--border-l2);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.top-tabs {
+  display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border-l2); padding: 0 20px;
 }
+.top-tab {
+  height: 44px; padding: 0 14px; border: 0; background: none; font-size: 13.5px; font-weight: 550;
+  color: var(--ink-3); border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 6px;
+}
+.top-tab.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 650; }
+.filter-head {
+  padding: 14px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.pkg-cell { display: flex; align-items: center; gap: 11px; }
+.pkg-tile {
+  width: 36px; height: 36px; border-radius: 9px; color: #fff; font-weight: 700; font-size: 14px;
+  display: grid; place-items: center; flex: none;
+}
+.verified-dot {
+  display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
+  border-radius: 50%; background: var(--brand-tint); color: var(--brand); font-size: 10px; font-weight: 700;
+}
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38); backdrop-filter: blur(2px);
+  display: none; place-items: center; z-index: 130;
+}
+.modal-backdrop.open { display: grid; }
+.modal-card {
+  width: 680px; max-width: 92vw; border-radius: 12px; background: var(--bg-elevated);
+  border: 1px solid var(--border-l2); box-shadow: var(--shadow-pop); overflow: hidden;
+}
+.modal-head {
+  padding: 15px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-head h3 { margin: 0; font-size: 15.5px; font-weight: 650; }
+.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; max-height: 70vh; overflow-y: auto; }
+.modal-foot {
+  padding: 12px 20px; border-top: 1px solid var(--border-l2); background: var(--surface-subtle);
+  display: flex; justify-content: flex-end; gap: 8px;
+}
+.gate-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gate-item {
+  padding: 9px 11px; border-radius: 8px; background: var(--surface-subtle); border: 1px solid var(--border-l2);
+  font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld label { font-size: 13px; font-weight: 550; }
+.fld input, .fld select, .fld textarea {
+  height: 34px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--border-l2);
+  background: var(--bg-elevated); font-size: 13px;
+}
+.fld textarea { height: 76px; padding: 8px 11px; font-family: var(--mono); font-size: 12px; }
 </style>
 </head>
 <body>
 <div class="console-shell" data-console-page="plugins" data-ent-configured="true">
   <div class="console-frame">
-    <header class="console-toolbar">
-      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
-      <span class="tb-divider"></span>
-      <div class="breadcrumb"><span>服务管理</span><span>›</span><strong>插件与技能</strong></div>
-      <div class="tb-right">
-        <button type="button" class="tb-icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
-        <span class="console-avatar">林</span>
-      </div>
-    </header>
-
     <main class="console-main">
       <div class="page-head">
         <div>
-          <h1>插件与技能</h1>
-          <p>在一个目录中按分类统一管理面向 DSH 工作区的业务连接器（MCP）、技能包（Skills）与界面插件，不重复拆散菜单。</p>
+          <h1>插件市场</h1>
+          <p>对标客户端「插件」与右栏「应用插件」体验，统一治理连接器、技能与应用三类扩展商品的扫描入库、提交审核与按组织/角色下发策略。</p>
         </div>
         <div style="display:flex;gap:10px">
-          <button type="button" class="btn-outline"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>登记 MCP 连接器</button>
-          <button type="button" class="btn-primary"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>导入插件 / Skill 包</button>
+          <a href="./16-McpServices.html" class="btn-outline" style="text-decoration:none">管理底层 MCP 服务 →</a>
+          <button type="button" class="btn-primary" id="btn-open-import"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>导入插件 / 技能包</button>
         </div>
       </div>
 
       <section class="runtime-bar">
         <div class="rb-stats">
-          <div><span>Agent 运行时底座</span><b>DSH <span class="pill ok">发行版已锁定</span></b></div>
-          <div><span>工作区默认本地模型</span><b>qwen2.5-72b-instruct-awq <a href="./08-ModelServices.html" style="font-size:12px;font-weight:500">切换</a></b></div>
-          <div><span>已启用扩展分类</span><b>连接器 3 &nbsp;·&nbsp; 技能 3 &nbsp;·&nbsp; 界面插件 2</b></div>
+          <div><span>Agent 运行时底座</span><b>DSH 0.2.2-rc.5 <span class="pill ok">发行版锁定</span></b></div>
+          <div><span>工作区默认主模型</span><b>qwen2.5-72b-instruct-awq <a href="./08-ModelServices.html" style="font-size:12px;font-weight:500">切换</a></b></div>
+          <div><span>企业市场已上架分类</span><b>连接器 4 &nbsp;·&nbsp; 技能 3 &nbsp;·&nbsp; 应用 3 &nbsp;·&nbsp; 内置 2</b></div>
+          <div><span>分发规则（已定）</span><b>托管 Web 端统一下发 · 桌面端可从企业市场按需安装</b></div>
         </div>
-        <button type="button" class="btn-outline btn-sm">查看成员连接授权（42）</button>
       </section>
 
       <section class="card" style="overflow:hidden">
-        <div class="filter-head">
-          <div class="seg-bar">
-            <button type="button" class="seg-btn active" data-cat="all">全部 (8)</button>
-            <button type="button" class="seg-btn" data-cat="connector">连接器 · MCP (3)</button>
-            <button type="button" class="seg-btn" data-cat="skill">技能 · Skills (3)</button>
-            <button type="button" class="seg-btn" data-cat="ui">工作区界面插件 (2)</button>
-          </div>
-          <div class="tb-search" style="width:240px">
-            <svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>
-            <span>搜索连接器、技能或插件标识…</span>
-          </div>
+        <div class="top-tabs" role="tablist" aria-label="插件市场治理视图">
+          <button type="button" class="top-tab active" data-view="catalog">企业市场目录 (10)</button>
+          <button type="button" class="top-tab" data-view="policy">工作区分发与组织/角色范围</button>
+          <button type="button" class="top-tab" data-view="reviews">提交与审核 <span class="pill warn" id="review-badge">2 待审</span></button>
+          <button type="button" class="top-tab" data-view="sources">市场源与信任策略 (3)</button>
         </div>
 
-        <table class="console-table" id="plugin-table">
-          <thead>
-            <tr>
-              <th>名称 / 标识</th>
-              <th>分类</th>
-              <th>来源与接入协议</th>
-              <th>适用 / 连接情况</th>
-              <th>状态</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr data-row="connector">
-              <td><strong style="display:block;font-weight:550">MES 生产工单与工序服务</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.huachen-mes</code></td>
-              <td><span class="pill blue">连接器 · MCP</span></td>
-              <td>内网 MCP · OAuth 成员代持授权</td>
-              <td>24 名成员已连接</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">成员授权</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="connector">
-              <td><strong style="display:block;font-weight:550">研发代码仓与缺陷工单</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.internal-git</code></td>
-              <td><span class="pill blue">连接器 · MCP</span></td>
-              <td>内网 MCP · OAuth 成员代持授权</td>
-              <td>18 名成员已连接</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">成员授权</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="skill">
-              <td><strong style="display:block;font-weight:550">工艺规程与质量标准核对</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.process-spec-audit</code></td>
-              <td><span class="pill purple">技能 · Skill</span></td>
-              <td>企业导入（plugin-import） · DSH 技能目录</td>
-              <td>全员工作区可用</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="skill">
-              <td><strong style="display:block;font-weight:550">班次交接与生产日报整理</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.shift-handover</code></td>
-              <td><span class="pill purple">技能 · Skill</span></td>
-              <td>平台内置技能 · DSH 技能目录</td>
-              <td>生产部工作区可用</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="skill">
-              <td><strong style="display:block;font-weight:550">Office 文档与表格结构化提取</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">skill.office-transform</code></td>
-              <td><span class="pill purple">技能 · Skill</span></td>
-              <td>平台内置技能 · DSH 技能目录</td>
-              <td>全员工作区可用</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">范围</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="ui">
-              <td><strong style="display:block;font-weight:550">设备台账工作台</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">@jx/enterprise-workbench</code></td>
-              <td><span class="pill teal">工作区界面插件</span></td>
-              <td>DSH Cordis 宿主插件 · 侧栏入口</td>
-              <td>设备工程组启用</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">配置</button> <button type="button" class="btn-outline btn-sm">停用</button></td>
-            </tr>
-            <tr data-row="ui">
-              <td><strong style="display:block;font-weight:550">MCP 交互界面渲染器</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">@jx/mcp-apps</code></td>
-              <td><span class="pill teal">工作区界面插件</span></td>
-              <td>DSH 对话与右侧「界面」页签渲染</td>
-              <td>全员默认开启</td>
-              <td><span class="dot-status ok">已启用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">配置</button></td>
-            </tr>
-            <tr data-row="connector">
-              <td><strong style="display:block;font-weight:550">ERP 物料库存查询连接器</strong><code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">connector.erp-inventory</code></td>
-              <td><span class="pill blue">连接器 · MCP</span></td>
-              <td>内网 MCP · Bearer 凭据</td>
-              <td>0 名成员连接</td>
-              <td><span class="dot-status">已停用</span></td>
-              <td><button type="button" class="btn-outline btn-sm">启用</button></td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- 视图 1：企业市场目录 -->
+        <div id="view-catalog">
+          <div class="filter-head">
+            <div class="seg-bar" id="cat-filter">
+              <button type="button" class="seg-btn active" data-cat="all">全部 (10)</button>
+              <button type="button" class="seg-btn" data-cat="connector">连接器 (4)</button>
+              <button type="button" class="seg-btn" data-cat="skill">技能 (3)</button>
+              <button type="button" class="seg-btn" data-cat="app">应用 (3)</button>
+            </div>
+            <div class="jx-pill-search" style="width:250px">
+              <input type="text" id="pkg-search" placeholder="搜索插件名称、标识或来源…">
+              <svg class="ic" style="width:14px;height:14px;color:var(--ink-4)"><use href="#i-search"/></svg>
+            </div>
+          </div>
+          <table class="console-table" aria-label="企业市场目录">
+            <thead>
+              <tr>
+                <th>商品名称 / 标识</th>
+                <th>客户端分类</th>
+                <th>来源与信任等级</th>
+                <th>包含表面与制品摘要</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 视图 2：工作区分发与范围 -->
+        <div id="view-policy" style="display:none">
+          <div class="filter-head">
+            <span style="font-size:13px;color:var(--ink-2)">决定当前企业空间启用哪些扩展，以及是「强制下发至成员工作区」还是「上架企业市场供桌面端按需安装 / 成员按需连接」。</span>
+          </div>
+          <table class="console-table" aria-label="工作区分发与范围">
+            <thead>
+              <tr>
+                <th>插件名称</th>
+                <th>分类</th>
+                <th>分发模式</th>
+                <th>可见与适用范围（组织 / 角色）</th>
+                <th>本空间开关</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="policy-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 视图 3：提交与审核（对接客户端「我的提交」） -->
+        <div id="view-reviews" style="display:none">
+          <div class="filter-head">
+            <span style="font-size:13px;color:var(--ink-2)">审核成员从客户端「插件 → 更多 → 我的提交」或开发者提交的扩展包；批准后自动授予「已审核」蓝标并写入哈希链审计。</span>
+          </div>
+          <table class="console-table" aria-label="提交与审核队列">
+            <thead>
+              <tr>
+                <th>提交包 / 版本</th>
+                <th>提交人与目标范围</th>
+                <th>五道静态安全门禁</th>
+                <th>表面、反向权限与外联声明</th>
+                <th>状态</th>
+                <th>审核动作</th>
+              </tr>
+            </thead>
+            <tbody id="reviews-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 视图 4：市场源与信任策略 -->
+        <div id="view-sources" style="display:none">
+          <table class="console-table" aria-label="市场目录源">
+            <thead>
+              <tr>
+                <th>市场目录源名称</th>
+                <th>协议与地址 (marketplace/v2)</th>
+                <th>验签与信任边界策略</th>
+                <th>同步状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>匠心官方内置目录</strong><div style="font-size:12px;color:var(--ink-3)">source.official</div></td>
+                <td><code>发行版内置快照 · Ed25519 官方公钥锁定</code></td>
+                <td><span class="pill ok">官方签名验证</span> 含内置应用模板与办公技能</td>
+                <td><span class="dot-status ok">已就绪</span></td>
+                <td><button type="button" class="btn-outline btn-sm">查看公钥</button></td>
+              </tr>
+              <tr>
+                <td><strong>华辰精工企业私有市场</strong><div style="font-size:12px;color:var(--ink-3)">source.huachen-private</div></td>
+                <td><code>git-subdir · https://git.huachen.internal/ai/marketplace.git</code></td>
+                <td><span class="pill blue">企业审核人签发</span> 支持内部连接器与业务应用</td>
+                <td><span class="dot-status ok">5 分钟前同步</span></td>
+                <td><button type="button" class="btn-outline btn-sm">立即同步</button></td>
+              </tr>
+              <tr>
+                <td><strong>开源社区精选目录（受限导入）</strong><div style="font-size:12px;color:var(--ink-3)">source.community-curated</div></td>
+                <td><code>只读人工准入 · tools/plugin-import 规则</code></td>
+                <td><span class="pill warn">仅限纯声明式</span> 禁止共享进程代码与内联 Shell，脚本仅沙箱执行</td>
+                <td><span class="dot-status ok">受控开启</span></td>
+                <td><button type="button" class="btn-outline btn-sm">准入规则</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   </div>
 </div>
+
+<!-- 弹窗 1：导入插件 / 技能包（含五道安全门禁扫描预览） -->
+<div class="modal-backdrop" id="modal-import">
+  <div class="modal-card" role="dialog" aria-labelledby="imp-title">
+    <div class="modal-head">
+      <h3 id="imp-title">导入插件 / 技能包（静态安全门禁校验）</h3>
+      <button type="button" class="tb-icon-btn" id="btn-close-import">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1.3fr 0.7fr 0.8fr;gap:10px">
+        <div class="fld"><label>商品展示名</label><input type="text" id="imp-name" value="生产日报"></div>
+        <div class="fld"><label>唯一标识 (slug)</label><input type="text" id="imp-id" value="daily-production-report"></div>
+        <div class="fld">
+          <label>客户端分类</label>
+          <select id="imp-kind">
+            <option value="app">应用</option>
+            <option value="skill">技能</option>
+            <option value="connector">连接器</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="fld">
+          <label>来源标识</label>
+          <select id="imp-origin">
+            <option value="企业自建">企业自建</option>
+            <option value="匠心">匠心</option>
+            <option value="社区">社区（强制纯声明式）</option>
+          </select>
+        </div>
+        <div class="fld"><label>一句话功能简介</label><input type="text" id="imp-desc" value="每人每天一张单子，主管能看能汇总"></div>
+      </div>
+
+      <div class="fld">
+        <label>SKILL.md / 清单正文人工安全预览（当不可信输入审查）</label>
+        <textarea readonly>---
+name: daily-production-report
+description: 汇总班次产量、良品率与异常工时并生成日报单据。当用户要求填报或汇总生产日报时使用。
+---
+1. 调用 mcp__huachen-mes__list_work_orders 读取当班工单记录。
+2. 生成结构化日报摘要，提交正式入库前必须停下等待人工确认。</textarea>
+      </div>
+
+      <div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">五道自动准入门禁检测结果</div>
+        <div class="gate-list">
+          <div class="gate-item"><span>1. 无符号链接与控制字符</span><span class="pill ok">通过</span></div>
+          <div class="gate-item"><span>2. 清单与 front matter 规范</span><span class="pill ok">通过</span></div>
+          <div class="gate-item"><span>3. 零硬编码密钥与零内联 Shell</span><span class="pill ok">通过</span></div>
+          <div class="gate-item"><span>4. 反向权限与外联域名提取</span><span class="pill blue">0 外部域</span></div>
+          <div class="gate-item" style="grid-column:span 2"><span>5. 不可变制品 D4 摘要封存</span><code style="font-size:11.5px">sha256:4c9a1e7d30b8…f219</code></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-outline" id="btn-cancel-import">取消</button>
+      <button type="button" class="btn-primary" id="btn-confirm-import">通过核验并上架企业市场</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2：配置分发模式与组织/角色范围 -->
+<div class="modal-backdrop" id="modal-scope">
+  <div class="modal-card" style="width:520px" role="dialog" aria-labelledby="scp-title">
+    <div class="modal-head">
+      <h3 id="scp-title">配置工作区分发与适用范围</h3>
+      <button type="button" class="tb-icon-btn" id="btn-close-scope">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fld">
+        <label>分发与安装策略</label>
+        <select id="scp-delivery">
+          <option value="mandatory_push">强制下发（默认安装至托管 Web 与桌面端，成员不可卸载）</option>
+          <option value="catalog_optional">上架企业市场（桌面端按需点击「安装」，连接器按需点击「连接」）</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label>适用组织部门与角色范围</label>
+        <select id="scp-range">
+          <option value="全员工作区可用">全员工作区可用</option>
+          <option value="生产部 · 质量部">指定部门：生产部、质量部（含下级班组）</option>
+          <option value="设备工程部">指定部门：设备工程部</option>
+          <option value="角色：班组长及以上">指定角色：班组长、车间主任、工艺工程师</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-outline" id="btn-cancel-scope">取消</button>
+      <button type="button" class="btn-primary" id="btn-save-scope">保存策略</button>
+    </div>
+  </div>
+</div>
+
 <script src="../shared.js"></script>
 <script>
-document.querySelectorAll('[data-cat]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const cat = btn.getAttribute('data-cat');
-    document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('[data-row]').forEach((r) => {
-      r.style.display = (cat === 'all' || r.getAttribute('data-row') === cat) ? '' : 'none';
+(function () {
+  let packages = [
+    { id: 'huachen-mes', name: 'MES 连接器', kind: 'connector', kindLabel: '连接器', origin: '企业自建', color: '#C2410C', verified: true, surfaces: '.mcp.json (OAuth 代持 · 9 工具)', digest: 'sha256:8f4e…7b2a', listed: true, enabled: true, delivery: 'catalog_optional', scope: '生产部 · 质量部', desc: '查工单、报工记录和在制品' },
+    { id: 'huachen-erp', name: 'ERP 连接器', kind: 'connector', kindLabel: '连接器', origin: '企业自建', color: '#0369A1', verified: true, surfaces: '.mcp.json (平台凭据 · 11 工具)', digest: 'sha256:51c0…9e14', listed: true, enabled: true, delivery: 'catalog_optional', scope: '角色：班组长及以上', desc: '查物料、采购订单和供应商' },
+    { id: 'corp-calendar', name: '日历', kind: 'connector', kindLabel: '连接器', origin: '匠心', color: '#1664FF', verified: true, surfaces: '.mcp.json (OAuth 代持 · 含 ui://)', digest: 'sha256:2a7b…33d1', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '看日程、约会议、找大家都有空的时间' },
+    { id: 'excalidraw-board', name: 'Excalidraw 画板', kind: 'app', kindLabel: '应用', origin: '社区', color: '#7C5CFC', verified: true, surfaces: '.mcp.json + ui:// 画板界面 (0 外部域)', digest: 'sha256:9d12…a408', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '在对话与右侧页签绘制工艺流程图' },
+    { id: 'enterprise-workbench', name: '设备台账', kind: 'app', kindLabel: '应用', origin: '匠心', color: '#0E9F9A', verified: true, surfaces: 'Cordis 页面插件 (@jx/enterprise-workbench)', digest: 'sha256:6e3f…11b7', listed: true, enabled: true, delivery: 'mandatory_push', scope: '设备工程部', desc: '企业界面插件样板 · 侧栏「应用」入口' },
+    { id: 'dev-tasks', name: '开发任务', kind: 'app', kindLabel: '应用', origin: '匠心', color: '#4B5563', verified: true, surfaces: 'Cordis 页面 + 技能 (@jx/dev-tasks)', digest: 'sha256:7b21…c509', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '读写仓库任务看板并一键交给 Agent' },
+    { id: 'doc-processing', name: '文档处理', kind: 'skill', kindLabel: '技能', origin: '匠心', color: '#2563EB', verified: true, surfaces: 'SKILL.md + references (3 份)', digest: 'sha256:1f8a…62e0', listed: true, enabled: true, delivery: 'mandatory_push', scope: '全员工作区可用', desc: '读写文档与 PDF，按模板出报告' },
+    { id: 'table-analytics', name: '表格分析', kind: 'skill', kindLabel: '技能', origin: '匠心', color: '#1A9D53', verified: true, surfaces: 'SKILL.md + 沙箱分析脚本', digest: 'sha256:3c4d…89a2', listed: true, enabled: true, delivery: 'mandatory_push', scope: '全员工作区可用', desc: '清洗表格、做透视和图表' },
+    { id: 'process-spec-audit', name: '工艺规程核对', kind: 'skill', kindLabel: '技能', origin: '企业自建', color: '#6D28D9', verified: true, surfaces: 'SKILL.md + 公差标准表', digest: 'sha256:a801…4f7c', listed: true, enabled: true, delivery: 'catalog_optional', scope: '生产部 · 质量部', desc: '按企业 SOP 自动核对工序公差指标' },
+    { id: 'huachen-wms', name: 'WMS 连接器', kind: 'connector', kindLabel: '连接器', origin: '企业自建', color: '#B45309', verified: true, surfaces: '.mcp.json (OAuth 代持 · 6 工具)', digest: 'sha256:e019…5d3a', listed: false, enabled: false, delivery: 'catalog_optional', scope: '生产部 · 质量部', desc: '查库存、出入库单和库位' },
+  ];
+
+  let submissions = [
+    { id: 'sub-1', pkgId: 'quality-issue-report', name: '质量异常上报', version: '1.0.0', kind: 'app', kindLabel: '应用', submitter: '周工（质量部）', target: '上架本企业市场', gates: '5/5 全部通过', perms: '表单数据读写 + 站内通知 · 0 外部域名', status: 'pending' },
+    { id: 'sub-2', pkgId: 'iqc-sop-checker', name: '来料检验报告核验', version: '1.2.0', kind: 'skill', kindLabel: '技能', submitter: '陈工（供应链质检）', target: '本租户部门可用', gates: '5/5 全部通过', perms: '仅引用已核准 ERP 连接器 · 0 外部域名', status: 'pending' },
+  ];
+
+  let cat = 'all';
+  let editingScopeId = null;
+
+  function renderAll() {
+    const kw = document.getElementById('pkg-search').value.trim().toLowerCase();
+    const list = packages.filter((p) => (cat === 'all' || p.kind === cat)
+      && (!kw || p.name.toLowerCase().includes(kw) || p.id.includes(kw) || p.origin.includes(kw)));
+
+    document.getElementById('catalog-tbody').innerHTML = list.map((p) => `
+      <tr>
+        <td>
+          <div class="pkg-cell">
+            <span class="pkg-tile" style="background:${p.color}">${Array.from(p.name)[0]}</span>
+            <div>
+              <strong style="font-weight:600;display:inline-flex;align-items:center;gap:5px">${p.name} ${p.verified ? '<span class="verified-dot" title="已审核">✓</span>' : ''}</strong>
+              <div style="font-size:12px;color:var(--ink-3)">${p.desc} · <code>${p.id}</code></div>
+            </div>
+          </div>
+        </td>
+        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${p.kindLabel}</span></td>
+        <td><span class="pill">${p.origin}</span></td>
+        <td><div>${p.surfaces}</div><code style="font-size:11.5px;color:var(--ink-3)">${p.digest}</code></td>
+        <td>${p.listed ? '<span class="dot-status ok">已上架</span>' : '<span class="dot-status">已下架</span>'}</td>
+        <td>
+          <button type="button" class="btn-outline btn-sm" data-scope="${p.id}">分发范围</button>
+          <button type="button" class="btn-outline btn-sm" data-list="${p.id}">${p.listed ? '下架' : '上架'}</button>
+        </td>
+      </tr>
+    `).join('');
+
+    document.getElementById('policy-tbody').innerHTML = packages.map((p) => `
+      <tr>
+        <td><strong>${p.name}</strong> <code style="font-size:12px;color:var(--ink-3)">${p.id}</code></td>
+        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${p.kindLabel}</span></td>
+        <td>${p.delivery === 'mandatory_push' ? '<span class="pill ok">强制下发（默认安装）</span>' : '<span class="pill blue">企业市场可选</span>'}</td>
+        <td>${p.scope}</td>
+        <td>${p.enabled ? '<span class="dot-status ok">已启用</span>' : '<span class="dot-status">未启用</span>'}</td>
+        <td>
+          <button type="button" class="btn-outline btn-sm" data-scope="${p.id}">调整策略</button>
+          <button type="button" class="btn-outline btn-sm" data-enable="${p.id}">${p.enabled ? '停用' : '启用'}</button>
+        </td>
+      </tr>
+    `).join('');
+
+    const pendingCount = submissions.filter((s) => s.status === 'pending').length;
+    document.getElementById('review-badge').textContent = `${pendingCount} 待审`;
+    document.getElementById('reviews-tbody').innerHTML = submissions.map((s) => `
+      <tr>
+        <td><strong>${s.name}</strong> <code>v${s.version}</code><div style="font-size:12px;color:var(--ink-3)">分类：${s.kindLabel}</div></td>
+        <td><div>${s.submitter}</div><small style="color:var(--ink-3)">${s.target}</small></td>
+        <td><span class="pill ok">${s.gates}</span></td>
+        <td style="font-size:12.5px">${s.perms}</td>
+        <td>${s.status === 'pending' ? '<span class="pill warn">待审核</span>' : (s.status === 'approved' ? '<span class="pill ok">已批准上架</span>' : '<span class="pill">已驳回</span>')}</td>
+        <td>
+          ${s.status === 'pending' ? `
+            <button type="button" class="btn-primary btn-sm" data-approve="${s.id}">批准上架</button>
+            <button type="button" class="btn-outline btn-sm" data-reject="${s.id}">驳回</button>
+          ` : '<span style="font-size:12px;color:var(--ink-3)">已归档入审计链</span>'}
+        </td>
+      </tr>
+    `).join('');
+
+    document.querySelectorAll('[data-list]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-list');
+      packages = packages.map((x) => (x.id === id ? { ...x, listed: !x.listed } : x));
+      renderAll();
+    }));
+    document.querySelectorAll('[data-enable]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-enable');
+      packages = packages.map((x) => (x.id === id ? { ...x, enabled: !x.enabled } : x));
+      renderAll();
+    }));
+    document.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+      editingScopeId = b.getAttribute('data-scope');
+      const item = packages.find((x) => x.id === editingScopeId);
+      if (!item) return;
+      document.getElementById('scp-delivery').value = item.delivery;
+      document.getElementById('scp-range').value = item.scope;
+      document.getElementById('modal-scope').classList.add('open');
+    }));
+    document.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-approve');
+      const sub = submissions.find((x) => x.id === id);
+      submissions = submissions.map((x) => (x.id === id ? { ...x, status: 'approved' } : x));
+      if (sub && !packages.some((p) => p.id === sub.pkgId)) {
+        packages.unshift({
+          id: sub.pkgId, name: sub.name, kind: sub.kind, kindLabel: sub.kindLabel, origin: '企业自建',
+          color: '#2F6FED', verified: true, surfaces: sub.perms, digest: 'sha256:7d3c…b102',
+          listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '经提交审核批准上架',
+        });
+      }
+      renderAll();
+      window.__triggerLivePush && window.__triggerLivePush('插件审核已通过', `「${sub?.name}」已授予「已审核」标并上架企业市场，已实时通知提交人`);
+    }));
+    document.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-reject');
+      const sub = submissions.find((x) => x.id === id);
+      submissions = submissions.map((x) => (x.id === id ? { ...x, status: 'rejected' } : x));
+      renderAll();
+      window.__triggerLivePush && window.__triggerLivePush('插件提交已驳回', `「${sub?.name}」审核意见已发送至提交人客户端「我的提交」`);
+    }));
+  }
+
+  document.querySelectorAll('[data-view]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const v = tab.getAttribute('data-view');
+      document.querySelectorAll('[data-view]').forEach((t) => t.classList.toggle('active', t === tab));
+      ['catalog', 'policy', 'reviews', 'sources'].forEach((k) => {
+        document.getElementById('view-' + k).style.display = k === v ? '' : 'none';
+      });
     });
   });
-});
+
+  document.querySelectorAll('#cat-filter .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#cat-filter .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      cat = btn.getAttribute('data-cat');
+      renderAll();
+    });
+  });
+
+  document.getElementById('pkg-search').addEventListener('input', renderAll);
+  document.getElementById('btn-open-import').addEventListener('click', () => document.getElementById('modal-import').classList.add('open'));
+  document.getElementById('btn-close-import').addEventListener('click', () => document.getElementById('modal-import').classList.remove('open'));
+  document.getElementById('btn-cancel-import').addEventListener('click', () => document.getElementById('modal-import').classList.remove('open'));
+  document.getElementById('btn-confirm-import').addEventListener('click', () => {
+    const name = document.getElementById('imp-name').value.trim() || '新导入扩展';
+    const id = document.getElementById('imp-id').value.trim() || ('imported-' + Date.now());
+    const kind = document.getElementById('imp-kind').value;
+    const origin = document.getElementById('imp-origin').value;
+    const desc = document.getElementById('imp-desc').value.trim();
+    const kindLabel = kind === 'connector' ? '连接器' : (kind === 'skill' ? '技能' : '应用');
+    packages.unshift({
+      id, name, kind, kindLabel, origin, color: '#2F6FED', verified: true,
+      surfaces: '五道安全门禁核验通过', digest: 'sha256:4c9a…f219', listed: true, enabled: true,
+      delivery: 'catalog_optional', scope: '全员工作区可用', desc,
+    });
+    document.getElementById('modal-import').classList.remove('open');
+    renderAll();
+    window.__triggerLivePush && window.__triggerLivePush('插件包已导入上架', `「${name}」已通过五道静态安全扫描并上架企业市场`);
+  });
+
+  document.getElementById('btn-close-scope').addEventListener('click', () => document.getElementById('modal-scope').classList.remove('open'));
+  document.getElementById('btn-cancel-scope').addEventListener('click', () => document.getElementById('modal-scope').classList.remove('open'));
+  document.getElementById('btn-save-scope').addEventListener('click', () => {
+    const delivery = document.getElementById('scp-delivery').value;
+    const scope = document.getElementById('scp-range').value;
+    packages = packages.map((x) => (x.id === editingScopeId ? { ...x, delivery, scope } : x));
+    document.getElementById('modal-scope').classList.remove('open');
+    renderAll();
+    window.__triggerLivePush && window.__triggerLivePush('分发范围策略已更新', '工作区合成清单缓存已刷新');
+  });
+
+  renderAll();
+})();
 </script>
 </body>
 </html>

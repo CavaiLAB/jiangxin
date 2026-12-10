@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 · 企业门户与安全：日志审计与前端实时消息推送</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head {
+  padding: 8px 14px; border-radius: calc(var(--radius) - 2px); background: var(--surface-subtle);
+  border: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
+}
+.page-head h1 { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.page-head p { display: none; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; flex: none; }
+.kpi { padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; }
+.kpi small { font-size: 11.5px; color: var(--ink-3); font-weight: 550; }
+.kpi strong { font-size: 21px; font-weight: 700; display: flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; }
+.kpi strong span { font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+
+.filter-bar {
+  padding: 11px 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 11px; flex: none;
+}
+.f-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.f-item input, .f-item select {
+  height: 31px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border-l3);
+  background: var(--bg-elevated); font-size: 12.5px; outline: none;
+}
+
+.main-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.card-tabs-bar {
+  padding: 0 18px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+}
+.table-scroll { flex: 1; overflow-y: auto; }
+
+.circle-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.circle-dot.in { background: var(--brand); }
+.circle-dot.out { background: var(--ink-4); }
+.circle-dot.err { background: var(--danger); }
+
+.hash-chip {
+  font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 4px;
+  background: var(--ok-bg); color: var(--ok); font-weight: 600;
+}
+.row-link {
+  border: 0; background: none; padding: 2px 6px; border-radius: 5px;
+  color: var(--brand); font-size: 12.5px; font-weight: 500;
+}
+.row-link:hover { background: var(--brand-tint); }
+
+/* 推送订阅规则矩阵 */
+.rule-grid { padding: 16px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rule-card {
+  padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-l2); background: var(--bg-base);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.rule-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rule-top strong { font-size: 13.5px; }
+.rule-channels { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); padding-top: 4px; border-top: 1px dashed var(--border-l2); }
+.rule-channels label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+/* 操作审计脱敏详情抽屉 */
+.detail-mask {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.32); z-index: 75;
+  display: none; justify-content: flex-end;
+}
+.detail-mask.open { display: flex; }
+.detail-drawer {
+  width: 460px; height: 100%; background: var(--bg-elevated); border-left: 1px solid var(--border-l2);
+  box-shadow: var(--shadow-pop); display: flex; flex-direction: column;
+}
+.dd-head {
+  padding: 15px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dd-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; }
+.code-box {
+  padding: 11px 13px; border-radius: 8px; background: #0F172A; color: #E2E8F0;
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="audit-notify" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>企业门户与安全</span><span>›</span><strong>日志审计与消息推送</strong></div>
+      <div class="tb-right">
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main" style="padding:12px;gap:10px;overflow:hidden">
+      <div class="page-head">
+        <div>
+          <h1>日志审计与实时消息推送 <span class="pill ok">sha256 哈希链防篡改 · SSE/WebSocket 双端实时推送</span></h1>
+          <p></p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="btn-outline btn-sm" id="btn-sim-push" style="height:32px;border-color:rgba(22,100,255,0.35);color:var(--brand)">
+            ⚡ 模拟推送一条新入组消息到前端
+          </button>
+          <div class="seg-bar" role="tablist">
+            <button type="button" class="seg-btn active" data-top-sec="audit">日志审计中心</button>
+            <button type="button" class="seg-btn" data-top-sec="msg">消息通知与前端推送</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card kpi">
+          <small>审计链完整性状态</small>
+          <strong style="color:var(--ok)">✓ 连续校验通过 <span>区块 #0842</span></strong>
+        </div>
+        <div class="card kpi">
+          <small>今日登录与授权事件</small>
+          <strong>184 <span>成功 179 / 拦截 5</span></strong>
+        </div>
+        <div class="card kpi">
+          <small>在线前端实时推送连接</small>
+          <strong style="color:var(--brand)">42 <span>管理端 4 · 客户端 38</span></strong>
+        </div>
+        <div class="card kpi">
+          <small>今日消息通知投递</small>
+          <strong>145 <span>站内推送 126 · 邮件 19</span></strong>
+        </div>
+      </div>
+
+      <!-- ==================== 板块 1：日志审计中心（登录日志 / 操作审计日志） ==================== -->
+      <div id="sec-audit" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+        <section class="card filter-bar">
+          <div class="f-item"><span>关键词</span><input type="text" placeholder="用户 / IP / 部门 / 摘要" style="width:185px"></div>
+          <div class="f-item"><span>空间</span><select><option>全部企业空间</option><option selected>华辰精工 (huachen)</option><option>新材料中心 (hc-mat)</option></select></div>
+          <div class="f-item"><span>状态</span><select><option>全部</option><option>成功</option><option>失败 / 拦截</option></select></div>
+          <div class="f-item"><span>时间</span><input type="text" value="2026-12-09 00:00 ~ 23:59" style="width:180px"></div>
+          <button type="button" class="btn-primary btn-sm" style="height:31px;padding:0 13px">查询</button>
+          <button type="button" class="btn-outline btn-sm" style="height:31px;margin-left:auto">↓ 导出签名审计归档</button>
+        </section>
+
+        <section class="card main-card">
+          <div class="card-tabs-bar">
+            <div class="line-tabs" style="border-bottom:0">
+              <button type="button" class="line-tab active" data-audit-tab="login">登录日志</button>
+              <button type="button" class="line-tab" data-audit-tab="operate">操作与审批审计日志</button>
+            </div>
+            <span style="font-size:12px;color:var(--ink-3)">所有密码、验证码与密钥均经脱敏投影处理，永不落盘明文</span>
+          </div>
+
+          <!-- 登录日志表 -->
+          <div class="table-scroll" id="audit-login-panel">
+            <table class="console-table">
+              <thead>
+                <tr>
+                  <th>类型</th>
+                  <th>时间</th>
+                  <th>用户</th>
+                  <th>登录入口与方式</th>
+                  <th>IP 地址 / 终端环境</th>
+                  <th>耗时</th>
+                  <th>状态</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="circle-dot in"></span>客户端授权</td>
+                  <td>2026-12-09 23:48:12</td>
+                  <td><strong>沈书瑶</strong> (<code>shenshuyao</code>)</td>
+                  <td>匠心桌面客户端 · 邮箱验证码</td>
+                  <td><code>10.24.8.106</code> · macOS 15 / Desktop</td>
+                  <td>42 ms</td>
+                  <td><span class="pill ok">成功</span></td>
+                  <td>进入空间：华辰精工（工业智能体工程部）</td>
+                </tr>
+                <tr>
+                  <td><span class="circle-dot err"></span>待审批拦截</td>
+                  <td>2026-12-09 23:41:05</td>
+                  <td><strong>陈宇</strong> (<code>chenyu</code>)</td>
+                  <td>匠心桌面客户端 · 邮箱验证码</td>
+                  <td><code>10.24.8.189</code> · Windows 11 / Chrome</td>
+                  <td>29 ms</td>
+                  <td><span class="pill warn">待审批</span></td>
+                  <td>账号验证通过，入组申请 REQ-082 尚待管理员审批，已展示待审批卡片</td>
+                </tr>
+                <tr>
+                  <td><span class="circle-dot in"></span>管理端登录</td>
+                  <td>2026-12-09 22:19:44</td>
+                  <td><strong>林晓舟</strong> (<code>linxiaozhou</code>)</td>
+                  <td>管理控制台 · 账号密码</td>
+                  <td><code>127.0.0.1</code> · macOS 15 / Chrome 132</td>
+                  <td>58 ms</td>
+                  <td><span class="pill ok">成功</span></td>
+                  <td>切换身份：华辰精工 · 企业管理员</td>
+                </tr>
+                <tr>
+                  <td><span class="circle-dot err"></span>登录失败</td>
+                  <td>2026-12-09 21:55:19</td>
+                  <td><code>ext_guest@gmail.com</code></td>
+                  <td>客户端登录页 · 邮箱验证码</td>
+                  <td><code>221.218.64.12</code> · Windows / Edge</td>
+                  <td>15 ms</td>
+                  <td><span class="pill gray" style="background:var(--danger-bg);color:var(--danger);border:0">拒绝</span></td>
+                  <td>命中企业邮箱后缀白名单策略（仅限 @emergen.cn / @huachen.example）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 操作审计日志表 -->
+          <div class="table-scroll hidden" id="audit-operate-panel">
+            <table class="console-table">
+              <thead>
+                <tr>
+                  <th>操作时间</th>
+                  <th>操作人 / IP</th>
+                  <th>操作模块</th>
+                  <th>动作与目标对象</th>
+                  <th>请求方法 / 地址</th>
+                  <th>审计链校验</th>
+                  <th>耗时</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>2026-12-09 23:50:31</td>
+                  <td><strong>林晓舟</strong><div style="font-size:11.5px;color:var(--ink-3)">127.0.0.1</div></td>
+                  <td><span class="pill blue">入组审批</span></td>
+                  <td>批准 <b>陈宇</b> 加入「工业智能体工程部 · 工艺知识库工程师」</td>
+                  <td><code>POST /api/directory/invitations/req_082:approve</code></td>
+                  <td><span class="hash-chip">✓ sha256:9b4e…31a</span></td>
+                  <td>64 ms</td>
+                  <td><button type="button" class="row-link" data-open-audit-detail>详情</button></td>
+                </tr>
+                <tr>
+                  <td>2026-12-09 23:32:10</td>
+                  <td><strong>林晓舟</strong><div style="font-size:11.5px;color:var(--ink-3)">127.0.0.1</div></td>
+                  <td><span class="pill teal">邮件邀请</span></td>
+                  <td>向 <code>fangzhou@huachen.example</code> 等 2 人发送入组邀请邮件</td>
+                  <td><code>POST /api/directory/invitations</code></td>
+                  <td><span class="hash-chip">✓ sha256:4c12…8f0</span></td>
+                  <td>118 ms</td>
+                  <td><button type="button" class="row-link" data-open-audit-detail>详情</button></td>
+                </tr>
+                <tr>
+                  <td>2026-12-09 23:18:04</td>
+                  <td><strong>林晓舟</strong><div style="font-size:11.5px;color:var(--ink-3)">127.0.0.1</div></td>
+                  <td><span class="pill purple">组织管理</span></td>
+                  <td>创建部门节点「工业视觉质检部 (hc.tech.vision)」</td>
+                  <td><code>POST /api/directory/orgs</code></td>
+                  <td><span class="hash-chip">✓ sha256:7d09…c22</span></td>
+                  <td>37 ms</td>
+                  <td><button type="button" class="row-link" data-open-audit-detail>详情</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 板块 2：消息通知与前端实时推送中心 ==================== -->
+      <div id="sec-msg" class="hidden" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+        <section class="card main-card">
+          <div class="card-tabs-bar">
+            <div class="line-tabs" style="border-bottom:0">
+              <button type="button" class="line-tab active" data-msg-tab="records">消息发送与实时推送监控</button>
+              <button type="button" class="line-tab" data-msg-tab="rules">事件推送订阅规则（前端实时流 + 邮件）</button>
+            </div>
+            <span class="pill blue">实时通道：GET /api/notifications/stream (SSE + Redis Pub/Sub 跨副本广播)</span>
+          </div>
+
+          <!-- 消息投递记录 -->
+          <div class="table-scroll" id="msg-records-panel">
+            <table class="console-table">
+              <thead>
+                <tr>
+                  <th>投递渠道</th>
+                  <th>业务类别</th>
+                  <th>消息标题</th>
+                  <th>接收对象</th>
+                  <th>状态</th>
+                  <th>发送时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="pill blue">前端实时推送</span> <span class="pill gray">站内信</span></td>
+                  <td>组织入组 · 待审批提醒</td>
+                  <td><strong>陈宇 提交了加入「工业智能体工程部」的申请</strong></td>
+                  <td>林晓舟（管理端 + 桌面客户端同时收到）</td>
+                  <td><span class="pill ok">已实时送达 · 未读</span></td>
+                  <td>2026-12-09 23:40:18</td>
+                  <td><a class="row-link" href="./12-InvitationsAndApprovals.html">去处理</a></td>
+                </tr>
+                <tr>
+                  <td><span class="pill blue">前端实时推送</span> <span class="pill teal">SMTP 邮件</span></td>
+                  <td>组织入组 · 审批通过通知</td>
+                  <td><strong>你的加入申请已通过，现可登录匠心客户端进入华辰精工</strong></td>
+                  <td>贺嘉树 (<code>hejiashu@huachen.example</code>)</td>
+                  <td><span class="pill ok">双通道发送成功</span></td>
+                  <td>2026-12-09 23:25:09</td>
+                  <td><button type="button" class="row-link">发送记录</button></td>
+                </tr>
+                <tr>
+                  <td><span class="pill blue">客户端静默推送</span></td>
+                  <td>权限与岗位 · 实时同步</td>
+                  <td><strong>角色权限修订号 #19 变更推送（自动刷新客户端工具与菜单权限）</strong></td>
+                  <td>工业智能体工程部 在线客户端 (11 台)</td>
+                  <td><span class="pill ok">全部已确认 ACK</span></td>
+                  <td>2026-12-09 23:12:44</td>
+                  <td><button type="button" class="row-link">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="pill teal">SMTP 邮件</span></td>
+                  <td>邮件邀请 · 专属链接投递</td>
+                  <td><strong>邀请加入华辰精工智能体工作空间</strong></td>
+                  <td><code>typo-addr@invalid-domain.example</code></td>
+                  <td><span class="pill warn">发送失败</span></td>
+                  <td>2026-12-09 22:58:02</td>
+                  <td><button type="button" class="row-link">重发</button><button type="button" class="row-link" style="color:var(--danger)">删除</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 事件推送规则 -->
+          <div class="table-scroll hidden" id="msg-rules-panel">
+            <div class="rule-grid">
+              <div class="rule-card">
+                <div class="rule-top"><strong>受邀人提交入组申请（待审批）</strong><span class="pill blue">推给企业/部门管理员</span></div>
+                <span style="font-size:12px;color:var(--ink-3)">受邀人点击邮件链接完成邮箱验证码核验并提交申请时立即触发。</span>
+                <div class="rule-channels">
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">管理端顶栏实时弹窗 + 铃铛红点</label>
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">桌面客户端工作区推送</label>
+                  <label><input type="checkbox" style="accent-color:var(--brand)">管理员邮件提醒</label>
+                </div>
+              </div>
+              <div class="rule-card">
+                <div class="rule-top"><strong>入组审批通过 / 驳回结果</strong><span class="pill teal">推给申请人本人</span></div>
+                <span style="font-size:12px;color:var(--ink-3)">管理员点击审批通过或驳回时触发；若申请人正停留在浏览器待审批页，实时自动解锁跳转客户端！</span>
+                <div class="rule-channels">
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">待审批页 / 客户端实时解锁推送</label>
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">SMTP 结果通知邮件</label>
+                </div>
+              </div>
+              <div class="rule-card">
+                <div class="rule-top"><strong>成员组织、岗位或角色权限变更</strong><span class="pill purple">推给受影响成员客户端</span></div>
+                <span style="font-size:12px;color:var(--ink-3)">调整成员主/兼职部门、责任岗位、角色或账号禁用/锁定时，实时推送至在线客户端同步会话状态。</span>
+                <div class="rule-channels">
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">桌面客户端实时事件流 + 站内通知</label>
+                  <label><input type="checkbox" style="accent-color:var(--brand)">SMTP 邮件通知</label>
+                </div>
+              </div>
+              <div class="rule-card">
+                <div class="rule-top"><strong>高敏安全策略与连续登录失败告警</strong><span class="pill warn">推给安全管理员</span></div>
+                <span style="font-size:12px;color:var(--ink-3)">账号连续输错锁定、登录方式白名单修改、应用密钥轮换时写入防篡改审计链并实时告警。</span>
+                <div class="rule-channels">
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">管理端安全告警实时推送</label>
+                  <label><input type="checkbox" checked style="accent-color:var(--brand)">运维联系人告警邮件</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 操作审计详情抽屉 -->
+<div class="detail-mask" id="audit-detail-mask">
+  <aside class="detail-drawer" role="dialog">
+    <div class="dd-head">
+      <strong>操作审计链记录详情（#0842）</strong>
+      <button type="button" class="tb-icon-btn" id="btn-close-dd">✕</button>
+    </div>
+    <div class="dd-body">
+      <div><b>事件标识：</b><code>directory.invitation.approved.v1</code></div>
+      <div><b>操作人：</b>林晓舟 (<code>person_0193a8...</code>) · 企业管理员</div>
+      <div><b>企业空间：</b>华辰精工科技有限公司 (<code>huachen</code>)</div>
+      <div><b>前序区块哈希：</b><code>sha256:4c12a87e09f1...8f0</code></div>
+      <div><b>当前记录哈希：</b><code>sha256:9b4e2d71c003...31a</code> <span class="pill ok">签名有效</span></div>
+      <div><b>变更载荷（敏感凭据已自动脱敏）：</b></div>
+      <div class="code-box">{
+  "request_id": "req_082",
+  "applicant_email": "c***u@huachen.example",
+  "membership_id": "mem_0193b2f4-8821-7a10",
+  "assigned_organization": "hc.tech.rd.agent (工业智能体工程部)",
+  "assigned_position": "pos.agent.kb (工艺知识库工程师)",
+  "granted_roles": ["tenant.user"],
+  "notifications_dispatched": ["sse_push", "smtp_email"]
+}</div>
+    </div>
+  </aside>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+document.querySelectorAll('[data-top-sec]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const s = btn.dataset.topSec;
+    document.querySelectorAll('[data-top-sec]').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('sec-audit').classList.toggle('hidden', s !== 'audit');
+    document.getElementById('sec-msg').classList.toggle('hidden', s !== 'msg');
+  });
+});
+
+document.querySelectorAll('[data-audit-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const k = tab.dataset.auditTab;
+    document.querySelectorAll('[data-audit-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+    document.getElementById('audit-login-panel').classList.toggle('hidden', k !== 'login');
+    document.getElementById('audit-operate-panel').classList.toggle('hidden', k !== 'operate');
+  });
+});
+
+document.querySelectorAll('[data-msg-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const k = tab.dataset.msgTab;
+    document.querySelectorAll('[data-msg-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+    document.getElementById('msg-records-panel').classList.toggle('hidden', k !== 'records');
+    document.getElementById('msg-rules-panel').classList.toggle('hidden', k !== 'rules');
+  });
+});
+
+document.getElementById('btn-sim-push').addEventListener('click', () => {
+  if (window.__triggerLivePush) {
+    window.__triggerLivePush('方舟 刚刚通过邮件链接提交了入组申请', '目标部门：工业智能体工程部 · 工艺知识库工程师', './12-InvitationsAndApprovals.html');
+  }
+});
+
+const ddMask = document.getElementById('audit-detail-mask');
+document.querySelectorAll('[data-open-audit-detail]').forEach((b) => b.addEventListener('click', () => ddMask.classList.add('open')));
+document.getElementById('btn-close-dd').addEventListener('click', () => ddMask.classList.remove('open'));
+ddMask.addEventListener('click', (e) => { if (e.target === ddMask) ddMask.classList.remove('open'); });
+</script>
+</body>
+</html>

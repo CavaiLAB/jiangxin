@@ -1,20 +1,28 @@
 import { connectionSessions, standardCsrfHeader, type CsrfReply } from '../../shared/connection-session.ts'
 import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport, type WorkspaceSession } from '@jx/connections/types'
-import type {
-  Connection, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, LoginMethodSettings, LoginMethodSettingsInput, Scene,
-  TestEmailInput, TestEmailResult,
+import {
+  defaultSystemSettings,
+  type Channel, type Connection, type CreateOidcApplicationInput, type DeliveryTemplate, type EnterpriseProfile, type EnterpriseProfileInput, type Integrations, type IntegrationsApi, type IntegrationTab, type LoginMethodSettings, type LoginMethodSettingsInput,
+  type OidcAppKind, type OidcApplication, type OidcApplicationSecretResult, type OidcApplicationsOverview, type OidcAudienceMode, type Scene, type SystemSettings, type SystemSettingsInput, type TestEmailInput, type TestEmailResult, type UpdateOidcApplicationInput,
 } from '@jx/integrations'
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
 import { RequestError } from '@jx/platform/contracts'
 
+import type { OperationsApi } from './operations-types'
+
+export type * from './operations-types'
 export { RequestError }
+export const notificationStreamPath = '/api/integrations/notifications/stream'
 export {
   message,
+  type ApiKeyInput,
+  type ApiKeyView,
   type Binding,
   type Capabilities,
   type Catalog,
+  type ConnectionMode,
   type CreditRates,
   type CreditWindow,
   type Credits,
@@ -30,8 +38,8 @@ export {
   type UpstreamWrite,
 } from '@jx/model-services'
 export type {
-  Channel, Connection, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput, Scene,
-  TestEmailInput, TestEmailResult,
+  Channel, Connection, CreateOidcApplicationInput, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput,
+  OidcAppKind, OidcApplication, OidcApplicationSecretResult, OidcApplicationsOverview, OidcAudienceMode, Scene, SystemSettings, SystemSettingsInput, TestEmailInput, TestEmailResult, UpdateOidcApplicationInput,
 } from '@jx/integrations'
 
 export interface Session {
@@ -47,6 +55,7 @@ export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
 const prefix = '/api/model-gateway'
 
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
+  operations?: Partial<OperationsApi>
   session(signal?: AbortSignal): Promise<Session>
   logout(): Promise<string>
 }
@@ -73,7 +82,85 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     if (data !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID() }
     return request<T>(path, { method, headers, signal, body: data === undefined ? undefined : JSON.stringify(data) })
   }
+  const integrationsPath = '/api/integrations/'
+  const spaces = integrationsPath + 'org-console/spaces'
+  const notifications = integrationsPath + 'notifications'
+  const services = integrationsPath + 'agent-services'
+  const mcpPath = integrationsPath + 'mcp-services'
+  const marketPath = integrationsPath + 'marketplace'
+  const segment = (id: string) => '/' + encodeURIComponent(id)
+  const org = (tenant: string, path: string) => integrationsPath + 'org-console' + segment(tenant) + path
+  const query = (path: string, params: object = {}) => {
+    const search = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== '') search.set(key, String(value))
+    }
+    return search.size ? path + '?' + search.toString() : path
+  }
+  async function read<T>(path: string, fallback: T, signal?: AbortSignal): Promise<T> {
+    try { return await request<T>(path, { signal }) }
+    catch (error) {
+      if (error instanceof RequestError && error.status === 404) return fallback
+      throw error
+    }
+  }
+  const save = <T>(path: string, input: unknown, id?: string) =>
+    write<T>(id ? path + segment(id) : path, id ? 'PUT' : 'POST', input)
+  const operations: OperationsApi = {
+    spaces: signal => read(spaces, { items: [] }, signal),
+    createSpace: input => write(spaces, 'POST', input),
+    organizationDirectory: (tenant, signal) => read(org(tenant, '/directory'), { organizations: [], positions: [], groups: [] }, signal),
+    saveOrganization: (tenant, input, id) => save(org(tenant, '/orgs'), input, id),
+    deleteOrganization: (tenant, id) => write(org(tenant, '/orgs' + segment(id)), 'DELETE'),
+    savePosition: (tenant, input, id) => save(org(tenant, '/positions'), input, id),
+    deletePosition: (tenant, id) => write(org(tenant, '/positions' + segment(id)), 'DELETE'),
+    createGroup: (tenant, input) => write(org(tenant, '/groups'), 'POST', input),
+    deleteGroup: (tenant, id) => write(org(tenant, '/groups' + segment(id)), 'DELETE'),
+    members: (tenant, params, signal) => read(query(org(tenant, '/members'), params), { items: [], total: 0 }, signal),
+    createMember: (tenant, input) => write(org(tenant, '/members'), 'POST', input),
+    assignMember: (tenant, id, input) => write(org(tenant, '/members' + segment(id) + '/assignment'), 'PUT', input),
+    batchMembers: (tenant, input) => write(org(tenant, '/members/batch'), 'POST', input),
+    rbac: (tenant, signal) => read(org(tenant, '/rbac'), { roles: [], identities: [] }, signal),
+    saveRole: (tenant, input, id) => save(org(tenant, '/rbac/roles'), input, id),
+    deleteRole: (tenant, id) => write(org(tenant, '/rbac/roles' + segment(id)), 'DELETE'),
+    createRoleBinding: (tenant, id, input) => write(org(tenant, '/rbac/roles' + segment(id) + '/bindings'), 'POST', input),
+    deleteRoleBinding: (tenant, role, id) => write(org(tenant, '/rbac/roles' + segment(role) + '/bindings' + segment(id)), 'DELETE'),
+    saveIdentity: (tenant, input, id) => save(org(tenant, '/rbac/identities'), input, id),
+    deleteIdentity: (tenant, id) => write(org(tenant, '/rbac/identities' + segment(id)), 'DELETE'),
+    invitations: (tenant, signal) => read(org(tenant, '/invitations'), { invitations: [], applications: [] }, signal),
+    createInvitations: (tenant, input) => write(org(tenant, '/invitations'), 'POST', input),
+    revokeInvitation: (tenant, id) => write(org(tenant, '/invitations' + segment(id) + '/revoke'), 'POST'),
+    approveApplication: (tenant, id, input) => write(org(tenant, '/applications' + segment(id) + '/approve'), 'POST', input),
+    rejectApplication: (tenant, id, input) => write(org(tenant, '/applications' + segment(id) + '/reject'), 'POST', input),
+    auditOverview: (tenantId, signal) => read(query(integrationsPath + 'audit/overview', { tenantId }), null, signal),
+    auditLogins: (params, signal) => read(query(integrationsPath + 'audit/logins', params), { items: [], total: 0 }, signal),
+    auditOperations: (params, signal) => read(query(integrationsPath + 'audit/operations', params), { items: [], total: 0 }, signal),
+    notifications: (params, signal) => read(query(notifications, params), { unreadCount: 0, items: [], rules: [] }, signal),
+    readNotification: id => write(notifications + segment(id) + '/read', 'POST'),
+    readAllNotifications: () => write(notifications + '/read-all', 'POST'),
+    saveNotificationRules: rules => write(notifications + '/rules', 'PUT', { rules }),
+    simulateNotification: input => write(notifications + '/simulate', 'POST', input ?? {}),
+    agentServices: signal => read(services, { items: [] }, signal),
+    saveAgentService: (input, id) => save(services, input, id),
+    deleteAgentService: id => write(services + segment(id), 'DELETE'),
+    mcpServices: (tenantId, signal) => read(query(mcpPath, { tenantId }), { items: [] }, signal),
+    saveMcpService: (input, id) => save(mcpPath, input, id),
+    deleteMcpService: id => write(mcpPath + segment(id), 'DELETE'),
+    probeMcpService: (id, input) => write(mcpPath + segment(id) + '/probe', 'POST', input ?? {}),
+    saveMcpPolicy: (id, input) => write(mcpPath + segment(id) + '/policy', 'PUT', input),
+    setMcpTenantEnabled: (id, tenantId, input) => write(mcpPath + segment(id) + '/tenant' + segment(tenantId), 'PUT', input),
+    marketplace: (tenantId, signal) => read(query(marketPath, { tenantId }), { packages: [], submissions: [], sources: [] }, signal),
+    scanMarketplacePackage: input => write(marketPath + '/packages/scan', 'POST', input),
+    importMarketplacePackage: input => write(marketPath + '/packages/import', 'POST', input),
+    updateMarketplacePackage: (id, input) => write(marketPath + '/packages' + segment(id), 'PUT', input),
+    saveTenantPluginPolicy: (tenantId, packageId, input) => write(marketPath + '/policy' + segment(tenantId) + segment(packageId), 'PUT', input),
+    createMarketplaceSubmission: input => write(marketPath + '/submissions', 'POST', input),
+    reviewMarketplaceSubmission: (id, approve, reviewNote) =>
+      write(marketPath + '/submissions' + segment(id) + (approve ? '/approve' : '/reject'), 'POST', { reviewNote }),
+    saveMarketplaceSource: (input, id) => save(marketPath + '/sources', input, id),
+  }
   return {
+    operations,
     session,
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
@@ -103,6 +190,30 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     saveLoginMethods: (input: LoginMethodSettingsInput) => write('/api/integrations/login-methods', 'PUT', input),
     enterprise: (signal?: AbortSignal) => request<EnterpriseProfile>('/api/integrations/enterprise', { signal }),
     saveEnterprise: (input: EnterpriseProfileInput) => write('/api/integrations/enterprise', 'PUT', input),
+    async systemSettings(signal?: AbortSignal): Promise<SystemSettings> {
+      try {
+        return await request<SystemSettings>('/api/integrations/system-settings', { signal })
+      } catch (e) {
+        if (e instanceof RequestError && e.status === 404) return readLocalSystemSettings()
+        throw e
+      }
+    },
+    async saveSystemSettings(input: SystemSettingsInput): Promise<void> {
+      try {
+        await write('/api/integrations/system-settings', 'PUT', input)
+      } catch (e) {
+        if (e instanceof RequestError && e.status === 404) { writeLocalSystemSettings(input); return }
+        throw e
+      }
+    },
+    applications: (signal?: AbortSignal) => request<OidcApplicationsOverview>('/api/integrations/applications', { signal }),
+    createApplication: (input: CreateOidcApplicationInput) => write<OidcApplicationSecretResult>('/api/integrations/applications', 'POST', input),
+    updateApplication: (clientId: string, input: UpdateOidcApplicationInput) =>
+      write<OidcApplication>('/api/integrations/applications/' + encodeURIComponent(clientId), 'PUT', input),
+    rotateApplicationSecret: (clientId: string) =>
+      write<OidcApplicationSecretResult>('/api/integrations/applications/' + encodeURIComponent(clientId) + '/rotate-secret', 'POST'),
+    deleteApplication: (clientId: string) =>
+      write('/api/integrations/applications/' + encodeURIComponent(clientId), 'DELETE'),
     async catalog(signal?: AbortSignal): Promise<Catalog> {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams', { signal }), request<Model[]>(prefix + '/models', { signal })])
       return { upstreams, models }
@@ -143,5 +254,39 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     if (path === undefined || path === null) return undefined
     if (typeof path !== 'string' || !/^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(path) || path.includes('..')) throw new Error('invalid end-session path')
     return path
+  }
+
+  function readLocalSystemSettings(): SystemSettings {
+    try {
+      const raw = globalThis.localStorage?.getItem('jx.console.system-settings.fallback')
+      if (!raw) return defaultSystemSettings
+      const parsed = JSON.parse(raw) as Partial<SystemSettings>
+      return {
+        ...defaultSystemSettings,
+        ...parsed,
+        basic: { ...defaultSystemSettings.basic, ...parsed.basic },
+        schedule: { ...defaultSystemSettings.schedule, ...parsed.schedule },
+        log: { ...defaultSystemSettings.log, ...parsed.log },
+        loginPolicy: { ...defaultSystemSettings.loginPolicy, ...parsed.loginPolicy },
+        passwordPolicy: { ...defaultSystemSettings.passwordPolicy, ...parsed.passwordPolicy },
+      }
+    } catch {
+      return defaultSystemSettings
+    }
+  }
+
+  function writeLocalSystemSettings(input: SystemSettingsInput) {
+    const current = readLocalSystemSettings()
+    if (current.revision !== input.revision) throw new RequestError(409, '#/revision')
+    const next: SystemSettings = {
+      revision: input.revision + 1,
+      basic: input.basic,
+      schedule: input.schedule,
+      log: input.log,
+      loginPolicy: input.loginPolicy,
+      passwordPolicy: input.passwordPolicy,
+      updatedAt: new Date().toISOString(),
+    }
+    try { globalThis.localStorage?.setItem('jx.console.system-settings.fallback', JSON.stringify(next)) } catch { /* ignore storage quota */ }
   }
 }

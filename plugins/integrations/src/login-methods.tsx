@@ -1,11 +1,12 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react'
-import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Laptop, Mail, QrCode, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Laptop, Mail, QrCode, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, UserPlus } from 'lucide-react'
 import { Button, Input, Modal, SegmentedTabs, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
+import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
   loginMethodNames, sceneNames, surfaceNames,
-  type DefaultDomainStatus, type IntegrationsApi, type IntegrationTab, type LoginMethodId, type LoginMethodReason, type LoginMethodSettings,
+  type DefaultDomainStatus, type EnterpriseProfile, type IntegrationsApi, type IntegrationTab, type LoginMethodId, type LoginMethodReason, type LoginMethodSettings,
   type LoginMethodSettingsInput, type LoginMethodState, type LoginSurface, type WechatEnvVersion,
 } from './integration-types.ts'
 
@@ -23,6 +24,8 @@ export interface Draft {
   wechatAppSecret: string
   wechatEnvironmentVersion: WechatEnvVersion
   wechatQuickLoginEnabled: boolean
+  registrationEnabled: boolean
+  includeRegistration: boolean
   serviceUrl: string
   privacyUrl: string
 }
@@ -77,6 +80,8 @@ export const toDraft = (data: LoginMethodSettings): Draft => {
     wechatAppSecret: '',
     wechatEnvironmentVersion: data.wechat?.environmentVersion ?? 'release',
     wechatQuickLoginEnabled: data.wechat?.quickLoginEnabled ?? true,
+    registrationEnabled: data.registration?.enabled ?? false,
+    includeRegistration: data.registration !== undefined,
     serviceUrl: data.terms.serviceUrl ?? (useDefaultTerms ? DEFAULT_SERVICE_URL : ''),
     privacyUrl: data.terms.privacyUrl ?? (useDefaultTerms ? DEFAULT_PRIVACY_URL : ''),
   }
@@ -108,6 +113,7 @@ export function toInput(draft: Draft, revision: number): LoginMethodSettingsInpu
       quickLoginEnabled: draft.wechatQuickLoginEnabled,
     },
     terms: { serviceUrl: blank(draft.serviceUrl), privacyUrl: blank(draft.privacyUrl) },
+    ...(draft.includeRegistration ? { registrationEnabled: draft.registrationEnabled } : {}),
   }
 }
 
@@ -231,9 +237,11 @@ function SettingField({ label, hint, error, value, change, ...props }: {
     {hint && <FieldDescription>{hint}</FieldDescription>}<FieldError>{error}</FieldError></Field>
 }
 
-export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNavigateDelivery }: {
-  api: IntegrationsApi; data: LoginMethodSettings; onChange(v: LoginMethodSettings): void; onAccessError(e: unknown): void
+export function LoginMethodsSettings({ api, data, enterprise = null, embedded = false, onChange, onAccessError, onNavigateDelivery, onNavigateApps }: {
+  api: IntegrationsApi; data: LoginMethodSettings; enterprise?: EnterpriseProfile | null; embedded?: boolean
+  onChange(v: LoginMethodSettings): void; onAccessError(e: unknown): void
   onNavigateDelivery?(tab: IntegrationTab): void
+  onNavigateApps?(): void
 }) {
   const [draft, setDraft] = useState(() => toDraft(data))
   const [revision, setRevision] = useState(data.revision)
@@ -243,6 +251,8 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNav
   const [secretVisible, setSecretVisible] = useState(false)
   const [invalid, setInvalid] = useState<Partial<Record<TextKey, string>>>({})
   const [confirm, setConfirm] = useState<LoginSurface[] | null>(null)
+  const [previewTab, setPreviewTab] = useState<'desktop' | 'web' | 'org'>('desktop')
+  const [previewShowPending, setPreviewShowPending] = useState(false)
   const secretFieldId = useId()
   // 读到新的修订（保存成功、刷新时别人改过）就换成服务端的那一份；同一修订再读一遍只更新状态，不丢正在改的。
   if (revision !== data.revision) { setRevision(data.revision); setDraft(toDraft(data)); setInvalid({}) }
@@ -324,42 +334,117 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNav
 
   const conflict = error === loginMethodsError(new RequestError(409, '#/revision'))
   const fallback = (list: readonly LoginSurface[]) => list.map((s) => surfaceNames[s]).join('和')
+  const previewSurface: LoginSurface = previewTab === 'web' ? 'web' : 'desktop'
+  const wechatReadyLocally = draft.wechatEnabled
+    && draft.wechatAppId.trim().length > 0
+    && (Boolean(draft.wechatAppSecret.trim()) || wechatHasSecret)
+  const isMethodReady = (id: LoginMethodId) =>
+    data.methods.some(s => s.id === id && (s.available || (id === 'wechat' && wechatReadyLocally && s.reason === 'wechat_not_configured')))
 
-  return <section className="model-page integration-page login-methods-page"><header className="model-heading"><div>
-    <h1>登录方式</h1>
-    <p>分别管控当前公司在「管理端（控制台）」与「客户端（工作区）」开放的登录渠道、邮箱后缀策略、微信快速登录与企业 SSO。</p></div>
-    <Button variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button></header>
+  const previewCheckedMethods = draft.methods.filter(m => m[previewSurface]).map(m => m.id)
+  const previewReadyMethods = previewCheckedMethods.filter(isMethodReady)
+  const previewPendingMethods = previewCheckedMethods.filter(id => !isMethodReady(id))
+  const previewEffectiveMethods: LoginMethodId[] = (() => {
+    const base: LoginMethodId[] = previewReadyMethods.length > 0 ? previewReadyMethods : ['password']
+    if (previewSurface === 'web') {
+      const lead = defaultWebLoginMethod(base)
+      return lead ? [lead, ...base.filter(id => id !== lead)] : base
+    }
+    return base
+  })()
+  const previewDisplayedMethods: LoginMethodId[] = previewShowPending && previewCheckedMethods.length > 0
+    ? previewCheckedMethods
+    : previewEffectiveMethods
+  const previewFallbackToPassword = previewReadyMethods.length === 0 && !previewShowPending
+  const previewAppName = enterprise?.configured && enterprise.portalTitle.trim()
+    ? enterprise.portalTitle.trim()
+    : '匠心工业智能体平台'
+  const previewBrandName = enterprise?.configured && enterprise.shortName.trim()
+    ? enterprise.shortName.trim()
+    : previewAppName
+  const registrationReady = data.registration?.available ?? false
+
+  const content = <>
+    {!embedded && <header className="model-heading"><div>
+      <h1>登录方式</h1>
+      <p>左侧自定义管理端与客户端开放的登录渠道、自助注册、邮箱白名单与微信/SSO，右侧实时预览真实登录卡片与多组织空间切换效果。</p></div>
+      <div className="row-actions">
+        {onNavigateApps && (
+          <Button variant="outline" disabled={busy} onClick={onNavigateApps}>
+            快速接入其他应用 →
+          </Button>
+        )}
+        <Button variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button>
+      </div></header>}
     {error && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{error}{conflict && <> <Button size="sm" variant="outline" disabled={busy} onClick={() => void reload()}>刷新设置</Button></>}</NoticeDescription></Notice>}
     {notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
 
-    <div className="surface-overview-grid" aria-label="管理端与客户端登录入口对比">
-      <div className="surface-summary-card">
-        <div className="surface-summary-head">
-          <span className="surface-summary-icon"><ShieldCheck size={16} aria-hidden="true" /></span>
-          <div>
-            <strong>{surfaceNames.web}</strong>
-            <small>管理员控制台（/admin/）同源登录页</small>
+    <div className="login-builder-workspace">
+      <div className="login-builder-left">
+        <div className="surface-overview-grid" aria-label="管理端与客户端登录入口对比">
+          <div className="surface-summary-card">
+            <div className="surface-summary-head">
+              <span className="surface-summary-icon"><ShieldCheck size={16} aria-hidden="true" /></span>
+              <div>
+                <strong>{surfaceNames.web}</strong>
+                <small>管理员控制台（/admin/）同源登录页</small>
+              </div>
+              <Tag tone={first.web ? 'info' : 'warning'}>
+                {first.web ? '首选：' + loginMethodNames[first.web] : '回退账号密码'}
+              </Tag>
+            </div>
+            <p>面向平台超级管理员与企业管理员，建议保留账号密码或企业单点登录以便运维应急访问。</p>
           </div>
-          <Tag tone={first.web ? 'info' : 'warning'}>
-            {first.web ? '首选：' + loginMethodNames[first.web] : '回退账号密码'}
-          </Tag>
-        </div>
-        <p>面向平台超级管理员与企业管理员，建议保留账号密码或企业单点登录以便运维应急访问。</p>
-      </div>
-      <div className="surface-summary-card">
-        <div className="surface-summary-head">
-          <span className="surface-summary-icon"><Laptop size={16} aria-hidden="true" /></span>
-          <div>
-            <strong>{surfaceNames.desktop}</strong>
-            <small>员工桌面端与工作区紧凑登录窗口</small>
+          <div className="surface-summary-card">
+            <div className="surface-summary-head">
+              <span className="surface-summary-icon"><Laptop size={16} aria-hidden="true" /></span>
+              <div>
+                <strong>{surfaceNames.desktop}</strong>
+                <small>员工桌面端与工作区紧凑登录窗口</small>
+              </div>
+              <Tag tone={first.desktop ? 'info' : 'warning'}>
+                {first.desktop ? '首选：' + loginMethodNames[first.desktop] : '回退账号密码'}
+              </Tag>
+            </div>
+            <p>面向日常办公员工与接入应用，可优先开放微信扫码快速登录、企业邮箱验证码、手机号验证码或企业 SSO。</p>
           </div>
-          <Tag tone={first.desktop ? 'info' : 'warning'}>
-            {first.desktop ? '首选：' + loginMethodNames[first.desktop] : '回退账号密码'}
-          </Tag>
         </div>
-        <p>面向日常办公员工，可优先开放微信扫码快速登录、企业邮箱验证码、手机号验证码或企业 SSO。</p>
-      </div>
-    </div>
+
+        <section className="integration-panel">
+          <div className="section-heading">
+            <div>
+              <h2 className="panel-title-inline"><UserPlus size={18} aria-hidden="true" />新用户自助注册</h2>
+              <p>开启后，登录卡片底部自动展示「还没有账号？注册账号」，支持新用户通过邮箱验证码自助完成注册。</p>
+            </div>
+            <Tag tone={registrationReady ? 'success' : 'warning'}>
+              {registrationReady ? '注册邮件通道就绪' : '待绑定注册邮件模板'}
+            </Tag>
+          </div>
+          <div className="settings-body">
+            <div className="settings-switch">
+              <Switch
+                checked={draft.registrationEnabled}
+                disabled={busy}
+                onChange={(on) => setDraft(d => ({ ...d, registrationEnabled: on, includeRegistration: true }))}
+                label="允许新用户自助注册账号"
+              />
+              <div>
+                <strong>允许新用户自助注册账号</strong>
+                <p>
+                  新用户须验证真实邮箱（自动遵守下方「邮箱验证码登录规则」中的企业邮箱后缀限制）。
+                  {!registrationReady && onNavigateDelivery && (
+                    <>
+                      {' '}当前尚未为「注册邮箱验证」绑定发件模板，
+                      <button type="button" className="method-delivery-link" onClick={() => onNavigateDelivery('email')}>
+                        去配置注册邮件模板 →
+                      </button>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
 
     <section className="integration-panel"><div className="section-heading"><div><h2>入口开关与排列顺序</h2>
       <p>管理端优先显示已开放的微信扫码，其他方式按此顺序排列；客户端首次使用排在最前的可用方式，后续记住员工上次登录方式。</p></div></div>
@@ -423,7 +508,7 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNav
               )}
             </>
           ) : (
-            <p className="muted-copy">当前允许任意已绑定且已验证的邮箱地址通过 6 位邮件验证码登录（发件连接与模板在「企业与身份 → 消息与验证码」配置）。</p>
+            <p className="muted-copy">当前允许任意已绑定且已验证的邮箱地址通过 6 位邮件验证码登录（发件连接与模板在「系统设置 → 消息与验证码」配置）。</p>
           )}
         </div>
       </div>
@@ -578,6 +663,90 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNav
           )}
         </div>
       </div></section>
+      </div>
+
+      <aside className="login-builder-right" aria-label="登录界面实时预览">
+        <section className="integration-panel portal-stage-panel">
+          <div className="portal-stage-header">
+            <div>
+              <h2>页面真实效果图预览</h2>
+              <p>切换查看客户端紧凑卡片、管理端双栏分屏与多组织身份选择界面的实时排版效果。</p>
+            </div>
+            <SegmentedTabs
+              size="sm"
+              label="预览视角切换"
+              value={previewTab}
+              onChange={setPreviewTab}
+              items={[
+                { value: 'desktop', label: '客户端登录', id: 'lm-prev-desktop', panelId: 'lm-prev-stage' },
+                { value: 'web', label: '管理端登录', id: 'lm-prev-web', panelId: 'lm-prev-stage' },
+                { value: 'org', label: '多组织空间', id: 'lm-prev-org', panelId: 'lm-prev-stage' },
+              ]}
+            />
+          </div>
+          <div id="lm-prev-stage" className="portal-stage-canvas">
+            {previewTab !== 'org' && (previewPendingMethods.length > 0 || previewFallbackToPassword) && (
+              <div className="preview-availability-banner" role="status" data-testid="preview-availability-banner">
+                <div className="preview-availability-text">
+                  <TriangleAlert size={15} aria-hidden="true" />
+                  <div>
+                    {previewPendingMethods.length > 0 ? (
+                      <>
+                        <strong>
+                          已开启但尚未配置：{previewPendingMethods.map(id => loginMethodNames[id]).join('、')}
+                        </strong>
+                        <p>
+                          未配置凭据或消息模板的渠道不会在真实登录页显示（避免员工点击报错）；
+                          {previewFallbackToPassword
+                            ? '当前无就绪渠道，真实登录页将自动回退显示「账号密码」。'
+                            : `当前真实登录页实际生效：${previewEffectiveMethods.map(id => loginMethodNames[id]).join('、')}。`}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <strong>当前未开启任何可用登录方式</strong>
+                        <p>真实登录页将自动回退显示「账号密码」，以保证仍可正常登录。</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {previewPendingMethods.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPreviewShowPending(v => !v)}
+                  >
+                    {previewShowPending ? '查看实际生效界面' : '预览全部已勾选布局'}
+                  </Button>
+                )}
+              </div>
+            )}
+            <AuthCardPreviewCanvas
+              mode={previewTab === 'org' ? 'organization' : 'signin'}
+              surface={previewSurface}
+              appName={previewAppName}
+              brandName={previewBrandName}
+              logoDataUrl={enterprise?.configured ? enterprise.logoDataUrl : null}
+              welcomeMessage={enterprise?.configured ? enterprise.welcomeMessage : null}
+              enabledMethods={previewDisplayedMethods}
+              registrationEnabled={draft.registrationEnabled}
+              audienceMode="b2b"
+              enterpriseOnlyEmail={draft.emailEnterpriseOnly}
+              allowedEmailDomains={parsedEmailDomains}
+              hasServiceTerms={Boolean(draft.serviceUrl.trim())}
+              hasPrivacyTerms={Boolean(draft.privacyUrl.trim())}
+              caption={
+                previewTab === 'org'
+                  ? '多组织登录身份选择界面实时预览'
+                  : previewShowPending && previewPendingMethods.length > 0
+                    ? `${previewTab === 'web' ? '管理端' : '客户端'}全部已勾选渠道预期布局（含待配置项）`
+                    : `${previewTab === 'web' ? '管理端双栏分屏' : '客户端紧凑卡片'}真实生效界面预览`
+              }
+            />
+          </div>
+        </section>
+      </aside>
+    </div>
 
     <footer className="settings-footer" aria-label="页面保存操作栏">
       <span className="settings-footer-status" data-dirty={dirty || undefined}>
@@ -591,12 +760,14 @@ export function LoginMethodsSettings({ api, data, onChange, onAccessError, onNav
       description={confirm ? fallback(confirm) + '上没有可用且打开的登录方式，保存后登录页只显示账号密码。' : ''}
       footer={<div className="editor-footer"><Button variant="outline" onClick={() => setConfirm(null)}>返回修改</Button>
         <Button variant="primary" onClick={() => void save()}>仍然保存</Button></div>} />
-  </section>
+  </>
+
+  return embedded ? content : <section className="model-page integration-page login-methods-page">{content}</section>
 }
 
 type LoadState =
   | { mode: 'loading' }
-  | { mode: 'ready'; data: LoginMethodSettings }
+  | { mode: 'ready'; data: LoginMethodSettings; enterprise: EnterpriseProfile | null }
   | { mode: 'forbidden' | 'failed'; error: string }
 
 export function createLoginMethodsRoute(api: IntegrationsApi) {
@@ -607,8 +778,11 @@ export function createLoginMethodsRoute(api: IntegrationsApi) {
     useEffect(() => {
       const abort = new AbortController()
       setState({ mode: 'loading' })
-      void api.loginMethods(abort.signal).then(
-        (data) => { if (!abort.signal.aborted) setState({ mode: 'ready', data }) },
+      void Promise.all([
+        api.loginMethods(abort.signal),
+        api.enterprise ? api.enterprise(abort.signal).catch(() => null) : Promise.resolve(null),
+      ]).then(
+        ([data, enterprise]) => { if (!abort.signal.aborted) setState({ mode: 'ready', data, enterprise }) },
         (error) => {
           if (abort.signal.aborted) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
@@ -620,8 +794,10 @@ export function createLoginMethodsRoute(api: IntegrationsApi) {
     }, [attempt, onAccessError])
 
     if (state.mode === 'ready') {
-      return <LoginMethodsSettings api={api} data={state.data} onChange={(data) => setState({ mode: 'ready', data })}
+      return <LoginMethodsSettings api={api} data={state.data} enterprise={state.enterprise}
+        onChange={(data) => setState(prev => ({ mode: 'ready', data, enterprise: prev.mode === 'ready' ? prev.enterprise : null }))}
         onNavigateDelivery={(tab) => navigate(tab)}
+        onNavigateApps={() => navigate('auth-apps')}
         onAccessError={(error) => {
           onAccessError(error)
           if (error instanceof RequestError && error.status === 403) setState({ mode: 'forbidden', error: loginMethodsError(error) })

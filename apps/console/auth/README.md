@@ -15,12 +15,17 @@
 |---|---|---|
 | `/login/account/connections` | 成员从工作区进入，或从第三方授权返回（带 `?flow=`） | 我的连接、授权结果与个人用量；页面已用假接口验证，接入与试用见[连接器页面](../../../plugins/connections/README.md) |
 | `/login?ReturnUrl=` | 应用发起登录，身份服务的账号 Cookie 挑战把授权请求放进 `ReturnUrl` | 使用密码、邮箱或短信验证码、微信小程序扫码登录。身份服务回的三种结果在同一页里换视图，地址不变：直接回到授权请求；选择工作空间；先设新密码（改完可能还要选择） |
+| `/login/invite?token=` | 受邀人打开定向邮件邀请或部门邀请链接 | 核验邮箱、填写姓名和密码、提交入组申请。待审批时监听邀请的实时推送，也可手动刷新。审批通过后从客户端发起登录；有有效 `ReturnUrl` 时可接着原授权请求登录 |
 | `/login/select-tenant?return_url=` | 应用里切换工作空间（授权请求带 `prompt=select_account`） | 先换一张选择票据，列出可选的工作空间；选了以后回到授权请求。账号 Cookie 失效时换到登录页，登录完回到同一个授权请求。「取消」直接回去，会话不变 |
 | `/login/consent?flow=&return_url=` | 桌面端这类装在电脑上的应用发起登录：身份服务每次都先把人带到这里，浏览器里已经登录也一样 | 确认登录：显示是哪个应用、登录的是谁、进的是哪个工作空间、登录结果交给谁，「拒绝」「允许」两个按钮。点了以后回到授权请求：允许则身份服务签发，拒绝则它把拒绝带回应用。读不到这一次请求（过期、已经处理过）时只说明已失效，请人回到应用重新发起 |
 | `/login/connector/{connectorId}?flow=` | 单点登录的上游回调由身份服务处理完以后 | 按流程的下一步推进：等待（隔 1.5 秒再读）、确认绑定（没验证过的先用这家企业的账号密码验证，再绑定到已验证账号，租户允许时可以新建账号）、完成（回到授权请求）、出错、要重新发起 |
 | 别的路径，或者参数不合格 | — | 「登录入口无效」：不渲染表单，也不给跳转 |
 
 **注册。** 身份服务在 `GET /api/identity/login-methods` 开启注册时，登录页显示「注册账号」。填写邮箱、用户名和密码后发送注册邮件，在六格输入框中输入或粘贴验证码，验证完成后返回原应用的登录流程。企业工作空间按该账号的授权显示。
+
+**企业入组邀请。** 摘要读 `GET /api/identity/invitations/{token}` 的 `tenantName`、`organizationName`、`positionName` 和 `lockedEmail`。`send-code` 提交 `email`，收到 `challenge_id`、`expires_in` 和 `retry_after`；`apply` 提交 `email`、`challenge_id`、`code`、`display_name`、`password` 和可选 `remark`。两个 POST 都带防伪令牌。待审批时通过同一邀请的 `events` 端点订阅 `status` 事件；邀请令牌、验证码和密码均不写入浏览器存储。
+
+**工作空间与确认登录。** 登录返回的 `choices` 可附带 `organization_name`、`position_name`、`pending`、`application_id` 和 `submitted_at`。只有待审批项目时，页面展示申请详情并让用户重新检查登录；已有成员身份可正常选择。`GET /connect/consent` 可额外提供 `tenant_name`、`organization_name`、`position_name`、`email`，页面在相应字段有值时展示。
 
 **确认登录。** 桌面端这类客户端登录时要在浏览器里确认（已定），现在的做法是每次都问、不记住上次的选择。由身份服务强制：没有人点「允许」它就不签发，页面只负责把这一次请求照实显示出来、把决定交回去。
 

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 · 智能中心：智能服务（卡片容器组件样式 + 偏好设置实时预览）</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38); backdrop-filter: blur(2px);
+  display: none; place-items: center; z-index: 120;
+}
+.modal-backdrop.open { display: grid; }
+.modal-card {
+  width: 520px; border-radius: var(--radius); background: var(--bg-elevated);
+  border: 1px solid var(--border-l2); box-shadow: var(--shadow-pop); overflow: hidden;
+}
+.modal-head {
+  padding: 15px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-head h3 { margin: 0; font-size: 15.5px; font-weight: 650; }
+.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 13px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld label { font-size: 13px; font-weight: 550; color: var(--ink-1); }
+.fld label b { color: var(--danger); }
+.fld input, .fld select, .fld textarea {
+  height: 34px; padding: 0 11px; border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border-l2); background: var(--bg-elevated); font-size: 13px; outline: none;
+}
+.fld textarea { height: 74px; padding: 8px 11px; resize: none; }
+.fld input:focus, .fld select:focus, .fld textarea:focus {
+  border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-tint);
+}
+.modal-foot {
+  padding: 12px 20px; border-top: 1px solid var(--border-l2); background: var(--surface-subtle);
+  display: flex; justify-content: flex-end; gap: 8px;
+}
+.brand-tag-builtin {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+  border-radius: 4px; font-size: 12px;
+  background: var(--brand-tint); color: var(--brand);
+  border: 1px solid var(--brand-card-border);
+}
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="agent-services" data-ent-configured="true">
+  <div class="console-frame">
+    <main class="console-main jx-workspace-main">
+      <div class="jx-content-wrapper vertical">
+        <!-- 顶部暖黄无边框提示条 -->
+        <div class="jx-content-alert">
+          <div class="jx-alert-warn" style="justify-content:space-between">
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              <span style="width:16px;height:16px;border-radius:50%;background:#EFBD48;color:#FFF;display:inline-grid;place-items:center;font-size:11px;font-weight:700">!</span>
+              <span>系统内置的智能服务可修改绑定的智能体与本地推理模型；自定义的智能服务需根据实际业务场景按服务编码调用。</span>
+            </span>
+            <button type="button" onclick="window.__openPreferences && window.__openPreferences()" style="border:0;background:none;color:var(--brand);font-size:12.5px;font-weight:600;white-space:nowrap">
+              打开「个人中心 · 偏好设置」切换主题与标签页风格 →
+            </button>
+          </div>
+        </div>
+
+        <!-- 卡片容器主体 -->
+        <div class="jx-card-container">
+          <div class="jx-card-container-header">
+            <div style="display:flex;align-items:center;gap:12px">
+              <button type="button" class="btn-primary" id="btn-new-service">
+                <svg class="ic" style="width:14px;height:14px"><use href="#i-plus"/></svg>
+                新建
+              </button>
+              <div class="seg-bar" id="svc-type-filter">
+                <button type="button" class="seg-btn active" data-filter="all">全部 (8)</button>
+                <button type="button" class="seg-btn" data-filter="builtin">内置 (4)</button>
+                <button type="button" class="seg-btn" data-filter="custom">自定义 (4)</button>
+              </div>
+            </div>
+
+            <div class="jx-pill-search">
+              <input type="text" id="svc-search-inp" placeholder="请输入关键词">
+              <svg class="ic" style="width:14px;height:14px;color:var(--ink-4)"><use href="#i-search"/></svg>
+            </div>
+          </div>
+
+          <div class="jx-card-grid-scroll">
+            <div class="jx-card-grid" id="svc-card-grid"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 新建 / 编辑智能服务弹窗 -->
+<div class="modal-backdrop" id="svc-modal">
+  <div class="modal-card" role="dialog" aria-labelledby="svc-modal-title">
+    <div class="modal-head">
+      <h3 id="svc-modal-title">新建智能服务</h3>
+      <button type="button" class="tb-icon-btn" id="btn-close-svc-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fld">
+        <label>使用场景名称 <b>*</b></label>
+        <input type="text" id="f-svc-name" placeholder="例如：工艺规程智能助手">
+      </div>
+      <div class="fld">
+        <label>服务编码 <b>*</b></label>
+        <input type="text" id="f-svc-code" placeholder="例如：processSpecAssistant">
+      </div>
+      <div class="fld">
+        <label>绑定智能体 (DSH Runtime) <b>*</b></label>
+        <select id="f-svc-agent">
+          <option value="匠心全局咨询助手">匠心全局咨询助手 (qwen2.5-72b-instruct)</option>
+          <option value="工艺规程核对智能体">工艺规程核对智能体 (qwen2.5-72b-instruct)</option>
+          <option value="设备故障诊断智能体">设备故障诊断智能体 (deepseek-r1-distill-32b)</option>
+          <option value="表单与流程生成智能体">表单与流程生成智能体 (qwen2.5-coder-32b)</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label>场景说明</label>
+        <textarea id="f-svc-desc" placeholder="描述该智能服务的调用入口与业务职责…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-outline" id="btn-cancel-svc">取消</button>
+      <button type="button" class="btn-primary" id="btn-save-svc">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function () {
+  let services = [
+    { id: 's1', name: '匠心全局咨询助手', code: 'mainWorkspace', agent: '匠心全局咨询助手', type: 'builtin', desc: '运用在客户端工作区主对话入口的全局智能咨询助手，提供企业知识问答与工具协同。' },
+    { id: 's2', name: '工艺规程智能建表', code: 'createProcessForm', agent: '表单与流程生成智能体', type: 'builtin', desc: '用于在线工艺表单与质检台账设计场景的智能建表服务，自动生成规范字段结构。' },
+    { id: 's3', name: '质量标准字段提取', code: 'extractSpecField', agent: '工艺规程核对智能体', type: 'builtin', desc: '运用在 SOP 文档与检验规程导入环节，自动抽取关键公差指标与工序校验项。' },
+    { id: 's4', name: '产线异常处理流程编排', code: 'createDispatchFlow', agent: '表单与流程生成智能体', type: 'builtin', desc: '用于设备告警与产线异常升级流程设计的智能编排功能，自动关联责任岗位。' },
+    { id: 's5', name: 'MES 工单排程协同', code: 'mesOrderDispatch', agent: '工艺规程核对智能体', type: 'custom', desc: '对接华辰精工内网 MES 连接器，按班次产能与物料齐套率生成排程建议。' },
+    { id: 's6', name: '主轴振动故障诊断', code: 'spindleFaultDiag', agent: '设备故障诊断智能体', type: 'custom', desc: '面向华东精密制造基地设备工程部，结合历史维保记录输出根因排查步骤。' },
+    { id: 's7', name: '班次交接日报汇总', code: 'shiftHandoverSummary', agent: '匠心全局咨询助手', type: 'custom', desc: '每日班次结束自动汇总工单达成率、不良品分布与待办事项并推送至部门负责人。' },
+    { id: 's8', name: '来料质检报告核验', code: 'iqcReportVerify', agent: '工艺规程核对智能体', type: 'custom', desc: '批量比对供应商出厂检验报告与企业来料标准，异常批次实时触发站内消息告警。' },
+  ];
+
+  let currentFilter = 'all';
+  let editingId = null;
+
+  function renderGrid() {
+    const kw = document.getElementById('svc-search-inp').value.trim().toLowerCase();
+    const grid = document.getElementById('svc-card-grid');
+    const list = services.filter((s) => {
+      if (currentFilter !== 'all' && s.type !== currentFilter) return false;
+      if (kw && !(s.name.toLowerCase().includes(kw) || s.code.toLowerCase().includes(kw) || s.agent.toLowerCase().includes(kw))) return false;
+      return true;
+    });
+
+    grid.innerHTML = list.map((s) => `
+      <article class="jx-service-card" data-id="${s.id}">
+        <p class="jx-service-title" title="使用场景：${s.name}">使用场景：${s.name}</p>
+        <p class="jx-service-sub" title="编码：${s.code}">编码：${s.code}</p>
+        <p class="jx-service-sub" title="智能体：${s.agent}">智能体：${s.agent}</p>
+        <p class="jx-service-desc">${s.desc}</p>
+        <div class="jx-service-foot">
+          <div>
+            ${s.type === 'builtin'
+              ? '<span class="brand-tag-builtin">内置</span>'
+              : '<span class="jx-tag-warn">自定义</span>'}
+          </div>
+          <div class="jx-card-actions">
+            <button type="button" class="jx-card-act-btn" data-edit="${s.id}" title="编辑">
+              <svg class="ic" style="width:14.5px;height:14.5px"><use href="#i-edit"/></svg>
+            </button>
+            ${s.type === 'custom' ? `
+              <button type="button" class="jx-card-act-btn danger" data-del="${s.id}" title="删除">
+                <svg class="ic" style="width:14.5px;height:14.5px"><use href="#i-trash"/></svg>
+              </button>` : ''}
+          </div>
+        </div>
+      </article>
+    `).join('');
+
+    grid.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openModal(btn.getAttribute('data-edit'));
+      });
+    });
+    grid.querySelectorAll('[data-del]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-del');
+        const target = services.find((x) => x.id === id);
+        services = services.filter((x) => x.id !== id);
+        renderGrid();
+        window.__triggerLivePush && window.__triggerLivePush('智能服务已删除', `自定义服务「${target?.name}」已移除并写入操作审计日志`);
+      });
+    });
+  }
+
+  const modal = document.getElementById('svc-modal');
+  function openModal(id) {
+    editingId = id || null;
+    const item = services.find((x) => x.id === id);
+    document.getElementById('svc-modal-title').textContent = item ? '编辑智能服务' : '新建智能服务';
+    document.getElementById('f-svc-name').value = item ? item.name : '';
+    document.getElementById('f-svc-code').value = item ? item.code : '';
+    document.getElementById('f-svc-code').disabled = !!(item && item.type === 'builtin');
+    document.getElementById('f-svc-agent').value = item ? item.agent : '匠心全局咨询助手';
+    document.getElementById('f-svc-desc').value = item ? item.desc : '';
+    modal.classList.add('open');
+  }
+
+  document.getElementById('btn-new-service').addEventListener('click', () => openModal(null));
+  document.getElementById('btn-close-svc-modal').addEventListener('click', () => modal.classList.remove('open'));
+  document.getElementById('btn-cancel-svc').addEventListener('click', () => modal.classList.remove('open'));
+  document.getElementById('btn-save-svc').addEventListener('click', () => {
+    const name = document.getElementById('f-svc-name').value.trim() || '未命名智能服务';
+    const code = document.getElementById('f-svc-code').value.trim() || ('customSvc' + (services.length + 1));
+    const agent = document.getElementById('f-svc-agent').value;
+    const desc = document.getElementById('f-svc-desc').value.trim() || '自定义业务场景智能体调用服务。';
+    if (editingId) {
+      services = services.map((s) => (s.id === editingId ? { ...s, name, code, agent, desc } : s));
+    } else {
+      services.unshift({ id: 's' + Date.now(), name, code, agent, type: 'custom', desc });
+    }
+    modal.classList.remove('open');
+    renderGrid();
+    window.__triggerLivePush && window.__triggerLivePush('智能服务已保存', `「${name} (${code})」配置已生效并记入审计链`);
+  });
+
+  document.getElementById('svc-search-inp').addEventListener('input', renderGrid);
+  document.querySelectorAll('#svc-type-filter .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#svc-type-filter .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      currentFilter = btn.getAttribute('data-filter');
+      renderGrid();
+    });
+  });
+
+  renderGrid();
+})();
+</script>
+</body>
+</html>

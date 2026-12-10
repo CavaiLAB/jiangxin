@@ -58,6 +58,11 @@ export interface LoginWechatSettingInput {
   quickLoginEnabled: boolean
 }
 export interface LoginTerms { serviceUrl: string | null; privacyUrl: string | null }
+export interface LoginRegistrationState {
+  enabled: boolean
+  available: boolean
+  reason: 'delivery_not_bound' | 'cache_unavailable' | null
+}
 /** 读到的设置：顺序就是登录页上的顺序，每种方式带能不能用；`revision` 为 0 表示从没配过。 */
 export interface LoginMethodSettings {
   revision: number
@@ -66,6 +71,7 @@ export interface LoginMethodSettings {
   terms: LoginTerms
   email?: LoginEmailPolicy
   wechat?: LoginWechatState
+  registration?: LoginRegistrationState
 }
 /** 写入：整份替换，带读到时的修订号。 */
 export interface LoginMethodSettingsInput {
@@ -75,6 +81,7 @@ export interface LoginMethodSettingsInput {
   terms: LoginTerms
   email?: LoginEmailPolicy
   wechat?: LoginWechatSettingInput
+  registrationEnabled?: boolean
 }
 
 /** 当前公司的企业信息档案（运营接口 `/api/integrations/enterprise`）。 */
@@ -125,6 +132,215 @@ export interface TestEmailResult {
   error?: string | null
 }
 
+export type OidcAppKind = 'web' | 'spa' | 'native'
+export type OidcAudienceMode = 'b2b' | 'consumer'
+
+export interface OidcEndpointsView {
+  discovery: string
+  jwks: string
+  authorize: string
+  token: string
+  userinfo: string
+  revocation: string
+  endSession: string
+}
+
+export interface BuiltInOidcClient {
+  clientId: string
+  displayName: string
+  clientType: string
+  deviceType: string
+  redirectUris: string[]
+}
+
+export interface OidcApplication {
+  clientId: string
+  displayName: string
+  appKind: OidcAppKind
+  audienceMode: OidcAudienceMode
+  allowedMethods: LoginMethodId[]
+  redirectUris: string[]
+  postLogoutRedirectUris: string[]
+  allowedOrigins: string[]
+  scopes: string[]
+  resource: string
+  secretHint: string | null
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OidcApplicationsOverview {
+  issuer: string
+  endpoints: OidcEndpointsView
+  builtIn: BuiltInOidcClient[]
+  applications: OidcApplication[]
+}
+
+export interface CreateOidcApplicationInput {
+  name: string
+  appKind: OidcAppKind
+  audienceMode: OidcAudienceMode
+  clientId?: string | null
+  redirectUris: string[]
+  postLogoutRedirectUris?: string[]
+  allowedMethods: LoginMethodId[]
+}
+
+export interface UpdateOidcApplicationInput {
+  name?: string
+  audienceMode?: OidcAudienceMode
+  redirectUris?: string[]
+  postLogoutRedirectUris?: string[]
+  allowedMethods?: LoginMethodId[]
+  enabled?: boolean
+}
+
+export interface OidcApplicationSecretResult {
+  application: OidcApplication
+  clientSecret: string | null
+}
+
+export type ScheduleDefaultView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay'
+export type SingleLoginMode = 'single' | 'concurrent'
+export type LockoutStrategyMode = 'lock' | 'delay'
+export type CaptchaTriggerMode = 'after_failures' | 'always'
+
+export interface SystemBasicParams {
+  systemName: string
+  systemVersion: string
+  copyright: string
+  companyAddress: string | null
+  systemDescription: string | null
+  standingSwitch: boolean
+  orgLevel: number
+  positionLevel: number
+  defaultPositionName: string
+}
+
+export interface SystemScheduleSettings {
+  defaultView: ScheduleDefaultView
+  showLunarCalendar: boolean
+  firstDay: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  defaultDurationMinutes: 30 | 60 | 90 | 120 | 180
+}
+
+export interface SystemLogSettings {
+  recordOperateLog: boolean
+  recordErrorLog: boolean
+  autoCleanEnabled: boolean
+  cleanPeriodDays: 7 | 15 | 30 | 90 | 180
+}
+
+export interface SystemLoginPolicy {
+  singleLoginMode: SingleLoginMode
+  maxConcurrentSessions: number
+  sessionTimeoutMinutes: number
+  maxFailedAttempts: number
+  lockoutMode: LockoutStrategyMode
+  lockoutMinutes: number
+  enableCaptcha: boolean
+  captchaTrigger: CaptchaTriggerMode
+  captchaLength: number
+  lastLoginPromptEnabled: boolean
+  ipWhitelistEnabled: boolean
+  ipWhitelist: string[]
+}
+
+export interface SystemPasswordPolicy {
+  periodicUpdateEnabled: boolean
+  updateCycleDays: number
+  remindAdvanceDays: number
+  strengthLimitEnabled: boolean
+  minLengthEnabled: boolean
+  minLength: number
+  requireDigit: boolean
+  requireLowercase: boolean
+  requireUppercase: boolean
+  requireSymbol: boolean
+  disallowOldPasswords: boolean
+  oldPasswordCount: number
+  forceChangeInitialPassword: boolean
+  newUserDefaultPassword: string
+}
+
+export interface SystemSettings {
+  revision: number
+  basic: SystemBasicParams
+  schedule: SystemScheduleSettings
+  log: SystemLogSettings
+  loginPolicy: SystemLoginPolicy
+  passwordPolicy: SystemPasswordPolicy
+  updatedAt: string | null
+}
+
+export interface SystemSettingsInput {
+  revision: number
+  basic: SystemBasicParams
+  schedule: SystemScheduleSettings
+  log: SystemLogSettings
+  loginPolicy: SystemLoginPolicy
+  passwordPolicy: SystemPasswordPolicy
+}
+
+export const defaultSystemSettings: SystemSettings = {
+  revision: 0,
+  basic: {
+    systemName: '匠心工业智能体平台',
+    systemVersion: 'v1.0.0',
+    copyright: '© 2026 匠心工业智能体平台',
+    companyAddress: null,
+    systemDescription: null,
+    standingSwitch: true,
+    orgLevel: 9,
+    positionLevel: 9,
+    defaultPositionName: '员工',
+  },
+  schedule: {
+    defaultView: 'dayGridMonth',
+    showLunarCalendar: true,
+    firstDay: 1,
+    defaultDurationMinutes: 60,
+  },
+  log: {
+    recordOperateLog: true,
+    recordErrorLog: true,
+    autoCleanEnabled: false,
+    cleanPeriodDays: 30,
+  },
+  loginPolicy: {
+    singleLoginMode: 'concurrent',
+    maxConcurrentSessions: 5,
+    sessionTimeoutMinutes: 480,
+    maxFailedAttempts: 5,
+    lockoutMode: 'lock',
+    lockoutMinutes: 15,
+    enableCaptcha: false,
+    captchaTrigger: 'after_failures',
+    captchaLength: 4,
+    lastLoginPromptEnabled: false,
+    ipWhitelistEnabled: false,
+    ipWhitelist: [],
+  },
+  passwordPolicy: {
+    periodicUpdateEnabled: false,
+    updateCycleDays: 90,
+    remindAdvanceDays: 7,
+    strengthLimitEnabled: true,
+    minLengthEnabled: true,
+    minLength: 8,
+    requireDigit: true,
+    requireLowercase: true,
+    requireUppercase: false,
+    requireSymbol: false,
+    disallowOldPasswords: true,
+    oldPasswordCount: 5,
+    forceChangeInitialPassword: true,
+    newUserDefaultPassword: 'Jx@123456',
+  },
+  updatedAt: null,
+}
+
 export interface IntegrationsApi {
   integrations(signal?: AbortSignal): Promise<Integrations>
   saveConnection(connection: Connection, revision: number, accessId?: string, secret?: string): Promise<void>
@@ -136,6 +352,13 @@ export interface IntegrationsApi {
   saveLoginMethods(input: LoginMethodSettingsInput): Promise<void>
   enterprise?(signal?: AbortSignal): Promise<EnterpriseProfile>
   saveEnterprise?(input: EnterpriseProfileInput): Promise<void>
+  systemSettings?(signal?: AbortSignal): Promise<SystemSettings>
+  saveSystemSettings?(input: SystemSettingsInput): Promise<void>
+  applications?(signal?: AbortSignal): Promise<OidcApplicationsOverview>
+  createApplication?(input: CreateOidcApplicationInput): Promise<OidcApplicationSecretResult>
+  updateApplication?(clientId: string, input: UpdateOidcApplicationInput): Promise<OidcApplication>
+  rotateApplicationSecret?(clientId: string): Promise<OidcApplicationSecretResult>
+  deleteApplication?(clientId: string): Promise<void>
 }
 export const kindNames: Record<ConnectionKind, string> = { aliyun: '阿里云', tencent: '腾讯云', smtp: 'SMTP' }
 export const sceneNames: Record<Scene, string> = { 'sms-login': '手机号验证码登录', 'email-register': '注册邮箱验证', 'email-login': '邮箱验证码登录' }

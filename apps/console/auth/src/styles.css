@@ -418,6 +418,10 @@ body[data-ds-dark-theme] {
   gap: 12px;
 }
 
+.jx-social[data-single="true"] {
+  grid-template-columns: 1fr;
+}
+
 .jx-social-btn {
   min-height: 40px;
   gap: 8px;
@@ -585,6 +589,70 @@ body[data-ds-dark-theme] {
   flex: 1;
   flex-direction: column;
   gap: 2px;
+}
+
+.jx-tenant-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.jx-tenant-card-pending {
+  align-items: flex-start;
+  border-style: dashed;
+  background: var(--dsw-alias-bg-module-platform);
+}
+
+.jx-tenant-card-pending .jx-tenant-meta,
+.jx-tenant-card-pending strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jx-tenant-card-pending strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.jx-org-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.jx-org-pill-blue {
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-link);
+}
+
+.jx-org-pill-success,
+.jx-step-done,
+.jx-approval-status-positive {
+  background: #e6f6ec;
+  color: #166534;
+}
+
+.jx-org-pill-warning,
+.jx-step-current {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+body[data-ds-dark-theme] :is(.jx-org-pill-success, .jx-step-done, .jx-approval-status-positive) {
+  background: #123524;
+  color: #a7f3c0;
+}
+
+body[data-ds-dark-theme] :is(.jx-org-pill-warning, .jx-step-current) {
+  background: #442a12;
+  color: #fde68a;
 }
 
 .jx-tenant-btn {
@@ -903,6 +971,193 @@ body[data-ds-dark-theme] .jx-compact-shell {
 
 .jx-compact-card .jx-tenant-card:has(button:focus-visible) {
   outline-offset: 1px;
+}
+
+.jx-invite,
+.jx-pending-workspaces {
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.jx-invite .jx-view-heading,
+.jx-pending-workspaces .jx-view-heading {
+  text-align: center;
+  font-size: 19px;
+}
+
+.jx-invite-hint,
+.jx-pending-workspaces .jx-muted-copy {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.jx-invite-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 5px 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--jx-card-border);
+  border-radius: 12px;
+  background: var(--dsw-alias-state-business-tertiary);
+  font-size: 13px;
+}
+
+.jx-invite-summary dt,
+.jx-invite-timeline small,
+.jx-invite-field-hint {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-invite-summary dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+}
+
+.jx-invite-form,
+.jx-org-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.jx-invite .jx-invite-form .jx-cc-primary {
+  height: auto;
+  min-height: 44px;
+  margin: 4px 0 0;
+  white-space: normal;
+}
+
+.jx-invite-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: #f3f5f8;
+}
+
+.jx-invite-field[data-locked='true'] {
+  background: #eef2f7;
+}
+
+body[data-ds-dark-theme] .jx-invite-field {
+  background: var(--jx-cc-field);
+}
+
+.jx-invite-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+.jx-invite-field input::placeholder {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-invite-field:has(input:focus-visible) {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.jx-compact-card .jx-invite-field input:focus-visible {
+  outline: none;
+}
+
+.jx-invite-field-hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.jx-invite-timeline {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: var(--jx-cc-field);
+  list-style: none;
+}
+
+.jx-invite-timeline li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.jx-invite-timeline li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.jx-step-current {
+  box-shadow: 0 0 0 3px rgb(245 158 11 / 16%);
+}
+
+.jx-step-next {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-invite-timeline small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+}
+
+.jx-approval-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.jx-approval-status:not(.jx-approval-status-positive) {
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jx-approval-status > span {
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.jx-org-actions button {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+}
+
+.jx-invite-login {
+  align-self: center;
+  padding: 8px;
+  color: var(--dsw-alias-link);
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .jx-cc-view,
@@ -1811,3 +2066,41 @@ body[data-ds-dark-theme] .jx-compact-shell {
 .jx-usage-table { overflow-x: auto; }
 .jx-usage-table table { width: 100%; border-collapse: collapse; }
 .jx-usage-table th, .jx-usage-table td { text-align: start; padding: 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+
+/* 管理端登录下划线式标签切换栏（对齐 02-LoginAccount 设计稿） */
+.jx-line-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.jx-line-tab {
+  position: relative;
+  padding: 0 2px 11px;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jx-line-tab:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.jx-line-tab.is-active {
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 650;
+}
+
+.jx-line-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-brand-primary);
+}

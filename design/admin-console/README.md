@@ -23,9 +23,10 @@ node design/admin-console/serve.mjs
    - `boards/05-HomeOnboarding.html`：概览首页 · 首次进入（待设置企业信息引导态）
    - `boards/06-HomeActive.html`：概览首页 · 常态工作台与右上角账号企业浮层展开态
    - `boards/07-EnterpriseInfo.html`：企业与身份 · 企业信息设置（基础资料、Logo、联系人与客户端门户实时预览）
-3. **本地模型服务、插件与技能分类管理、登录与集成**
-   - `boards/08-ModelServices.html`：服务管理 · 本地模型服务接入（结合现有 `@jx/model-services` 工作台接入内网 GPUStack / Ollama / vLLM 等自托管推理节点，设为 DSH 默认主模型）
-   - `boards/09-PluginsAndSkills.html`：服务管理 · 插件与技能统一管理（按「连接器 · MCP / 技能 · Skills / 工作区界面插件」分类筛选 + DSH 运行时默认绑定）
+3. **智能中心（本地模型服务、MCP 服务、插件市场）与登录集成**
+   - `boards/08-ModelServices.html`：智能中心 · 本地模型服务接入（结合现有 `@jx/model-services` 工作台接入内网自托管推理节点，设为 DSH 默认主模型）
+   - `boards/16-McpServices.html`：智能中心 · MCP 服务管理（在线登记 `none / static_credential / oauth_delegated` 连接器、内网单 IP 白名单、在线探测与工具 Schema 摘要锁定、`@jx/mcp-apps` 交互界面 CSP 域名白名单）
+   - `boards/09-PluginsAndSkills.html`：智能中心 · 企业插件市场（按「连接器 / 技能 / 应用」对齐客户端分类、导入五道静态安全门禁扫描、工作区分发模式与组织/角色范围、成员「我的提交」审核与市场源管理）
    - `boards/10-AuthAndIntegrations.html`：企业与身份 · 登录方式编排与通知集成（衔接现有登录渠道优先级、管理端/客户端独立开关、企业 SSO 检索与协议链接）
 
 ## 交互与版式规范约定

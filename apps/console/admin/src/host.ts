@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { LayoutDashboard } from 'lucide-react'
+import { BellRing, Bot, Building2, LayoutDashboard, Plug, Puzzle, ShieldCheck, UsersRound } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { authSsoPlugin } from '@jx/auth-sso'
@@ -10,6 +10,24 @@ import { modelServicesPlugin } from '@jx/model-services'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
+import { AgentServices } from './pages/AgentServices'
+import { McpServices } from './pages/McpServices'
+import { PluginMarketplace } from './pages/PluginMarketplace'
+import { OrganizationDirectory } from './pages/OrganizationDirectory'
+import { Invitations } from './pages/Invitations'
+import { RolesPermissions } from './pages/RolesPermissions'
+import { AuditNotifications } from './pages/AuditNotifications'
+import type { JxPageProps } from '@jx/platform/contracts'
+
+const workbenches = [
+  { id: 'agent-services', label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
+  { id: 'mcp-services', label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
+  { id: 'plugins', label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
+  { id: 'org-directory', label: '组织管理', group: '系统权限', Icon: Building2, View: OrganizationDirectory, order: 50 },
+  { id: 'invitations', label: '用户管理与邀请', group: '系统权限', Icon: UsersRound, View: Invitations, order: 51 },
+  { id: 'roles-permissions', label: '角色与身份权限', group: '系统权限', Icon: ShieldCheck, View: RolesPermissions, order: 52 },
+  { id: 'audit-notify', label: '日志审计与消息', group: '系统日志与消息', Icon: BellRing, View: AuditNotifications, order: 60 },
+] as const
 
 /**
  * 装配管理端 Cordis 宿主：注入平台 API 服务并加载所有静态注册的管理端功能插件与同源认证渠道插件。
@@ -28,6 +46,15 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     icon: () => createElement(LayoutDashboard, { 'aria-hidden': true }),
     Component: createConsoleHomeRoute(api),
   })
+  const operations = api.operations ?? {}
+  for (const { id, label, group, Icon, View, order } of workbenches) {
+    host.pages.register({
+      id, label, group, order,
+      routes: id === 'invitations' ? [id, 'join-approvals', 'invitation-history', 'send-invitation'] : [id],
+      icon: () => createElement(Icon, { 'aria-hidden': true }),
+      Component: (props: JxPageProps) => createElement(View, { ...props, api: operations }),
+    })
+  }
   await Promise.all([
     host.ctx.plugin(modelServicesPlugin),
     host.ctx.plugin(integrationsPlugin),

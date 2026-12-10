@@ -1,216 +1,468 @@
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Building2, ChevronRight, ChevronsUpDown, Layers3, LogOut, Moon, PanelLeft, Settings, Sun } from 'lucide-react'
-import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { AppWindow, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
+import { Button, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
 import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
-import type { Session } from './api'
-import { AppearanceSettings, schemes, useAppearance } from './appearance'
+import type { ConsoleNotification, Session } from './api'
+import { schemes, type Appearance } from './appearance'
 import { routePath, type ConsoleRoute } from './console-route'
+import { MessageDrawer, notificationRoute, NotificationToast, useNotifications } from './notifications'
+import { PreferencesDrawer, ProfilePreferences } from './Preferences'
+import { WorkspaceBar, type TabsController } from './workspace-tabs'
 
-export function ConsoleShell({ pages, activePage, navigate, session, enterprise, loggingOut, logout, switchWorkspace, children }: {
+const modules = [
+  { id: 'home', label: '控制台', en: 'Console', Icon: House },
+  { id: 'intelligence', label: '智能中心', en: 'Intelligence', Icon: Bot },
+  { id: 'integrations', label: '集成与门户', en: 'Integrations', Icon: Layers3 },
+  { id: 'system', label: '系统管理', en: 'Administration', Icon: ShieldCheck },
+] as const
+type Module = typeof modules[number]['id']
+function moduleFor(page?: JxPageDescriptor): Module {
+  if (!page || page.id === 'home') return 'home'
+  if (['agent-services', 'models', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
+  if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
+  return 'system'
+}
+const english: Record<string, string> = {
+  home: 'Overview', models: 'Model services', 'agent-services': 'Agent services',
+  'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
+  integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
+  'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
+  invitations: 'Users and invitations', 'roles-permissions': 'Roles and permissions', 'audit-notify': 'Audit and notifications',
+}
+
+export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, enterprise, loggingOut, logout, switchWorkspace, children,
+  appearance, change, tabs, onAccessError }: {
   pages: readonly JxPageDescriptor[]
   activePage: JxPageDescriptor | undefined
+  activeRoute: ConsoleRoute
   navigate(route: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>): void
   session: Session
   enterprise?: EnterpriseProfile | null
   loggingOut: boolean
   logout(): void
-  switchWorkspace?(): void
+  switchWorkspace(): void
   children: ReactNode
+  appearance: Appearance
+  change(patch: Partial<Appearance>): void
+  tabs: TabsController
+  onAccessError(error: unknown): void
 }) {
-  const { appearance, change } = useAppearance()
   const [settings, setSettings] = useState(false)
-  const [sidebarAccountOpen, setSidebarAccountOpen] = useState(false)
-  const [toolbarAccountOpen, setToolbarAccountOpen] = useState(false)
-  const [schemeOpen, setSchemeOpen] = useState(false)
-  const frame = useRef<HTMLDivElement>(null)
-
-  const groups = useMemo(() => {
-    const map = new Map<string, JxPageDescriptor[]>()
-    for (const page of pages) {
-      const list = map.get(page.group) ?? []
-      list.push(page)
-      map.set(page.group, list)
-    }
-    return [...map.entries()]
-  }, [pages])
-
-  useLayoutEffect(() => {
-    if (frame.current) frame.current.scrollTop = 0
-  }, [activePage?.id])
-
-  const homeRoute = (pages[0]?.routes[0] ?? 'models') as ConsoleRoute
+  const [profile, setProfile] = useState<'个人资料' | '偏好设置' | null>(null)
+  const [account, setAccount] = useState(false)
+  const [theme, setTheme] = useState(false)
+  const [message, setMessage] = useState(false)
+  const [search, setSearch] = useState(false)
+  const [lockPrompt, setLockPrompt] = useState(false)
+  const [lockCode, setLockCode] = useState('')
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState('')
+  const [moduleChoice, setModule] = useState<{ id: Module; page?: string } | null>(null)
+  const [headerModule, setHeaderModule] = useState<Module | null>(null)
+  const [progress, setProgress] = useState(false)
+  const feed = useNotifications()
+  const content = useRef<HTMLElement>(null)
+  const scrollPositions = useRef(new Map<string, number>())
+  const initialized = useRef(false)
+  const lastLayout = useRef<Exclude<Appearance['layout'], 'full-content'>>('mixed-nav')
+  const isEnglish = appearance.locale === 'en'
+  const pageLabel = (page: JxPageDescriptor) => isEnglish ? english[page.id] ?? page.label : page.label
   const name = session.displayName || session.subject
   const workspace = session.tenantId ? '租户 ' + session.tenantId : '平台管理'
   const initial = Array.from(name)[0]?.toUpperCase()
-  const identityLabel = session.tenantId ? '租户身份' : '平台身份'
+  const full = tabs.maximized || appearance.layout === 'full-content'
+  const hasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav'
+  const hasHeader = !full && appearance.headerVisible
+  const horizontal = appearance.layout === 'mixed-nav' || appearance.layout === 'header-nav'
+  const contextual = appearance.layout === 'mixed-nav' || appearance.layout === 'sidebar-mixed-nav'
+  const activeModule = moduleFor(activePage)
+  const selectedModule = moduleChoice?.page === activePage?.id ? moduleChoice?.id ?? activeModule : activeModule
+  const modulePages = useMemo(() => modules.map(module => ({ ...module, pages: pages.filter(page => moduleFor(page) === module.id) })), [pages])
+  useEffect(() => setModule(null), [activePage?.id])
+  useEffect(() => {
+    if (appearance.layout !== 'full-content') lastLayout.current = appearance.layout
+  }, [appearance.layout])
+  const panelPages = contextual ? modulePages.find(module => module.id === selectedModule)?.pages ?? [] : pages
+
+  useLayoutEffect(() => {
+    if (!content.current || !activePage) return
+    const element = content.current
+    element.scrollTop = scrollPositions.current.get(activePage.id) ?? 0
+    return () => { scrollPositions.current.set(activePage.id, element.scrollTop) }
+  }, [activePage?.id])
+
+  useEffect(() => {
+    document.title = appearance.dynamicTitle && activePage ? pageLabel(activePage) + ' · 匠心管理端' : '匠心管理端'
+  }, [appearance.dynamicTitle, appearance.locale, activePage])
+
+  useEffect(() => {
+    if (!initialized.current) { initialized.current = true; return }
+    setProgress(true)
+    const timer = setTimeout(() => setProgress(false), 220)
+    return () => clearTimeout(timer)
+  }, [activeRoute, tabs.generation])
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  useEffect(() => {
+    function shortcuts(event: KeyboardEvent) {
+      if (lockCode || lockPrompt || event.repeat || document.querySelector('[aria-modal=true]')) return
+      if (appearance.widgetSearch && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault(); setSearch(value => !value)
+      }
+      if (appearance.widgetLock && event.altKey && (event.code === 'KeyL' || event.key.toLowerCase() === 'l')) {
+        event.preventDefault(); setLockPrompt(true)
+      }
+    }
+    window.addEventListener('keydown', shortcuts)
+    return () => window.removeEventListener('keydown', shortcuts)
+  }, [appearance.widgetSearch, appearance.widgetLock, lockCode, lockPrompt])
+
+  function openNotification(item: ConsoleNotification) {
+    const target = notificationRoute(item, pages.flatMap(page => page.routes))
+    if (target) { navigate(target); setMessage(false) }
+  }
+
+  async function toggleFullscreen() {
+    setFullscreenError('')
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen()
+      else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen()
+      else setFullscreenError('当前浏览器不支持全屏切换。')
+    } catch { setFullscreenError('浏览器未允许全屏切换。') }
+  }
+
+  function restore() {
+    if (tabs.maximized) tabs.setMaximized(false)
+    if (appearance.layout === 'full-content' || !appearance.headerVisible) {
+      change({ layout: lastLayout.current, headerVisible: true })
+    }
+  }
 
   const accountItems: readonly MenuEntry[] = [
-    { type: 'label', id: 'account-summary', text: `${name} · ${workspace}` },
+    { type: 'label', id: 'account-summary', text: name + ' · ' + workspace },
     { type: 'separator', id: 'account-sep' },
+    { id: 'profile', label: '个人中心', icon: <Building2 size={15} /> },
+    { id: 'settings', label: '个人中心 · 偏好设置', icon: <Settings size={15} /> },
     { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} />, disabled: loggingOut },
-    { id: 'settings', label: '主题设置', icon: <Settings size={15} /> },
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
-
-  function onAccountSelect(id: string) {
-    setSidebarAccountOpen(false)
-    setToolbarAccountOpen(false)
-    if (id === 'workspace') (switchWorkspace ?? logout)()
-    if (id === 'settings') setSettings(true)
-    if (id === 'logout') logout()
+  const schemeItems: readonly MenuEntry[] = schemes.map(({ value, name: label, Icon }) => ({ id: value, label, icon: <Icon size={15} /> }))
+  const brandLink = <a className="console-brand" aria-label="匠心 工业智能体平台 · 管理端首页" href={routePath('home')} onClick={e => navigate('home', e)}>
+    <EnterpriseLogoCanvas dataUrl={enterprise?.configured ? enterprise.logoDataUrl : null} fallbackSrc={brand} />
+    <span className="sidebar-copy"><strong>{enterprise?.configured ? enterprise.shortName : '匠心'}</strong><small>管理控制台</small></span>
+  </a>
+  const navLink = (page: JxPageDescriptor) => {
+    const target = (tabs.tabs.find(tab => tab.id === page.id)?.route ?? page.routes[0]) as ConsoleRoute
+    return <a aria-label={pageLabel(page)} title={pageLabel(page)} href={routePath(target)} aria-current={page.id === activePage?.id ? 'page' : undefined}
+      onClick={e => { navigate(target, e); setHeaderModule(null) }}>{page.icon()}<span>{pageLabel(page)}</span></a>
   }
+  const sidebarToggle = hasSidebar && appearance.widgetSidebar
+    ? <Button variant="ghost" size="sm" aria-label={appearance.collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!appearance.collapsed}
+      title={appearance.collapsed ? '展开侧栏' : '收起侧栏'} onClick={() => change({ collapsed: !appearance.collapsed })} icon={<PanelLeft size={16} />} /> : null
 
-  const schemeItems: readonly MenuEntry[] = schemes.map(({ value, name: label, Icon }) => ({
-    id: value,
-    label,
-    icon: <Icon size={15} />,
-  }))
-
-  function accountMenu(sidebar: boolean) {
-    const open = sidebar ? sidebarAccountOpen : toolbarAccountOpen
-    const setOpen = sidebar ? setSidebarAccountOpen : setToolbarAccountOpen
-    return (
-      <Menu
-        open={open}
-        anchor={(
-          <Button
-            variant="ghost"
-            size={sidebar ? 'md' : 'sm'}
-            className={sidebar ? 'console-account' : 'toolbar-account'}
-            aria-label={'账号菜单，' + name + (sidebar ? ' ' + identityLabel : '')}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            title={name}
-            onClick={() => setOpen(v => !v)}
-          >
-            <span className="console-avatar" aria-hidden="true" data-initial={initial} />
-            {sidebar && (
-              <>
-                <span className="sidebar-copy">
-                  <strong>{name}</strong>
-                  <small>{identityLabel}</small>
-                </span>
-                <ChevronsUpDown className="sidebar-trailing" />
-              </>
-            )}
-          </Button>
-        )}
-        items={accountItems}
-        // 侧栏底部的按钮往上开：贴着按钮、左边对齐，侧栏展开时至少和按钮一样宽。
-        // 往右开时菜单从按钮顶边往下排，按钮在窗口底部，下面放不下，会退到窗口顶上去。
-        side={sidebar ? 'top' : 'bottom'}
-        align={sidebar ? 'start' : 'end'}
-        minWidthFromAnchor={sidebar && !appearance.collapsed}
-        portal
-        autoFocus
-        className={sidebar ? 'console-account-menu' : undefined}
-        listClassName="account-popup"
-        onSelect={onAccountSelect}
-        onClose={() => setOpen(false)}
-      />
-    )
-  }
-
-  return <div className="console-shell" data-variant={appearance.variant} data-collapsed={appearance.collapsed}>
+  return <div className="console-shell"
+    data-layout={appearance.layout} data-full={full} data-sidebar={hasSidebar} data-header={hasHeader}
+    data-collapsed={appearance.collapsed} data-hover-expand={appearance.hoverExpand} data-collapsed-title={appearance.collapsedTitle}
+    data-semi-sidebar={appearance.semiDarkSidebar} data-semi-header={appearance.semiDarkHeader}
+    data-nav-style={appearance.navStyle} data-compact={appearance.contentWidth === 'compact'}
+    data-animation={appearance.animationEnabled ? appearance.animation : undefined}
+    style={{ '--configured-sidebar-width': appearance.sidebarWidth + 'px' } as CSSProperties}>
     <a className="console-skip" href="#console-main">跳至页面内容</a>
-    <aside className="console-sidebar" aria-label="管理端侧栏">
-      <a className="console-brand" aria-label="匠心 工业智能体平台 · 管理端首页" href={routePath(homeRoute)} onClick={e => navigate(homeRoute, e)}>
-        <EnterpriseLogoCanvas dataUrl={enterprise?.configured ? enterprise.logoDataUrl : null} fallbackSrc={brand} />
-        <span className="sidebar-copy">
-          <strong>{enterprise?.configured ? enterprise.shortName : '匠心'}</strong>
-          <small>{enterprise?.configured ? '匠心管理控制台' : '工业智能体平台'}</small>
-        </span>
-      </a>
-      <nav aria-label="管理端导航" className="console-navigation">
-        <p className="sidebar-caption">平台管理</p>
-        {groups.map(([group, groupPages]) => (
-          <div key={group} className="nav-group">
-            <div className="nav-group-label"><Layers3 aria-hidden="true" /><span>{group}</span></div>
-            <ul>
-              {groupPages.map(page => {
-                const target = page.routes[0] as ConsoleRoute
-                return (
-                  <li key={page.id}>
-                    <a
-                      aria-label={page.label}
-                      title={page.label}
-                      href={routePath(target)}
-                      onClick={e => navigate(target, e)}
-                      aria-current={activePage?.id === page.id ? 'page' : undefined}
-                    >
-                      {page.icon()}
-                      <span>{page.label}</span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
-      <div className="sidebar-footer">{accountMenu(true)}</div>
-    </aside>
-    <div className="console-frame" ref={frame}>
-      <header className="console-toolbar">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={appearance.collapsed ? '展开侧栏' : '收起侧栏'}
-          aria-expanded={!appearance.collapsed}
-          onClick={() => change({ collapsed: !appearance.collapsed })}
-          icon={<PanelLeft size={16} />}
-        />
-        <span aria-hidden="true" className="toolbar-divider" />
-        <nav aria-label="面包屑" className="console-breadcrumb"><ol>
-          <li>{workspace}</li>
-          {activePage && <>
-            <li><ChevronRight />{activePage.group}</li>
-            <li aria-current="page"><ChevronRight />{activePage.label}</li>
-          </>}
-        </ol></nav>
-        <div className="toolbar-actions">
-          <Menu
-            open={schemeOpen}
-            anchor={(
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="颜色模式"
-                aria-haspopup="menu"
-                aria-expanded={schemeOpen}
-                title="颜色模式"
-                onClick={() => setSchemeOpen(v => !v)}
-              >
-                <Sun size={16} className="light-mode-icon" />
-                <Moon size={16} className="dark-mode-icon" />
-              </Button>
-            )}
-            items={schemeItems}
-            selectedId={appearance.scheme}
-            align="end"
-            portal
-            autoFocus
-            onSelect={value => {
-              setSchemeOpen(false)
-              change({ scheme: value as typeof schemes[number]['value'] })
-            }}
-            onClose={() => setSchemeOpen(false)}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="主题设置"
-            title="主题设置"
-            onClick={() => setSettings(true)}
-            icon={<Settings size={16} />}
-          />
-          {accountMenu(false)}
-        </div>
-      </header>
-      <main id="console-main" tabIndex={-1} className="console-main">{children}</main>
+    {appearance.progress && progress && <div className="jx-top-progress" aria-hidden />}
+    {hasHeader && <header className="console-toolbar" aria-label="管理端顶栏">
+      {horizontal && brandLink}
+      {sidebarToggle}
+      {horizontal && <nav aria-label={appearance.layout === 'header-nav' ? '管理端导航' : '一级模块'} className="jx-top-modules" data-align={appearance.headerAlign}>
+        {modulePages.map(module => appearance.layout === 'header-nav'
+          ? <Menu key={module.id} open={headerModule === module.id} portal autoFocus
+            anchor={<button type="button" className="jx-module-button" data-active={activeModule === module.id} aria-haspopup="menu" aria-expanded={headerModule === module.id}
+              onClick={() => setHeaderModule(current => current === module.id ? null : module.id)}><module.Icon size={16} />{isEnglish ? module.en : module.label}<ChevronDown size={13} /></button>}
+            items={module.pages.map(page => ({ id: page.id, label: pageLabel(page), icon: page.icon() }))}
+            onSelect={id => {
+              const page = module.pages.find(item => item.id === id)
+              if (page) navigate((tabs.tabs.find(tab => tab.id === page.id)?.route ?? page.routes[0]) as ConsoleRoute)
+              setHeaderModule(null)
+            }} onClose={() => setHeaderModule(null)} />
+          : <button type="button" key={module.id} className="jx-module-button" aria-pressed={selectedModule === module.id}
+            onClick={() => {
+              setModule({ id: module.id, page: activePage?.id })
+              if (!hasSidebar && module.pages[0]) navigate(module.pages[0].routes[0] as ConsoleRoute)
+            }}><module.Icon size={16} />{isEnglish ? module.en : module.label}</button>)}
+      </nav>}
+      <div className="toolbar-actions">
+        {appearance.widgetSearch && <Button variant="ghost" size="sm" className="jx-search-trigger" aria-label="全局搜索" title="全局搜索（⌘K）" onClick={() => setSearch(true)} icon={<Search size={16} />}><kbd>⌘K</kbd></Button>}
+        {appearance.widgetRefresh && <Button variant="ghost" size="sm" aria-label="刷新当前页" title="刷新当前页" onClick={() => tabs.reload()} icon={<RefreshCw size={16} />} />}
+        {appearance.widgetTheme && <Menu open={theme} anchor={<Button variant="ghost" size="sm" aria-label="颜色模式" title="颜色模式" aria-haspopup="menu" aria-expanded={theme}
+          onClick={() => setTheme(!theme)}><Sun size={16} className="light-mode-icon" /><Moon size={16} className="dark-mode-icon" /></Button>}
+          items={schemeItems} selectedId={appearance.scheme} align="end" portal autoFocus onSelect={id => {
+            setTheme(false); change({ scheme: id as Appearance['scheme'] })
+          }} onClose={() => setTheme(false)} />}
+        {appearance.widgetLanguage && <Button variant="ghost" size="sm" aria-label="切换导航语言" title={isEnglish ? '中文' : 'English'}
+          onClick={() => change({ locale: isEnglish ? 'zh-CN' : 'en' })} icon={<Globe2 size={16} />} />}
+        {appearance.widgetFullscreen && <Button variant="ghost" size="sm" aria-label={fullscreen ? '退出浏览器全屏' : '浏览器全屏'} title={fullscreen ? '退出浏览器全屏' : '浏览器全屏'}
+          onClick={() => void toggleFullscreen()} icon={fullscreen ? <Minimize size={16} /> : <Maximize size={16} />} />}
+        {appearance.widgetLock && <Button variant="ghost" size="sm" aria-label="锁屏" title="锁屏（⌥L）" onClick={() => setLockPrompt(true)} icon={<LockKeyhole size={16} />} />}
+        {appearance.widgetBell && <Button variant="ghost" size="sm" className="jx-bell-trigger" title="消息通知"
+          aria-label={'消息通知' + (feed?.data.unreadCount ? '，' + feed.data.unreadCount + ' 条未读' : '')} onClick={() => setMessage(true)}>
+          <Bell size={16} />{!!feed?.data.unreadCount && <span className="jx-unread-badge" aria-hidden>{feed.data.unreadCount > 99 ? '99+' : feed.data.unreadCount}</span>}
+        </Button>}
+        {appearance.prefPosition !== 'fixed' && <Button variant="ghost" size="sm" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={16} />} />}
+        <Menu open={account} anchor={<Button variant="ghost" size="sm" className="toolbar-account"
+          aria-label={'账号菜单，' + name} aria-haspopup="menu" aria-expanded={account} title={name} onClick={() => setAccount(!account)}>
+          <span className="console-avatar" aria-hidden="true" data-initial={initial} />
+        </Button>} items={accountItems} side="bottom" align="end" portal autoFocus listClassName="account-popup" onClose={() => setAccount(false)}
+          onSelect={id => {
+            setAccount(false)
+            if (id === 'workspace') switchWorkspace()
+            if (id === 'profile') setProfile('个人资料')
+            if (id === 'settings') setProfile('偏好设置')
+            if (id === 'logout') logout()
+          }} />
+      </div>
+    </header>}
+    {hasSidebar && <aside className="console-sidebar" aria-label="管理端侧栏">
+      {!horizontal && brandLink}
+      {appearance.layout === 'sidebar-mixed-nav' && <div className="jx-nav-rail" role="group" aria-label="一级模块">
+        {modulePages.map(module => <button type="button" key={module.id} className="jx-module-button" aria-pressed={selectedModule === module.id}
+          onClick={() => setModule({ id: module.id, page: activePage?.id })}><module.Icon size={18} />{isEnglish ? module.en : module.label}</button>)}
+      </div>}
+      <SidebarNav pages={panelPages} activePage={activePage} contextual={contextual} accordion={appearance.accordion}
+        collapsed={appearance.collapsed} hoverExpand={appearance.hoverExpand} collapsedTitle={appearance.collapsedTitle}
+        navLink={navLink} favorites={tabs.favorites} />
+      {appearance.widgetSidebar && appearance.layout !== 'sidebar-mixed-nav' && <div className="jx-sidebar-footer">
+        <button type="button" className="jx-sidebar-collapse-btn" aria-label={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'}
+          title={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'} onClick={() => change({ collapsed: !appearance.collapsed })}>
+          {appearance.collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
+        </button>
+      </div>}
+    </aside>}
+    <div className="console-frame">
+      {appearance.tabsVisible && <WorkspaceBar state={tabs} pages={pages} appearance={appearance} navigate={navigate} pageLabel={pageLabel} />}
+      {appearance.breadcrumb && <nav aria-label="面包屑" className="console-breadcrumb" data-background={appearance.breadcrumbBg}><ol>
+        <li>{workspace}</li>{activePage && <><li><ChevronRight />{activePage.group}</li><li aria-current="page"><ChevronRight />{pageLabel(activePage)}</li></>}
+      </ol></nav>}
+      {fullscreenError && <p className="jx-work-status" role="alert">{fullscreenError}</p>}
+      <main id="console-main" ref={content} tabIndex={-1} className="console-main">
+        {appearance.transitionLoading && progress && <span role="status" className="jx-visually-hidden">正在切换页面</span>}
+        {children}
+      </main>
+      {appearance.footer && <footer className="jx-console-footer">匠心工业智能体平台</footer>}
     </div>
-    <AppearanceSettings open={settings} setOpen={setSettings} appearance={appearance} change={change} />
+    {(!hasHeader || full) && <Button className="jx-restore-button" variant="outline" onClick={restore} icon={<Minimize size={16} />}>还原布局</Button>}
+    {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
+      <Button variant="primary" className="jx-pref-floating" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={17} />} />}
+    <PreferencesDrawer open={settings} close={() => setSettings(false)} value={appearance} update={change} />
+    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} close={() => setProfile(null)} save={change}
+      lock={() => { setProfile(null); setLockPrompt(true) }} switchWorkspace={() => { setProfile(null); switchWorkspace() }}
+      openLogs={() => { setProfile(null); navigate('audit-notify') }} openMessages={() => { setProfile(null); setMessage(true) }} />}
+    <MessageDrawer open={message} close={() => setMessage(false)} openItem={openNotification} onError={onAccessError} />
+    {!lockCode && <NotificationToast openItem={openNotification} />}
+    {search && <SearchPalette pages={pages} label={pageLabel} favorites={tabs.favorites} close={() => setSearch(false)}
+      choose={page => { navigate((tabs.tabs.find(tab => tab.id === page.id)?.route ?? page.routes[0]) as ConsoleRoute); setSearch(false) }} />}
+    {lockPrompt && <Modal open title="设置本次锁屏口令" closeLabel="关闭" onClose={() => setLockPrompt(false)}>
+      <form className="jx-work-form" onSubmit={event => {
+        event.preventDefault()
+        const code = String(new FormData(event.currentTarget).get('code') ?? '')
+        if (!code.trim()) return
+        setLockCode(code); setLockPrompt(false)
+      }}>
+        <label>锁屏口令<input name="code" type="password" autoComplete="off" minLength={4} required data-modal-autofocus /></label>
+        <p>输入至少 4 个字符，用于解锁当前浏览器中的工作区。</p>
+        <div className="jx-form-actions"><Button type="submit" variant="primary">锁定工作区</Button></div>
+      </form>
+    </Modal>}
+    {lockCode && <LockScreen name={name} verify={input => {
+      if (input !== lockCode) return false
+      setLockCode(''); return true
+    }} />}
+    {appearance.watermark && !lockCode && <Watermark name={name} workspace={enterprise?.configured ? enterprise.shortName : workspace} />}
   </div>
+}
+
+function groupIcon(name: string, size = 16) {
+  if (name === '收藏菜单') return <Star size={size} />
+  if (name === '工作台') return <LayoutDashboard size={size} />
+  if (name === '智能中心' || name === '模型与智能体') return <Bot size={size} />
+  if (name === '服务管理') return <Boxes size={size} />
+  if (name === '系统权限') return <ShieldCheck size={size} />
+  if (name === '系统设置') return <Settings size={size} />
+  if (name === '企业与认证门户' || name === '工作空间管理') return <AppWindow size={size} />
+  if (name === '系统日志与消息') return <FileClock size={size} />
+  return <Layers3 size={size} />
+}
+
+function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hoverExpand, collapsedTitle, navLink, favorites }: {
+  pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor; contextual: boolean; accordion: boolean
+  collapsed: boolean; hoverExpand: boolean; collapsedTitle: boolean; navLink(page: JxPageDescriptor): ReactNode; favorites: string[]
+}) {
+  const groupFor = (page: JxPageDescriptor) => {
+    if (contextual && moduleFor(page) === 'intelligence') return '模型与智能体'
+    if (contextual && moduleFor(page) === 'integrations') return '企业与认证门户'
+    return page.group
+  }
+  const active = pages.find(page => page.id === activePage?.id) ?? pages[0]
+  const group = active ? groupFor(active) : ''
+  const [choice, setChoice] = useState<{ active: string; open: string } | null>(null)
+  const [closed, setClosed] = useState<string[]>([])
+  const [popup, setPopup] = useState<{ name: string; top: number; left: number } | null>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const expanded = choice?.active === group ? choice.open : group
+  const groups = [...new Set(pages.map(groupFor))]
+  const favoritePages = pages.filter(page => favorites.includes(page.id))
+  const popupMode = collapsed && !hoverExpand
+
+  useEffect(() => {
+    setPopup(null)
+    return () => { if (closeTimer.current) clearTimeout(closeTimer.current) }
+  }, [popupMode, activePage?.id])
+
+  function cancelClose() {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null }
+  }
+  function scheduleClose() {
+    cancelClose()
+    closeTimer.current = setTimeout(() => setPopup(null), 160)
+  }
+  function openPopup(name: string, trigger: HTMLElement, count: number) {
+    cancelClose()
+    const rect = trigger.getBoundingClientRect()
+    const left = rect.right > 0 ? Math.round(rect.right + 10) : 70
+    const estimatedHeight = count * 42 + 16
+    const maxTop = typeof window !== 'undefined' && window.innerHeight > 120 ? window.innerHeight - estimatedHeight - 12 : 600
+    const top = Math.max(8, Math.min(Math.round(rect.top - 4), Math.max(8, maxTop)))
+    setPopup({ name, top, left })
+  }
+
+  const sections: { name: string; items: JxPageDescriptor[] }[] = [
+    ...(favoritePages.length > 0 ? [{ name: '收藏菜单', items: favoritePages }] : []),
+    ...groups.map(name => ({
+      name,
+      items: pages.filter(page => groupFor(page) === name && !favorites.includes(page.id)),
+    })).filter(section => section.items.length > 0),
+  ]
+  const popupSection = popup ? sections.find(section => section.name === popup.name) : undefined
+
+  if (popupMode) {
+    return <>
+      <nav aria-label="管理端导航" className="console-navigation jx-collapsed-rail-nav">
+        {sections.map(({ name, items }) => {
+          const isSingleDirect = items.length === 1 && name === '工作台'
+          if (isSingleDirect) {
+            return <div className="nav-group jx-collapsed-entry" key={name}>{navLink(items[0]!)}</div>
+          }
+          const hasActive = items.some(item => item.id === activePage?.id)
+          const isOpen = popup?.name === name
+          return <div className="nav-group jx-collapsed-entry" key={name}>
+            <button type="button" className="jx-collapsed-group-btn"
+              data-active={hasActive || undefined} data-open={isOpen || undefined}
+              aria-label={name} title={isOpen ? undefined : name}
+              aria-haspopup="true" aria-expanded={isOpen}
+              onMouseEnter={e => openPopup(name, e.currentTarget, items.length)}
+              onMouseLeave={scheduleClose}
+              onFocus={e => openPopup(name, e.currentTarget, items.length)}
+              onClick={e => isOpen ? setPopup(null) : openPopup(name, e.currentTarget, items.length)}
+              onKeyDown={e => { if (e.key === 'Escape') setPopup(null) }}>
+              {groupIcon(name, 19)}
+              {collapsedTitle && <span className="jx-collapsed-group-caption">{name}</span>}
+            </button>
+          </div>
+        })}
+      </nav>
+      {popup && popupSection && typeof document !== 'undefined' && createPortal(
+        <div role="region" aria-label={popup.name + '子菜单'} className="jx-sidebar-popover"
+          style={{ top: popup.top + 'px', left: popup.left + 'px' }}
+          onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
+          <ul className="jx-sidebar-popover-list" onClick={() => setPopup(null)}>
+            {popupSection.items.map(page => <li key={page.id}>{navLink(page)}</li>)}
+          </ul>
+        </div>,
+        document.body,
+      )}
+    </>
+  }
+
+  return <nav aria-label="管理端导航" className="console-navigation">
+    {favoritePages.length > 0 && <div className="nav-group"><div className="nav-group-label">{groupIcon('收藏菜单', 16)}<span>收藏菜单</span></div>
+      <ul className="nav-group-children">{favoritePages.map(page => <li key={page.id}>{navLink(page)}</li>)}</ul></div>}
+    {groups.map(name => {
+      const items = pages.filter(page => groupFor(page) === name && !favorites.includes(page.id))
+      if (!items.length) return null
+      const hasActive = items.some(page => page.id === activePage?.id)
+      const open = collapsed || groups.length === 1 || (accordion ? expanded === name : !closed.includes(name))
+      return <div className="nav-group" key={name}>
+        <button type="button" className="nav-group-label" data-active={hasActive || undefined} aria-expanded={open} onClick={() => {
+          if (accordion) setChoice({ active: group, open: open ? '' : name })
+          else setClosed(previous => open ? [...previous, name] : previous.filter(item => item !== name))
+        }} disabled={collapsed || groups.length === 1}>
+          {groupIcon(name, 16)}<span>{name}</span>{groups.length > 1 && <ChevronDown size={14} />}
+        </button>
+        <ul className="nav-group-children" hidden={!open}>{items.map(page => <li key={page.id}>{navLink(page)}</li>)}</ul>
+      </div>
+    })}
+  </nav>
+}
+
+function SearchPalette({ pages, label, favorites, close, choose }: {
+  pages: readonly JxPageDescriptor[]; label(page: JxPageDescriptor): string; favorites: string[]
+  close(): void; choose(page: JxPageDescriptor): void
+}) {
+  const [q, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const keyword = q.trim().toLocaleLowerCase()
+  const matches = pages.filter(page => [label(page), page.label, page.group, page.id].some(text => text.toLocaleLowerCase().includes(keyword)))
+    .sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)))
+  return <Modal open title="全局搜索" closeLabel="关闭搜索" onClose={close} className="jx-search-modal">
+    <div className="jx-work-form">
+      <input aria-label="搜索管理端页面" value={q} data-modal-autofocus placeholder="搜索页面或输入功能名称" onChange={e => { setQuery(e.target.value); setIndex(0) }}
+        onKeyDown={e => {
+          if (!matches.length) return
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setIndex((index + matches.length + (e.key === 'ArrowDown' ? 1 : -1)) % matches.length) }
+          if (e.key === 'Enter' && matches[index]) { e.preventDefault(); choose(matches[index]!) }
+        }} />
+      <div className="jx-command-results">{matches.map((page, row) => <button key={page.id} type="button" data-active={row === index} onClick={() => choose(page)}>
+        {page.icon()}<span>{label(page)}</span><small>{page.group}</small>
+      </button>)}</div>
+      {!matches.length && <p>未找到匹配页面</p>}
+    </div>
+  </Modal>
+}
+
+function LockScreen({ name, verify }: { name: string; verify(input: string): boolean }) {
+  const [now, setNow] = useState(() => new Date())
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(!verify(String(new FormData(event.currentTarget).get('code') ?? '')))
+  }
+  return <Modal open headless title="工作区已锁定" onClose={() => {}} className="jx-lock-screen">
+    <form className="jx-work-form" onSubmit={submit}>
+      <time dateTime={now.toISOString()}>{now.toLocaleTimeString('zh-CN', { hour12: false })}</time>
+      <p>{now.toLocaleDateString('zh-CN', { dateStyle: 'full' })}</p><h2>{name} · 工作区已锁定</h2>
+      <label>锁屏口令<input type="password" name="code" autoComplete="off" required data-modal-autofocus /></label>
+      {error && <p role="alert">口令不正确，请重试。</p>}
+      <Button type="submit" variant="primary">解锁返回工作区</Button>
+    </form>
+  </Modal>
+}
+
+function Watermark({ name, workspace }: { name: string; workspace: string }) {
+  const id = useId()
+  return <svg className="jx-watermark" width="100%" height="100%" aria-hidden>
+    <defs><pattern id={id} width="280" height="170" patternUnits="userSpaceOnUse">
+      <text x="18" y="106" transform="rotate(-22 120 90)">{name} · {workspace}</text>
+    </pattern></defs>
+    <rect width="100%" height="100%" fill={'url(#' + id + ')'} />
+  </svg>
 }

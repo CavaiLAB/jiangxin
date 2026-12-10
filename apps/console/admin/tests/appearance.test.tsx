@@ -13,7 +13,7 @@ test('存过旧缺省（v1 里的匠心红）的浏览器回到新缺省的蓝�
   localStorage.setItem('jx.console.appearance.v1', JSON.stringify({ scheme: 'dark', variant: 'inset', color: '#bd3f2b', collapsed: true }))
   const { result } = renderHook(() => useAppearance())
   expect(APPEARANCE_STORAGE_KEY).toBe('jx.console.appearance.v2')
-  expect(result.current.appearance).toEqual({ scheme: 'system', variant: 'floating', color: '#1664ff', collapsed: false })
+  expect(result.current.appearance).toMatchObject({ scheme: 'system', background: 'green', layout: 'mixed-nav', tabStyle: 'card', color: '#1664ff', collapsed: false })
   expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}')).toMatchObject({ color: '#1664ff' })
   expect(document.body.style.getPropertyValue('--dsw-alias-button-primary-fill')).toBe('')
 })

@@ -33,29 +33,22 @@ async function renderShell() {
 }
 
 const sidebar = () => screen.getByRole('complementary', { name: '管理端侧栏' })
-const accountButtons = () => screen.getAllByRole('button', { name: /^账号菜单/ })
+const toolbarAccountButton = () => screen.getByRole('button', { name: /^账号菜单/ })
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
   await user.click(trigger)
   return screen.findByRole('menu')
 }
 
-async function closeMenu(user: ReturnType<typeof userEvent.setup>) {
-  await user.keyboard('{Escape}')
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-}
-
 // jsdom 不算 CSS 锚点定位，这里核对交给菜单的方向：DSH 的菜单把它写在弹出层的 data-anchor-* 上。
-it('侧栏底部的账号菜单往上开、左边对齐、至少和按钮一样宽，右上角的往下开、右边对齐', async () => {
+it('侧栏左下角不放置冗余账号栏，唯一账号菜单位于右上角顶栏并向下右对齐展开', async () => {
   const user = userEvent.setup()
   const host = await renderShell()
-  const sidebarMenu = await openMenu(user, within(sidebar()).getByRole('button', { name: /^账号菜单/ }))
-  expect(sidebarMenu.dataset.anchorSide).toBe('top')
-  expect(sidebarMenu.dataset.anchorAlign).toBe('start')
-  expect(sidebarMenu.hasAttribute('data-match-anchor-width')).toBe(true)
-  await closeMenu(user)
+  expect(within(sidebar()).queryByRole('button', { name: /^账号菜单/ })).toBeNull()
+  expect(within(sidebar()).queryByText('平台身份')).toBeNull()
 
-  const toolbarTrigger = accountButtons().find(button => !sidebar().contains(button))!
+  const toolbarTrigger = toolbarAccountButton()
+  expect(sidebar().contains(toolbarTrigger)).toBe(false)
   const toolbarMenu = await openMenu(user, toolbarTrigger)
   expect(toolbarMenu.dataset.anchorSide).toBe('bottom')
   expect(toolbarMenu.dataset.anchorAlign).toBe('end')
@@ -63,24 +56,24 @@ it('侧栏底部的账号菜单往上开、左边对齐、至少和按钮一样�
   host.dispose()
 })
 
-it('侧栏顶部没有工作空间卡片，切换工作空间从账号菜单进，菜单第一行写着是谁、在哪个工作空间', async () => {
+it('侧栏没有工作空间卡片，切换工作空间从顶栏账号菜单进，菜单第一行写着是谁、在哪个工作空间', async () => {
   const user = userEvent.setup()
   const host = await renderShell()
   expect(within(sidebar()).queryByRole('link', { name: /切换工作空间/ })).toBeNull()
   expect(within(sidebar()).queryByText('当前工作空间')).toBeNull()
-  const menu = await openMenu(user, within(sidebar()).getByRole('button', { name: /^账号菜单/ }))
+  const menu = await openMenu(user, toolbarAccountButton())
   expect(within(menu).getByText('管理员 · 平台管理')).toBeTruthy()
   expect(within(menu).getByRole('menuitem', { name: '切换工作空间' })).toBeTruthy()
   host.dispose()
 })
 
-it('侧栏收起时账号菜单仍贴着按钮往上开，宽度按内容，不跟只剩头像的按钮一样窄', async () => {
+it('侧栏收起时左下角同样没有账号按钮，右上角顶栏账号菜单保持正常展开', async () => {
   localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ collapsed: true }))
   const user = userEvent.setup()
   const host = await renderShell()
-  const menu = await openMenu(user, within(sidebar()).getByRole('button', { name: /^账号菜单/ }))
-  expect(menu.dataset.anchorSide).toBe('top')
-  expect(menu.dataset.anchorAlign).toBe('start')
-  expect(menu.hasAttribute('data-match-anchor-width')).toBe(false)
+  expect(within(sidebar()).queryByRole('button', { name: /^账号菜单/ })).toBeNull()
+  const menu = await openMenu(user, toolbarAccountButton())
+  expect(menu.dataset.anchorSide).toBe('bottom')
+  expect(menu.dataset.anchorAlign).toBe('end')
   host.dispose()
 })

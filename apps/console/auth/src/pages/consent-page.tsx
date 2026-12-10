@@ -117,18 +117,20 @@ export function ConsentFlow({ entry, flow }: { entry: AuthorizeEntry; flow: stri
           <dl className="jx-consent-facts">
             <dt>{t('consent.app')}</dt>
             <dd>{request.client.name}</dd>
-            {request.accountName && (
+            {(request.accountName || request.email) && (
               <>
                 <dt>{t('consent.account')}</dt>
-                <dd>{request.accountName}</dd>
+                <dd>{[request.accountName, request.email === request.accountName ? null : request.email].filter(Boolean).join(' · ')}</dd>
               </>
             )}
-            {(request.platform || request.workspaceName) && (
+            {(request.platform || request.tenantName || request.workspaceName) && (
               <>
-                <dt>{t('consent.workspace')}</dt>
-                <dd>{request.platform ? t('consent.platform') : request.workspaceName}</dd>
+                <dt>{t(!request.platform && request.tenantName ? 'organization.tenant' : 'consent.workspace')}</dt>
+                <dd>{request.platform ? t('consent.platform') : request.tenantName ?? request.workspaceName}</dd>
               </>
             )}
+            {request.organizationName && <><dt>{t('consent.organization')}</dt><dd>{request.organizationName}</dd></>}
+            {request.positionName && <><dt>{t('consent.position')}</dt><dd>{request.positionName}</dd></>}
             {request.redirect && (
               <>
                 <dt>{t('consent.destination')}</dt>

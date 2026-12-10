@@ -24,16 +24,17 @@ export const CONSENT_API_PATH = '/connect/consent'
 
 /** 一次性登录票据。页面只在内存里留着它，提交选择或新密码时交回去。 */
 export class LoginTicket {
-  readonly #value: string
+  readonly #value: string | null
   readonly expiresAt: Date | null
 
-  constructor(value: string, expiresAt: Date | null) {
+  constructor(value: string | null, expiresAt: Date | null) {
     this.#value = value
     this.expiresAt = expiresAt
   }
 
   /** 只给本文件里组请求体用。 */
   reveal(): string {
+    if (this.#value === null) throw new IdentityApiError(400, 'LOGIN_TICKET_INVALID')
     return this.#value
   }
 
@@ -46,7 +47,7 @@ export class LoginTicket {
   }
 }
 
-/** 选择工作空间时的一项：企业里的成员身份，或者平台身份。 */
+/** 选择工作空间时的一项：成员身份、平台身份，或尚未建立成员身份的入组申请。 */
 export interface WorkspaceChoice {
   /** 列表里的键：成员身份用成员 id，平台身份用 platform。 */
   key: string
@@ -57,6 +58,15 @@ export interface WorkspaceChoice {
   displayName: string
   platform: boolean
   tenantAdmin: boolean
+  organizationName?: string | null
+  positionName?: string | null
+  pending?: boolean
+  applicationId?: string | null
+  submittedAt?: string | null
+}
+
+export function onlyPendingWorkspaces(choices: readonly WorkspaceChoice[]): boolean {
+  return choices.length > 0 && choices.every(choice => choice.pending === true)
 }
 
 /** 登录、选择、改密、切换之后的下一步。 */
@@ -104,13 +114,20 @@ export interface EnterpriseBranding {
   welcomeMessage: string | null
 }
 
+export interface ApplicationBranding {
+  clientId: string
+  name: string
+  appKind: 'web' | 'spa' | 'native'
+  audienceMode: 'b2b' | 'consumer'
+}
+
 export interface TermsLinks {
   serviceUrl: LinkUrl | null
   privacyUrl: LinkUrl | null
 }
 
 /**
- * 紧凑排版读的登录方式目录：原来的四个开关，加上这个客户端形态下可用且打开的方式（按顺序）、企业 SSO 的设置、邮箱后缀策略、公开企业品牌与协议链接。
+ * 紧凑排版读的登录方式目录：原来的四个开关，加上这个客户端形态下可用且打开的方式（按顺序）、企业 SSO 的设置、邮箱后缀策略、公开企业品牌、接入应用品牌与协议链接。
  */
 export interface LoginDirectory {
   flags: LoginMethods
@@ -119,6 +136,7 @@ export interface LoginDirectory {
   terms: TermsLinks
   emailPolicy?: EmailPolicy | null
   enterprise?: EnterpriseBranding | null
+  application?: ApplicationBranding | null
 }
 
 /** 按名称搜到的企业。 */
@@ -141,6 +159,37 @@ export interface CodeChallenge {
   id: string
   expiresIn: number
   retryAfter: number
+}
+
+export type InvitationStatus = 'ready' | 'pending_approval' | 'approved' | 'rejected' | 'expired' | 'revoked' | 'invalid'
+
+export interface InvitationApplication {
+  id: string | null
+  email: string | null
+  displayName: string | null
+}
+
+export interface InvitationSummary {
+  status: InvitationStatus
+  tenantName: string | null
+  organizationName: string | null
+  positionName: string | null
+  lockedEmail: string | null
+  application: InvitationApplication | null
+}
+
+export interface InvitationApplicationInput {
+  email: string
+  challengeId: string
+  code: string
+  displayName: string
+  password: string
+  remark?: string
+}
+
+export type SubmittedInvitation = Pick<InvitationSummary, 'tenantName' | 'organizationName' | 'positionName'> & {
+  status: 'pending_approval'
+  application: InvitationApplication
 }
 
 export interface WechatChallenge {
@@ -187,6 +236,10 @@ export interface ConsentRequest {
   platform: boolean
   /** 当前所进的工作空间的名字；平台身份或者身份服务没给就是 null。 */
   workspaceName: string | null
+  tenantName?: string | null
+  organizationName?: string | null
+  positionName?: string | null
+  email?: string | null
   /** 登录结果交给谁：回调地址的主机与端口，loopback 表示是这台电脑上的本机程序。 */
   redirect: { host: string; loopback: boolean } | null
 }
@@ -238,6 +291,9 @@ export interface IdentityApi extends AccountConnectionsApi {
   /** 按企业名称搜索开通了企业 SSO 的企业。搜索没开时身份服务回 404，照样抛出。 */
   searchEnterprises(query: string, signal?: AbortSignal): Promise<Enterprise[]>
   requestCode(input: CodeRequest, signal?: AbortSignal): Promise<CodeChallenge>
+  getInvitation?(token: string, signal?: AbortSignal): Promise<InvitationSummary>
+  sendInvitationCode?(token: string, email: string, signal?: AbortSignal): Promise<CodeChallenge>
+  submitInvitationApplication?(token: string, input: InvitationApplicationInput, signal?: AbortSignal): Promise<SubmittedInvitation>
   loginWithCode(input: Omit<CodeRequest, 'purpose'> & { challengeId: string; code: string }, signal?: AbortSignal): Promise<SignInOutcome>
   register(input: { clientId: string; email: string; username: string; password: string; challengeId: string; code: string }, signal?: AbortSignal): Promise<void>
   startWechat(clientId: string, signal?: AbortSignal): Promise<WechatChallenge>
@@ -278,6 +334,11 @@ function challengeId(data: Record<string, unknown>): string {
 function seconds(value: unknown, minimum: number): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum || value > 86400) throw new IdentityNetworkError('验证码时限的格式不对')
   return value
+}
+
+function parseCodeChallenge(raw: unknown): CodeChallenge {
+  if (!isRecord(raw)) throw new IdentityNetworkError('验证码响应无效')
+  return { id: challengeId(raw), retryAfter: seconds(raw.retry_after, 0), expiresIn: seconds(raw.expires_in, 1) }
 }
 
 /** 企业域名与企业名这类显示用的短文字：不太长、不含控制字符，前后的空白去掉；取不到就是 null。 */
@@ -334,6 +395,15 @@ export function parseLoginDirectory(data: Record<string, unknown>): LoginDirecto
           welcomeMessage: shortText(rawEnterprise?.welcome_message, 200),
         }
       : null
+  const rawApp = isRecord(data.application) ? data.application : null
+  const appClientId = rawApp ? shortText(rawApp.client_id, 100) : null
+  const appName = rawApp ? shortText(rawApp.name, 80) : null
+  const appKind = rawApp?.app_kind === 'web' || rawApp?.app_kind === 'spa' || rawApp?.app_kind === 'native' ? rawApp.app_kind : null
+  const audienceMode = rawApp?.audience_mode === 'b2b' || rawApp?.audience_mode === 'consumer' ? rawApp.audience_mode : null
+  const application: ApplicationBranding | null =
+    appClientId && appName && appKind && audienceMode
+      ? { clientId: appClientId, name: appName, appKind, audienceMode }
+      : null
   const ssoEmailDomains = safeDomainList(sso.email_domains)
   return {
     flags,
@@ -350,6 +420,7 @@ export function parseLoginDirectory(data: Record<string, unknown>): LoginDirecto
     },
     ...(emailPolicy ? { emailPolicy } : {}),
     ...(enterprise ? { enterprise } : {}),
+    ...(application ? { application } : {}),
   }
 }
 
@@ -395,19 +466,30 @@ function parseTicket(data: Record<string, unknown>): LoginTicket {
 }
 
 function parseChoice(raw: unknown): WorkspaceChoice {
-  if (!isRecord(raw) || typeof raw.display_name !== 'string') throw new IdentityNetworkError('可选身份的格式不对')
-  const platform = raw.platform === true
-  const membershipId = optionalString(raw.membership_id)
-  if (!platform && membershipId === null) throw new IdentityNetworkError('成员身份缺少成员 id')
+  if (!isRecord(raw)) throw new IdentityNetworkError('可选身份的格式不对')
+  const pending = raw.pending === true
+  const platform = !pending && raw.platform === true
+  const membershipId = platform || pending ? null : optionalString(raw.membership_id)
+  const tenantId = optionalString(raw.tenant_id)
+  const applicationId = optionalString(raw.application_id)
+  const displayName = optionalString(raw.display_name)
+  const pendingKey = applicationId ?? tenantId ?? optionalString(raw.tenant_code)
+  if (pending && !pendingKey) throw new IdentityNetworkError('入组申请缺少标识')
+  if (!pending && (displayName === null || (!platform && membershipId === null))) throw new IdentityNetworkError('可选身份的格式不对')
   return {
-    key: platform ? 'platform' : `member:${membershipId}`,
-    membershipId: platform ? null : membershipId,
-    tenantId: optionalString(raw.tenant_id),
+    key: pending ? `application:${pendingKey}` : platform ? 'platform' : `member:${membershipId}`,
+    membershipId,
+    tenantId,
     tenantCode: optionalString(raw.tenant_code),
     tenantName: optionalString(raw.tenant_name),
-    displayName: raw.display_name,
+    displayName: displayName ?? '',
     platform,
-    tenantAdmin: raw.tenant_admin === true,
+    tenantAdmin: !pending && raw.tenant_admin === true,
+    ...('pending' in raw ? { pending } : {}),
+    ...('organization_name' in raw ? { organizationName: optionalString(raw.organization_name) } : {}),
+    ...('position_name' in raw ? { positionName: optionalString(raw.position_name) } : {}),
+    ...('application_id' in raw ? { applicationId } : {}),
+    ...('submitted_at' in raw ? { submittedAt: optionalString(raw.submitted_at) } : {}),
   }
 }
 
@@ -417,15 +499,23 @@ export function parseSignIn(data: unknown): SignInOutcome {
   switch (data.status) {
     case 'authenticated':
       return { kind: 'authenticated' }
-    case 'selection_required': {
-      if (!Array.isArray(data.choices) || data.choices.length === 0) throw new IdentityNetworkError('没有可选的身份')
-      return { kind: 'select', ticket: parseTicket(data), choices: data.choices.map(parseChoice) }
-    }
+    case 'selection_required':
+    case 'select':
+    case 'pending_approval':
+      return parseSelection(data)
     case 'password_change_required':
       return { kind: 'change-password', ticket: parseTicket(data) }
     default:
       throw new IdentityNetworkError(`认不出的登录结果：${data.status}`)
   }
+}
+
+function parseSelection(data: Record<string, unknown>): SignInOutcome {
+  if (!Array.isArray(data.choices) || data.choices.length === 0) throw new IdentityNetworkError('没有可选的身份')
+  const choices = data.choices.map(parseChoice)
+  // 待审批结果可能没有票据。保留选择结果的接口形状，空票据不能提交选择。
+  const ticket = onlyPendingWorkspaces(choices) && !data.ticket ? new LoginTicket(null, null) : parseTicket(data)
+  return { kind: 'select', ticket, choices }
 }
 
 export function parseFlow(raw: unknown): ConnectorFlow {
@@ -472,13 +562,47 @@ export function parseConsent(raw: unknown): ConsentRequest {
     accountName: displayText(account.display_name, 200),
     platform: raw.platform === true,
     workspaceName: tenant ? displayText(tenant.name, 200) : null,
+    ...('tenant_name' in raw ? { tenantName: displayText(raw.tenant_name, 200) } : {}),
+    ...('organization_name' in raw ? { organizationName: displayText(raw.organization_name, 200) } : {}),
+    ...('position_name' in raw ? { positionName: displayText(raw.position_name, 200) } : {}),
+    ...('email' in raw ? { email: displayText(raw.email, 320) } : {}),
     redirect: host !== null && /^[A-Za-z0-9.:[\]-]+$/.test(host) ? { host, loopback: redirect?.loopback === true } : null,
   }
 }
 
+function parseInvitationApplication(raw: Record<string, unknown>): InvitationApplication {
+  return {
+    id: shortText(raw.application_id ?? raw.applicationId ?? raw.id, 200),
+    email: shortText(raw.email, 320),
+    displayName: shortText(raw.display_name ?? raw.displayName, 200),
+  }
+}
+
+function parseInvitation(raw: unknown): InvitationSummary {
+  if (!isRecord(raw)) throw new IdentityNetworkError('邀请摘要的格式不对')
+  const statuses = ['ready', 'pending_approval', 'approved', 'rejected', 'expired', 'revoked'] as const
+  const status = statuses.find(value => value === raw.status) ?? 'invalid'
+  return {
+    status: status === 'ready' && raw.valid !== true ? 'invalid' : status,
+    tenantName: shortText(raw.tenantName, 200),
+    organizationName: shortText(raw.organizationName, 200),
+    positionName: shortText(raw.positionName, 200),
+    lockedEmail: shortText(raw.lockedEmail, 320),
+    application: isRecord(raw.application) ? parseInvitationApplication(raw.application) : null,
+  }
+}
+
+function invitationPath(token: string, base = API_BASE): string {
+  return `${base}/invitations/${encodeURIComponent(token)}`
+}
+
+export function invitationEventsPath(token: string): string {
+  return `${invitationPath(token)}/events`
+}
+
 const DEFAULT_API_BASE = API_BASE
 
-export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi {
+export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi & Required<Pick<IdentityApi, 'getInvitation' | 'sendInvitationCode' | 'submitInvitationApplication'>> {
   const doFetch: Fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const API_BASE = options.baseUrl ?? DEFAULT_API_BASE
 
@@ -620,8 +744,30 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
     },
     async requestCode({ clientId, channel, identifier, purpose }, signal) {
       const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose } satisfies PostJsonBody<LoginChannels, '/api/identity/codes'>, signal))
-      if (!isRecord(data)) throw new IdentityNetworkError('验证码响应无效')
-      return { id: challengeId(data), retryAfter: seconds(data.retry_after, 0), expiresIn: seconds(data.expires_in, 1) }
+      return parseCodeChallenge(data)
+    },
+    async getInvitation(token, signal) {
+      const response = await get(invitationPath(token, API_BASE), signal)
+      if (!response.ok) return fail(response)
+      return parseInvitation(await readBody(response))
+    },
+    async sendInvitationCode(token, email, signal) {
+      const response = await post(`${invitationPath(token, API_BASE)}/send-code`, { email }, signal)
+      return parseCodeChallenge(await readBody(response))
+    },
+    async submitInvitationApplication(token, { email, challengeId, code, displayName, password, remark }, signal) {
+      const response = await post(`${invitationPath(token, API_BASE)}/apply`, {
+        email, challenge_id: challengeId, code, display_name: displayName, password, remark,
+      }, signal)
+      const data = await readBody(response)
+      if (!isRecord(data) || data.status !== 'pending_approval') throw new IdentityNetworkError('入组申请的提交结果无效')
+      return {
+        status: data.status,
+        application: parseInvitationApplication(data),
+        tenantName: shortText(data.tenant_name, 200),
+        organizationName: shortText(data.organization_name, 200),
+        positionName: shortText(data.position_name, 200),
+      }
     },
     loginWithCode: ({ clientId, channel, identifier, challengeId, code }, signal) =>
       signIn(`${API_BASE}/codes/login`, { client_id: clientId, channel, identifier, challenge_id: challengeId, code } satisfies PostJsonBody<LoginChannels, '/api/identity/codes/login'>, signal),

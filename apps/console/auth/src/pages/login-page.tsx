@@ -84,6 +84,7 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
   }
 
   const choose = async (ticket: LoginTicket, choice: WorkspaceChoice) => {
+    if (choice.pending) return
     setBusyKey(choice.key)
     setStepError(null)
     try {
@@ -118,6 +119,8 @@ export function LoginFlow({ entry }: { entry: AuthorizeEntry }) {
           busyKey={busyKey}
           error={stepError ? describeError(stepError, t) : null}
           onChoose={choice => void choose(view.ticket, choice)}
+          onRecheck={() => restart(null)}
+          onSwitchAccount={() => restart(null)}
           actions={<Button variant="ghost" onClick={() => restart(null)}>{t('select.back')}</Button>}
         />
       </AuthLayout>

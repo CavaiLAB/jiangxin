@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { RequestError } from '@jx/platform/contracts'
 import { emptyEnterpriseProfile, IntegrationCenter, MailPreview, type EnterpriseProfile, type Integrations } from '@jx/integrations'
 import { createApi } from '../src/api'
 
@@ -86,9 +87,11 @@ test('添加邮箱服务支持常见邮箱预设快速填充并保留自定义�
   expect((form.getByLabelText('SMTP 主机') as HTMLInputElement).value).toBe('smtp.163.com')
   expect((form.getByLabelText('端口') as HTMLInputElement).value).toBe('465')
 
-  await user.type(form.getByLabelText('发件人'), '通知 <bot@163.com>')
-  await user.type(form.getByLabelText('SMTP 用户名'), 'bot@163.com')
-  await user.type(form.getByLabelText('SMTP 密码或授权码'), 'auth-code-123')
+  await user.type(form.getByLabelText('发件人'), '匠心工业智能体平台')
+  await user.type(form.getByLabelText('SMTP 用户名'), 'iclaw@emergen.cn')
+  await user.click(form.getByRole('button', { name: /切换为网易企业邮/ }))
+  expect((form.getByLabelText('SMTP 主机') as HTMLInputElement).value).toBe('smtp.qiye.163.com')
+  await user.type(form.getByLabelText('SMTP 密码或授权码'), '  auth-code-123  ')
   await user.click(form.getByRole('button', { name: '保存配置' }))
 
   expect(saveConnection).toHaveBeenCalledWith(
@@ -96,11 +99,11 @@ test('添加邮箱服务支持常见邮箱预设快速填充并保留自定义�
       name: '我的通知邮箱',
       kind: 'smtp',
       usage: 'email',
-      host: 'smtp.163.com',
+      host: 'smtp.qiye.163.com',
       port: 465,
       security: 'SslOnConnect',
-      sender: '通知 <bot@163.com>',
-      username: 'bot@163.com',
+      sender: '匠心工业智能体平台 <iclaw@emergen.cn>',
+      username: 'iclaw@emergen.cn',
     }),
     2,
     undefined,
@@ -158,6 +161,9 @@ test('邮件模板默认提供绿底品牌卡片预设，并支持发件邮箱�
     templateId: undefined,
   })
   expect(await testModal.findByText(/655726/)).toBeTruthy()
+  testEmail.mockRejectedValueOnce(new RequestError(404))
+  await user.click(testModal.getByRole('button', { name: '发送测试邮件' }))
+  expect(await testModal.findByText(/尚未加载邮件测试发送接口/)).toBeTruthy()
   await user.click(testModal.getAllByRole('button', { name: '关闭' }).at(-1)!)
 
   // 2. 添加邮件模板：默认绿底品牌卡片预览 + 草稿测试发送 + 切换预设

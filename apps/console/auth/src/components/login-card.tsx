@@ -248,6 +248,35 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
     return () => controller.abort()
   }, [api, entry.clientId, lookup])
 
+  // 管理员在后台保存登录方式、企业品牌或协议并切回已打开的登录页标签时，静默同步最新配置（失败时保留已展示内容）。
+  useEffect(() => {
+    let activeController: AbortController | null = null
+    const revalidate = () => {
+      if (document.visibilityState === 'hidden') return
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
+      void api.loginDirectory(entry.clientId, controller.signal).then(
+        value => {
+          if (!controller.signal.aborted) {
+            setFailed(false)
+            setDirectory(value)
+          }
+        },
+        () => {
+          // 静默重验失败不覆盖现有表单状态。
+        },
+      )
+    }
+    window.addEventListener('focus', revalidate)
+    document.addEventListener('visibilitychange', revalidate)
+    return () => {
+      activeController?.abort()
+      window.removeEventListener('focus', revalidate)
+      document.removeEventListener('visibilitychange', revalidate)
+    }
+  }, [api, entry.clientId])
+
   // 只在打开时读一次：这一次登录里换方式不改记住的那一种，登录成功才改。
   const web = !entry.compact
   const layout = entry.compact || 'web'
@@ -265,7 +294,7 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
     })
   }, [channels, directory])
 
-  const actions = web ? channels.filter(c => c.placement === 'action' && c.available(directory?.flags ?? null)) : []
+  const actions = layout !== 'popup' ? channels.filter(c => c.placement === 'action' && c.available(directory?.flags ?? null)) : []
   const action = actions.find(c => c.id === selected)
   const translate = useCallback<Translate>((key, values) => t(key as MessageKey, values), [t])
   const select = useCallback((method: string) => {
@@ -304,7 +333,7 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
     )
   }
   return (
-    <AuthLayout compact={layout} width={action?.layoutWidth ?? 'form'} brand={directory.enterprise}>
+    <AuthLayout compact={layout} width={action?.layoutWidth ?? 'form'} brand={directory.enterprise} appName={directory.application?.name ?? null}>
       <ChannelView
         key={action?.id ?? active.id}
         action={action}
@@ -326,7 +355,7 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
         returned={returned}
         notice={notice}
       />
-      {web && !action && (
+      {layout !== 'popup' && !action && (
         <>
           {actions.map(item => (
             <p className="jx-action-row" key={item.id}>
@@ -336,8 +365,8 @@ export function LoginCard({ entry, channelApi, onAuthenticated, onNotice, onClea
               </Button>
             </p>
           ))}
-          <SignupLinks />
-          {failed && (
+          {web && <SignupLinks />}
+          {web && failed && (
             <p className="jx-cc-note" role="status">
               {t('method.discoveryFailed')}{' '}
               <Button variant="ghost" size="sm" className="jx-auth-link-btn" onClick={() => setLookup(n => n + 1)}>{t('method.reload')}</Button>

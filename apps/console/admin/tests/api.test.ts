@@ -89,3 +89,167 @@ describe('退出登录', () => {
     }
   })
 })
+
+describe('企业管理工作台接口', () => {
+  it('在旧接口返回 404 时提供空数据，并保留写入错误和访问拒绝', async () => {
+    const send = vi.fn<typeof fetch>(async path => {
+      if (path === '/auth/csrf') return Response.json({ headerName: 'X-CSRF', token: 'test' })
+      if (path === '/api/integrations/audit/overview') return Response.json({}, { status: 403 })
+      return Response.json({}, { status: 404 })
+    })
+    const api = createApi(send).operations!
+    await expect(api.spaces!()).resolves.toEqual({ items: [] })
+    await expect(api.organizationDirectory!('tenant')).resolves.toEqual({ organizations: [], positions: [], groups: [] })
+    await expect(api.notifications!()).resolves.toEqual({ items: [], unreadCount: 0, rules: [] })
+    await expect(api.auditOverview!()).rejects.toMatchObject(new RequestError(403))
+    await expect(api.deleteAgentService!('item')).rejects.toMatchObject(new RequestError(404))
+  })
+
+  it('成员筛选保留 false 和 0，入组审批用驼峰载荷和同源防伪头', async () => {
+    const send = vi.fn<typeof fetch>(async path => {
+      if (path === '/auth/csrf') return Response.json({ headerName: 'X-CSRF', token: 'test' })
+      return Response.json({ items: [], total: 0 })
+    })
+    const api = createApi(send).operations!
+    await api.members!('space', { orgId: 'org', descendants: false, q: '示例 成员', offset: 0, limit: 50 })
+    const path = new URL(String(send.mock.calls[0]?.[0]), 'https://example.test')
+    expect(path.pathname).toBe('/api/integrations/org-console/space/members')
+    expect(Object.fromEntries(path.searchParams)).toEqual({ orgId: 'org', descendants: 'false', q: '示例 成员', offset: '0', limit: '50' })
+    const input = { organizationId: 'org', positionId: 'position', reviewNote: '已确认' }
+    await api.approveApplication!('space', 'application', input)
+    expect(send).toHaveBeenLastCalledWith('/api/integrations/org-console/space/applications/application/approve', expect.objectContaining({
+      method: 'POST', credentials: 'same-origin', headers: expect.objectContaining({ 'X-CSRF': 'test', 'Idempotency-Key': expect.any(String) }),
+      body: JSON.stringify(input),
+    }))
+  })
+
+  it('完整覆盖组织、权限、邀请、审计、通知、智能服务、MCP、市场、应用接入与模型批量保存接口路径', async () => {
+    const calls: { path: string; method: string }[] = []
+    const send = vi.fn<typeof fetch>(async (rawPath, init) => {
+      const path = String(rawPath)
+      calls.push({ path, method: init?.method ?? 'GET' })
+      if (path === '/auth/csrf') return Response.json({ headerName: 'X-CSRF', token: 'csrf-1', connection_context: '11111111-1111-4111-8111-111111111111' })
+      if (path === '/auth/session') return Response.json({ subject: 'u-1', kind: 'user', tenantId: 't-1', membershipId: 'm-1', identityRevision: 2 })
+      if (path.startsWith('/api/integrations/system-settings')) return Response.json({}, { status: 404 })
+      if (path.endsWith('/upstreams') || path.endsWith('/models')) return Response.json([])
+      return Response.json({ ok: true })
+    })
+
+    const client = createApi(send)
+    const ops = client.operations!
+
+    await ops.createSpace!({ code: 'mfg', name: '智造空间' })
+    await ops.saveOrganization!('t-1', { parentId: null, orgType: 'company', name: '总部', code: 'hq', sortOrder: 1 })
+    await ops.saveOrganization!('t-1', { parentId: null, orgType: 'company', name: '总部2', code: 'hq2', sortOrder: 2 }, 'org-1')
+    await ops.deleteOrganization!('t-1', 'org-1')
+    await ops.savePosition!('t-1', { organizationId: 'org-1', parentPositionId: null, name: '工程师', code: 'eng', isDefault: true, isResponsible: false, maxHolders: null, mutexPositionIds: [], prerequisitePositionIds: [] })
+    await ops.savePosition!('t-1', { organizationId: 'org-1', parentPositionId: null, name: '高工', code: 'sr', isDefault: false, isResponsible: true, maxHolders: 1, mutexPositionIds: [], prerequisitePositionIds: [] }, 'pos-1')
+    await ops.deletePosition!('t-1', 'pos-1')
+    await ops.createGroup!('t-1', { name: '巡检组' })
+    await ops.deleteGroup!('t-1', 'grp-1')
+    await ops.createMember!('t-1', { identifier: 'user@example.com', displayName: '张三' })
+    await ops.assignMember!('t-1', 'm-1', { primaryOrgId: 'org-1', primaryPositionId: 'pos-1', isLeader: true })
+    await ops.batchMembers!('t-1', { action: 'disable', membershipIds: ['m-1'] })
+    await ops.rbac!('t-1')
+    await ops.saveRole!('t-1', { code: 'r1', name: '角色1', category: 'user', dataScope: 'self', menuIds: [], actionCodes: [] })
+    await ops.saveRole!('t-1', { code: 'r1', name: '角色1改', category: 'user', dataScope: 'dept', menuIds: [], actionCodes: [] }, 'role-1')
+    await ops.deleteRole!('t-1', 'role-1')
+    await ops.createRoleBinding!('t-1', 'role-1', { targetType: 'member', targetId: 'm-1', targetName: '张三' })
+    await ops.deleteRoleBinding!('t-1', 'role-1', 'bind-1')
+    await ops.saveIdentity!('t-1', { code: 'id1', name: '身份1', description: '', roleIds: [], positionIds: [] })
+    await ops.saveIdentity!('t-1', { code: 'id1', name: '身份1改', description: '', roleIds: [], positionIds: [] }, 'ident-1')
+    await ops.deleteIdentity!('t-1', 'ident-1')
+    await ops.invitations!('t-1')
+    await ops.createInvitations!('t-1', { kind: 'link', organizationId: 'org-1', expiresInHours: 24 })
+    await ops.revokeInvitation!('t-1', 'inv-1')
+    await ops.rejectApplication!('t-1', 'app-1', { reviewNote: '不符' })
+    await ops.auditOverview!('t-1')
+    await ops.auditLogins!({ tenantId: 't-1', status: 'succeeded' })
+    await ops.auditOperations!({ tenantId: 't-1', category: 'org' })
+    await ops.readNotification!('n-1')
+    await ops.readAllNotifications!()
+    await ops.saveNotificationRules!([])
+    await ops.simulateNotification!()
+    await ops.agentServices!()
+    await ops.saveAgentService!({ name: '场景', code: 'sc', agentName: '助手', description: '说明' })
+    await ops.saveAgentService!({ name: '场景2', code: 'sc', agentName: '助手', description: '说明' }, 'svc-1')
+    await ops.deleteAgentService!('svc-1')
+    await ops.mcpServices!('t-1')
+    await ops.saveMcpService!({ displayName: 'MCP', summary: '', origin: 'enterprise', resourceUrl: 'https://mcp.example.com', authMode: 'none' })
+    await ops.saveMcpService!({ displayName: 'MCP2', summary: '', origin: 'enterprise', resourceUrl: 'https://mcp.example.com', authMode: 'none', expectedRevision: 1 }, 'mcp-1')
+    await ops.deleteMcpService!('mcp-1')
+    await ops.probeMcpService!('mcp-1')
+    await ops.saveMcpPolicy!('mcp-1', { expectedRevision: 1, tools: [], mcpAppsPolicy: { allowedDomains: [], allowedFrameDomains: [], allowedBaseUriDomains: [] } })
+    await ops.setMcpTenantEnabled!('mcp-1', 't-1', { enabled: true, expectedRevision: 0 })
+    await ops.marketplace!('t-1')
+    await ops.scanMarketplacePackage!({ files: [{ path: 'SKILL.md', content: '# Demo' }] })
+    await ops.importMarketplacePackage!({ originBadge: 'enterprise', sourceId: 'enterprise-private', primaryKind: 'skill', files: [{ path: 'SKILL.md', content: '# Demo' }] })
+    await ops.updateMarketplacePackage!('pkg-1', { expectedRevision: 1, status: 'listed' })
+    await ops.saveTenantPluginPolicy!('t-1', 'pkg-1', { enabled: true, deliveryMode: 'catalog_optional', pinnedVersion: null, scopeMode: 'all_members', allowedOrgIds: [], includeSubOrgs: true, allowedRoleIds: [], expectedRevision: 0 })
+    await ops.createMarketplaceSubmission!({ packageId: 'pkg-1', version: '1.0.0', originBadge: 'enterprise', targetScope: 'enterprise_market', files: [] })
+    await ops.reviewMarketplaceSubmission!('sub-1', true, '通过')
+    await ops.reviewMarketplaceSubmission!('sub-2', false, '退回')
+    await ops.saveMarketplaceSource!({ displayName: '私有源', sourceType: 'enterprise', location: 'https://market.example.com', defaultTrustLevel: 'verified_enterprise', enabled: true })
+    await ops.saveMarketplaceSource!({ displayName: '私有源2', sourceType: 'enterprise', location: 'https://market.example.com', defaultTrustLevel: 'verified_enterprise', enabled: true }, 'src-1')
+
+    await client.integrations()
+    await client.saveConnection({ id: 'smtp-1', name: 'SMTP', kind: 'smtp', usage: 'email', purpose: '验证码', host: 'smtp.example.com', port: 465 }, 0, 'u', 'p')
+    await client.saveTemplate({ id: 'tpl-1', name: '验证码', channel: 'email', connectionId: 'smtp-1', subject: 'Code', text: '{{code}}' }, 0)
+    await client.bindTemplate('email-login', 'tpl-1', 0)
+    await client.removeIntegration('templates', 'tpl-1', 1)
+    await client.testEmail!({ connectionId: 'smtp-1', recipient: 'a@example.com' })
+    await client.enterprise!()
+    await client.saveEnterprise!({ revision: 0, name: '匠心', shortName: '匠心', code: 'jx', industry: '制造', portalTitle: '匠心', welcomeMessage: null, logoDataUrl: null, contactName: '', contactEmail: '', contactPhone: '' })
+
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v) },
+      removeItem: (k: string) => { store.delete(k) },
+    })
+    try {
+      const initialSettings = await client.systemSettings!()
+      expect(initialSettings.revision).toBe(0)
+      await client.saveSystemSettings!({ ...initialSettings, revision: 0 })
+      const savedSettings = await client.systemSettings!()
+      expect(savedSettings.revision).toBe(1)
+      await expect(client.saveSystemSettings!({ ...initialSettings, revision: 0 })).rejects.toMatchObject(new RequestError(409, '#/revision'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    await client.applications!()
+    await client.createApplication!({ name: 'MES', appKind: 'web', audienceMode: 'b2b', redirectUris: ['https://mes.example.com/cb'], postLogoutRedirectUris: [], allowedMethods: ['password'] })
+    await client.updateApplication!('mes-app', { name: 'MES2', enabled: true, audienceMode: 'b2b', redirectUris: ['https://mes.example.com/cb'], postLogoutRedirectUris: [], allowedMethods: ['password'] })
+    await client.rotateApplicationSecret!('mes-app')
+    await client.deleteApplication!('mes-app')
+
+    await client.catalog()
+    await client.directory('deepseek')
+    const upstream = { ...input, reviewed: true, active: null, health: 'healthy' as const, checkedAt: null, discovered: [], candidateModels: [], apiKeys: [], connectionMode: 'public' as const, revision: 1 }
+    const modelBase = { name: 'deepseek-chat', label: 'DeepSeek Chat', kind: 'chat' as const, upstreamId: 'lab', remoteName: 'deepseek-chat', capabilities: null, capacity: 0, allTenants: true, tenants: [] }
+    await client.probe(upstream, 'deepseek-chat', 'chat')
+    await client.saveUpstream({ ...input, revision: 0, configuredModels: [{ ...modelBase, enabled: true, revision: 0 }] })
+    await client.saveUpstream({ ...input, revision: 1, configuredModels: [{ ...modelBase, enabled: true, revision: 1 }] })
+    await client.batchModels({ models: [{ name: 'deepseek-chat', revision: 1 }], modules: ['workspace'], capabilities: null })
+    await client.saveModel({ ...modelBase, revision: 0 })
+    await client.saveModel({ ...modelBase, revision: 1 })
+    await client.publish({ ...modelBase, enabled: false, revision: 1 })
+    await client.remove('models', 'deepseek-chat', 2)
+    await client.discover(upstream)
+
+    const abort = new AbortController()
+    await client.tenantConnectors(abort.signal)
+    await client.tenantConnectionUsage(abort.signal)
+    await client.memberGrants(0, 20, abort.signal)
+    const view = await client.openAdminView({ subject: 'u-1', tenantId: 't-1', membershipId: 'm-1', identityRevision: 2 }, abort.signal)
+    await client.setConnectorEnabled('github', true, 1, view, abort.signal)
+    await expect(client.revokeConnection('invalid-id', view, abort.signal)).rejects.toThrow('成员连接编号无效')
+    await client.revokeConnection('22222222-2222-4222-8222-222222222222', view, abort.signal)
+
+    expect(calls.some(c => c.path === '/api/model-gateway/upstreams:configure' && c.method === 'POST')).toBe(true)
+    expect(calls.some(c => c.path === '/api/model-gateway/upstreams/lab:configure' && c.method === 'PUT')).toBe(true)
+    expect(calls.some(c => c.path === '/api/integrations/marketplace/submissions/sub-1/approve' && c.method === 'POST')).toBe(true)
+    expect(calls.some(c => c.path === '/api/integrations/marketplace/submissions/sub-2/reject' && c.method === 'POST')).toBe(true)
+  })
+})

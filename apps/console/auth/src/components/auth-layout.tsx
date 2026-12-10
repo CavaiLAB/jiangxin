@@ -19,14 +19,15 @@ type LayoutWidth = 'form' | 'wide' | 'focused'
 
 /** 桌面登录与嵌入式窗口共用卡片，独立浏览器页面自行绘制品牌背景。 */
 export function AuthLayout({
-  children, width = 'form', compact = false, brand = null,
+  children, width = 'form', compact = false, brand = null, appName = null,
 }: {
   children: ReactNode
   width?: LayoutWidth
   compact?: CardLayout | false
   brand?: EnterpriseBranding | null
+  appName?: string | null
 }) {
-  return compact ? <CompactShell width={width} layout={compact} brand={brand}>{children}</CompactShell> : <PageShell width={width} brand={brand}>{children}</PageShell>
+  return compact ? <CompactShell width={width} layout={compact} brand={brand} appName={appName}>{children}</CompactShell> : <PageShell width={width} brand={brand}>{children}</PageShell>
 }
 
 /** 在 img-src 'self' 的严格 CSP 下将服务端已核验的企业位图解码绘制到 Canvas；已配置企业但未上传位图时使用企业简称首字徽标，未配置企业时回退默认标志。 */
@@ -108,25 +109,27 @@ function LanguageSwitch() {
   )
 }
 
-function CompactShell({ children, width, layout, brand }: { children: ReactNode; width: LayoutWidth; layout: CardLayout; brand?: EnterpriseBranding | null }) {
+function CompactShell({ children, width, layout, brand, appName }: { children: ReactNode; width: LayoutWidth; layout: CardLayout; brand?: EnterpriseBranding | null; appName?: string | null }) {
   const { t } = useI18n()
   useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('jx-compact')
     return () => root.classList.remove('jx-compact')
   }, [])
-  const desktopContext = brand
-    ? (brand.welcomeMessage || `${brand.name || brand.shortName}${brand.code ? `（${brand.code}）` : ''} · ${t('desktop.browserSignIn')}`)
-    : t('desktop.browserSignIn')
+  const appLead = appName ? t('compact.app.signInTo', { app: appName }) : null
+  const desktopContext = appLead
+    ?? (brand
+      ? (brand.welcomeMessage || `${brand.name || brand.shortName}${brand.code ? `（${brand.code}）` : ''} · ${t('desktop.browserSignIn')}`)
+      : t('desktop.browserSignIn'))
   return (
     <div className="jx-compact-shell" data-layout={layout}>
       {layout !== 'popup' && <LanguageSwitch />}
       <main className={'jx-compact-card' + (width === 'form' ? ' jx-compact-login' : '')}>
         {layout !== 'popup' && <BrandRow brand={brand} />}
-        {layout === 'desktop' && <p className="jx-desktop-context">{desktopContext}</p>}
-        {layout === 'popup' && brand?.welcomeMessage && <p className="jx-desktop-context">{brand.welcomeMessage}</p>}
+        {(layout === 'desktop' || appLead) && layout !== 'popup' && <p className="jx-desktop-context">{desktopContext}</p>}
+        {layout === 'popup' && (appLead || brand?.welcomeMessage) && <p className="jx-desktop-context">{appLead ?? brand?.welcomeMessage}</p>}
         {children}
-        {layout === 'desktop' && <p className="jx-desktop-return">{t('desktop.returnHint')}</p>}
+        {layout === 'desktop' && !appLead && <p className="jx-desktop-return">{t('desktop.returnHint')}</p>}
       </main>
     </div>
   )

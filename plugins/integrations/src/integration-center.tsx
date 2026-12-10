@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
-  ArrowRight, Boxes, Building2, CheckCircle2, CircleAlert, Cloud,
-  FileText, LogIn, Mail, MessageSquare, Palette, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2,
+  AppWindow, ArrowRight, Boxes, CheckCircle2, CircleAlert, Cloud,
+  FileText, LogIn, Mail, MessageSquare, Pencil, Plus, RefreshCw, Send, ShieldCheck, SlidersHorizontal, Smartphone, Trash2,
 } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
-import { createEnterpriseRoute } from './enterprise-info.tsx'
+import { createAuthApplicationsRoute } from './auth-apps.tsx'
 import { Choice, ConnectionForm, Footer, TemplateForm, TestEmailForm } from './integration-forms.tsx'
-import { createLoginMethodsRoute } from './login-methods.tsx'
-import { createPortalBrandingRoute } from './portal-branding.tsx'
+import { createSystemParamsRoute } from './system-params.tsx'
+import { createSystemStrategyRoute } from './system-strategy.tsx'
 import {
   connectionName, kindNames, sceneNames,
   type Channel, type Connection, type DeliveryTemplate, type EnterpriseProfile,
@@ -117,6 +117,9 @@ export function IntegrationCenter({
         return await api.testEmail!(input)
       } catch (e) {
         onAccessError(e)
+        if (e instanceof RequestError && e.status === 404) {
+          return { ok: false, error: '当前运行中的平台宿主尚未加载邮件测试发送接口，请重启平台宿主服务后再试。' }
+        }
         return { ok: false, error: integrationError(e) }
       }
     }
@@ -377,7 +380,7 @@ function createIntegrationsRoute(api: IntegrationsApi) {
           tab={tab}
           onTabChange={next => navigate(next)}
           onNavigateLoginMethods={() => navigate('login-methods')}
-          onNavigateEnterprise={() => navigate('enterprise')}
+          onNavigateEnterprise={() => navigate('system-params')}
           onChange={data => setState(prev => ({
             mode: 'ready',
             data,
@@ -411,36 +414,36 @@ export const integrationsPlugin = {
   apply(ctx: Context) {
     const api = ctx['jx.integrationsApi']
     ctx.effect(() => ctx['jx.pages'].register({
-      id: 'enterprise',
-      routes: ['enterprise'],
-      group: '企业与身份',
-      label: '企业信息',
+      id: 'system-params',
+      routes: ['system-params', 'enterprise', 'portal-branding', 'schedule-settings', 'log-settings'],
+      group: '系统设置',
+      label: '系统参数',
       order: 6,
-      icon: () => <Building2 aria-hidden="true" />,
-      Component: createEnterpriseRoute(api),
-    }), 'jx.integrations: enterprise page')
+      icon: () => <SlidersHorizontal aria-hidden="true" />,
+      Component: createSystemParamsRoute(api),
+    }), 'jx.integrations: system params page')
     ctx.effect(() => ctx['jx.pages'].register({
-      id: 'portal-branding',
-      routes: ['portal-branding'],
-      group: '企业与身份',
-      label: '门户与品牌',
-      order: 6.5,
-      icon: () => <Palette aria-hidden="true" />,
-      Component: createPortalBrandingRoute(api),
-    }), 'jx.integrations: portal branding page')
-    ctx.effect(() => ctx['jx.pages'].register({
-      id: 'login-methods',
-      routes: ['login-methods'],
-      group: '企业与身份',
-      label: '登录方式',
+      id: 'system-strategy',
+      routes: ['system-strategy', 'password-policy', 'login-methods'],
+      group: '系统设置',
+      label: '系统策略',
       order: 7,
-      icon: () => <LogIn aria-hidden="true" />,
-      Component: createLoginMethodsRoute(api),
-    }), 'jx.integrations: login methods page')
+      icon: () => <ShieldCheck aria-hidden="true" />,
+      Component: createSystemStrategyRoute(api),
+    }), 'jx.integrations: system strategy page')
+    ctx.effect(() => ctx['jx.pages'].register({
+      id: 'auth-apps',
+      routes: ['auth-apps'],
+      group: '系统设置',
+      label: '应用接入',
+      order: 7.5,
+      icon: () => <AppWindow aria-hidden="true" />,
+      Component: createAuthApplicationsRoute(api),
+    }), 'jx.integrations: auth applications page')
     ctx.effect(() => ctx['jx.pages'].register({
       id: 'integrations',
       routes: ['providers', 'sms', 'email'],
-      group: '企业与身份',
+      group: '系统设置',
       label: '消息与验证码',
       order: 8,
       icon: () => <MessageSquare aria-hidden="true" />,

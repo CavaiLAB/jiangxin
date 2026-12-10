@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 · 组织与权限：角色管理、身份管理与菜单动作权限</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head {
+  padding: 8px 14px; border-radius: calc(var(--radius) - 2px); background: var(--surface-subtle);
+  border: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
+}
+.page-head h1 { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.page-head p { display: none; }
+
+.perm-workbench {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 0;
+  border: 1px solid var(--border-l2); border-radius: var(--radius); overflow: hidden;
+}
+.left-tree-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 0; border-radius: 0; border-right: 1px solid var(--border-l2); }
+.lt-tabs {
+  height: 44px; padding: 0 12px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.lt-tab-group { display: flex; gap: 12px; height: 100%; align-items: center; }
+.lt-tab {
+  border: 0; background: none; height: 100%; padding: 0 2px; font-size: 12.5px;
+  color: var(--ink-3); font-weight: 500; position: relative;
+}
+.lt-tab.active { color: var(--brand); font-weight: 650; }
+.lt-tab.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand);
+}
+.lt-tip {
+  padding: 7px 12px; background: var(--warn-bg); color: var(--warn);
+  font-size: 11.5px; border-bottom: 1px solid var(--border-l1);
+}
+.lt-search { padding: 8px 10px; border-bottom: 1px solid var(--border-l1); }
+.lt-search input {
+  width: 100%; height: 30px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid var(--border-l2); background: var(--bg-base); font-size: 12px; outline: none;
+}
+.lt-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+.lt-item {
+  width: 100%; min-height: 35px; padding: 5px 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ink-1); font-size: 12.5px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left;
+}
+.lt-item:hover { background: var(--bg-base); }
+.lt-item.active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+
+.right-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 0; border-radius: 0; }
+.rc-toolbar {
+  padding: 12px 18px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+}
+.rc-scroll { flex: 1; overflow-y: auto; }
+
+/* 权限集合与菜单动作矩阵 */
+.matrix-grid { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.data-scope-bar {
+  padding: 12px 15px; border-radius: 9px; background: var(--bg-base); border: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.scope-pills { display: flex; gap: 7px; flex-wrap: wrap; }
+.scope-pill {
+  height: 29px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--border-l3);
+  background: var(--bg-elevated); font-size: 12px; font-weight: 550; color: var(--ink-2);
+}
+.scope-pill.active { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); }
+.chk-group { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); }
+.chk-group label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.row-link {
+  border: 0; background: none; padding: 2px 6px; border-radius: 5px;
+  color: var(--brand); font-size: 12.5px; font-weight: 500;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="roles-permissions" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>组织与权限</span><span>›</span><strong>角色、身份与权限授权</strong></div>
+      <div class="tb-right">
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main" style="padding:12px;gap:10px;overflow:hidden">
+      <div class="page-head">
+        <div>
+          <h1>系统权限与角色授权工作台 <span class="pill blue">用户/组织/岗位三类角色 · 职务身份包 · 菜单动作矩阵</span></h1>
+          <p></p>
+        </div>
+        <div class="seg-bar" role="tablist" aria-label="权限子模块切换">
+          <button type="button" class="seg-btn active" data-subpage="role">角色管理</button>
+          <button type="button" class="seg-btn" data-subpage="identity">身份管理</button>
+          <button type="button" class="seg-btn" data-subpage="matrix">权限集合与动作菜单</button>
+        </div>
+      </div>
+
+      <!-- ==================== 子视图 1：角色管理（左栏三类角色树 + 右侧绑定列表） ==================== -->
+      <div class="perm-workbench" id="subpage-role">
+        <aside class="card left-tree-card">
+          <div class="lt-tabs">
+            <div class="lt-tab-group">
+              <button type="button" class="lt-tab active" data-role-cat="user">用户角色</button>
+              <button type="button" class="lt-tab" data-role-cat="org">组织角色</button>
+              <button type="button" class="lt-tab" data-role-cat="pos">岗位角色</button>
+            </div>
+            <button type="button" class="tb-icon-btn" title="新建角色"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="lt-tip hidden" id="role-cat-tip">组织角色用于给整个部门节点附加统一权限</div>
+          <div class="lt-search"><input type="text" placeholder="搜索角色名称或编码…"></div>
+          <div class="lt-list" id="role-tree-items">
+            <button type="button" class="lt-item active" data-role-name="企业空间管理员">
+              <span>企业空间管理员</span><span class="pill blue">系统</span>
+            </button>
+            <button type="button" class="lt-item" data-role-name="部门组织管理员">
+              <span>部门组织管理员</span><span class="pill gray">自定义</span>
+            </button>
+            <button type="button" class="lt-item" data-role-name="智能体研发工程师">
+              <span>智能体研发工程师</span><span class="pill gray">自定义</span>
+            </button>
+            <button type="button" class="lt-item" data-role-name="标准工作区成员">
+              <span>标准工作区成员</span><span class="pill blue">系统</span>
+            </button>
+          </div>
+        </aside>
+
+        <section class="card right-card">
+          <div class="rc-toolbar">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button type="button" class="btn-primary btn-sm" id="btn-role-bind">+ 添加用户</button>
+              <button type="button" class="btn-outline btn-sm">移除选中项</button>
+              <span style="font-size:12.5px;color:var(--ink-3);margin-left:6px">当前角色：<b style="color:var(--ink-1)" id="cur-role-label">企业空间管理员</b></span>
+            </div>
+            <div class="tb-search" style="width:200px">
+              <svg class="ic" style="width:13px;height:13px"><use href="#i-search"/></svg>
+              <span>过滤已关联对象…</span>
+            </div>
+          </div>
+          <div class="rc-scroll">
+            <table class="console-table">
+              <thead>
+                <tr id="role-thead-row">
+                  <th style="width:36px"><input type="checkbox" style="accent-color:var(--brand)"></th>
+                  <th>账号</th>
+                  <th>姓名</th>
+                  <th>手机 / 邮箱</th>
+                  <th>所属部门与岗位</th>
+                  <th>状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="role-tbody">
+                <tr>
+                  <td><input type="checkbox" style="accent-color:var(--brand)"></td>
+                  <td><code>linxiaozhou</code></td>
+                  <td><strong>林晓舟</strong></td>
+                  <td>linxiaozhou@huachen.example</td>
+                  <td>工业智能体工程部 · 智能体架构负责人</td>
+                  <td><span class="pill ok">启用</span></td>
+                  <td><button type="button" class="row-link" style="color:var(--danger)">移除</button></td>
+                </tr>
+                <tr>
+                  <td><input type="checkbox" style="accent-color:var(--brand)"></td>
+                  <td><code>zhoumingyuan</code></td>
+                  <td><strong>周明远</strong></td>
+                  <td>zhoumingyuan@huachen.example</td>
+                  <td>智能制造研发院 · 研发院长</td>
+                  <td><span class="pill ok">启用</span></td>
+                  <td><button type="button" class="row-link" style="color:var(--danger)">移除</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 子视图 2：身份管理（打包一组角色 + 岗位） ==================== -->
+      <div class="perm-workbench hidden" id="subpage-identity">
+        <aside class="card left-tree-card">
+          <div class="lt-tabs">
+            <strong style="font-size:14px">职务身份</strong>
+            <button type="button" class="tb-icon-btn" title="新建身份"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="lt-search"><input type="text" placeholder="搜索职务身份…"></div>
+          <div class="lt-list">
+            <button type="button" class="lt-item active"><span>研发技术负责人身份</span><span class="pill blue">系统</span></button>
+            <button type="button" class="lt-item"><span>算法与连接器工程师身份</span></button>
+            <button type="button" class="lt-item"><span>产线驻场交付顾问身份</span></button>
+            <button type="button" class="lt-item"><span>外部受邀协作访客身份</span></button>
+          </div>
+        </aside>
+
+        <section class="card right-card">
+          <div class="rc-toolbar">
+            <div class="line-tabs" style="border-bottom:0">
+              <button type="button" class="line-tab active">关联角色列表 (3)</button>
+              <button type="button" class="line-tab">关联岗位列表 (2)</button>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn-primary btn-sm">+ 添加用户角色</button>
+              <button type="button" class="btn-outline btn-sm">移除</button>
+            </div>
+          </div>
+          <div class="rc-scroll">
+            <table class="console-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" style="accent-color:var(--brand)"></th>
+                  <th>角色编码</th>
+                  <th>角色名称</th>
+                  <th>角色说明</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input type="checkbox" style="accent-color:var(--brand)"></td>
+                  <td><code>tenant.dept_admin</code></td>
+                  <td><strong>部门组织管理员</strong></td>
+                  <td>可管理本部门下级组织、发起邮件邀请并初审入组申请</td>
+                  <td><button type="button" class="row-link" style="color:var(--danger)">移除</button></td>
+                </tr>
+                <tr>
+                  <td><input type="checkbox" style="accent-color:var(--brand)"></td>
+                  <td><code>workspace.model_caller</code></td>
+                  <td><strong>企业本地模型调用权限</strong></td>
+                  <td>允许在匠心客户端调用已授权的本地推理模型与代码运行时</td>
+                  <td><button type="button" class="row-link" style="color:var(--danger)">移除</button></td>
+                </tr>
+                <tr>
+                  <td><input type="checkbox" style="accent-color:var(--brand)"></td>
+                  <td><code>workspace.skill_publisher</code></td>
+                  <td><strong>部门技能与连接器发布员</strong></td>
+                  <td>允许向本企业空间发布共享技能包与业务系统连接器</td>
+                  <td><button type="button" class="row-link" style="color:var(--danger)">移除</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 子视图 3：权限管理 / 权限集合 / 动作与菜单管理 ==================== -->
+      <div class="perm-workbench hidden" id="subpage-matrix">
+        <aside class="card left-tree-card">
+          <div class="lt-tabs"><strong style="font-size:14px">选择授权对象</strong></div>
+          <div class="lt-list">
+            <button type="button" class="lt-item active"><span>部门组织管理员</span><span class="pill gray">角色</span></button>
+            <button type="button" class="lt-item"><span>智能体研发工程师</span><span class="pill gray">角色</span></button>
+            <button type="button" class="lt-item"><span>标准工作区成员</span><span class="pill blue">系统</span></button>
+          </div>
+        </aside>
+
+        <section class="card right-card">
+          <div class="rc-toolbar">
+            <strong>菜单模块、动作权限与数据范围配置（保存后自动递增身份修订并实时推送到在线客户端）</strong>
+            <button type="button" class="btn-primary btn-sm" id="btn-save-matrix">保存授权并推送生效</button>
+          </div>
+          <div class="rc-scroll">
+            <div class="matrix-grid">
+              <div class="data-scope-bar">
+                <div>
+                  <strong style="font-size:13px">组织数据可见范围（Data Scope）</strong>
+                  <div style="font-size:12px;color:var(--ink-3)">控制该角色在管理端与客户端可检索的组织树、成员及共享知识范围</div>
+                </div>
+                <div class="scope-pills" id="scope-pills">
+                  <button type="button" class="scope-pill">全部企业空间数据</button>
+                  <button type="button" class="scope-pill">本公司及下属部门</button>
+                  <button type="button" class="scope-pill active">本部门及下属子部门</button>
+                  <button type="button" class="scope-pill">仅本人数据</button>
+                </div>
+              </div>
+
+              <table class="console-table" style="border:1px solid var(--border-l2);border-radius:10px;overflow:hidden">
+                <thead>
+                  <tr>
+                    <th>系统菜单 / 客户端模块</th>
+                    <th>菜单可见</th>
+                    <th>动作权限（Action Permissions）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>组织与权限 › 组织管理</strong></td>
+                    <td><input type="checkbox" checked style="accent-color:var(--brand)"></td>
+                    <td>
+                      <div class="chk-group">
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">查看组织树</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">新建下级部门</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">岗位与责任人设置</label>
+                        <label><input type="checkbox" style="accent-color:var(--brand)">删除顶层公司</label>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>组织与权限 › 用户与邀请审批</strong></td>
+                    <td><input type="checkbox" checked style="accent-color:var(--brand)"></td>
+                    <td>
+                      <div class="chk-group">
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">发送邮件邀请</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">生成部门邀请链接</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">审批本部门入组申请</label>
+                        <label><input type="checkbox" style="accent-color:var(--brand)">重置他人密码</label>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>桌面客户端 › 智能体工作区与模型</strong></td>
+                    <td><input type="checkbox" checked style="accent-color:var(--brand)"></td>
+                    <td>
+                      <div class="chk-group">
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">调用本地推理模型</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">使用企业连接器</label>
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">安装/共享部门技能</label>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>企业门户与安全 › 日志审计与消息</strong></td>
+                    <td><input type="checkbox" checked style="accent-color:var(--brand)"></td>
+                    <td>
+                      <div class="chk-group">
+                        <label><input type="checkbox" checked style="accent-color:var(--brand)">查看本部门登录与操作审计</label>
+                        <label><input type="checkbox" style="accent-color:var(--brand)">导出全企业审计归档</label>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+document.querySelectorAll('[data-subpage]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sp = btn.dataset.subpage;
+    document.querySelectorAll('[data-subpage]').forEach((b) => b.classList.toggle('active', b === btn));
+    ['role', 'identity', 'matrix'].forEach((k) => {
+      document.getElementById('subpage-' + k).classList.toggle('hidden', k !== sp);
+    });
+  });
+});
+
+document.querySelectorAll('[data-role-cat]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const cat = tab.dataset.roleCat;
+    document.querySelectorAll('[data-role-cat]').forEach((t) => t.classList.toggle('active', t === tab));
+    const tip = document.getElementById('role-cat-tip');
+    tip.classList.toggle('hidden', cat === 'user');
+    tip.textContent = cat === 'org' ? '组织角色用于给部门节点附加统一权限' : '岗位角色用于给指定岗位附加专属权限';
+    document.getElementById('btn-role-bind').textContent = cat === 'user' ? '+ 添加用户' : cat === 'org' ? '+ 添加组织' : '+ 添加岗位';
+  });
+});
+
+document.querySelectorAll('#role-tree-items .lt-item').forEach((item) => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('#role-tree-items .lt-item').forEach((i) => i.classList.toggle('active', i === item));
+    document.getElementById('cur-role-label').textContent = item.dataset.roleName;
+  });
+});
+
+document.querySelectorAll('#scope-pills .scope-pill').forEach((p) => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('#scope-pills .scope-pill').forEach((x) => x.classList.toggle('active', x === p));
+  });
+});
+
+document.getElementById('btn-save-matrix').addEventListener('click', () => {
+  if (window.__triggerLivePush) {
+    window.__triggerLivePush('角色权限变更已记录审计并推送至客户端', '「部门组织管理员」数据范围与动作权限已实时生效', './14-AuditAndNotifications.html');
+  }
+});
+</script>
+</body>
+</html>

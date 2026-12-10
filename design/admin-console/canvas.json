@@ -15,9 +15,15 @@
     },
     "g3": {
       "kind": "title1",
-      "text": "三、本地模型服务、插件与技能分类管理、登录方式与通知集成",
+      "text": "三、智能中心（智能服务、本地模型服务、MCP 服务、插件市场）与登录通知集成",
       "x": 0,
       "y": 2300
+    },
+    "g4": {
+      "kind": "title1",
+      "text": "四、组织管理（双树联动）、用户与邮件邀请审批、角色身份权限、日志审计与前端实时消息推送",
+      "x": 0,
+      "y": 3560
     }
   },
   "order": [
@@ -29,8 +35,14 @@
     "06-HomeActive.html",
     "07-EnterpriseInfo.html",
     "08-ModelServices.html",
+    "16-McpServices.html",
     "09-PluginsAndSkills.html",
-    "10-AuthAndIntegrations.html"
+    "15-AgentServices.html",
+    "10-AuthAndIntegrations.html",
+    "11-OrganizationDirectory.html",
+    "12-InvitationsAndApprovals.html",
+    "13-RolesAndPermissions.html",
+    "14-AuditAndNotifications.html"
   ],
   "boards": {
     "01-FirstRun.html": {
@@ -98,20 +110,68 @@
       "file": "boards/08-ModelServices.html"
     },
     "09-PluginsAndSkills.html": {
-      "title": "09 · 服务管理：插件与技能分类管理",
+      "title": "09 · 智能中心：插件市场（目录 · 扫描 · 分发范围 · 审核）",
+      "w": 1440,
+      "h": 900,
+      "x": 3080,
+      "y": 2520,
+      "file": "boards/09-PluginsAndSkills.html"
+    },
+    "16-McpServices.html": {
+      "title": "16 · 智能中心：MCP 服务（在线登记 · 工具锁定 · 界面策略）",
       "w": 1440,
       "h": 900,
       "x": 1540,
       "y": 2520,
-      "file": "boards/09-PluginsAndSkills.html"
+      "file": "boards/16-McpServices.html"
     },
     "10-AuthAndIntegrations.html": {
       "title": "10 · 登录方式编排与通知集成",
       "w": 1440,
       "h": 900,
-      "x": 3080,
+      "x": 6160,
       "y": 2520,
       "file": "boards/10-AuthAndIntegrations.html"
+    },
+    "15-AgentServices.html": {
+      "title": "15 · 智能中心：智能服务（卡片容器组件 + 偏好设置预览）",
+      "w": 1440,
+      "h": 900,
+      "x": 4620,
+      "y": 2520,
+      "file": "boards/15-AgentServices.html"
+    },
+    "11-OrganizationDirectory.html": {
+      "title": "11 · 组织与权限：组织管理（组织树 + 岗位树 + 用户角色）",
+      "w": 1440,
+      "h": 900,
+      "x": 0,
+      "y": 3780,
+      "file": "boards/11-OrganizationDirectory.html"
+    },
+    "12-InvitationsAndApprovals.html": {
+      "title": "12 · 组织与权限：用户管理、邮件邀请与入组审批",
+      "w": 1440,
+      "h": 900,
+      "x": 1540,
+      "y": 3780,
+      "file": "boards/12-InvitationsAndApprovals.html"
+    },
+    "13-RolesAndPermissions.html": {
+      "title": "13 · 组织与权限：角色管理、身份管理与菜单动作权限",
+      "w": 1440,
+      "h": 900,
+      "x": 3080,
+      "y": 3780,
+      "file": "boards/13-RolesAndPermissions.html"
+    },
+    "14-AuditAndNotifications.html": {
+      "title": "14 · 安全与消息：日志审计与前端实时消息推送",
+      "w": 1440,
+      "h": 900,
+      "x": 4620,
+      "y": 3780,
+      "file": "boards/14-AuditAndNotifications.html"
     }
   }
 }

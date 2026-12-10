@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 · 智能中心：MCP 服务（在线登记 · 工具快照锁定 · 交互界面安全策略）</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.page-head h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+.page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
+.kpi-strip {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+}
+.kpi-card {
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.kpi-card span { font-size: 12px; color: var(--ink-3); }
+.kpi-card strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+.kpi-card small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.filter-head {
+  padding: 14px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.drawer-mask {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.36); backdrop-filter: blur(2px);
+  display: none; justify-content: flex-end; z-index: 130;
+}
+.drawer-mask.open { display: flex; }
+.drawer-panel {
+  width: 660px; max-width: 92vw; height: 100%; background: var(--bg-elevated);
+  border-left: 1px solid var(--border-l2); box-shadow: var(--shadow-pop);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.drawer-head {
+  padding: 16px 22px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.drawer-head h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.drawer-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.drawer-dock {
+  flex: none; padding: 12px 22px; border-top: 1px solid var(--border-l2);
+  background: var(--surface-subtle); display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.fld-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld label { font-size: 13px; font-weight: 550; color: var(--ink-1); }
+.fld label b { color: var(--danger); }
+.fld input, .fld select, .fld textarea {
+  height: 34px; padding: 0 11px; border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border-l2); background: var(--bg-elevated); font-size: 13px; outline: none;
+}
+.fld textarea { height: 68px; padding: 8px 11px; resize: vertical; font-family: var(--mono); font-size: 12.5px; }
+.fld small { font-size: 12px; color: var(--ink-3); }
+.sub-box {
+  padding: 14px 16px; border-radius: 10px; background: var(--surface-subtle);
+  border: 1px solid var(--border-l2); display: flex; flex-direction: column; gap: 10px;
+}
+.sub-box h4 { margin: 0; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; }
+.digest-line {
+  font-family: var(--mono); font-size: 12px; color: var(--ink-2);
+  padding: 7px 10px; border-radius: 6px; background: var(--bg-elevated); border: 1px solid var(--border-l2);
+}
+.tool-row {
+  display: grid; grid-template-columns: 1.5fr 110px 120px 130px; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--border-l1); font-size: 12.5px;
+}
+.tool-row:last-child { border-bottom: 0; }
+.code-tag { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="mcp-services" data-ent-configured="true">
+  <div class="console-frame">
+    <main class="console-main">
+      <div class="page-head">
+        <div>
+          <h1>MCP 服务</h1>
+          <p>统一登记面向工作区的 Streamable HTTP 远程连接器，托管凭据与内网白名单，在线探测锁定工具快照并配置交互界面安全边界。</p>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button type="button" class="btn-outline" id="btn-view-grants">成员授权与 180 天统计（42）</button>
+          <button type="button" class="btn-primary" id="btn-new-mcp"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>登记 MCP 服务</button>
+        </div>
+      </div>
+
+      <section class="kpi-strip" aria-label="MCP 服务运行概览">
+        <div class="kpi-card"><span>已登记 MCP 服务</span><strong>5 <small>在线 4 · 种子 1</small></strong></div>
+        <div class="kpi-card"><span>本空间已启用</span><strong>4 <small>默认对新空间关闭</small></strong></div>
+        <div class="kpi-card"><span>已核准模型工具</span><strong>34 <small>Schema 摘要已锁定</small></strong></div>
+        <div class="kpi-card"><span>含交互界面 (ui://)</span><strong>2 <small>外部域默认全关</small></strong></div>
+        <div class="kpi-card"><span>近 30 日平台代发</span><strong>12,480 <small>拒绝 19 · 错误 4</small></strong></div>
+      </section>
+
+      <section class="card" style="overflow:hidden">
+        <div class="filter-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="seg-bar" id="mcp-filter-bar">
+              <button type="button" class="seg-btn active" data-filter="all">全部 (5)</button>
+              <button type="button" class="seg-btn" data-filter="enabled">已启用 (4)</button>
+              <button type="button" class="seg-btn" data-filter="review">待复审 · Schema 变更 (1)</button>
+              <button type="button" class="seg-btn" data-filter="ui">含交互界面 (2)</button>
+            </div>
+          </div>
+          <div class="jx-pill-search" style="width:260px">
+            <input type="text" id="mcp-search" placeholder="搜索服务名称、编号或地址…">
+            <svg class="ic" style="width:14px;height:14px;color:var(--ink-4)"><use href="#i-search"/></svg>
+          </div>
+        </div>
+
+        <table class="console-table" aria-label="MCP 服务目录">
+          <thead>
+            <tr>
+              <th>服务名称 / 编号</th>
+              <th>认证与凭据代持</th>
+              <th>端点与出网策略</th>
+              <th>核准工具与交互界面</th>
+              <th>空间状态 / 连接</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="mcp-tbody"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 抽屉 1：登记 / 编辑 MCP 服务（带吸底操作栏） -->
+<div class="drawer-mask" id="drawer-register">
+  <aside class="drawer-panel" role="dialog" aria-labelledby="reg-title">
+    <div class="drawer-head">
+      <div>
+        <h3 id="reg-title">登记 MCP 服务</h3>
+        <small style="color:var(--ink-3)">所有上游密钥写入平台凭据库，绝不下发至客户端或 DSH 实例</small>
+      </div>
+      <button type="button" class="tb-icon-btn" data-close-drawer="drawer-register">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="fld-grid">
+        <div class="fld">
+          <label>连接器编号 (ID) <b>*</b></label>
+          <input type="text" id="f-mcp-id" placeholder="例如：huachen-mes">
+          <small>小写字母开头，字母、数字与连字符，上限 40 字符</small>
+        </div>
+        <div class="fld">
+          <label>服务展示名称 <b>*</b></label>
+          <input type="text" id="f-mcp-name" placeholder="例如：MES 生产工单与工序服务">
+        </div>
+      </div>
+      <div class="fld">
+        <label>Streamable HTTP 资源地址 (HTTPS) <b>*</b></label>
+        <input type="text" id="f-mcp-url" placeholder="https://mes-mcp.huachen.internal/mcp">
+        <small>与受保护资源元数据 resource 逐字节一致；禁止携带用户名、口令、查询串与片段</small>
+      </div>
+      <div class="fld-grid">
+        <div class="fld">
+          <label>认证与凭据模式 <b>*</b></label>
+          <select id="f-mcp-auth">
+            <option value="oauth_delegated">成员 OAuth 2.1 代持授权（推荐）</option>
+            <option value="static_credential">平台统一凭据代持（Bearer / API Key）</option>
+            <option value="none">免登录直连（公开或内网受控无状态服务）</option>
+            <option value="auto_connect" disabled>企业身份自动连接（规划预留）</option>
+          </select>
+        </div>
+        <div class="fld">
+          <label>市场分类与来源标</label>
+          <select id="f-mcp-origin">
+            <option value="enterprise">连接器 · 企业自建</option>
+            <option value="official">连接器 · 匠心</option>
+            <option value="community">连接器 · 社区审核导入</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sub-box" id="box-auth-oauth">
+        <h4>OAuth 2.1 授权服务器与预登记客户端</h4>
+        <div class="fld">
+          <label>授权服务器 Issuer <b>*</b></label>
+          <input type="text" id="f-oauth-issuer" value="https://sso.huachen.internal/oauth2">
+        </div>
+        <div class="fld-grid">
+          <div class="fld">
+            <label>Client ID <b>*</b></label>
+            <input type="text" id="f-oauth-client" value="jx-mes-connector">
+          </div>
+          <div class="fld">
+            <label>客户端密钥（只写转 secretRef）</label>
+            <input type="password" placeholder="已托管于 secretRef://platform/mcp/…（留空保持不变）">
+          </div>
+        </div>
+        <div class="fld">
+          <label>申请授权范围 (Scopes，空格分隔)</label>
+          <input type="text" id="f-oauth-scopes" value="workorder:read workorder:report">
+          <small>回调地址固定为：<code>/connect/grant/callback/&lt;连接器编号&gt;</code></small>
+        </div>
+      </div>
+
+      <div class="sub-box" id="box-auth-static" style="display:none">
+        <h4>平台统一服务凭据（存入平台凭据库）</h4>
+        <div class="fld-grid">
+          <div class="fld">
+            <label>注入请求头名称 <b>*</b></label>
+            <input type="text" value="Authorization" placeholder="Authorization 或 X-Api-Key">
+          </div>
+          <div class="fld">
+            <label>凭据前缀</label>
+            <input type="text" value="Bearer ">
+          </div>
+        </div>
+        <div class="fld">
+          <label>密钥明文（只写不回显） <b>*</b></label>
+          <input type="password" placeholder="保存时自动加密写入 secretRef://platform/…">
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h4>内网出网单 IP 白名单（AllowedInternalAddresses）</h4>
+        <div class="fld">
+          <textarea id="f-mcp-ips" placeholder="每行一个单 IPv4/IPv6 字面量，如 198.51.100.24">10.24.8.15</textarea>
+          <small>未列出的私网地址与全部云元数据地址（如 169.254.169.254）在探测与代发阶段一律阻断。</small>
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+        <input type="checkbox" id="f-sync-market" checked>
+        <span>保存后同步关联至「插件市场」（分类：连接器，供客户端「企业市场」展示）</span>
+      </label>
+    </div>
+    <div class="drawer-dock">
+      <span style="font-size:12px;color:var(--ink-3)">变更记入哈希链操作审计并递增修订号</span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-outline" data-close-drawer="drawer-register">放弃修改</button>
+        <button type="button" class="btn-primary" id="btn-save-mcp">保存并校验元数据</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- 抽屉 2：工具快照核准与 @jx/mcp-apps 交互界面策略 -->
+<div class="drawer-mask" id="drawer-policy">
+  <aside class="drawer-panel" role="dialog" aria-labelledby="pol-title">
+    <div class="drawer-head">
+      <div>
+        <h3 id="pol-title">工具目录核准与交互界面策略</h3>
+        <small id="pol-sub" style="color:var(--ink-3)"></small>
+      </div>
+      <button type="button" class="tb-icon-btn" data-close-drawer="drawer-policy">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="sub-box">
+        <h4>
+          <span>工具 Schema 摘要锁定（防上游投毒篡改）</span>
+          <button type="button" class="btn-outline btn-sm" id="btn-probe-now">立即探测上游</button>
+        </h4>
+        <div class="digest-line" id="pol-digest">sha256:8f4e2b9c71d04a3e6b5c12a9e04d7f31c8b2094a6d1e5f7032b8a4c1d9e07b2a</div>
+        <small id="pol-diff-note" style="color:var(--ok)">当前线上运行快照与最近一次上游探测结果一致。</small>
+      </div>
+
+      <div class="sub-box">
+        <h4>工具可见性与确认卡策略</h4>
+        <div class="tool-row" style="font-weight:600;color:var(--ink-3);padding-top:0">
+          <span>工具名与用途</span><span>向模型开放</span><span>允许界面代调</span><span>需人工确认</span>
+        </div>
+        <div id="pol-tools-list"></div>
+      </div>
+
+      <div class="sub-box" id="pol-ui-box">
+        <h4>MCP 交互界面（@jx/mcp-apps）外部域名 CSP 白名单</h4>
+        <div class="fld">
+          <label>资源与连接白名单（allowedDomains，每行一个源）</label>
+          <textarea id="f-csp-res" placeholder="默认全空（推荐界面自带脚本与字体）；如 https://cdn.huachen.internal"></textarea>
+        </div>
+        <div class="fld">
+          <label>允许嵌入子框域名（allowedFrameDomains）</label>
+          <input type="text" id="f-csp-frame" placeholder="默认留空；放开后该界面自动降级为只读展示，禁止代调工具与读资源">
+        </div>
+      </div>
+    </div>
+    <div class="drawer-dock">
+      <span style="font-size:12px;color:var(--ink-3)">核准后即时同步至托管工作区门户与桌面端</span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-outline" data-close-drawer="drawer-policy">取消</button>
+        <button type="button" class="btn-primary" id="btn-approve-policy">核准锁定快照并保存策略</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function () {
+  let items = [
+    {
+      id: 'huachen-mes', name: 'MES 生产工单与工序服务', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
+      url: 'https://mes-mcp.huachen.internal/mcp', ips: '10.24.8.15', hasUi: false, reviewNeeded: false,
+      enabled: true, connected: '24 名成员已连接', source: '在线登记',
+      tools: [
+        { name: 'list_work_orders', desc: '按产线与班次查询在制工单', model: true, app: false, confirm: false },
+        { name: 'get_operation_progress', desc: '读取工序良品数与节拍记录', model: true, app: false, confirm: false },
+        { name: 'submit_shift_report', desc: '提交班次报工单（写操作）', model: true, app: false, confirm: true },
+      ],
+    },
+    {
+      id: 'huachen-erp', name: 'ERP 物料与采购订单服务', auth: 'static_credential', authLabel: '平台统一凭据 · secretRef',
+      url: 'https://erp-mcp.huachen.internal/mcp', ips: '10.24.12.8', hasUi: false, reviewNeeded: false,
+      enabled: true, connected: '全空间代持（免个人授权）', source: '在线登记',
+      tools: [
+        { name: 'query_material_stock', desc: '查询物料齐套率与安全库存', model: true, app: false, confirm: false },
+        { name: 'get_purchase_eta', desc: '查询采购订单预计到货期', model: true, app: false, confirm: false },
+      ],
+    },
+    {
+      id: 'excalidraw-board', name: 'Excalidraw 工艺与架构画板', auth: 'none', authLabel: '免登录直连',
+      url: 'https://draw-mcp.huachen.internal/mcp', ips: '10.24.20.6', hasUi: true, reviewNeeded: false,
+      enabled: true, connected: '全空间可用', source: '在线登记',
+      tools: [
+        { name: 'create_view', desc: '生成交互式矢量架构图（带 ui:// 界面）', model: true, app: false, confirm: false },
+        { name: 'save_checkpoint', desc: '保存画板快照（visibility: app）', model: false, app: true, confirm: false },
+        { name: 'read_checkpoint', desc: '读取画板快照（visibility: app）', model: false, app: true, confirm: false },
+      ],
+    },
+    {
+      id: 'corp-mail-calendar', name: '企业邮箱与日程协同连接器', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
+      url: 'https://mail-mcp.huachen.internal/mcp', ips: '10.24.6.10', hasUi: true, reviewNeeded: true,
+      enabled: true, connected: '18 名成员已连接', source: '在线登记',
+      tools: [
+        { name: 'search_messages', desc: '检索本人收件箱与往来邮件', model: true, app: false, confirm: false },
+        { name: 'find_free_slots', desc: '查询参会人空闲时段（带 ui:// 时间轴）', model: true, app: true, confirm: false },
+        { name: 'send_mail', desc: '发送正式外部邮件（新探测变更 · 待复审）', model: false, app: false, confirm: true },
+      ],
+    },
+    {
+      id: 'huachen-wms', name: 'WMS 仓储出入库与库位连接器', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
+      url: 'https://wms-mcp.huachen.internal/mcp', ips: '10.24.9.11', hasUi: false, reviewNeeded: false,
+      enabled: false, connected: '0 名成员连接', source: '配置种子 · 只读',
+      tools: [
+        { name: 'query_bin_location', desc: '查询批次库位与冻结状态', model: true, app: false, confirm: false },
+      ],
+    },
+  ];
+
+  let filter = 'all';
+  let activeId = null;
+
+  function render() {
+    const kw = document.getElementById('mcp-search').value.trim().toLowerCase();
+    const tbody = document.getElementById('mcp-tbody');
+    const list = items.filter((it) => {
+      if (filter === 'enabled' && !it.enabled) return false;
+      if (filter === 'review' && !it.reviewNeeded) return false;
+      if (filter === 'ui' && !it.hasUi) return false;
+      if (kw && !(it.name.toLowerCase().includes(kw) || it.id.includes(kw) || it.url.toLowerCase().includes(kw))) return false;
+      return true;
+    });
+
+    tbody.innerHTML = list.map((it) => `
+      <tr>
+        <td>
+          <strong style="display:block;font-weight:600">${it.name}</strong>
+          <span class="code-tag">${it.id}</span>
+          <span class="pill" style="margin-left:6px">${it.source}</span>
+        </td>
+        <td><span class="pill ${it.auth === 'oauth_delegated' ? 'blue' : (it.auth === 'static_credential' ? 'purple' : 'teal')}">${it.authLabel}</span></td>
+        <td>
+          <div class="code-tag" style="color:var(--ink-2)">${it.url}</div>
+          <small style="color:var(--ink-3)">内网白名单：${it.ips}</small>
+        </td>
+        <td>
+          <div>${it.tools.length} 个工具 ${it.hasUi ? '· <span class="pill teal">ui:// 界面</span>' : ''}</div>
+          ${it.reviewNeeded
+            ? '<small style="color:var(--warn);font-weight:600">检测到 Schema 变更，待管理员复审锁定</small>'
+            : '<small style="color:var(--ink-3)">Schema 摘要已核准锁定</small>'}
+        </td>
+        <td>
+          <div>${it.enabled ? '<span class="dot-status ok">已启用</span>' : '<span class="dot-status">已停用</span>'}</div>
+          <small style="color:var(--ink-3)">${it.connected}</small>
+        </td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-outline btn-sm" data-policy="${it.id}">${it.reviewNeeded ? '复审工具' : '工具与策略'}</button>
+            ${it.source !== '配置种子 · 只读' ? `<button type="button" class="btn-outline btn-sm" data-edit="${it.id}">编辑</button>` : ''}
+            <button type="button" class="btn-outline btn-sm" data-toggle="${it.id}">${it.enabled ? '停用' : '启用'}</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('[data-policy]').forEach((b) => b.addEventListener('click', () => openPolicy(b.getAttribute('data-policy'))));
+    tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openRegister(b.getAttribute('data-edit'))));
+    tbody.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-toggle');
+      items = items.map((x) => (x.id === id ? { ...x, enabled: !x.enabled } : x));
+      const target = items.find((x) => x.id === id);
+      render();
+      window.__triggerLivePush && window.__triggerLivePush(
+        target.enabled ? 'MCP 服务已启用' : 'MCP 服务已停用',
+        `「${target.name}」空间状态已更新${target.enabled ? '' : '，本空间已有成员授权已转入后台收回'}`
+      );
+    }));
+  }
+
+  function openRegister(id) {
+    activeId = id || null;
+    const item = items.find((x) => x.id === id);
+    document.getElementById('reg-title').textContent = item ? '编辑 MCP 服务' : '登记 MCP 服务';
+    const idInp = document.getElementById('f-mcp-id');
+    idInp.value = item ? item.id : '';
+    idInp.disabled = !!item;
+    document.getElementById('f-mcp-name').value = item ? item.name : '';
+    document.getElementById('f-mcp-url').value = item ? item.url : '';
+    document.getElementById('f-mcp-auth').value = item ? item.auth : 'oauth_delegated';
+    document.getElementById('f-mcp-ips').value = item ? item.ips : '';
+    syncAuthBoxes();
+    document.getElementById('drawer-register').classList.add('open');
+  }
+
+  function syncAuthBoxes() {
+    const mode = document.getElementById('f-mcp-auth').value;
+    document.getElementById('box-auth-oauth').style.display = mode === 'oauth_delegated' ? '' : 'none';
+    document.getElementById('box-auth-static').style.display = mode === 'static_credential' ? '' : 'none';
+  }
+
+  function openPolicy(id) {
+    activeId = id;
+    const item = items.find((x) => x.id === id);
+    if (!item) return;
+    document.getElementById('pol-sub').textContent = `${item.name} (${item.id}) · ${item.url}`;
+    const note = document.getElementById('pol-diff-note');
+    if (item.reviewNeeded) {
+      note.style.color = 'var(--warn)';
+      note.textContent = '上游探测新增高副作用工具 send_mail，核准前工作区仍沿用旧版锁定快照。';
+    } else {
+      note.style.color = 'var(--ok)';
+      note.textContent = '当前线上运行快照与最近一次上游探测结果一致。';
+    }
+    document.getElementById('pol-tools-list').innerHTML = item.tools.map((t) => `
+      <div class="tool-row">
+        <div>
+          <strong style="font-family:var(--mono);font-size:12.5px">${t.name}</strong>
+          <div style="color:var(--ink-3);font-size:12px">${t.desc}</div>
+        </div>
+        <label><input type="checkbox" ${t.model ? 'checked' : ''}> 开放模型</label>
+        <label><input type="checkbox" ${t.app ? 'checked' : ''}> 界面可调</label>
+        <label><input type="checkbox" ${t.confirm ? 'checked' : ''}> 需确认卡</label>
+      </div>
+    `).join('');
+    document.getElementById('pol-ui-box').style.display = item.hasUi ? '' : 'none';
+    document.getElementById('drawer-policy').classList.add('open');
+  }
+
+  document.getElementById('f-mcp-auth').addEventListener('change', syncAuthBoxes);
+  document.getElementById('btn-new-mcp').addEventListener('click', () => openRegister(null));
+  document.querySelectorAll('[data-close-drawer]').forEach((b) => {
+    b.addEventListener('click', () => document.getElementById(b.getAttribute('data-close-drawer')).classList.remove('open'));
+  });
+  document.getElementById('btn-save-mcp').addEventListener('click', () => {
+    const id = document.getElementById('f-mcp-id').value.trim() || ('custom-mcp-' + (items.length + 1));
+    const name = document.getElementById('f-mcp-name').value.trim() || '未命名 MCP 服务';
+    const url = document.getElementById('f-mcp-url').value.trim() || 'https://mcp.huachen.internal/mcp';
+    const auth = document.getElementById('f-mcp-auth').value;
+    const ips = document.getElementById('f-mcp-ips').value.trim() || '—';
+    const authLabel = auth === 'oauth_delegated' ? '成员 OAuth 2.1 代持' : (auth === 'static_credential' ? '平台统一凭据 · secretRef' : '免登录直连');
+    if (activeId) {
+      items = items.map((x) => (x.id === activeId ? { ...x, name, url, auth, authLabel, ips } : x));
+    } else {
+      items.unshift({
+        id, name, auth, authLabel, url, ips, hasUi: false, reviewNeeded: false, enabled: false,
+        connected: '新登记（默认关闭）', source: '在线登记',
+        tools: [{ name: 'health_ping', desc: '探测连通性', model: true, app: false, confirm: false }],
+      });
+    }
+    document.getElementById('drawer-register').classList.remove('open');
+    render();
+    window.__triggerLivePush && window.__triggerLivePush('MCP 服务已保存', `「${name} (${id})」已登记并写入审计日志`);
+  });
+  document.getElementById('btn-approve-policy').addEventListener('click', () => {
+    items = items.map((x) => (x.id === activeId ? { ...x, reviewNeeded: false } : x));
+    const target = items.find((x) => x.id === activeId);
+    document.getElementById('drawer-policy').classList.remove('open');
+    render();
+    window.__triggerLivePush && window.__triggerLivePush('工具快照已核准锁定', `「${target?.name}」最新 Schema 摘要与界面策略已下发`);
+  });
+  document.getElementById('btn-probe-now').addEventListener('click', () => {
+    window.__triggerLivePush && window.__triggerLivePush('上游 MCP 探测成功', '已通过受控出口完成资源元数据与 tools/list 校验');
+  });
+  document.getElementById('btn-view-grants').addEventListener('click', () => {
+    window.__triggerLivePush && window.__triggerLivePush('成员授权视图', '仅展示已连接成员与连接时间，不展示个人单人调用量');
+  });
+  document.getElementById('mcp-search').addEventListener('input', render);
+  document.querySelectorAll('#mcp-filter-bar .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#mcp-filter-bar .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      filter = btn.getAttribute('data-filter');
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
