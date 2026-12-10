@@ -18,7 +18,10 @@ target=${JX_DESKTOP_TARGET:-desktop}
 case "$target" in
   desktop) ;;
   office) export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-office-dev} ;;
-  workstation) export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-workstation-dev} ;;
+  workstation)
+    export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-workstation-dev}
+    compose+=(-f compose.workstation.yaml)
+    ;;
   *) echo 'JX_DESKTOP_TARGET 可选 desktop、office 或 workstation。' >&2; exit 1 ;;
 esac
 image=$("${compose[@]}" config --images desktop)

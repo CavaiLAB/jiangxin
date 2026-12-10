@@ -8,9 +8,10 @@
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="length" type="uint" value="100"/>
-      <property name="size" type="uint" value="42"/>
-      <property name="icon-size" type="uint" value="26"/>
+      <property name="size" type="uint" value="30"/>
+      <property name="icon-size" type="uint" value="19"/>
       <property name="plugin-ids" type="array">
+        <value type="int" value="9"/>
         <value type="int" value="1"/>
         <value type="int" value="2"/>
         <value type="int" value="3"/>
@@ -23,9 +24,13 @@
     </property>
   </property>
   <property name="plugins" type="empty">
+    <property name="plugin-9" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
     <property name="plugin-1" type="string" value="applicationsmenu">
       <property name="button-title" type="string" value="应用"/>
-      <property name="show-button-title" type="bool" value="true"/>
+      <property name="show-button-title" type="bool" value="false"/>
       <property name="button-icon" type="string" value="org.xfce.panel.applicationsmenu"/>
       <property name="custom-menu" type="bool" value="true"/>
       <property name="custom-menu-file" type="string" value="/etc/xdg/menus/jx-workstation.menu"/>

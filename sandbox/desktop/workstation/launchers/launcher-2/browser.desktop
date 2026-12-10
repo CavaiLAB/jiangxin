@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Chromium
-Exec=chromium
-Icon=web-browser
+Name=Google Chrome
+Exec=google-chrome-stable %U
+Icon=google-chrome
 Terminal=false

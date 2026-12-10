@@ -4,7 +4,7 @@
 
 ## 首版工作桌面
 
-`workstation` 是带办公、开发和媒体工具的工作桌面构建目标。它提供分组的 XFCE 应用菜单、固定的 Chromium／工作区文件／终端／LibreOffice 入口、运行中窗口和时钟。面板固定在屏幕底部，应用使用浅色窗口主题。`desktop` 和 `office` 适用于只需要桌面底座或办公能力的场景。
+`workstation` 是带办公、开发和媒体工具的工作桌面构建目标。它使用原创银灰壁纸和浅色应用窗口，底部为窄深色面板。分组应用菜单及 Google Chrome、工作区文件、终端和 LibreOffice 常用入口集中在面板中间，时钟位于右侧。`desktop` 和 `office` 适用于只需要桌面底座或办公能力的场景。
 
 在 `sandbox/desktop` 目录运行。
 
@@ -12,11 +12,11 @@
 JX_DESKTOP_TARGET=workstation LANG=zh_CN.UTF-8 ./run-local.sh
 ```
 
-打开脚本打印的地址。点「接管桌面」，可以从底部面板启动应用。从面板打开的文件管理器与终端默认进入 `/home/user/workspace`。终端里的 `python3` 使用包含文档和数据包的环境，Node.js 等开发工具也已加入 PATH。窗口宽度受限时可先点「全屏」。浏览器不允许全屏时，页面会展开并收去外边距。看细节时点击「原始大小」按桌面的实际像素显示，再次点击恢复自适应。
+打开脚本打印的地址。点「接管桌面」，从底部面板可启动正式的 Google Chrome 稳定版和其他应用。工作桌面使用 Docker 的普通网络，可以访问公网 HTTPS 网站。Chrome 首次启动会由操作者审阅 Google 服务条款。验证页仅发布到本机回环地址。从面板打开的文件管理器与终端默认进入 `/home/user/workspace`。终端里的 `python3` 使用包含文档和数据包的环境，Node.js 等开发工具也已加入 PATH。窗口宽度受限时可先点「全屏」。浏览器不允许全屏时，页面会展开并收去外边距。看细节时点击「原始大小」按桌面的实际像素显示，再次点击恢复自适应。
 
 | 用途 | 随镜像安装 |
 | --- | --- |
-| 桌面 | XFCE、Thunar 与批量重命名、Chromium、Xfce Terminal、Plank、picom、xdotool、wmctrl、scrot、xclip |
+| 桌面 | XFCE、Thunar 与批量重命名、Google Chrome 稳定版、Xfce Terminal、Plank、picom、xdotool、wmctrl、scrot、xclip |
 | 办公与 PDF | LibreOffice 启动中心、Writer、Calc、Impress、Draw、Poppler、`jx-office`、Pillow、openpyxl、XlsxWriter、python-docx、python-pptx |
 | 文档解析与数据 | MarkItDown、Mammoth、markdownify、Magika、Pandas、NumPy、Python 的 SQLite 和 Redis 客户端、PostgreSQL 客户端 |
 | 音视频与字体 | FFmpeg、ffprobe、ffplay、PulseAudio 客户端、FontTools、Noto CJK |
@@ -32,7 +32,14 @@ docker run --rm --platform linux/amd64 --network none --user user \
   --entrypoint bash jx-sandbox-desktop:workstation-dev /tmp/jx-check.sh
 ```
 
-对应的图形流程沿用下文的本机验证。要在断网的桌面也走一遍图形流程，可以采用下文的[离线 Compose 方式](#构建与启动)，将镜像标签换成 `workstation-dev`。
+对应的图形流程沿用下文的本机验证。用 Compose 直接启动工作桌面时，叠加 `compose.workstation.yaml`。它使 Chrome 的用户命名空间沙箱可用。下面两条命令分别用于公网浏览与本机离线验证。
+
+```sh
+JX_DESKTOP_TAG=workstation-dev docker compose -f compose.yaml -f compose.workstation.yaml up -d --wait
+JX_DESKTOP_TAG=workstation-dev docker compose -f compose.yaml -f compose.workstation.yaml -f compose.office-offline.yaml up -d --wait
+```
+
+Google Chrome 由 [Google 官方签名 APT 仓库](https://www.google.com/linuxrepositories/)安装，浏览器本身的沙箱保持启用。可在 Chrome 打开 `chrome://sandbox` 核对命名空间及 Seccomp-BPF 状态。需要更新 Chrome 时，先在本目录重新构建 `workstation` 镜像，使用 `docker build --no-cache-filter workstation --platform linux/amd64 --target workstation -t jx-sandbox-desktop:workstation-dev .`，再以新镜像创建实例。
 
 ## 本机启动
 
@@ -214,7 +221,7 @@ SH
 
 桌面复制的文字会同步给已连接的客户端，包括只看客户端。桌面用户没有免密 sudo 权限，人和 Agent 所需的软件在镜像构建时安装。
 
-Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览器创建沙箱所需的命名空间，实际启动报 `Operation not permitted`。所以本地模板使用 `--no-sandbox`，Chromium 的子进程沙箱随之关闭。
+`desktop` 和 `office` 的 Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览器创建沙箱所需的命名空间，实际启动报 `Operation not permitted`。所以本地模板使用 `--no-sandbox`，Chromium 的子进程沙箱随之关闭。
 
 ## 组件与许可
 
@@ -227,7 +234,7 @@ Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览
 | x11vnc、noVNC、websockify | VNC 服务主体为 GPL-2.0-or-later；网页客户端以 MPL-2.0 为主；WebSocket 桥接器以 LGPL-3.0 为主 |
 | xdotool、scrot、xclip、wmctrl | 键鼠模拟、截图、剪贴板及窗口管理，主许可分别为 BSD-3-Clause、MIT-advertising、GPL-2.0-or-later、GPL-2.0-or-later |
 | Noto CJK | 中文字体，SIL Open Font License 1.1 |
-| Chromium | 浏览器，BSD-3-Clause 及各第三方组件许可。见 `chrome://credits` |
+| Chromium 与 Google Chrome | 桌面底座使用 Chromium（BSD-3-Clause 及各第三方组件许可）。工作桌面安装 Google 官方 Chrome 稳定版。浏览器的第三方许可见 `chrome://credits` |
 | Playwright 1.56.1 | Apache-2.0。构建阶段下载 Chromium 141.0.7390.37（revision 1194），最终桌面镜像仅复制浏览器 |
 | 办公目标（可选） | LibreOffice、Poppler 和生成文档的 Python 库，版本及许可见[办公目标新增软件](samples/office/software.md) |
 | 工作桌面 | 系统包的来源和版权见 Ubuntu 包附带的 `/usr/share/doc/<包名>/copyright`。npm 工具的包目录和 Python 包的 `.dist-info` 可查看各自的许可证 |

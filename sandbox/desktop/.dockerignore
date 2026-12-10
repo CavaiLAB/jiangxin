@@ -17,6 +17,8 @@
 !workstation/package-lock.json
 !workstation/requirements.txt
 !workstation/applications.menu
+!workstation/mimeapps.list
+!workstation/silver-workspace.jpg
 !workstation/xfconf/
 !workstation/xfconf/*.xml
 !workstation/launchers/
