@@ -9,7 +9,7 @@ import type { JxPageDescriptor } from '@jx/platform/contracts'
 import type { StandaloneHost } from '@jx/platform/standalone'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import type { IdentityApi } from '../../auth/src/lib/api'
-import { createApi, RequestError, type ConsoleAccessStatus, type ConsoleApi, type Session } from './api'
+import { createApi, RequestError, ssoLaunchUrl, type ConsoleAccessStatus, type ConsoleApi, type Session } from './api'
 import { ConsoleAuthGate, defaultConsoleIdentityApi } from './ConsoleAuthGate'
 import { ConsoleShell } from './ConsoleShell'
 import { ConsoleWorkspaceSwitchGate } from './ConsoleWorkspacePicker'
@@ -87,7 +87,7 @@ function ClientOnlyAccessGate({
               </div>
             </div>
             {app.entryUrl ? (
-              <a className="jx-app-launch-link" href={app.entryUrl} target="_blank" rel="noopener noreferrer">
+              <a className="jx-app-launch-link" href={ssoLaunchUrl(app.entryUrl)} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={13} aria-hidden />打开应用
               </a>
             ) : (

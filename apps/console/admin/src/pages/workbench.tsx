@@ -205,8 +205,8 @@ export function useAction(onError: (error: unknown) => void) {
   return { busy, error, run }
 }
 
-export function WorkbenchForm({ title, close, submit, onError, children, submitLabel = '保存', wide }: {
-  title: string; close(): void; submit(data: FormData): Promise<void>; onError(error: unknown): void; children: ReactNode; submitLabel?: string; wide?: boolean
+export function WorkbenchForm({ title, close, submit, onError, children, submitLabel = '保存', wide, modalClassName }: {
+  title: string; close(): void; submit(data: FormData): Promise<void>; onError(error: unknown): void; children: ReactNode; submitLabel?: string; wide?: boolean; modalClassName?: string
 }) {
   const { busy, error, run } = useAction(onError)
   const active = useContext(WorkbenchContext)?.active ?? true
@@ -215,7 +215,8 @@ export function WorkbenchForm({ title, close, submit, onError, children, submitL
     const data = new FormData(event.currentTarget)
     void run(async () => { await submit(data); close() })
   }
-  return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal'}>
+  const cls = [wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal', modalClassName].filter(Boolean).join(' ')
+  return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={cls}>
     <PortalContainerProvider>
       <form className="jx-work-form" onSubmit={onSubmit}>
         {children}

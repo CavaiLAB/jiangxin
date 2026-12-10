@@ -53,6 +53,14 @@ export interface Session {
 }
 
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
+
+export function ssoLaunchUrl(entryUrl: string): string {
+  const trimmed = entryUrl.trim()
+  if (/^https?:\/\//i.test(trimmed)) {
+    return `/auth/sso/launch?target=${encodeURIComponent(trimmed)}`
+  }
+  return trimmed
+}
 const prefix = '/api/model-gateway'
 
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {

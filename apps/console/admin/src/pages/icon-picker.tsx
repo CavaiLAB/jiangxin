@@ -7,7 +7,7 @@ import { usePortalContainer } from '@jx/ui-kit'
 import {
   AppWindow, BarChart3, Bell, BookOpen, Bot, Boxes, Building2, ChevronLeft, ChevronRight,
   Cpu, Database, ExternalLink, FileClock, FileCode2, Folder, Globe2, House, IdCard,
-  KeyRound, Layers3, LayoutDashboard, LayoutGrid, Lock, Network, Plug,
+  KeyRound, Layers3, LayoutDashboard, LayoutGrid, Lock, Network, Plug, Plus,
   RefreshCw, Search, Send, Server, Settings, ShieldCheck, SlidersHorizontal,
   Sparkles, Terminal, UsersRound, Workflow, X, type LucideIcon,
 } from 'lucide-react'
@@ -220,11 +220,13 @@ export function IconPickerBox({
   value,
   change,
   placeholder = '请选择',
+  variant = 'input',
 }: {
   id?: string
   value: string
   change(icon: string): void
   placeholder?: string
+  variant?: 'input' | 'tile'
 }) {
   const autoId = useId()
   const controlId = id ?? autoId
@@ -324,32 +326,56 @@ export function IconPickerBox({
 
   const previewTarget = hoveredIcon || value
 
-  return <div className="jx-icon-picker-row">
-    <button
-      ref={triggerRef}
-      id={controlId}
-      type="button"
-      value={value}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      data-open={open || undefined}
-      data-placeholder={!value || undefined}
-      className="jx-select-trigger jx-icon-picker-trigger"
-      onClick={() => { setOpen(v => !v); setQuery(''); setPage(0); setHoveredIcon('') }}
-    >
-      {value ? (
-        <span className="jx-icon-selected-preview">
-          <MenuIconGraphic iconName={value} size={16} />
-          <span>{displayValueText}</span>
+  return <div className={variant === 'tile' ? 'jx-icon-picker-tile-wrap' : 'jx-icon-picker-row'}>
+    {variant === 'tile' ? (
+      <button
+        ref={triggerRef}
+        id={controlId}
+        type="button"
+        value={value}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-open={open || undefined}
+        data-filled={Boolean(value) || undefined}
+        className="jx-app-icon-tile-trigger"
+        title={value ? `当前图标：${displayValueText}（点击更换）` : placeholder}
+        onClick={() => { setOpen(v => !v); setQuery(''); setPage(0); setHoveredIcon('') }}
+      >
+        {value ? (
+          <span className="jx-app-icon-tile-preview" aria-hidden>
+            <MenuIconGraphic iconName={value} size={28} />
+          </span>
+        ) : (
+          <Plus size={22} aria-hidden />
+        )}
+      </button>
+    ) : (
+      <button
+        ref={triggerRef}
+        id={controlId}
+        type="button"
+        value={value}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-open={open || undefined}
+        data-placeholder={!value || undefined}
+        className="jx-select-trigger jx-icon-picker-trigger"
+        onClick={() => { setOpen(v => !v); setQuery(''); setPage(0); setHoveredIcon('') }}
+      >
+        {value ? (
+          <span className="jx-icon-selected-preview">
+            <MenuIconGraphic iconName={value} size={16} />
+            <span>{displayValueText}</span>
+          </span>
+        ) : (
+          <span className="jx-select-value">{placeholder}</span>
+        )}
+        <span className="jx-icon-trigger-addon" aria-hidden>
+          <LayoutGrid size={13} />
+          <span>选择</span>
         </span>
-      ) : (
-        <span className="jx-select-value">{placeholder}</span>
-      )}
-      <span className="jx-icon-trigger-addon" aria-hidden>
-        <LayoutGrid size={13} />
-        <span>选择</span>
-      </span>
-    </button>
+      </button>
+    )}
 
     {open && portalTarget && createPortal(
       <div

@@ -58,7 +58,8 @@ var postgres = builder.AddContainer("postgres", "postgres", "16-alpine")
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 var redis = builder.AddContainer("redis", "redis", "7-alpine")
     .WithContainerName(infra.RedisContainer)
-    .WithArgs("redis-server", "--save", "", "--appendonly", "no")
+    .WithVolume(infra.PgVolume + "-redis", "/data")
+    .WithArgs("redis-server", "--appendonly", "yes")
     .WithEndpoint(port: infra.RedisPort, targetPort: 6379, scheme: "tcp", isProxied: false)
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 

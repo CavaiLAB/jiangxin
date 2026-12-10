@@ -1225,6 +1225,8 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
       operatorControlled: true,
       sortOrder: 3,
       description: '官方版本分发与终端升级中心',
+      tags: ['设备运维', '制造业'],
+      pinned: false,
       menuCount: 7,
       totalNodeCount: 7,
       buttonCount: 13,
@@ -1250,8 +1252,10 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
       enabled: input.enabled ?? true,
       isBuiltin: false,
       operatorControlled: false,
-      sortOrder: input.sortOrder ?? 20,
+      sortOrder: input.sortOrder ?? 0,
       description: input.description ?? '',
+      tags: input.tags ?? [],
+      pinned: input.pinned ?? false,
       menuCount: 0,
       totalNodeCount: 0,
       buttonCount: 0,
@@ -1332,30 +1336,39 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
   await user.click(screen.getByRole('button', { name: '应用中心' }))
   expect(await screen.findByText('OTA 软件市场')).toBeTruthy()
   expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
-  expect(screen.getByText('当前空间未开通')).toBeTruthy()
 
-  // 平台超管一键为当前企业空间开通 OTA 软件市场
+  // 平台超管一键为当前企业空间开通 OTA 软件市场，并校验免二次登录 SSO 桥接跳转地址
   await user.click(screen.getByRole('button', { name: '为本空间开通' }))
   await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ enabled: true }), 'ota_market'))
+  const otaCard = within(screen.getByText('OTA 软件市场').closest('[role="listitem"]') as HTMLElement)
+  expect(otaCard.getByRole('link', { name: '访问应用' }).getAttribute('href')).toBe(
+    '/auth/sso/launch?target=https%3A%2F%2Fota.deepsingularity.cn',
+  )
 
-  // 新建外部独立业务应用 MES 制造执行系统
-  await user.click(screen.getByRole('button', { name: '新建应用' }))
-  const appModal = within(screen.getByRole('dialog', { name: '新建应用' }))
+  // 创建外部独立业务应用 MES 制造执行系统（含应用标签与免登入口 URL）
+  await user.click(screen.getByRole('button', { name: '创建应用' }))
+  const appModal = within(screen.getByRole('dialog', { name: '创建应用' }))
   await user.type(appModal.getByLabelText('应用名称'), 'MES 制造执行系统')
   await user.type(appModal.getByLabelText('应用编码'), 'mes_prod')
-  await user.type(appModal.getByLabelText('访问入口'), 'https://mes.example.test')
-  await user.type(appModal.getByLabelText('说明'), '车间工单执行与设备采集系统')
+  await user.click(appModal.getByRole('button', { name: '质量追溯' }))
+  await user.type(appModal.getByLabelText('应用URL'), 'https://mes.example.test')
   await user.click(appModal.getByRole('button', { name: '确定' }))
   await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
     code: 'mes_prod',
     name: 'MES 制造执行系统',
     entryUrl: 'https://mes.example.test',
+    tags: ['质量追溯'],
   }), undefined))
 
-  // 分类筛选与搜索，并从 MES 卡片一键跳转至该应用的菜单管理
-  await user.click(screen.getByRole('button', { name: '外部业务应用' }))
+  // 标签页签筛选、置顶切换，并从 MES 卡片底部操作栏一键跳转至该应用的菜单与权限
+  await user.click(screen.getByRole('button', { name: '质量追溯' }))
   const mesCard = within(await screen.findByRole('listitem'))
   expect(mesCard.getByText('MES 制造执行系统')).toBeTruthy()
+  expect(mesCard.getByRole('link', { name: '访问应用' }).getAttribute('href')).toBe(
+    '/auth/sso/launch?target=https%3A%2F%2Fmes.example.test',
+  )
+  await user.click(mesCard.getByRole('button', { name: '置顶' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ pinned: true }), 'mes_prod'))
   await user.click(mesCard.getByRole('button', { name: '菜单与权限' }))
 
   // 3. 菜单管理自动聚焦到 MES 制造执行系统，在此应用下新建页面菜单自动携带 systemScope='app' & appCode='mes_prod'
@@ -1432,9 +1445,122 @@ it('普通员工（仅客户端权限）访问平台管理后台时拦截并展�
   expect(gate.getByRole('heading', { name: '仅限平台管理员访问' })).toBeTruthy()
   expect(gate.getByText('DSH 客户端')).toBeTruthy()
   expect(gate.getByText('MES 制造执行系统')).toBeTruthy()
-  expect(gate.getByRole('link', { name: '打开应用' }).getAttribute('href')).toBe('https://mes.example.test')
+  expect(gate.getByRole('link', { name: '打开应用' }).getAttribute('href')).toBe(
+    '/auth/sso/launch?target=https%3A%2F%2Fmes.example.test',
+  )
   expect(screen.queryByRole('tablist', { name: '工作区页签' })).toBeNull()
 
   await user.click(gate.getByRole('button', { name: '退出并切换管理员账号' }))
   await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+})
+
+it('覆盖应用中心编辑/删除/标签回车/图标方格/URL复制与平台推理角色授权', async () => {
+  const user = userEvent.setup()
+  const appsList = [
+    {
+      code: 'custom_wms',
+      name: 'WMS 仓储中心',
+      kind: 'external' as const,
+      icon: 'bi:boxes',
+      oidcClientId: 'wms-web',
+      entryUrl: 'https://wms.example.test',
+      accessPolicy: 'role_granted' as const,
+      enabled: true,
+      isBuiltin: false,
+      operatorControlled: false,
+      sortOrder: 5,
+      description: '智能立体仓库系统',
+      tags: ['仓储物流'],
+      pinned: false,
+      menuCount: 0,
+      totalNodeCount: 0,
+      buttonCount: 0,
+    },
+  ]
+  const saveApp = vi.fn<OperationsApi['saveApp']>(async (_t, input, code) => {
+    appsList[0] = { ...appsList[0]!, ...input } as typeof appsList[0]
+    return { ...appsList[0]!, code: code ?? input.code ?? 'custom_wms' }
+  })
+  const deleteApp = vi.fn<OperationsApi['deleteApp']>(async () => {
+    appsList.splice(0, appsList.length)
+  })
+  const savePlatformModelRole = vi.fn<OperationsApi['savePlatformModelRole']>(async () => {})
+
+  await mountConsole('?section=app-center', {
+    apps: async () => ({ items: [...appsList] }),
+    saveApp,
+    deleteApp,
+    rbac: async () => ({ roles: [], identities: [] }),
+    platformModelRoles: async () => ({
+      permissions: ['qian.model-gateway:inference.manage', 'qian.model-gateway:models.manage'],
+      roles: [{ code: 'platform.inference', permissions: ['qian.model-gateway:inference.manage'], members: ['ops-1'] }],
+    }),
+    savePlatformModelRole,
+  })
+
+  // 1. 应用中心：搜索、范围与排序筛选、卡片主体跳转、编辑应用（64x64 图标方格选图标、回车新增自定义标签、打开与复制 URL、移除标签）、删除自建应用
+  const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+  const wmsCard = within((await screen.findByText('WMS 仓储中心')).closest('[role="listitem"]') as HTMLElement)
+  await user.click(screen.getByText('WMS 仓储中心'))
+  expect(openSpy).toHaveBeenCalledWith('/auth/sso/launch?target=https%3A%2F%2Fwms.example.test', '_blank', 'noopener,noreferrer')
+
+  await user.click(screen.getByLabelText('应用范围筛选'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '自建应用' }))
+  await user.click(screen.getByLabelText('应用排序方式'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '按排序降序' }))
+  await user.click(screen.getByLabelText('应用排序方式'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '按名称排序' }))
+
+  await user.type(screen.getByLabelText('搜索应用'), 'WMS')
+  expect(screen.getByText('WMS 仓储中心')).toBeTruthy()
+
+  await user.click(wmsCard.getByRole('button', { name: '编辑应用' }))
+  const editDialog = within(screen.getByRole('dialog', { name: '编辑应用' }))
+  const tagInput = editDialog.getByLabelText('应用标签')
+  await user.type(tagInput, '冷链追溯{Enter}')
+  expect(editDialog.getByText('冷链追溯')).toBeTruthy()
+  await user.click(editDialog.getByRole('button', { name: '移除标签 仓储物流' }))
+  await user.click(editDialog.getByRole('button', { name: '打开' }))
+  await user.click(editDialog.getByRole('button', { name: '复制' }))
+  await user.click(editDialog.getByLabelText('应用图标'))
+  const iconDialog = within(await screen.findByRole('dialog', { name: '选择菜单图标' }))
+  await user.click(await iconDialog.findByRole('button', { name: 'bi:cpu-fill' }))
+  await user.click(editDialog.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    icon: 'bi:cpu-fill',
+    tags: ['冷链追溯'],
+  }), 'custom_wms'))
+
+  const refreshedCard = within((await screen.findByText('WMS 仓储中心')).closest('[role="listitem"]') as HTMLElement)
+  await user.click(refreshedCard.getByRole('button', { name: '删除' }))
+  const delDialog = within(screen.getByRole('dialog', { name: '删除应用' }))
+  await user.click(delDialog.getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteApp).toHaveBeenCalledWith(space.tenantId, 'custom_wms'))
+
+  // 2. 角色管理：切换到平台推理角色，覆盖新建与编辑授权
+  await user.click(screen.getByRole('button', { name: '系统管理' }))
+  const sysNav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  const permGroupBtn = sysNav.getByRole('button', { name: '系统权限' })
+  if (permGroupBtn.getAttribute('aria-expanded') === 'false') {
+    await user.click(permGroupBtn)
+  }
+  await user.click(sysNav.getByRole('link', { name: '角色管理' }))
+  await user.click(await screen.findByRole('button', { name: '平台推理角色' }))
+  expect(await screen.findByText('platform.inference')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '新建平台推理角色' }))
+  const createRoleDialog = within(screen.getByRole('dialog', { name: '新建平台推理角色' }))
+  await user.type(createRoleDialog.getByPlaceholderText('platform.inference'), 'platform.ops')
+  await user.type(createRoleDialog.getByPlaceholderText('一行一个用户标识'), 'ops-2')
+  await user.click(createRoleDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePlatformModelRole).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'platform.ops',
+    members: ['ops-2'],
+  })))
+  await user.click(screen.getByRole('button', { name: '编辑授权' }))
+  const roleDialog = within(screen.getByRole('dialog', { name: '编辑平台推理角色' }))
+  await user.click(roleDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePlatformModelRole).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'platform.inference',
+  })))
+  openSpy.mockRestore()
 })
