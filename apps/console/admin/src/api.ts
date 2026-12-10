@@ -160,6 +160,32 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     reviewMarketplaceSubmission: (id, approve, reviewNote) =>
       write(marketPath + '/submissions' + segment(id) + (approve ? '/approve' : '/reject'), 'POST', { reviewNote }),
     saveMarketplaceSource: (input, id) => save(marketPath + '/sources', input, id),
+    quotas: (tenantId, signal) => read(query(prefix + '/quotas', { tenantId }), {
+      policy: { scopeKey: tenantId || 'platform', tenantId: tenantId || null, defaultTierId: 'standard', enforceQuota: true, revision: 0 },
+      tiers: [],
+      assignments: [],
+    }, signal),
+    saveQuotaTier: (input, id) => write(prefix + '/quotas/tiers' + (id ? segment(id) : ''), id ? 'PUT' : 'POST', input),
+    deleteQuotaTier: (id, revision) => write(prefix + '/quotas/tiers' + segment(id), 'DELETE', { revision }),
+    saveQuotaPolicy: input => write(prefix + '/quotas/policy', 'PUT', input),
+    saveUserQuota: (subject, input) => write(prefix + '/quotas/users' + segment(subject), 'PUT', input),
+    usageOverview: (params, signal) => read(query(prefix + '/usage/overview', params), {
+      windowDays: params?.days ?? 30,
+      cutoffDay: '',
+      today: '',
+      summary: {
+        totalTokens: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, totalCredits: 0,
+        totalRequests: 0, activeUsers: 0, registeredUsers: 0, peakDailyTokens: 0, peakDay: null,
+        maxTaskDurationMs: 0, fastModePercent: 0, topReasoningEffort: 'none', topReasoningPercent: 0,
+      },
+      dailySeries: [],
+      models: [],
+      efforts: [],
+      users: [],
+    }, signal),
+    userUsageProfile: (subject, params, signal) => request(query(prefix + '/usage/users' + segment(subject), params), { signal }),
+    dshRuntime: (tenantId, signal) => request(query(prefix + '/dsh-runtime', { tenantId }), { signal }),
+    saveDshRuntime: input => write(prefix + '/dsh-runtime', 'PUT', input),
   }
   let fallbackSystemSettings: SystemSettings = defaultSystemSettings
   return {

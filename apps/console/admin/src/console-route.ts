@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 export type IntegrationTab = 'providers' | 'sms' | 'email'
 export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
 export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
-export const workbenchRoutes = ['agent-services', 'mcp-services', 'plugins', 'org-directory', 'invitations', 'roles-permissions', 'audit-notify'] as const
+export const workbenchRoutes = ['agent-services', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas', 'org-directory', 'invitations', 'roles-permissions', 'audit-notify'] as const
 export type WorkbenchRoute = typeof workbenchRoutes[number]
 function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)

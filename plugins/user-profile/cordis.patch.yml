@@ -1,0 +1,8 @@
+# @jx/user-profile 的默认装配补丁：免用户配置默认启用，可由平台后端策略覆盖启停或默认可见性。
+- insert:
+    - id: jx-user-profile
+      name: '@jx/user-profile'
+      config:
+        visibilityDefault: 'private'
+        showQuotaCard: true
+        enableFeaturedWorks: true

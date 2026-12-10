@@ -1,0 +1,9 @@
+# @jx/context-insights 的默认装配补丁：免用户配置默认启用，可由平台后端策略覆盖各视图位置与开关。
+- insert:
+    - id: jx-context-insights
+      name: '@jx/context-insights'
+      config:
+        defaultPlacement: 'all'
+        showOverviewPanel: true
+        showFleetTab: true
+        defaultRangeDays: 30

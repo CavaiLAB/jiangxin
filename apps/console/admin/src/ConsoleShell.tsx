@@ -21,13 +21,14 @@ const modules = [
 type Module = typeof modules[number]['id']
 function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
-  if (['agent-services', 'models', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
+  if (['agent-services', 'models', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
   home: 'Overview', models: 'Model services', 'agent-services': 'Agent services',
   'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
+  'dsh-runtime': 'DSH runtime & plugins', 'usage-quotas': 'Usage & quota tiers',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
   'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
   invitations: 'Users and invitations', 'roles-permissions': 'Roles and permissions', 'audit-notify': 'Audit and notifications',

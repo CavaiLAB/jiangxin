@@ -12,6 +12,8 @@
   "connections",
   {"type": "section-header", "label": "工作区"},
   "brand-theme",
+  "user-profile",
+  "context-insights",
   "enterprise-workbench",
   "dev-tasks",
   "mcp-apps",
