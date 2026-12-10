@@ -54,7 +54,7 @@
 .avatar {
   width: 74px;
   height: 74px;
-  border-radius: 999px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;

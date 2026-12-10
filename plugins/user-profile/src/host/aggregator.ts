@@ -59,6 +59,37 @@ function asRecord(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
 }
 
+function parseToolArguments(v: unknown): Record<string, unknown> | null {
+  const direct = asRecord(v)
+  if (direct) return direct
+  if (typeof v === 'string' && v.trim().startsWith('{')) {
+    try {
+      return asRecord(JSON.parse(v))
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function extractContentText(data: Record<string, unknown> | null): string {
+  if (!data) return ''
+  if (typeof data.text === 'string') return data.text
+  const readBlocks = (c: unknown): string => {
+    if (typeof c === 'string') return c
+    if (!Array.isArray(c)) return ''
+    return c.map((item) => {
+      if (typeof item === 'string') return item
+      const rec = asRecord(item)
+      return typeof rec?.text === 'string' ? rec.text : ''
+    }).filter(Boolean).join('\n')
+  }
+  const direct = readBlocks(data.content)
+  if (direct) return direct
+  const msg = asRecord(data.message)
+  return msg ? (typeof msg.text === 'string' ? msg.text : readBlocks(msg.content)) : ''
+}
+
 export function toBusinessDay(epochMs: number): string {
   const shifted = new Date(epochMs + BUSINESS_OFFSET_MS)
   return shifted.toISOString().slice(0, 10)
@@ -214,7 +245,7 @@ export function foldSessionSnapshot(snapshot: SessionSnapshotLike): FoldedSessio
     }
 
     if (ev.type === 'user/message') {
-      const text = typeof data?.text === 'string' ? data.text : (typeof data?.content === 'string' ? data.content : '')
+      const text = extractContentText(data)
       const slashSkill = /^\/([a-z0-9][a-z0-9_-]{1,48})\b/i.exec(text.trim())
       if (slashSkill && slashSkill[1] !== 'context' && slashSkill[1] !== 'compact' && slashSkill[1] !== 'clear') {
         const sName = slashSkill[1]!.toLowerCase()
@@ -226,9 +257,7 @@ export function foldSessionSnapshot(snapshot: SessionSnapshotLike): FoldedSessio
       const reportedTokens = extractTokensFromObject(data)
       let stepTokens = reportedTokens
       if (stepTokens === 0 && ev.type === 'assistant/message') {
-        const text = typeof data?.text === 'string'
-          ? data.text
-          : (typeof data?.content === 'string' ? data.content : JSON.stringify(data ?? {}))
+        const text = extractContentText(data) || JSON.stringify(data ?? {})
         stepTokens = estimateTextTokens(text)
       }
       if (stepTokens > 0 || ev.type === 'step/end') {
@@ -251,7 +280,7 @@ export function foldSessionSnapshot(snapshot: SessionSnapshotLike): FoldedSessio
 
     if (ev.type === 'tool/call') {
       const toolName = typeof data?.name === 'string' ? data.name : (typeof data?.toolName === 'string' ? data.toolName : '')
-      const args = asRecord(data?.arguments) ?? asRecord(data?.input)
+      const args = parseToolArguments(data?.arguments) ?? parseToolArguments(data?.input)
       if (toolName === 'skill' || toolName === 'load_skill' || toolName === 'use_skill') {
         const skillName = typeof args?.name === 'string'
           ? args.name
@@ -401,15 +430,20 @@ export class UserProfileAggregator {
     return next
   }
 
-  private discoverWorkspaceWebsites(): FeaturedWorkItem[] {
+  private discoverWorkspaceWebsites(extraRoots: readonly string[] = []): FeaturedWorkItem[] {
     const results: FeaturedWorkItem[] = []
-    if (!existsSync(this.documentsDir)) return results
     try {
-      const roots = [this.documentsDir, join(this.documentsDir, 'deepseek-harness')]
+      const roots = Array.from(new Set([
+        this.documentsDir,
+        join(this.documentsDir, 'deepseek-harness'),
+        join(this.documentsDir, 'deepseek-harness', 'default-workspace'),
+        ...(process.env.JX_WORKSPACE ? [process.env.JX_WORKSPACE] : []),
+        ...extraRoots,
+      ].filter(Boolean)))
       for (const root of roots) {
         if (!existsSync(root)) continue
         for (const entry of readdirSync(root, { withFileTypes: true }).slice(0, 30)) {
-          if (!entry.isDirectory()) continue
+          if (!entry.isDirectory() || entry.name === 'default-workspace' || entry.name.startsWith('.') || entry.name === 'node_modules') continue
           const dir = join(root, entry.name)
           const hasIndexHtml = existsSync(join(dir, 'index.html')) || existsSync(join(dir, 'dist', 'index.html'))
           const hasPkg = existsSync(join(dir, 'package.json'))
@@ -478,10 +512,12 @@ export class UserProfileAggregator {
     let localFastSteps = 0
     let localTotalSteps = 0
 
+    const sessionCwds = new Set<string>()
     if (query) {
       try {
         const records = await query.listSessions(signal)
         for (const rec of records.slice(0, 300)) {
+          if (rec.header?.cwd) sessionCwds.add(rec.header.cwd)
           const id = rec.header?.id
           if (!id) continue
           let folded: FoldedSession | undefined
@@ -625,7 +661,7 @@ export class UserProfileAggregator {
     // 精选作品：合并工作区发现项 + 会话交付项 + 自定义添加项
     const rawCandidates = [
       ...(prefs.customWorks ?? []),
-      ...this.discoverWorkspaceWebsites(),
+      ...this.discoverWorkspaceWebsites(Array.from(sessionCwds)),
       ...sessionDeliverables,
     ]
     const seenWorkIds = new Set<string>()

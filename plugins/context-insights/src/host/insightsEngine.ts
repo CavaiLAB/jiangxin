@@ -43,6 +43,50 @@ function asRec(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
 }
 
+function parseToolArgs(v: unknown): Record<string, unknown> | null {
+  const direct = asRec(v)
+  if (direct) return direct
+  if (typeof v === 'string' && v.trim().startsWith('{')) {
+    try {
+      return asRec(JSON.parse(v))
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function extractBlocksText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  const parts: string[] = []
+  for (const item of content) {
+    if (typeof item === 'string') parts.push(item)
+    else {
+      const rec = asRec(item)
+      if (!rec) continue
+      if (typeof rec.text === 'string') parts.push(rec.text)
+      else if (typeof rec.thinking === 'string') parts.push(rec.thinking)
+    }
+  }
+  return parts.join('\n')
+}
+
+function extractEventText(data: Record<string, unknown> | null): string {
+  if (!data) return ''
+  if (typeof data.text === 'string') return data.text
+  if (typeof data.output === 'string') return data.output
+  const directContent = extractBlocksText(data.content)
+  if (directContent) return directContent
+  const msg = asRec(data.message)
+  if (msg) {
+    if (typeof msg.text === 'string') return msg.text
+    const msgContent = extractBlocksText(msg.content)
+    if (msgContent) return msgContent
+  }
+  return ''
+}
+
 export function dayKey(epochMs: number): string {
   return new Date(epochMs + OFFSET_8H).toISOString().slice(0, 10)
 }
@@ -124,6 +168,7 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
   let lastResponseSummary = ''
   let pendingMilestones = new Set<'compaction' | 'skill' | 'subagent' | 'model-switch'>()
   let prevTotal = comp.system + comp.tools
+  let pendingStepUsage: Record<string, unknown> | null = null
   const cmdStartBySeq = new Map<number, { cmd: string; time: number }>()
 
   const bumpTally = (map: Map<string, { count: number; lastAt: number }>, name: string, time: number) => {
@@ -152,12 +197,20 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
     const data = asRec(ev.data)
 
     if (ev.type === 'session/title' && typeof data?.title === 'string' && data.title.trim()) {
-      title = data.title.trim()
-      hasExplicitTitle = true
-    } else if (ev.type === 'model/selection') {
-      pendingMilestones.add('model-switch')
+      const src = asRec(data.source)
+      if (!hasExplicitTitle || src?.kind !== 'fallback') {
+        title = data.title.trim()
+        hasExplicitTitle = true
+      }
+    } else if (ev.type === 'model/selection' || ev.type === 'request/context') {
+      if (ev.type === 'model/selection') pendingMilestones.add('model-switch')
       if (typeof data?.contextWindow === 'number' && data.contextWindow > 0) {
         comp.windowLimit = data.contextWindow
+      }
+    } else if (ev.type === 'request/header') {
+      const hdr = asRec(data?.header)
+      if (Array.isArray(hdr?.tools) && hdr.tools.length > 0) {
+        comp.tools = estimateTokens(JSON.stringify(hdr.tools))
       }
     } else if (ev.type === 'turn/start') {
       turns += 1
@@ -166,15 +219,25 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
       if (turnStart !== null && time >= turnStart) activeDurationMs += time - turnStart
       turnStart = null
     } else if (ev.type === 'user/message') {
-      const txt = typeof data?.text === 'string' ? data.text : (typeof data?.content === 'string' ? data.content : '')
-      if (!hasExplicitTitle && turns <= 1 && txt.trim()) {
-        title = txt.trim().slice(0, 36)
+      const txt = extractEventText(data)
+      const src = asRec(data?.source)
+      const isInjected = (src?.kind !== undefined && src.kind !== 'user') || txt.trim().startsWith('<system-reminder>')
+      if (isInjected) {
+        comp.inject += estimateTokens(txt)
+      } else {
+        if (!hasExplicitTitle && turns <= 1 && txt.trim()) {
+          title = txt.trim().slice(0, 36)
+        }
+        if (txt.trim()) lastUserSummary = txt.trim().slice(0, 80)
+        comp.user += estimateTokens(txt)
       }
-      lastUserSummary = txt.trim().slice(0, 80)
-      comp.user += estimateTokens(txt)
     } else if (ev.type === 'system/message' || ev.type === 'developer/message') {
-      const txt = typeof data?.text === 'string' ? data.text : JSON.stringify(data ?? {})
-      comp.inject += estimateTokens(txt)
+      const txt = extractEventText(data) || JSON.stringify(data ?? {})
+      if (ev.type === 'system/message' && asRec(data?.message)?.role === 'system') {
+        comp.system = Math.max(comp.system, estimateTokens(txt))
+      } else {
+        comp.inject += estimateTokens(txt)
+      }
     } else if (ev.type === 'compaction/end' || ev.type === 'compaction/prune') {
       pendingMilestones.add('compaction')
       comp.assistant = Math.round(comp.assistant * 0.45)
@@ -184,7 +247,7 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
     } else if (ev.type === 'tool/call') {
       toolCallsCount += 1
       const name = typeof data?.name === 'string' ? data.name : (typeof data?.toolName === 'string' ? data.toolName : 'tool')
-      const args = asRec(data?.arguments) ?? asRec(data?.input)
+      const args = parseToolArgs(data?.arguments) ?? parseToolArgs(data?.input)
       bumpTally(tools, name, time)
 
       if (name === 'skill' || name === 'load_skill') {
@@ -195,7 +258,7 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
       }
       const filePath = typeof args?.path === 'string'
         ? args.path
-        : (typeof args?.file_path === 'string' ? args.file_path : '')
+        : (typeof args?.file_path === 'string' ? args.file_path : (typeof args?.Path === 'string' ? args.Path : ''))
       if (filePath) {
         const row = touchFile(filePath)
         if (/read|view|cat/i.test(name)) row.reads += 1
@@ -203,8 +266,10 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
           row.writes += 1
           const newStr = typeof args?.content === 'string'
             ? args.content
-            : (typeof args?.replacement === 'string' ? args.replacement : '')
-          const oldStr = typeof args?.target === 'string' ? args.target : ''
+            : (typeof args?.replacement === 'string' ? args.replacement : (typeof args?.new_string === 'string' ? args.new_string : ''))
+          const oldStr = typeof args?.target === 'string'
+            ? args.target
+            : (typeof args?.old_string === 'string' ? args.old_string : '')
           row.addedLines += newStr ? newStr.split('\n').length : 1
           row.removedLines += oldStr ? oldStr.split('\n').length : 0
         } else if (/grep|search|find/i.test(name)) {
@@ -238,21 +303,21 @@ export function foldSessionDetail(snap: RawSessionLike, fallbackTitle?: string):
         })
       }
     } else if (ev.type === 'tool/result') {
-      const rawText = typeof data?.output === 'string'
-        ? data.output
-        : (typeof data?.content === 'string' ? data.content : JSON.stringify(data ?? {}))
+      const rawText = extractEventText(data) || JSON.stringify(data ?? {})
       comp.toolResult += Math.min(16_000, estimateTokens(rawText))
     } else if (ev.type === 'assistant/message') {
-      const txt = typeof data?.text === 'string'
-        ? data.text
-        : (typeof data?.content === 'string' ? data.content : '')
-      lastResponseSummary = txt.trim().slice(0, 90) || '完成工具调用'
+      const txt = extractEventText(data)
+      if (txt.trim()) lastResponseSummary = txt.trim().slice(0, 90)
+      else lastResponseSummary = '完成工具调用'
       comp.assistant += estimateTokens(txt)
+      const u = asRec(data?.usage)
+      if (u) pendingStepUsage = u
     }
 
     if (ev.type === 'step/end') {
       stepNum += 1
-      const usage = asRec(data?.usage) ?? data
+      const usage = asRec(data?.usage) ?? pendingStepUsage ?? data
+      pendingStepUsage = null
       const prompt = typeof usage?.inputTokens === 'number'
         ? usage.inputTokens
         : (typeof usage?.prompt_tokens === 'number' ? usage.prompt_tokens : cloneComposition(comp).total)
