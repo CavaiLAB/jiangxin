@@ -1,7 +1,7 @@
 ---
 id: JX-ADM-035
 title: 模型服务的自托管供应商改接 GPUWorks，接收推理服务发布的候选模型
-status: doing
+status: review
 stage: MX
 area: ADM
 wave: 6
@@ -21,12 +21,15 @@ updated: 2026-12-11
 
 ## 验收
 
-- [ ] 「Jiangxin-匠心模型服务」改接 GPUWorks，界面与 README 里不再写 GPUStack 是自托管的那一项
+- [x] 「Jiangxin-匠心模型服务」改接 GPUWorks，界面与 README 里不再写 GPUStack 是自托管的那一项
 - [ ] 推理服务发布的候选模型带来源标记（来自哪个部署），点开能跳到「算力与推理」里对应的推理服务
-- [ ] 部署缩到零、停止或删除后，对应模型显示「不可用」，不自动下线、不自动删除
-- [ ] `pnpm --filter @jx/console check` 通过
+- [x] 部署缩到零、停止或删除后，对应模型显示「不可用」，不自动下线、不自动删除
+- [x] `pnpm --filter @jx/console check` 通过
 
 ## 进度日志
 
 - 2026-12-11 antigravity：创建任务
 - 2026-12-11 cody：切换自托管供应商预设并对接部署来源投影。
+
+- 2026-12-11 cody：发布来源与不可用状态已通过假接口，跳转随 JX-ADM-034 路由和 S1-MGW-026 的真实目录投影联调验收。
+- 2026-12-11 cody：GPUWorks 供应商和候选来源在假接口通过，联调随一期。
