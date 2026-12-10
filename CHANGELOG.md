@@ -41,6 +41,8 @@
 
 ### 管理端与认证页
 
+- 「用量分析」展示已结算积分，管理员可配置积分额度，试验场显示当前模型组的积分与重置时间。（[#209](https://github.com/CavaiLAB/jiangxin/pull/209)）
+
 - 「角色与身份权限」可以为平台成员配置算力与推理菜单及操作权限。（[#208](https://github.com/CavaiLAB/jiangxin/pull/208)）
 
 - 匠心自托管模型供应商可在线配置 GPUWorks 的内网管理地址和平台令牌。（[#207](https://github.com/CavaiLAB/jiangxin/pull/207)）
