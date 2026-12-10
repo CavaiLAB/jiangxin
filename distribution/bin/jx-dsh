@@ -88,6 +88,24 @@ fi
 export JX_PRODUCT_COMMIT="${JX_PRODUCT_COMMIT:-}"
 export JX_DSH_VERSION="$(node -p "require('$dist_dir/node_modules/@deepseek-ai/dsh/package.json').version")"
 
+# --- 平台后端运行时版本与默认插件策略同步（bin/jx-sync-runtime-policy.mjs）--------------------
+is_dump_config=0
+for arg in "$@"; do
+  case "$arg" in --dump-config|--dump-config-schema) is_dump_config=1 ;; esac
+done
+if [ "${is_dump_config}" != "1" ] && [ "${JX_DSH_DRY_RUN:-}" != "1" ] && [ -f "${script_dir}/jx-sync-runtime-policy.mjs" ]; then
+  policy_file=""
+  policy_rc=0
+  policy_file="$(node "${script_dir}/jx-sync-runtime-policy.mjs" --dist "${dist_dir}" --out "${DSH_HOME}/backend-runtime-policy.yml")" || policy_rc=$?
+  if [ "${policy_rc}" = "3" ]; then
+    echo "jx-dsh: 平台最低兼容版本策略阻止了本次启动。" >&2
+    exit 1
+  fi
+  if [ -n "${policy_file}" ] && [ -f "${policy_file}" ]; then
+    export JX_EXTRA_PATCHES="${JX_EXTRA_PATCHES:+${JX_EXTRA_PATCHES}:}${policy_file}"
+  fi
+fi
+
 # --- 补丁：patches/*.yml 按文件名排序，再加 JX_EXTRA_PATCHES ----------------------------------
 patch_args=()
 while IFS= read -r patch_file; do

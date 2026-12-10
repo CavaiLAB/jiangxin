@@ -1,0 +1,70 @@
+{
+  "name": "@jx/user-profile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心个人资料与上下文洞察整合插件：结合平台统一模型服务账本与本机会话折叠，免配置在单一侧栏入口展示个人累计 Token、使用峰值、最长任务用时、连续天数、精选作品、全年圆点热力图、热门插件、技能洞察与跨会话上下文组成大盘。",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "NOTICE.md",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "jx-dsh-plugin-build",
+    "watch": "jx-dsh-plugin-build --watch",
+    "typecheck": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "catalog:"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-connection": "catalog:",
+    "@deepseek-ai/dsh-client-locale": "catalog:",
+    "@deepseek-ai/dsh-client-store": "catalog:",
+    "@deepseek-ai/dsh-client-ui-layout": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@deepseek-ai/dsh-client-ui-renderer": "catalog:",
+    "@deepseek-ai/dsh-client-ui-sidebar": "catalog:",
+    "@deepseek-ai/dsh-client-ui-slots": "catalog:",
+    "@deepseek-ai/dsh-typert-protocol": "catalog:",
+    "@jx/plugin-build": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "clsx": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

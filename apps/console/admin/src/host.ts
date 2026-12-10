@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { BellRing, Bot, Building2, LayoutDashboard, Plug, Puzzle, ShieldCheck, UsersRound } from 'lucide-react'
+import { BellRing, Bot, Building2, Coins, Cpu, LayoutDashboard, Plug, Puzzle, ShieldCheck, UsersRound } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { authSsoPlugin } from '@jx/auth-sso'
@@ -12,8 +12,10 @@ import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalo
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
 import { AgentServices } from './pages/AgentServices'
+import { DshRuntime } from './pages/DshRuntime'
 import { McpServices } from './pages/McpServices'
 import { PluginMarketplace } from './pages/PluginMarketplace'
+import { UsageQuotas } from './pages/UsageQuotas'
 import { OrganizationDirectory } from './pages/OrganizationDirectory'
 import { Invitations } from './pages/Invitations'
 import { RolesPermissions } from './pages/RolesPermissions'
@@ -22,8 +24,10 @@ import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
   { id: 'agent-services', label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
+  { id: 'dsh-runtime', label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
   { id: 'mcp-services', label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
   { id: 'plugins', label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
+  { id: 'usage-quotas', label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 44 },
   { id: 'org-directory', label: '组织管理', group: '系统权限', Icon: Building2, View: OrganizationDirectory, order: 50 },
   { id: 'invitations', label: '用户管理与邀请', group: '系统权限', Icon: UsersRound, View: Invitations, order: 51 },
   { id: 'roles-permissions', label: '角色与身份权限', group: '系统权限', Icon: ShieldCheck, View: RolesPermissions, order: 52 },

@@ -8,6 +8,8 @@
 |---|---|---|---|
 | [`brand-theme/`](brand-theme/README.md) | `@jx/brand-theme` | DSH 宿主 + 浏览器插件 | 把 DSH 界面里的名称、logo、主题色（缺省蓝色）与文案替换为匠心；导出 `./palette` 供独立宿主构建静态品牌 CSS。装在 `distribution/`（`70-jx-brand-theme.yml`） |
 | [`desktop-account/`](desktop-account/README.md) | `@jx/desktop-account` | 浏览器插件（宿主一半只是占位） | 匠心客户端侧栏底部的账号行：登录的人和工作空间，菜单里退出登录；没登录时是「未登录」加「登录」。只在客户端里显示（页面上有客户端预加载给的账号接口时），Web 端什么都不注册。装在 `distribution/`（`76-jx-desktop-account.yml`） |
+| [`user-profile/`](user-profile/README.md) | `@jx/user-profile` | DSH 宿主 + 浏览器插件 | 工作区侧栏入口「个人资料」加整页面板：展示头像与资料卡片、累计 Token / 峰值 / 最长任务用时 / 连续天数、平台模型服务额度档位、精选作品、全年 Token 活动热力图、热门插件与推理/技能洞察。装在 `distribution/`（`77-jx-user-profile.yml`） |
+| [`context-insights/`](context-insights/README.md) | `@jx/context-insights` | DSH 宿主 + 浏览器插件 | 结合并零外连净化自 `bowenliang123/dsh-context`（`Apache-2.0`）：提供侧栏全局「上下文洞察」面板与单会话顶栏「上下文 / 编队」页签，分析上下文窗口组成、逐请求水位、文件与命令活动及子代理编队树。装在 `distribution/`（`78-jx-context-insights.yml`） |
 | [`enterprise-workbench/`](enterprise-workbench/README.md) | `@jx/enterprise-workbench` | DSH 宿主 + 浏览器插件（样板） | 带后端路由与整页面板的设备台账样板（假数据），同时作为独立宿主兼容性验收的样板。作为样板装在 `distribution/`（`80-sample-jx-enterprise-workbench.yml`） |
 | [`mcp-apps/`](mcp-apps/README.md) | `@jx/mcp-apps` | DSH 宿主 + 浏览器插件 | 在对话里显示 MCP 服务带的界面（MCP Apps）：替配置里的服务向 DSH 登记，界面放进不透明源里的沙箱代理页、由代理页的内框承载，宿主一半把关界面能调的工具（声明成只给界面的、或者点名放行的才行，调用有成功的结果以前一律不行，放开了子框地址的界面只能显示），只给界面调用的工具不让模型碰；DSH 的右栏在时另有一个「界面」页签，显示这个会话最近一次带界面的调用（试做）。不进发行目录，本机挂载试用见它的 README |
 | [`dev-tasks/`](dev-tasks/README.md) | `@jx/dev-tasks` | DSH 宿主 + 浏览器插件，另带连接器与技能 | 侧栏入口「开发任务」加整页看板：读写工作区仓库里 `pm/tasks/` 下的任务文件（认领、改状态、写进度、勾验收、新建），「交给 Agent」开一个带好提示词的新会话；同目录带一个本机连接器（stdio 的 MCP 服务）和技能 `dev-task`，按社区通行布局写，用插件导入器导入。不进发行目录，本机试用见它的 README |
