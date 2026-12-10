@@ -20,3 +20,19 @@ targetRules = ["generic-api-key"]
 paths = ['''^static/js/[^/]+\.js$''']
 regexTarget = "match"
 regexes = ['''^_fileKey:"[^"]+"$''']
+
+[[allowlists]]
+description = "管理端应用接入单测：验证轮换 OIDC 客户端密钥弹窗展示明文与复制交互时故意构造的假密钥桩值"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/console/admin/tests/auth-apps\.test\.tsx$''']
+regexTarget = "match"
+regexes = ['''jx_sec_rotated_secret_8899''']
+
+[[allowlists]]
+description = "桌面登录与邀请入组静态 HTML 设计样张：示意图里的本机占位邀请链接参数，不是真实凭据"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^design/desktop-login/invite-and-org-flow\.html$''']
+regexTarget = "match"
+regexes = ['''inv_9f3a8c2e71b0''']

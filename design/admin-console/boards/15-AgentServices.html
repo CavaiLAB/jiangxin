@@ -155,12 +155,13 @@
       return true;
     });
 
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     grid.innerHTML = list.map((s) => `
-      <article class="jx-service-card" data-id="${s.id}">
-        <p class="jx-service-title" title="使用场景：${s.name}">使用场景：${s.name}</p>
-        <p class="jx-service-sub" title="编码：${s.code}">编码：${s.code}</p>
-        <p class="jx-service-sub" title="智能体：${s.agent}">智能体：${s.agent}</p>
-        <p class="jx-service-desc">${s.desc}</p>
+      <article class="jx-service-card" data-id="${esc(s.id)}">
+        <p class="jx-service-title" title="使用场景：${esc(s.name)}">使用场景：${esc(s.name)}</p>
+        <p class="jx-service-sub" title="编码：${esc(s.code)}">编码：${esc(s.code)}</p>
+        <p class="jx-service-sub" title="智能体：${esc(s.agent)}">智能体：${esc(s.agent)}</p>
+        <p class="jx-service-desc">${esc(s.desc)}</p>
         <div class="jx-service-foot">
           <div>
             ${s.type === 'builtin'
@@ -168,11 +169,11 @@
               : '<span class="jx-tag-warn">自定义</span>'}
           </div>
           <div class="jx-card-actions">
-            <button type="button" class="jx-card-act-btn" data-edit="${s.id}" title="编辑">
+            <button type="button" class="jx-card-act-btn" data-edit="${esc(s.id)}" title="编辑">
               <svg class="ic" style="width:14.5px;height:14.5px"><use href="#i-edit"/></svg>
             </button>
             ${s.type === 'custom' ? `
-              <button type="button" class="jx-card-act-btn danger" data-del="${s.id}" title="删除">
+              <button type="button" class="jx-card-act-btn danger" data-del="${esc(s.id)}" title="删除">
                 <svg class="ic" style="width:14.5px;height:14.5px"><use href="#i-trash"/></svg>
               </button>` : ''}
           </div>

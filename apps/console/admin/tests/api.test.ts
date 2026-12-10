@@ -201,22 +201,12 @@ describe('企业管理工作台接口', () => {
     await client.enterprise!()
     await client.saveEnterprise!({ revision: 0, name: '匠心', shortName: '匠心', code: 'jx', industry: '制造', portalTitle: '匠心', welcomeMessage: null, logoDataUrl: null, contactName: '', contactEmail: '', contactPhone: '' })
 
-    const store = new Map<string, string>()
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => { store.set(k, v) },
-      removeItem: (k: string) => { store.delete(k) },
-    })
-    try {
-      const initialSettings = await client.systemSettings!()
-      expect(initialSettings.revision).toBe(0)
-      await client.saveSystemSettings!({ ...initialSettings, revision: 0 })
-      const savedSettings = await client.systemSettings!()
-      expect(savedSettings.revision).toBe(1)
-      await expect(client.saveSystemSettings!({ ...initialSettings, revision: 0 })).rejects.toMatchObject(new RequestError(409, '#/revision'))
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    const initialSettings = await client.systemSettings!()
+    expect(initialSettings.revision).toBe(0)
+    await client.saveSystemSettings!({ ...initialSettings, revision: 0 })
+    const savedSettings = await client.systemSettings!()
+    expect(savedSettings.revision).toBe(1)
+    await expect(client.saveSystemSettings!({ ...initialSettings, revision: 0 })).rejects.toMatchObject(new RequestError(409, '#/revision'))
 
     await client.applications!()
     await client.createApplication!({ name: 'MES', appKind: 'web', audienceMode: 'b2b', redirectUris: ['https://mes.example.com/cb'], postLogoutRedirectUris: [], allowedMethods: ['password'] })

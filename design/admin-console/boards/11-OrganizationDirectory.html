@@ -466,19 +466,23 @@ html[data-theme="dark"] .t-row.active { background: rgba(255, 255, 255, 0.08); }
     return res;
   }
 
+  function esc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   function renderOrgTree() {
     const kw = document.getElementById('org-kw').value.trim().toLowerCase();
     const listEl = document.getElementById('org-tree-list');
     listEl.innerHTML = orgs
       .filter((o) => !kw || o.name.toLowerCase().includes(kw) || o.code.toLowerCase().includes(kw))
       .map((o) => `
-        <div class="t-row ind-${Math.min(o.depth, 3)}${o.id === selectedOrgId ? ' active' : ''}" data-org-id="${o.id}">
+        <div class="t-row ind-${Math.min(o.depth, 3)}${o.id === selectedOrgId ? ' active' : ''}" data-org-id="${esc(o.id)}">
           <span class="t-caret">▾</span>
           <svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-org"/></svg>
-          <span class="t-label" title="${o.name} (${o.code})">${o.name}</span>
+          <span class="t-label" title="${esc(o.name)} (${esc(o.code)})">${esc(o.name)}</span>
           <span class="t-acts">
-            <button type="button" class="t-act-ic" data-add-sub="${o.id}" title="新建下级">＋</button>
-            ${o.depth > 0 ? `<button type="button" class="t-act-ic del" data-del-org="${o.id}" title="删除">✕</button>` : ''}
+            <button type="button" class="t-act-ic" data-add-sub="${esc(o.id)}" title="新建下级">＋</button>
+            ${o.depth > 0 ? `<button type="button" class="t-act-ic del" data-del-org="${esc(o.id)}" title="删除">✕</button>` : ''}
           </span>
         </div>
       `).join('');
@@ -519,12 +523,12 @@ html[data-theme="dark"] .t-row.active { background: rgba(255, 255, 255, 0.08); }
     const visible = positions.filter((p) => orgSet.has(p.orgId) && (!kw || p.name.toLowerCase().includes(kw)));
 
     listEl.innerHTML = visible.map((p) => `
-      <div class="t-row ind-0${p.id === selectedPosId ? ' active' : ''}" data-pos-id="${p.id}">
+      <div class="t-row ind-0${p.id === selectedPosId ? ' active' : ''}" data-pos-id="${esc(p.id)}">
         <svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-id"/></svg>
-        <span class="t-label" title="${p.name} (${p.code})">${p.name}</span>
+        <span class="t-label" title="${esc(p.name)} (${esc(p.code)})">${esc(p.name)}</span>
         ${p.isResp ? '<span class="resp-tag hide-on-hover">责任岗位</span>' : (p.isDefault ? '<span class="pill gray" style="font-size:10.5px;height:18px">默认</span>' : '')}
         <span class="t-acts">
-          <button type="button" class="t-act-ic del" data-del-pos="${p.id}" title="删除岗位">✕</button>
+          <button type="button" class="t-act-ic del" data-del-pos="${esc(p.id)}" title="删除岗位">✕</button>
         </span>
       </div>
     `).join('') || '<div style="padding:20px 14px;font-size:12.5px;color:var(--ink-4)">当前组织下暂无岗位，点击右上角 ＋ 新建</div>';
@@ -674,7 +678,13 @@ html[data-theme="dark"] .t-row.active { background: rgba(255, 255, 255, 0.08); }
   // 新建组织弹窗（联动父级类型约束）
   function openOrgModal(parentId) {
     const selParent = document.getElementById('f-parent-org');
-    selParent.innerHTML = orgs.map((o) => `<option value="${o.id}" ${o.id === parentId ? 'selected' : ''}>${'　'.repeat(o.depth)}${o.name} [${CAT_LABEL[o.cat]}]</option>`).join('');
+    selParent.replaceChildren(...orgs.map((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.selected = o.id === parentId;
+      opt.textContent = `${'　'.repeat(o.depth)}${o.name} [${CAT_LABEL[o.cat]}]`;
+      return opt;
+    }));
     syncAllowedOrgCat();
     document.getElementById('f-org-name').value = '';
     document.getElementById('f-org-code').value = '';

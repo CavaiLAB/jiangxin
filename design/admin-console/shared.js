@@ -1537,7 +1537,18 @@
         badgeEl.textContent = String((Number(badgeEl.textContent) || 0) + 1);
       }
       if (toast) {
-        toast.innerHTML = '<strong>🔔 ' + title + '</strong><span>' + detail + '</span>' + (href ? '<a href="' + href + '">立即查看 →</a>' : '');
+        const strongEl = document.createElement('strong');
+        strongEl.textContent = '🔔 ' + String(title ?? '');
+        const spanEl = document.createElement('span');
+        spanEl.textContent = String(detail ?? '');
+        const children = [strongEl, spanEl];
+        if (href && /^\.?\/[a-zA-Z0-9_./#-]+$/.test(String(href))) {
+          const linkEl = document.createElement('a');
+          linkEl.setAttribute('href', String(href));
+          linkEl.textContent = '立即查看 →';
+          children.push(linkEl);
+        }
+        toast.replaceChildren(...children);
         toast.classList.add('show');
         clearTimeout(window.__pushTimer);
         window.__pushTimer = setTimeout(() => toast.classList.remove('show'), 4200);

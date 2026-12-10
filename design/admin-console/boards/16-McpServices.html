@@ -359,17 +359,18 @@
       return true;
     });
 
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     tbody.innerHTML = list.map((it) => `
       <tr>
         <td>
-          <strong style="display:block;font-weight:600">${it.name}</strong>
-          <span class="code-tag">${it.id}</span>
-          <span class="pill" style="margin-left:6px">${it.source}</span>
+          <strong style="display:block;font-weight:600">${esc(it.name)}</strong>
+          <span class="code-tag">${esc(it.id)}</span>
+          <span class="pill" style="margin-left:6px">${esc(it.source)}</span>
         </td>
-        <td><span class="pill ${it.auth === 'oauth_delegated' ? 'blue' : (it.auth === 'static_credential' ? 'purple' : 'teal')}">${it.authLabel}</span></td>
+        <td><span class="pill ${it.auth === 'oauth_delegated' ? 'blue' : (it.auth === 'static_credential' ? 'purple' : 'teal')}">${esc(it.authLabel)}</span></td>
         <td>
-          <div class="code-tag" style="color:var(--ink-2)">${it.url}</div>
-          <small style="color:var(--ink-3)">内网白名单：${it.ips}</small>
+          <div class="code-tag" style="color:var(--ink-2)">${esc(it.url)}</div>
+          <small style="color:var(--ink-3)">内网白名单：${esc(it.ips)}</small>
         </td>
         <td>
           <div>${it.tools.length} 个工具 ${it.hasUi ? '· <span class="pill teal">ui:// 界面</span>' : ''}</div>
@@ -379,13 +380,13 @@
         </td>
         <td>
           <div>${it.enabled ? '<span class="dot-status ok">已启用</span>' : '<span class="dot-status">已停用</span>'}</div>
-          <small style="color:var(--ink-3)">${it.connected}</small>
+          <small style="color:var(--ink-3)">${esc(it.connected)}</small>
         </td>
         <td>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn-outline btn-sm" data-policy="${it.id}">${it.reviewNeeded ? '复审工具' : '工具与策略'}</button>
-            ${it.source !== '配置种子 · 只读' ? `<button type="button" class="btn-outline btn-sm" data-edit="${it.id}">编辑</button>` : ''}
-            <button type="button" class="btn-outline btn-sm" data-toggle="${it.id}">${it.enabled ? '停用' : '启用'}</button>
+            <button type="button" class="btn-outline btn-sm" data-policy="${esc(it.id)}">${it.reviewNeeded ? '复审工具' : '工具与策略'}</button>
+            ${it.source !== '配置种子 · 只读' ? `<button type="button" class="btn-outline btn-sm" data-edit="${esc(it.id)}">编辑</button>` : ''}
+            <button type="button" class="btn-outline btn-sm" data-toggle="${esc(it.id)}">${it.enabled ? '停用' : '启用'}</button>
           </div>
         </td>
       </tr>

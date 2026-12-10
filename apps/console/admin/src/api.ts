@@ -256,29 +256,15 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     return path
   }
 
+  let fallbackSystemSettings: SystemSettings = defaultSystemSettings
+
   function readLocalSystemSettings(): SystemSettings {
-    try {
-      const raw = globalThis.localStorage?.getItem('jx.console.system-settings.fallback')
-      if (!raw) return defaultSystemSettings
-      const parsed = JSON.parse(raw) as Partial<SystemSettings>
-      return {
-        ...defaultSystemSettings,
-        ...parsed,
-        basic: { ...defaultSystemSettings.basic, ...parsed.basic },
-        schedule: { ...defaultSystemSettings.schedule, ...parsed.schedule },
-        log: { ...defaultSystemSettings.log, ...parsed.log },
-        loginPolicy: { ...defaultSystemSettings.loginPolicy, ...parsed.loginPolicy },
-        passwordPolicy: { ...defaultSystemSettings.passwordPolicy, ...parsed.passwordPolicy },
-      }
-    } catch {
-      return defaultSystemSettings
-    }
+    return fallbackSystemSettings
   }
 
   function writeLocalSystemSettings(input: SystemSettingsInput) {
-    const current = readLocalSystemSettings()
-    if (current.revision !== input.revision) throw new RequestError(409, '#/revision')
-    const next: SystemSettings = {
+    if (fallbackSystemSettings.revision !== input.revision) throw new RequestError(409, '#/revision')
+    fallbackSystemSettings = {
       revision: input.revision + 1,
       basic: input.basic,
       schedule: input.schedule,
@@ -287,6 +273,5 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       passwordPolicy: input.passwordPolicy,
       updatedAt: new Date().toISOString(),
     }
-    try { globalThis.localStorage?.setItem('jx.console.system-settings.fallback', JSON.stringify(next)) } catch { /* ignore storage quota */ }
   }
 }

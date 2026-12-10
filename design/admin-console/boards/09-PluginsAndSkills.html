@@ -329,6 +329,9 @@ description: 汇总班次产量、良品率与异常工时并生成日报单据�
 
   let cat = 'all';
   let editingScopeId = null;
+  function esc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
 
   function renderAll() {
     const kw = document.getElementById('pkg-search').value.trim().toLowerCase();
@@ -339,34 +342,34 @@ description: 汇总班次产量、良品率与异常工时并生成日报单据�
       <tr>
         <td>
           <div class="pkg-cell">
-            <span class="pkg-tile" style="background:${p.color}">${Array.from(p.name)[0]}</span>
+            <span class="pkg-tile" style="background:${esc(p.color)}">${esc(Array.from(p.name)[0])}</span>
             <div>
-              <strong style="font-weight:600;display:inline-flex;align-items:center;gap:5px">${p.name} ${p.verified ? '<span class="verified-dot" title="已审核">✓</span>' : ''}</strong>
-              <div style="font-size:12px;color:var(--ink-3)">${p.desc} · <code>${p.id}</code></div>
+              <strong style="font-weight:600;display:inline-flex;align-items:center;gap:5px">${esc(p.name)} ${p.verified ? '<span class="verified-dot" title="已审核">✓</span>' : ''}</strong>
+              <div style="font-size:12px;color:var(--ink-3)">${esc(p.desc)} · <code>${esc(p.id)}</code></div>
             </div>
           </div>
         </td>
-        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${p.kindLabel}</span></td>
-        <td><span class="pill">${p.origin}</span></td>
-        <td><div>${p.surfaces}</div><code style="font-size:11.5px;color:var(--ink-3)">${p.digest}</code></td>
+        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${esc(p.kindLabel)}</span></td>
+        <td><span class="pill">${esc(p.origin)}</span></td>
+        <td><div>${esc(p.surfaces)}</div><code style="font-size:11.5px;color:var(--ink-3)">${esc(p.digest)}</code></td>
         <td>${p.listed ? '<span class="dot-status ok">已上架</span>' : '<span class="dot-status">已下架</span>'}</td>
         <td>
-          <button type="button" class="btn-outline btn-sm" data-scope="${p.id}">分发范围</button>
-          <button type="button" class="btn-outline btn-sm" data-list="${p.id}">${p.listed ? '下架' : '上架'}</button>
+          <button type="button" class="btn-outline btn-sm" data-scope="${esc(p.id)}">分发范围</button>
+          <button type="button" class="btn-outline btn-sm" data-list="${esc(p.id)}">${p.listed ? '下架' : '上架'}</button>
         </td>
       </tr>
     `).join('');
 
     document.getElementById('policy-tbody').innerHTML = packages.map((p) => `
       <tr>
-        <td><strong>${p.name}</strong> <code style="font-size:12px;color:var(--ink-3)">${p.id}</code></td>
-        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${p.kindLabel}</span></td>
+        <td><strong>${esc(p.name)}</strong> <code style="font-size:12px;color:var(--ink-3)">${esc(p.id)}</code></td>
+        <td><span class="pill ${p.kind === 'connector' ? 'blue' : (p.kind === 'skill' ? 'purple' : 'teal')}">${esc(p.kindLabel)}</span></td>
         <td>${p.delivery === 'mandatory_push' ? '<span class="pill ok">强制下发（默认安装）</span>' : '<span class="pill blue">企业市场可选</span>'}</td>
-        <td>${p.scope}</td>
+        <td>${esc(p.scope)}</td>
         <td>${p.enabled ? '<span class="dot-status ok">已启用</span>' : '<span class="dot-status">未启用</span>'}</td>
         <td>
-          <button type="button" class="btn-outline btn-sm" data-scope="${p.id}">调整策略</button>
-          <button type="button" class="btn-outline btn-sm" data-enable="${p.id}">${p.enabled ? '停用' : '启用'}</button>
+          <button type="button" class="btn-outline btn-sm" data-scope="${esc(p.id)}">调整策略</button>
+          <button type="button" class="btn-outline btn-sm" data-enable="${esc(p.id)}">${p.enabled ? '停用' : '启用'}</button>
         </td>
       </tr>
     `).join('');
