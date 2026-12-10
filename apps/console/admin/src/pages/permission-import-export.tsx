@@ -67,7 +67,6 @@ export const IMPORT_SCHEMAS: Record<ImportEntityType, { title: string; filename:
       { key: 'emergencyPhone', label: '紧急电话', sample: '' },
       { key: 'postalAddress', label: '通讯地址', sample: '' },
       { key: 'status', label: '*状态', required: true, sample: '启用' },
-      { key: 'sortOrder', label: '排序', sample: '0' },
       { key: 'description', label: '说明', sample: '' },
     ],
   },

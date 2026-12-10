@@ -353,11 +353,38 @@ it('用户管理支持 23 字段抽屉、重置密码、解锁、社交解绑、
 
   await screen.findByText('李四')
 
-  // 1. 新建用户抽屉（精简版双栏账户信息 + 个人资料：下拉框 + 日历浮层时间选择框 + 头像上传）
+  // 1. 新建用户抽屉（无排序字段 + 手机/邮箱校验 + 内置默认头像/自定义上传「选择图片」弹窗 + 日历选择框）
   await user.click(screen.getByRole('button', { name: '新建' }))
   const createDrawer = within(screen.getByRole('dialog', { name: '新建用户' }))
+  expect(createDrawer.queryByLabelText('排序')).toBeNull()
   await user.type(createDrawer.getByLabelText(/账户/), 'chenqi')
   await user.type(createDrawer.getByLabelText(/姓名/), '陈七')
+
+  // 邮箱与手机号非法格式拦截 -> 修正后放行
+  await user.type(createDrawer.getByLabelText('电子邮箱'), 'invalid@domain')
+  await user.type(createDrawer.getByLabelText('手机号码'), '12345')
+  await user.click(createDrawer.getByRole('button', { name: '保存' }))
+  expect((await createDrawer.findByRole('alert')).textContent).toContain('有效的电子邮箱')
+  expect(createMember).not.toHaveBeenCalled()
+
+  await user.clear(createDrawer.getByLabelText('电子邮箱'))
+  await user.type(createDrawer.getByLabelText('电子邮箱'), 'chenqi@company.com')
+  await user.click(createDrawer.getByRole('button', { name: '保存' }))
+  expect((await createDrawer.findByRole('alert')).textContent).toContain('有效的 11 位手机号码')
+
+  await user.clear(createDrawer.getByLabelText('手机号码'))
+  await user.type(createDrawer.getByLabelText('手机号码'), '13800138000')
+
+  // 打开「选择图片」弹窗：体验自定义上传、清除选中与选择系统内置头像
+  await user.click(createDrawer.getByRole('button', { name: '选择头像' }))
+  const imgModal = within(await screen.findByRole('dialog', { name: '选择图片' }))
+  const customAvatarFile = new File([new Uint8Array([137, 80, 78, 71])], 'avatar.png', { type: 'image/png' })
+  await user.upload(imgModal.getByLabelText('上传头像'), customAvatarFile)
+  await waitFor(() => expect(imgModal.getByRole('button', { name: '自定义头像 1' })).toBeTruthy())
+  await user.click(imgModal.getByRole('button', { name: '清除选中' }))
+  await user.click(imgModal.getByRole('button', { name: '内置头像 03' }))
+  await user.click(imgModal.getByRole('button', { name: '确定' }))
+
   await user.click(createDrawer.getByLabelText('职级'))
   await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '专家' }))
   await user.click(createDrawer.getByLabelText('民族'))
@@ -374,7 +401,14 @@ it('用户管理支持 23 字段抽屉、重置密码、解锁、社交解绑、
   await user.click(calendar.getByRole('button', { name: '今天' }))
   await user.click(createDrawer.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(createMember).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
-    account: 'chenqi', displayName: '陈七', rank: '专家', nation: '汉族', entryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    account: 'chenqi',
+    displayName: '陈七',
+    email: 'chenqi@company.com',
+    phone: '13800138000',
+    avatar: 'builtin:avatar-03',
+    rank: '专家',
+    nation: '汉族',
+    entryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   })))
 
   // 2. 更多菜单：启用用户工作交接处于禁用态；重置密码、社交解绑、查看权限（含数据范围合并表达式）
@@ -618,7 +652,6 @@ it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSO
   const saveMenuDataScheme = vi.fn<OperationsApi['saveMenuDataScheme']>(async (_t, _m, input) => ({
     id: 'ds-new', ...input, allData: false, conditionText: 'orderNo == @organizeAndProgeny', isMain: false,
   }))
-  const importMenuTemplate = vi.fn<OperationsApi['importMenuTemplate']>(async () => sampleMenus[1]!)
 
   await mountConsole('?section=actions', {
     actions: async () => ({ items: actions, total: actions.length }),
@@ -627,7 +660,6 @@ it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSO
     importMenuButtonsFromActions,
     batchSaveMenuFields,
     saveMenuDataScheme,
-    importMenuTemplate,
   })
 
   // 1. 动作管理：系统动作编辑/删除禁用，可新建自定义动作
@@ -645,21 +677,11 @@ it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSO
     name: '质检归档', code: 'btn_archive',
   }), undefined))
 
-  // 2. 菜单管理：导入 .bm 模板、打开「权限资源」抽屉完成全局动作导入、JSON 批量字段与多分组数据权限条件构建
+  // 2. 菜单管理：已移除顶栏「导入模板 (.bm)」按钮，打开「权限资源」抽屉完成全局动作导入、JSON 批量字段与多分组数据权限条件构建
   const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
   await user.click(nav.getByRole('link', { name: '菜单管理' }))
   await screen.findByText('工单排产')
-
-  await user.click(screen.getByRole('button', { name: '导入模板 (.bm)' }))
-  const bmModal = within(screen.getByRole('dialog', { name: '导入菜单模板 (.bm)' }))
-  await user.click(bmModal.getByLabelText(/追加/))
-  fireEvent.change(bmModal.getByLabelText(/模板 JSON 内容预览/), {
-    target: { value: JSON.stringify({ formatVersion: '1.0', menu: sampleMenus[1] }) },
-  })
-  await user.click(bmModal.getByRole('button', { name: '开始导入' }))
-  await waitFor(() => expect(importMenuTemplate).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
-    conflictMode: 'append',
-  })))
+  expect(screen.queryByRole('button', { name: '导入模板 (.bm)' })).toBeNull()
 
   // 打开工单排产的权限资源抽屉（目录节点已精简隐藏无效的权限资源按钮）
   const resButtons = screen.getAllByRole('button', { name: '权限资源' })

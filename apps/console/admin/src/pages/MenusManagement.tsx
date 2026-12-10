@@ -1,9 +1,9 @@
 import { useContext, useId, useState, type CSSProperties } from 'react'
-import { Button, Menu, Modal, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Menu, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
   ChevronDown, ChevronRight, Download, MoreHorizontal,
-  Plus, RefreshCw, SlidersHorizontal, Trash2, Upload,
+  Plus, RefreshCw, SlidersHorizontal, Trash2,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { MenuItem, OperationsApi } from '../api'
@@ -11,7 +11,7 @@ import { MenuResourceConfigPanel } from './menu-resources'
 import { triggerJsonDownload } from './permission-import-export'
 import {
   Badge, collectSubtreeIds, EmptyBox, field, FormValidationError, IconPickerBox, PermissionSpaceBar,
-  PortalContainerProvider, ReadStatus, renderMenuIcon, required, SelectBox,
+  ReadStatus, renderMenuIcon, required, SelectBox,
   SelectField, Table, TreeSelectField, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace, type TreeOptionNode,
 } from './workbench'
@@ -61,7 +61,6 @@ function MenusWorkbench({ tenant, api, onError }: {
   const [closedIds, setClosedIds] = useState<string[]>([])
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; target?: MenuItem; parentId?: string | null } | null>(null)
   const [resourceDrawerMenuId, setResourceDrawerMenuId] = useState<string | null>(null)
-  const [importOpen, setImportOpen] = useState(false)
   const [deleting, setDeleting] = useState<MenuItem | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const exportAction = useAction(onError)
@@ -156,7 +155,6 @@ function MenusWorkbench({ tenant, api, onError }: {
     <div className="jx-work-toolbar jx-table-action-bar">
       <div className="jx-tools">
         <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor({ mode: 'create', parentId: null })}>新建菜单</Button>
-        <Button variant="outline" size="sm" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>导入模板 (.bm)</Button>
       </div>
       <div className="jx-tools">
         <Button size="sm" variant="ghost" aria-label="刷新菜单树" title="刷新菜单树" onClick={menusState.refresh} icon={<RefreshCw size={14} />} />
@@ -252,17 +250,6 @@ function MenusWorkbench({ tenant, api, onError }: {
         menu={resourceDrawerMenu}
         close={() => setResourceDrawerMenuId(null)}
         onChanged={menusState.refresh}
-        onError={onError}
-      />
-    )}
-
-    {importOpen && (
-      <MenuTemplateImportModal
-        api={api}
-        tenant={tenant}
-        directories={allItems.filter(m => m.type === 1)}
-        close={() => setImportOpen(false)}
-        saved={() => menusState.refresh()}
         onError={onError}
       />
     )}
@@ -478,103 +465,4 @@ function MenuFormModal({
       <label><span className="jx-h-label">说明</span><textarea name="description" rows={4} defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
     </div>
   </WorkbenchForm>
-}
-
-function MenuTemplateImportModal({
-  api, tenant, directories, close, saved, onError,
-}: {
-  api: Partial<OperationsApi>
-  tenant: string
-  directories: MenuItem[]
-  close(): void
-  saved(): void
-  onError(error: unknown): void
-}) {
-  const active = useContext(WorkbenchContext)?.active ?? true
-  const [parentId, setParentId] = useState(TOP_ROOT_VALUE)
-  const [strategy, setStrategy] = useState<0 | 1>(0)
-  const [templateJson, setTemplateJson] = useState('')
-  const [fileName, setFileName] = useState('')
-  const [localError, setLocalError] = useState('')
-  const action = useAction(onError)
-
-  async function onFileChange(file: File | undefined) {
-    if (!file) return
-    if (!file.name.endsWith('.bm') && !file.name.endsWith('.json')) {
-      setLocalError('请选择 .bm 类型的菜单模板文件。')
-      return
-    }
-    const text = await file.text()
-    setFileName(file.name)
-    setTemplateJson(text)
-    setLocalError('')
-  }
-
-  function submit() {
-    if (!templateJson.trim()) {
-      setLocalError('请上传 .bm 菜单模板文件或粘贴模板 JSON。')
-      return
-    }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(templateJson)
-    } catch {
-      setLocalError('模板文件不是合法的 JSON 格式。')
-      return
-    }
-    const parsedObj = parsed as { menu?: MenuItem } & Partial<MenuItem>
-    const menuPayload = (parsedObj.menu ?? parsedObj) as MenuItem
-    setLocalError('')
-    void action.run(async () => {
-      await required(api.importMenuTemplate)(tenant, {
-        parentId: !parentId || parentId === TOP_ROOT_VALUE ? null : parentId,
-        systemScope: 'system',
-        category: 'Web',
-        conflictMode: strategy === 0 ? 'skip' : 'append',
-        template: menuPayload,
-      })
-      saved()
-      close()
-    })
-  }
-
-  return <Modal open={active} title="导入菜单模板 (.bm)" closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal jx-work-modal-wide">
-    <PortalContainerProvider>
-      <div className="jx-work-form">
-        <TreeSelectField
-          label="上级"
-          nodes={toParentMenuTreeNodes(directories)}
-          value={parentId}
-          rootOptionLabel="顶级节点"
-          rootOptionValue={TOP_ROOT_VALUE}
-          rootAsParent
-          change={setParentId}
-        />
-        <fieldset className="jx-check-list">
-          <legend>识别重复</legend>
-          <label><input type="radio" name="bmStrategy" checked={strategy === 0} onChange={() => setStrategy(0)} />跳过（存在重复编码或名称时提示）</label>
-          <label><input type="radio" name="bmStrategy" checked={strategy === 1} onChange={() => setStrategy(1)} />追加（自动附加随机五位副本后缀导入）</label>
-        </fieldset>
-
-        <label>
-          选择 <code>.bm</code> 菜单模板文件
-          <input type="file" aria-label="上传菜单模板文件" accept=".bm,.json,application/json" onChange={e => void onFileChange(e.target.files?.[0])} />
-        </label>
-        {fileName && <small className="jx-muted">已加载文件：{fileName}</small>}
-
-        <label>
-          模板 JSON 内容预览 / 粘贴
-          <textarea rows={5} value={templateJson} onChange={e => setTemplateJson(e.target.value)} placeholder='{"name":"工单排产","code":"mes.order","type":2,"buttons":[]}' />
-        </label>
-
-        {(localError || action.error) && <p role="alert">{localError || action.error}</p>}
-        <div className="jx-form-actions">
-          <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
-          <Button type="button" variant="primary" disabled={action.busy} onClick={submit}>
-            {action.busy ? '正在导入…' : '开始导入'}
-          </Button>
-        </div>
-      </div>
-    </PortalContainerProvider>
-  </Modal>
 }

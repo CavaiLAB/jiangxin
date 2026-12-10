@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useContext, useEffect, useId, useState, type FormEvent } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import { KeyRound, Link2Off, Plus, Shield, Trash2, UsersRound } from 'lucide-react'
@@ -7,9 +7,10 @@ import type {
   OrganizationDirectory, PermissionScopeNode, Role,
 } from '../api'
 import { AuthorizeMatrixPanel } from './authorize-matrix'
+import { AvatarPickerField } from './avatar-picker'
 import { AssignmentFields } from './Members'
 import {
-  Badge, CheckList, DateField, EmptyBox, field, formatDate, PortalContainerProvider,
+  Badge, CheckList, DateField, EmptyBox, field, formatDate, FormValidationError, PortalContainerProvider,
   ReadStatus, renderRequiredLabel, required, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
 } from './workbench'
 
@@ -45,6 +46,77 @@ const EDUCATION_OPTIONS = [
   { id: '其他', name: '其他' },
 ] as const
 
+const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+const MOBILE_PHONE_PATTERN = /^(?:(?:\+?86[-\s]?)?1[3-9]\d{9}|\+\d{1,4}[-\s]?\d{6,14})$/
+const CONTACT_PHONE_PATTERN = /^(?:(?:\+?86[-\s]?)?1[3-9]\d{9}|0\d{2,3}-?\d{7,8}(?:-\d{1,6})?|\d{7,8}|\+\d{1,4}[-\s]?\d{6,14})$/
+
+export function validateUserEmail(raw: string): string {
+  const v = raw.trim()
+  if (!v) return ''
+  if (v.length > 100 || !EMAIL_PATTERN.test(v)) return '请输入有效的电子邮箱地址（如 name@company.com）。'
+  return ''
+}
+
+export function validateMobilePhone(raw: string): string {
+  const v = raw.trim()
+  if (!v) return ''
+  if (!MOBILE_PHONE_PATTERN.test(v)) return '请输入有效的 11 位手机号码（如 13800138000）。'
+  return ''
+}
+
+export function validateContactPhone(raw: string, label: string): string {
+  const v = raw.trim()
+  if (!v) return ''
+  if (!CONTACT_PHONE_PATTERN.test(v)) return `请输入有效的${label}（支持手机号或区号-座机号，如 0512-88886666）。`
+  return ''
+}
+
+function ValidatedInputField({
+  label,
+  name,
+  type = 'text',
+  defaultValue = '',
+  placeholder = '请输入',
+  maxLength,
+  error,
+  validate,
+  onErrorChange,
+}: {
+  label: string
+  name: string
+  type?: 'text' | 'email' | 'tel'
+  defaultValue?: string
+  placeholder?: string
+  maxLength?: number
+  error?: string
+  validate(value: string): string
+  onErrorChange(nextError: string): void
+}) {
+  const inputId = useId()
+  const errId = `${inputId}-err`
+  return (
+    <div className="jx-field">
+      <label htmlFor={inputId}>{label}</label>
+      <div className="jx-validated-control">
+        <input
+          id={inputId}
+          type={type}
+          name={name}
+          defaultValue={defaultValue}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? errId : undefined}
+          data-invalid={error ? 'true' : undefined}
+          onBlur={e => onErrorChange(validate(e.currentTarget.value))}
+          onChange={e => { if (error) onErrorChange(validate(e.currentTarget.value)) }}
+        />
+        {error && <small id={errId} className="jx-field-inline-err">{error}</small>}
+      </div>
+    </div>
+  )
+}
+
 function withCurrentOption(options: readonly { id: string; name: string }[], current?: string | null) {
   if (!current || options.some(o => o.id === current)) return options
   return [{ id: current, name: current }, ...options]
@@ -76,6 +148,7 @@ export function UserFormDrawer({
   const [gender, setGender] = useState<string>(editing?.gender ?? 'male')
   const [status, setStatus] = useState<Member['status']>(editing?.status ?? 'active')
   const [avatar, setAvatar] = useState<string>('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const action = useAction(onError)
 
   useEffect(() => {
@@ -85,29 +158,51 @@ export function UserFormDrawer({
     setGender(p.gender || s.gender || 'male')
     setStatus(s.status)
     setAvatar(p.avatar ?? '')
+    setFieldErrors({})
   }, [detailState.data])
 
-  function handleAvatarFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setAvatar(reader.result)
-    }
-    reader.readAsDataURL(file)
+  function updateFieldError(key: string, err: string) {
+    setFieldErrors(prev => {
+      if ((prev[key] ?? '') === err) return prev
+      const next = { ...prev }
+      if (err) next[key] = err
+      else delete next[key]
+      return next
+    })
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const emailRaw = field(form, 'email')
+    const phoneRaw = field(form, 'phone')
+    const officePhoneRaw = field(form, 'officePhone')
+    const landlineRaw = field(form, 'landline')
+    const emergencyPhoneRaw = field(form, 'emergencyPhone')
+
+    const nextErrors: Record<string, string> = {}
+    const emailErr = validateUserEmail(emailRaw)
+    const phoneErr = validateMobilePhone(phoneRaw)
+    const officeErr = validateContactPhone(officePhoneRaw, '办公电话')
+    const landlineErr = validateContactPhone(landlineRaw, '办公座机')
+    const emergencyErr = validateContactPhone(emergencyPhoneRaw, '紧急电话')
+    if (emailErr) nextErrors.email = emailErr
+    if (phoneErr) nextErrors.phone = phoneErr
+    if (officeErr) nextErrors.officePhone = officeErr
+    if (landlineErr) nextErrors.landline = landlineErr
+    if (emergencyErr) nextErrors.emergencyPhone = emergencyErr
+    setFieldErrors(nextErrors)
+
+    const firstError = emailErr || phoneErr || officeErr || landlineErr || emergencyErr
     void action.run(async () => {
+      if (firstError) throw new FormValidationError(firstError)
       const common = {
         displayName: field(form, 'displayName'),
-        email: field(form, 'email') || undefined,
-        phone: field(form, 'phone') || undefined,
+        email: emailRaw || undefined,
+        phone: phoneRaw || undefined,
         gender,
         rank: field(form, 'rank'),
-        sortOrder: Number(field(form, 'sortOrder') || '0'),
+        sortOrder: profile?.sortOrder ?? summary?.sortOrder ?? 0,
         status,
         description: field(form, 'description'),
         avatar,
@@ -118,10 +213,10 @@ export function UserFormDrawer({
         entryDate: field(form, 'entryDate') || undefined,
         education: field(form, 'education'),
         birthday: field(form, 'birthday') || undefined,
-        officePhone: field(form, 'officePhone'),
-        landline: field(form, 'landline'),
+        officePhone: officePhoneRaw,
+        landline: landlineRaw,
         emergencyContact: field(form, 'emergencyContact'),
-        emergencyPhone: field(form, 'emergencyPhone'),
+        emergencyPhone: emergencyPhoneRaw,
         postalAddress: field(form, 'postalAddress'),
       }
       if (editing) {
@@ -171,10 +266,29 @@ export function UserFormDrawer({
           { id: 'female', name: '女' },
           { id: 'secret', name: '保密' },
         ]} />
-        <label><span className="jx-h-label">电子邮箱</span><input type="email" name="email" defaultValue={summary?.email ?? ''} placeholder="请输入" /></label>
-        <label><span className="jx-h-label">手机号码</span><input name="phone" defaultValue={summary?.phone ?? ''} placeholder="请输入" /></label>
+        <ValidatedInputField
+          label="电子邮箱"
+          name="email"
+          type="email"
+          defaultValue={summary?.email ?? ''}
+          maxLength={100}
+          placeholder="请输入（如 name@company.com）"
+          error={fieldErrors.email}
+          validate={validateUserEmail}
+          onErrorChange={err => updateFieldError('email', err)}
+        />
+        <ValidatedInputField
+          label="手机号码"
+          name="phone"
+          type="tel"
+          defaultValue={summary?.phone ?? ''}
+          maxLength={20}
+          placeholder="请输入 11 位手机号"
+          error={fieldErrors.phone}
+          validate={validateMobilePhone}
+          onErrorChange={err => updateFieldError('phone', err)}
+        />
         <SelectField label="职级" name="rank" defaultValue={initialRank} items={withCurrentOption(BASE_RANK_OPTIONS, initialRank)} placeholder="请选择" clearable />
-        <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(profile?.sortOrder ?? summary?.sortOrder ?? 0)} /></label>
         <SelectField label="状态" value={status} change={v => setStatus(v as Member['status'])} items={[
           { id: 'active', name: '启用' },
           { id: 'locked', name: '锁定' },
@@ -187,17 +301,7 @@ export function UserFormDrawer({
       <div className="jx-h-grid">
         <div className="jx-field jx-h-span-2">
           <span className="jx-h-label">头像</span>
-          <div className="jx-avatar-field">
-            <label className="jx-avatar-tile" title="点击上传头像">
-              <input type="file" aria-label="上传头像" accept="image/*" onChange={handleAvatarFile} />
-              {avatar ? <img src={avatar} alt="用户头像预览" /> : <Plus size={22} aria-hidden />}
-            </label>
-            {avatar && (
-              <Button type="button" size="sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => setAvatar('')}>
-                移除头像
-              </Button>
-            )}
-          </div>
+          <AvatarPickerField value={avatar} change={setAvatar} />
         </div>
         <SelectField label="民族" name="nation" defaultValue={initialNation} items={withCurrentOption(NATION_OPTIONS, initialNation)} placeholder="请选择" clearable />
         <label><span className="jx-h-label">籍贯</span><input name="nativePlace" defaultValue={profile?.nativePlace ?? ''} placeholder="请输入" /></label>
@@ -206,10 +310,38 @@ export function UserFormDrawer({
         <label><span className="jx-h-label">证件号码</span><input name="certificateNumber" defaultValue={profile?.certificateNumber ?? ''} placeholder="请输入" /></label>
         <SelectField label="文化程度" name="education" defaultValue={initialEdu} items={withCurrentOption(EDUCATION_OPTIONS, initialEdu)} placeholder="请选择" clearable />
         <DateField label="出生年月" name="birthday" defaultValue={profile?.birthday ?? ''} placeholder="请选择" />
-        <label><span className="jx-h-label">办公电话</span><input name="officePhone" defaultValue={profile?.officePhone ?? ''} placeholder="请输入" /></label>
-        <label><span className="jx-h-label">办公座机</span><input name="landline" defaultValue={profile?.landline ?? ''} placeholder="请输入" /></label>
+        <ValidatedInputField
+          label="办公电话"
+          name="officePhone"
+          type="tel"
+          defaultValue={profile?.officePhone ?? ''}
+          maxLength={20}
+          error={fieldErrors.officePhone}
+          validate={v => validateContactPhone(v, '办公电话')}
+          onErrorChange={err => updateFieldError('officePhone', err)}
+        />
+        <ValidatedInputField
+          label="办公座机"
+          name="landline"
+          type="tel"
+          defaultValue={profile?.landline ?? ''}
+          maxLength={30}
+          placeholder="请输入（如 0512-88886666）"
+          error={fieldErrors.landline}
+          validate={v => validateContactPhone(v, '办公座机')}
+          onErrorChange={err => updateFieldError('landline', err)}
+        />
         <label><span className="jx-h-label">紧急联系</span><input name="emergencyContact" defaultValue={profile?.emergencyContact ?? ''} placeholder="请输入" /></label>
-        <label><span className="jx-h-label">紧急电话</span><input name="emergencyPhone" defaultValue={profile?.emergencyPhone ?? ''} placeholder="请输入" /></label>
+        <ValidatedInputField
+          label="紧急电话"
+          name="emergencyPhone"
+          type="tel"
+          defaultValue={profile?.emergencyPhone ?? ''}
+          maxLength={20}
+          error={fieldErrors.emergencyPhone}
+          validate={v => validateContactPhone(v, '紧急电话')}
+          onErrorChange={err => updateFieldError('emergencyPhone', err)}
+        />
         <label className="jx-h-span-2"><span className="jx-h-label">通讯地址</span><textarea name="postalAddress" defaultValue={profile?.postalAddress ?? ''} placeholder="请输入" /></label>
       </div>
 

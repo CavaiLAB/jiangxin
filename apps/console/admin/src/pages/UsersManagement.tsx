@@ -280,7 +280,7 @@ function UsersWorkbench({
           <Table label="用户列表" columns={[
             <input type="checkbox" aria-label="全选本页用户" checked={allSelected} disabled={!selectableItems.length}
               onChange={e => setSelection(e.target.checked ? selectableItems.map(m => m.membershipId) : [])} />,
-            '序号', '账号', '姓名', '性别', '手机 / 邮箱', '所属岗位', '角色', '排序', '创建时间', '状态', '操作',
+            '序号', '账号', '姓名', '性别', '手机 / 邮箱', '所属岗位', '角色', '创建时间', '状态', '操作',
           ]} rows={items.map((member, index) => {
             const isAdmin = Boolean(member.isTenantAdministrator)
             const isDuty = Boolean(member.isDutyUser ?? member.isLeader)
@@ -313,7 +313,6 @@ function UsersWorkbench({
                 member.phone || member.email || '—',
                 posText,
                 member.roleNames.join('、') || '—',
-                member.sortOrder ?? 0,
                 formatDate(member.createdAt),
                 <Badge tone={member.status === 'active' ? 'green' : member.status === 'locked' ? 'amber' : 'red'}>
                   {statusLabels[member.status]}
