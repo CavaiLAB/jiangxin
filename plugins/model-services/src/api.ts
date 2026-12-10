@@ -36,6 +36,8 @@ export interface Upstream extends Binding {
   connectionMode?: ConnectionMode
   hasApiKey?: boolean
   apiKeys?: ApiKeyView[]
+  managementBaseUrl?: string | null
+  managementTokenMask?: string | null
   candidateModels?: string[]
   deploymentSources?: DeploymentSource[]
   id: string; label: string; revision: number; active: Binding | null; reviewed: boolean
@@ -48,6 +50,8 @@ export interface Model {
 export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId' | 'candidateModels'> & {
   connectionMode?: ConnectionMode
   apiKeys?: ApiKeyInput[]
+  managementBaseUrl?: string
+  managementToken?: string
 }
 export type ModelInput = Omit<Model, 'enabled'> & { enabled?: boolean }
 export type UpstreamWrite = UpstreamInput & { configuredModels?: ModelInput[] }
@@ -79,6 +83,8 @@ export function message(error: unknown) {
   if (error.pointer === '#/enabled') return '请先将模型下线。'
   if (error.status === 409) return '记录已被修改或编号已存在，请刷新后核对。'
   if (error.pointer === '#/apiKeys') return '请核对 API Key 名称与密钥格式（最多 16 组），且不能与部署挂载凭据引用同时填写。'
+  if (error.pointer === '#/managementBaseUrl') return '请填写有效的 GPUWorks 管理地址。'
+  if (error.pointer === '#/managementToken') return '请填写 GPUWorks 平台令牌。更换管理地址时需要重新填写。'
   if (error.pointer === '#/connectionMode') return '请选择有效的连接方式。'
   if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用（secretRef://platform/models/...），带挂载引用的连接须使用 HTTPS。'
   if (error.pointer === '#/capabilities') return '请核对模态、思考档位、积分倍率（0–5000，最多 3 位小数）和 Token 上限。'
