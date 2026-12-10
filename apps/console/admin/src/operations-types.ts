@@ -464,6 +464,8 @@ export interface AppCenterInput {
   enabled?: boolean
   sortOrder?: number
   description?: string
+  tags?: string[]
+  pinned?: boolean
 }
 
 export interface AppCenterItem {
@@ -479,6 +481,8 @@ export interface AppCenterItem {
   operatorControlled?: boolean
   sortOrder: number
   description: string
+  tags?: string[]
+  pinned?: boolean
   systemScope?: 'system' | 'app'
   menuCount?: number
   totalNodeCount?: number
