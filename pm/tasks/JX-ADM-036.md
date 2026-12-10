@@ -1,13 +1,13 @@
 ---
 id: JX-ADM-036
 title: 管理端「算力与推理」二期：模型文件、调度分析、试验场、请求追踪
-status: todo
+status: doing
 stage: MX
 area: ADM
 wave: 6
 priority: P2
 type: feature
-owner: ""
+owner: "cody"
 estimate: 5d
 depends: [JX-ADM-034]
 refs:
@@ -35,3 +35,4 @@ updated: 2026-12-11
 ## 进度日志
 
 - 2026-12-11 antigravity：创建任务
+- 2026-12-11 cody：一期通过假接口与 Kun 宿主契约验收，开始二期各页面。
