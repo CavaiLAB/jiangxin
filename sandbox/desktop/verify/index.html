@@ -3,31 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>jx-sandbox 桌面</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 8px; height: 100vh; height: 100dvh;
-      display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px;
-      background: #151515; color: #fafafa; font: 14px system-ui, sans-serif;
-    }
-    #desktop { overflow: hidden; min-width: 0; border-radius: 6px; }
-    footer { min-height: 38px; display: flex; gap: 10px; align-items: center; justify-content: center; }
-    button { color: #191919; background: white; border: 0; border-radius: 99px; padding: 7px 16px; font: inherit; cursor: pointer; }
-    button:focus-visible { outline: 3px solid #81c4ff; outline-offset: 2px; }
-    #control { display: inline-flex; align-items: center; gap: 12px; padding: 4px 4px 4px 15px; color: #191919; background: white; border-radius: 99px; }
-    #finish { background: #191919; color: white; padding: 5px 12px; }
-    [hidden] { display: none !important; }
-  </style>
+  <title>匠心沙箱 · 工作桌面</title>
+  <link rel="stylesheet" href="/desktop.css">
   <script type="module" src="/desktop.js"></script>
 </head>
 <body>
-  <main id="desktop" aria-label="远程桌面"></main>
-  <footer>
-    <span id="status" role="status">正在连接桌面…</span>
-    <button id="takeover" hidden>接管</button>
-    <div id="control" hidden><span>你正在控制</span><button id="finish">我完成了</button></div>
-    <button id="retry" hidden>重新连接</button>
-  </footer>
+  <main class="workspace" aria-label="匠心沙箱工作桌面">
+    <header class="toolbar">
+      <div class="identity">
+        <span class="mark" aria-hidden="true">匠</span>
+        <h1>匠心沙箱</h1>
+      </div>
+      <div class="connection" data-state="connecting" role="status" id="status">正在连接</div>
+      <div class="actions" aria-label="桌面操作">
+        <button id="original-size" type="button" aria-pressed="false" disabled>原始大小</button>
+        <button id="fullscreen" type="button" aria-pressed="false">全屏</button>
+        <button id="takeover" type="button" class="primary" hidden>接管桌面</button>
+        <button id="finish" type="button" class="primary" hidden>交还桌面</button>
+        <button id="retry" type="button" class="primary" hidden>重新连接</button>
+      </div>
+    </header>
+    <section id="desktop" aria-label="远程桌面画面"></section>
+  </main>
 </body>
 </html>

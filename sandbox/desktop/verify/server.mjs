@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 const pages = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/desktop.css', ['desktop.css', 'text/css; charset=utf-8']],
   ['/desktop.js', ['desktop.js', 'text/javascript; charset=utf-8']],
 ])
 

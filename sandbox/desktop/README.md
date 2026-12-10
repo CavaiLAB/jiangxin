@@ -1,6 +1,38 @@
 # jx-sandbox 桌面与接管验证页
 
-**已有**。基于 CubeSandbox 的单容器 XFCE 桌面，供人和 Agent 操作同一个 X 显示。浏览器默认只看，点「接管」后可以使用键盘、鼠标。屏幕下方显示「你正在控制」，点「我完成了」断开控制连接，以只看口令重新连接。应用菜单、窗口按钮和时钟位于 XFCE 底部面板。
+**已有**。基于 CubeSandbox 的单容器 XFCE 桌面，供人和 Agent 操作同一个 X 显示。浏览器默认只看。顶部的「接管桌面」允许使用键盘和鼠标，「交还桌面」断开控制连接并以只看口令重新连接。工具栏还可切换原始像素与全屏。应用菜单、窗口按钮和时钟位于 XFCE 底部面板。
+
+## 首版工作桌面
+
+`workstation` 是带办公、开发和媒体工具的工作桌面构建目标。它提供分组的 XFCE 应用菜单、固定的 Chromium／工作区文件／终端／LibreOffice 入口、运行中窗口和时钟。面板固定在屏幕底部，应用使用浅色窗口主题。`desktop` 和 `office` 适用于只需要桌面底座或办公能力的场景。
+
+在 `sandbox/desktop` 目录运行。
+
+```sh
+JX_DESKTOP_TARGET=workstation LANG=zh_CN.UTF-8 ./run-local.sh
+```
+
+打开脚本打印的地址。点「接管桌面」，可以从底部面板启动应用。从面板打开的文件管理器与终端默认进入 `/home/user/workspace`。终端里的 `python3` 使用包含文档和数据包的环境，Node.js 等开发工具也已加入 PATH。窗口宽度受限时可先点「全屏」。浏览器不允许全屏时，页面会展开并收去外边距。看细节时点击「原始大小」按桌面的实际像素显示，再次点击恢复自适应。
+
+| 用途 | 随镜像安装 |
+| --- | --- |
+| 桌面 | XFCE、Thunar 与批量重命名、Chromium、Xfce Terminal、Plank、picom、xdotool、wmctrl、scrot、xclip |
+| 办公与 PDF | LibreOffice 启动中心、Writer、Calc、Impress、Draw、Poppler、`jx-office`、Pillow、openpyxl、XlsxWriter、python-docx、python-pptx |
+| 文档解析与数据 | MarkItDown、Mammoth、markdownify、Magika、Pandas、NumPy、Python 的 SQLite 和 Redis 客户端、PostgreSQL 客户端 |
+| 音视频与字体 | FFmpeg、ffprobe、ffplay、PulseAudio 客户端、FontTools、Noto CJK |
+| 开发 | Git、GitHub CLI、GCC、Binutils、Go、Rust／Cargo、Python／pip／uv、Node.js／npm／Corepack／pnpm、Bun、tmux、ripgrep、jq、zip、unzip |
+
+Node.js 版本及校验值在 [Dockerfile](Dockerfile)，JavaScript 工具版本和校验值在 [npm 锁文件](workstation/package-lock.json)，Python 版本和 wheel 校验值在 [Python 锁文件](workstation/requirements.txt)及[办公锁文件](samples/office/requirements.txt)。系统软件随 Ubuntu 22.04 软件源取当前软件包版本。可在已启动的容器中用 `dpkg-query -W`、`python -m pip list` 和各命令的 `--version` 核对。
+
+`workstation` 目前用于本机 Docker 运行。在已有镜像上进行完全断网的命令与样例检查：
+
+```sh
+docker run --rm --platform linux/amd64 --network none --user user \
+  -v "$PWD/workstation/check.sh:/tmp/jx-check.sh:ro" \
+  --entrypoint bash jx-sandbox-desktop:workstation-dev /tmp/jx-check.sh
+```
+
+对应的图形流程沿用下文的本机验证。要在断网的桌面也走一遍图形流程，可以采用下文的[离线 Compose 方式](#构建与启动)，将镜像标签换成 `workstation-dev`。
 
 ## 本机启动
 
@@ -19,8 +51,8 @@ LANG=zh_CN.UTF-8 ./run-local.sh
 
 ## 本机验证
 
-1. 打开验证页，点桌面应用菜单、按键，观察桌面保持原状。点「接管」，用底部菜单分别打开终端、Thunar 和 Chromium。在终端输入一行文字；点「我完成了」，重复操作应无效果。连续做三轮。用 Tab 可以聚焦验证页的按钮，Enter 或空格可以激活。
-2. 在浏览器开发者工具的网络面板中清空记录，重新载入。开始时只应有 `POST /api/view`、静态资源与画面连接。点「接管」才会出现 `POST /api/takeover`。点「我完成了」后应重新出现 `POST /api/view` 和新的 WebSocket。口令响应禁止缓存，勿保存或分享含响应正文的网络记录。
+1. 打开验证页，点桌面应用菜单、按键，观察桌面保持原状。点「接管桌面」，用底部菜单分别打开终端、Thunar 和 Chromium。在终端输入一行文字；点「交还桌面」，重复操作应无效果。连续做三轮。用 Tab 可以聚焦验证页的按钮，Enter 或空格可以激活。
+2. 在浏览器开发者工具的网络面板中清空记录，重新载入。开始时只应有 `POST /api/view`、静态资源与画面连接。点「接管桌面」才会出现 `POST /api/takeover`。点「交还桌面」后应重新出现 `POST /api/view` 和新的 WebSocket。口令响应禁止缓存，勿保存或分享含响应正文的网络记录。
 3. 要独立核对服务端权限，可以在开发者工具控制台让同一 noVNC 客户端允许发送输入（下例），用只看口令与控制口令分别连接，重复同一键鼠动作，同时在容器观察指针位置和终端文字。首次验证从新开的只看页面做起。
 
 ```js
@@ -143,7 +175,7 @@ docker run --rm --pull never --network none --platform linux/amd64 -u user \
 ### 在同一张台账上接管与交还
 
 1. 初次读回的 `ledger.pdf` 为 1 页，数量是 12 和 30，合计为 **42**。XLSX 的 B5 保存公式 `=SUM(B3:B4)`，生成时公式结果缓存为空。导出时由 Calc 计算，无须先在桌面里打开它。
-2. 在验证页点「接管」，在 Thunar 中打开 `ledger.xlsx`。用 Calc 把 B4 从 30 改成 31，按 Ctrl+S，出现格式确认时继续使用 XLSX。点「我完成了」交还桌面。
+2. 在验证页点「接管桌面」，在 Thunar 中打开 `ledger.xlsx`。用 Calc 把 B4 从 30 改成 31，按 Ctrl+S，出现格式确认时继续使用 XLSX。点「交还桌面」交还桌面。
 3. 重新执行下列命令。保存成功后，读回的 PDF 仍为 1 页，合计为 **43**。
 
 ```sh
@@ -178,7 +210,7 @@ SH
 
 桌面启动时生成一对不同的随机口令，写入 root 专用的运行时文件。验证容器只读挂载口令卷，只接受本机页面同源的口令请求。验证页请求哪个角色，就新建对应的 VNC 连接。即使客户端允许发送输入，x11vnc 也会丢弃只看连接的键鼠事件。
 
-**已知限制**。VNC 口令只认前 8 位，此处仅用来区分只看和控制。点「我完成了」会关闭这个页面的控制连接，但口令在本次桌面运行期间仍有效，已取得口令的人可以重新连接。外部门禁、每次接管轮换凭据，以及交接时暂停 Agent 输入，都在后续平台工作内。
+**已知限制**。VNC 口令只认前 8 位，此处仅用来区分只看和控制。点「交还桌面」会关闭这个页面的控制连接，但口令在本次桌面运行期间仍有效，已取得口令的人可以重新连接。外部门禁、每次接管轮换凭据，以及交接时暂停 Agent 输入，都在后续平台工作内。
 
 桌面复制的文字会同步给已连接的客户端，包括只看客户端。桌面用户没有免密 sudo 权限，人和 Agent 所需的软件在镜像构建时安装。
 
@@ -198,7 +230,8 @@ Chromium 以普通桌面用户启动。本机 Docker 的默认权限禁止浏览
 | Chromium | 浏览器，BSD-3-Clause 及各第三方组件许可。见 `chrome://credits` |
 | Playwright 1.56.1 | Apache-2.0。构建阶段下载 Chromium 141.0.7390.37（revision 1194），最终桌面镜像仅复制浏览器 |
 | 办公目标（可选） | LibreOffice、Poppler 和生成文档的 Python 库，版本及许可见[办公目标新增软件](samples/office/software.md) |
-| Node.js | 验证页运行于独立的 Node 容器，仅使用内置模块。Node.js 采用 MIT 及其依赖各自的许可 |
+| 工作桌面 | 系统包的来源和版权见 Ubuntu 包附带的 `/usr/share/doc/<包名>/copyright`。npm 工具的包目录和 Python 包的 `.dist-info` 可查看各自的许可证 |
+| Node.js | 验证页运行于独立的 Node 容器，仅使用内置模块。工作桌面也提供 Node.js。Node.js 采用 MIT 及其依赖各自的许可 |
 
 要查看 Ubuntu 包内每个文件适用的声明，在容器中读取 `/usr/share/doc/<包名>/copyright`。镜像使用系统包提供 noVNC，工作区没有为验证页新增 pnpm 依赖。
 
