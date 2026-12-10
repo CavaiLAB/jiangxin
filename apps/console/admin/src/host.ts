@@ -8,6 +8,7 @@ import { authPasswordPlugin } from '@jx/auth-password'
 import { authSsoPlugin } from '@jx/auth-sso'
 import { authWechatPlugin } from '@jx/auth-wechat'
 import { connectorAdminPlugin } from '@jx/connections/admin'
+import { inferencePlugin } from '@jx/inference'
 import { integrationsPlugin } from '@jx/integrations'
 import { modelServicesPlugin } from '@jx/model-services'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
@@ -80,6 +81,10 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
       icon: () => createElement(Icon, { 'aria-hidden': true }),
       Component: (props: JxPageProps) => createElement(View, { ...props, api: operations }),
     })
+  }
+  if (api.inference) {
+    host.ctx.provide('jx.inferenceApi', api.inference)
+    await host.ctx.plugin(inferencePlugin)
   }
   await Promise.all([
     host.ctx.plugin(modelServicesPlugin),

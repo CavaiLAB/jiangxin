@@ -3,7 +3,7 @@ import { RequestError } from '@jx/platform/contracts'
 
 export { RequestError }
 
-export type Provider = 'openai-compatible' | 'gpustack'
+export type Provider = 'openai-compatible' | 'gpustack' | 'gpuworks'
 export type ConnectionMode = 'public' | 'internal'
 export interface ApiKeyView { id: string; name: string; maskedKey: string }
 export interface ApiKeyInput { id?: string; name: string; apiKey?: string }
@@ -17,7 +17,7 @@ export interface Credits {
 export interface Capabilities {
   input?: string[] | null; output?: string[] | null; contextTokens?: number | null; maxInputTokens?: number | null; maxOutputTokens?: number | null
   streaming?: boolean | null; toolCalling?: boolean | null; reasoning?: boolean | null; structuredOutput?: boolean | null; gui?: boolean | null; efforts?: string[] | null
-  credits?: Credits | null; tpm?: number | null; fallback?: string | null
+  credits?: Credits | null; tpm?: number | null; fallback?: string | null; quotaGroup?: string | null
 }
 export interface DirectoryModel {
   id: string; name?: string; family?: string; modalities?: { input?: string[]; output?: string[] }
@@ -26,14 +26,22 @@ export interface DirectoryModel {
 }
 export interface Directory { source: string; fetchedAt: string | null; stale: boolean; baseUrl?: string | null; models: DirectoryModel[] }
 export interface Probe { remoteName: string; kind: string; at: string; elapsedMs: number; outcome: string; answer: string | null }
+export interface DeploymentSource {
+  deploymentId: number
+  servedName: string
+  health: 'healthy' | 'degraded' | 'unknown'
+}
 export interface Upstream extends Binding {
   catalogId?: string | null; probe?: Probe | null
   connectionMode?: ConnectionMode
   hasApiKey?: boolean
   apiKeys?: ApiKeyView[]
+  managementBaseUrl?: string | null
+  managementTokenMask?: string | null
   candidateModels?: string[]
+  deploymentSources?: DeploymentSource[]
   id: string; label: string; revision: number; active: Binding | null; reviewed: boolean
-  health: 'unknown' | 'healthy' | 'unavailable'; checkedAt: string | null; discovered: string[]
+  health: 'unknown' | 'healthy' | 'degraded' | 'unavailable'; checkedAt: string | null; discovered: string[]
 }
 export interface Model {
   name: string; label: string; upstreamId: string; remoteName: string; kind: 'chat' | 'embedding'
@@ -42,12 +50,24 @@ export interface Model {
 export type UpstreamInput = Pick<Upstream, 'id' | 'label' | 'provider' | 'baseUrl' | 'credentialRef' | 'revision' | 'catalogId' | 'candidateModels'> & {
   connectionMode?: ConnectionMode
   apiKeys?: ApiKeyInput[]
+  managementBaseUrl?: string
+  managementToken?: string
 }
 export type ModelInput = Omit<Model, 'enabled'> & { enabled?: boolean }
 export type UpstreamWrite = UpstreamInput & { configuredModels?: ModelInput[] }
 export interface Catalog { upstreams: Upstream[]; models: Model[] }
 
+export interface PlaygroundMessage { role: 'user' | 'assistant'; content: string }
+export interface PlaygroundReply { choices: { message: { content: string | null; reasoning_content?: string | null } }[] }
+export interface PlaygroundQuota {
+  enabled: boolean; period: 'day' | 'week' | 'month'; resetAt: string
+  items: { group: string; models: string[]; usedCredits: number; remainingCredits: number | null; low: boolean }[]
+}
+
 export interface ModelGatewayApi {
+  playgroundModels?(signal?: AbortSignal): Promise<{ data: { id: string }[] }>
+  playgroundQuota?(signal?: AbortSignal): Promise<PlaygroundQuota>
+  playgroundChat?(model: string, messages: PlaygroundMessage[]): Promise<PlaygroundReply>
   catalog(signal?: AbortSignal): Promise<Catalog>
   directory(id: string, signal?: AbortSignal): Promise<Directory>
   probe(supplier: Upstream, remoteName: string, kind: Model['kind']): Promise<void>
@@ -68,6 +88,8 @@ export function message(error: unknown) {
   if (error.pointer === '#/enabled') return '请先将模型下线。'
   if (error.status === 409) return '记录已被修改或编号已存在，请刷新后核对。'
   if (error.pointer === '#/apiKeys') return '请核对 API Key 名称与密钥格式（最多 16 组），且不能与部署挂载凭据引用同时填写。'
+  if (error.pointer === '#/managementBaseUrl') return '请填写有效的 GPUWorks 管理地址。'
+  if (error.pointer === '#/managementToken') return '请填写 GPUWorks 平台令牌。更换管理地址时需要重新填写。'
   if (error.pointer === '#/connectionMode') return '请选择有效的连接方式。'
   if (error.pointer === '#/credentialRef') return '请填写平台模型凭据引用（secretRef://platform/models/...），带挂载引用的连接须使用 HTTPS。'
   if (error.pointer === '#/capabilities') return '请核对模态、思考档位、积分倍率（0–5000，最多 3 位小数）和 Token 上限。'

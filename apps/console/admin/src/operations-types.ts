@@ -1057,7 +1057,12 @@ export interface MarketplaceOverview {
   sources: MarketplaceSource[]
 }
 
+export interface PlatformModelRole { code: string; permissions: string[]; members: string[] }
+export interface PlatformModelRoles { permissions: string[]; roles: PlatformModelRole[] }
+
 export interface OperationsApi {
+  platformModelRoles(signal?: AbortSignal): Promise<PlatformModelRoles>
+  savePlatformModelRole(role: PlatformModelRole): Promise<void>
   spaces(signal?: AbortSignal): Promise<Items<EnterpriseSpace>>
   createSpace(input: SpaceInput): Promise<EnterpriseSpace>
   organizationDirectory(tenant: string, signal?: AbortSignal): Promise<OrganizationDirectory>

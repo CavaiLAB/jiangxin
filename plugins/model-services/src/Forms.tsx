@@ -71,6 +71,8 @@ interface ProviderDraft {
   credentialMode?: 'apiKey' | 'secretRef'
   credential?: string
   apiKeys?: DraftApiKey[]
+  managementBaseUrl?: string
+  managementToken?: string
   fallback?: string
   selected?: string[]
   sourceId?: string
@@ -137,7 +139,7 @@ export function ProviderForm({
   const [batchOpen, setBatchOpen] = useState(false)
   const [formError, setFormError] = useState('')
   const [drafts, setDrafts] = useState<Record<string, ProviderDraft>>({})
-  const noPublicDirectory = !preset || preset.id === 'gpustack' || preset.id === 'custom'
+  const noPublicDirectory = !preset || preset.id === 'gpuworks' || preset.id === 'custom'
   const directory = useProviderDirectory(readDirectory, noPublicDirectory ? undefined : preset.id)
   const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -174,7 +176,7 @@ export function ProviderForm({
     [preset.id]: { ...previous[preset.id], ...change },
   }))
 
-  const deployments = !item && preset.id === 'gpustack' ? connections.filter(s => s.provider === 'gpustack' && s.reviewed) : []
+  const deployments = !item && preset.id === 'gpuworks' ? connections.filter(s => s.provider === 'gpuworks' && s.reviewed) : []
   const deployment = draft.sourceId !== undefined
     ? deployments.find(s => s.id === draft.sourceId)
     : deployments.length === 1 ? deployments[0] : undefined
@@ -182,19 +184,21 @@ export function ProviderForm({
   let suggestedId = preset.id
   for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
 
-  const isSelfHosted = preset.id === 'gpustack'
+  const isSelfHosted = preset.id === 'gpuworks'
+  const isGpuWorks = item ? item.provider === 'gpuworks' : isSelfHosted
   const selected = draft.selected ?? item?.candidateModels ?? []
   const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
   const upstreamId = item?.id ?? draft.id ?? suggestedId
   const connectionMode: ConnectionMode = isSelfHosted ? 'internal' : 'public'
   const credentialMode = draft.credentialMode ?? (item?.credentialRef ? 'secretRef' : 'apiKey')
   const keyRows = draft.apiKeys ?? initialKeyRows(item)
+  const managementBaseUrl = draft.managementBaseUrl ?? item?.managementBaseUrl ?? ''
   const defaultFallback = draft.fallback ?? ''
 
   const supplier: Upstream = item ?? {
     id: upstreamId,
     label: draft.label ?? preset.label,
-    provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
+    provider: isSelfHosted ? 'gpuworks' : 'openai-compatible',
     baseUrl,
     credentialRef: credentialMode === 'secretRef' ? (draft.credential ?? null) : null,
     connectionMode,
@@ -352,9 +356,12 @@ export function ProviderForm({
       baseUrl: value(form, 'url'),
       credentialRef: secretRefValue,
       catalogId: preset.id,
-      provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
+      provider: item?.provider ?? (isSelfHosted ? 'gpuworks' : 'openai-compatible'),
       connectionMode,
       ...(apiKeysPayload !== undefined ? { apiKeys: apiKeysPayload } : {}),
+      ...(isGpuWorks && (draft.managementBaseUrl !== undefined || draft.managementToken?.trim())
+        ? { managementBaseUrl: managementBaseUrl.trim(), ...(draft.managementToken?.trim() ? { managementToken: draft.managementToken.trim() } : {}) }
+        : {}),
       revision: item?.revision ?? 0,
       candidateModels: selected,
     }
@@ -492,6 +499,22 @@ export function ProviderForm({
               />
             )}
           </div>
+          {isGpuWorks && <div className="api-keys-block">
+            <TextField label="GPUWorks 管理地址" name="managementBaseUrl" type="url"
+              value={managementBaseUrl} onChange={event => patch({ managementBaseUrl: event.target.value })}
+              placeholder="http://gpuworks.example.test:18800" />
+            <label className="form-field">
+              <span>GPUWorks 平台令牌</span>
+              <PasswordInput
+                aria-label="GPUWorks 平台令牌"
+                autoComplete="off"
+                placeholder={item?.managementTokenMask ? `已保存 ${item.managementTokenMask}（留空保留）` : 'gwp_…'}
+                value={draft.managementToken ?? ''}
+                onChange={event => patch({ managementToken: event.target.value })}
+                showLabel="显示令牌"
+              />
+            </label>
+          </div>}
         </section>
 
         <ProviderModelPicker
@@ -610,7 +633,7 @@ export function ModelForm({
       kind,
       capacity: kind === 'embedding' ? Number(dimension) : Number(caps.contextTokens),
       enabled: item ? item.enabled : supplier.reviewed,
-      capabilities: { ...caps, credits: priced, tpm: limit, fallback: spare || null },
+      capabilities: { ...caps, credits: priced, tpm: limit, fallback: spare || null, quotaGroup: value(form, 'quotaGroup') || null },
     })
   }
 
@@ -630,6 +653,10 @@ export function ModelForm({
           })) : undefined}
         />
         <CreditFields draft={credits} set={setCredits} cost={row.reference?.cost} />
+        <section className="form-section">
+          <label>积分模型组<input name="quotaGroup" defaultValue={item?.capabilities?.quotaGroup ?? ''}
+            maxLength={96} pattern="[a-z0-9][a-z0-9._-]{0,95}" placeholder="默认使用模型 ID" /></label>
+        </section>
         <section className="form-section">
           <h3>每分钟 Token 上限 (TPM)</h3>
           <TpmInput value={tpm} change={setTpm} />

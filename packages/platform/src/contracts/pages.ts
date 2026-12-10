@@ -20,6 +20,10 @@ export interface JxPageDescriptor {
   readonly label: string
   /** 同组排序权重，数值越小越靠前。 */
   readonly order: number
+  /** 可选的服务端权限点，管理端用授权结果过滤导航。 */
+  readonly permission?: string
+  /** 工作空间页面仅对已选择租户的登录用户开放。 */
+  readonly audience?: 'workspace'
   /** 侧栏图标渲染函数。 */
   readonly icon: () => ReactNode
   /** 页面组件。 */
