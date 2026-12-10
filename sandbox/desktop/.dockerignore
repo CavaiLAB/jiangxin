@@ -24,3 +24,10 @@
 !workstation/launchers/
 !workstation/launchers/launcher-*/
 !workstation/launchers/launcher-*/*.desktop
+!cube/
+!cube/start.sh
+!verify/
+!verify/desktop.css
+!verify/desktop.js
+!verify/index.html
+!verify/server.mjs

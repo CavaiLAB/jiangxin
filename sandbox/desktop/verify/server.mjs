@@ -1,5 +1,6 @@
 // 本机 Docker 验证页。浏览器只连本站，noVNC 的文件和画面都来自桌面容器。
 import { readFile } from 'node:fs/promises'
+import { timingSafeEqual } from 'node:crypto'
 import { createServer, get } from 'node:http'
 import { connect } from 'node:net'
 import { pathToFileURL } from 'node:url'
@@ -10,34 +11,58 @@ const pages = new Map([
   ['/desktop.js', ['desktop.js', 'text/javascript; charset=utf-8']],
 ])
 
-function localHost(request) {
-  return /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(request.headers.host ?? '')
-}
-
-function sameOrigin(request) {
-  return localHost(request) && request.headers.origin === `http://${request.headers.host}`
-}
+const loopbackHost = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/
+const hexToken = /^[a-f0-9]{64}$/
 
 export function createVerifyServer({
   upstreamHost = '127.0.0.1',
   upstreamPort = 6080,
   passwordFile = '/run/jx-vnc/passwords',
+  viewerTokenFile,
 } = {}) {
+  async function viewerOrigin(request) {
+    if (!viewerTokenFile) {
+      const host = request.headers.host
+      return loopbackHost.test(host ?? '') ? `http://${host}` : undefined
+    }
+
+    // 只有持有当前实例口令的本机代理能指定浏览器看到的地址。
+    const token = request.headers['x-jx-viewer-token']
+    const host = request.headers['x-jx-viewer-host']
+    if (!hexToken.test(token ?? '') || !loopbackHost.test(host ?? '')) return
+    const expected = (await readFile(viewerTokenFile, 'utf8').catch(() => '')).trim()
+    if (hexToken.test(expected) && timingSafeEqual(Buffer.from(expected), Buffer.from(token))) {
+      return `http://${host}`
+    }
+  }
+
   const server = createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')
-    if (!localHost(request)) {
+    const path = request.url
+    if (viewerTokenFile && request.method === 'GET' && path === '/health') {
+      // noVNC 在 XFCE 面板和 x11vnc 都就绪后才开始监听。
+      const check = get({ hostname: upstreamHost, port: upstreamPort, path: '/core/rfb.js', timeout: 1000 }, upstream => {
+        upstream.resume()
+        response.writeHead(upstream.statusCode === 200 ? 200 : 503).end()
+      })
+      check.on('timeout', () => check.destroy())
+      check.on('error', () => response.writeHead(503).end())
+      return
+    }
+
+    const origin = await viewerOrigin(request)
+    if (!origin) {
       response.writeHead(403).end()
       return
     }
 
-    const path = request.url
     if (path === '/api/view' || path === '/api/takeover') {
       if (request.method !== 'POST') {
         response.writeHead(405, { Allow: 'POST' }).end()
         return
       }
-      if (!sameOrigin(request)) {
+      if (request.headers.origin !== origin) {
         response.writeHead(403).end()
         return
       }
@@ -66,7 +91,7 @@ export function createVerifyServer({
         const body = await readFile(new URL(file, import.meta.url))
         response.setHeader('Content-Security-Policy', [
           "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-          `connect-src 'self' ws://${request.headers.host}`, "frame-ancestors 'none'", "base-uri 'none'",
+          `connect-src 'self' ws://${new URL(origin).host}`, "frame-ancestors 'none'", "base-uri 'none'",
         ].join('; '))
         response.writeHead(200, { 'Content-Type': mime }).end(body)
       } catch {
@@ -92,8 +117,10 @@ export function createVerifyServer({
     response.writeHead(404).end()
   })
 
-  server.on('upgrade', (request, browser, head) => {
-    if (!sameOrigin(request) || request.method !== 'GET' || request.url !== '/websockify'
+  server.on('upgrade', async (request, browser, head) => {
+    browser.on('error', () => browser.destroy())
+    const origin = await viewerOrigin(request)
+    if (!origin || request.headers.origin !== origin || request.method !== 'GET' || request.url !== '/websockify'
       || request.headers.upgrade?.toLowerCase() !== 'websocket' || !request.headers['sec-websocket-key']) {
       browser.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
@@ -122,5 +149,8 @@ export function createVerifyServer({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createVerifyServer({ upstreamHost: process.env.NOVNC_HOST }).listen(6081, '0.0.0.0')
+  createVerifyServer({
+    upstreamHost: process.env.NOVNC_HOST,
+    viewerTokenFile: process.env.JX_VIEWER_TOKEN_FILE,
+  }).listen(6081, '0.0.0.0')
 }

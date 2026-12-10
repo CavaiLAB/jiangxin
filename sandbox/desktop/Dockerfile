@@ -118,5 +118,12 @@ COPY workstation/applications.menu /etc/xdg/menus/jx-workstation.menu
 COPY workstation/mimeapps.list /etc/xdg/mimeapps.list
 COPY workstation/launchers/ /etc/xdg/xfce4/panel/
 
+FROM workstation AS cube-workstation
+COPY verify/desktop.css verify/desktop.js verify/index.html verify/server.mjs /opt/jx-viewer/
+COPY cube/start.sh /usr/local/bin/start-jx-workstation
+ENV JX_VIEWER_TOKEN_FILE=/run/jx-vnc/viewer-token
+EXPOSE 6081
+CMD ["/usr/local/bin/start-jx-workstation"]
+
 # 默认构建沿用桌面底座。办公镜像须显式选择 --target office。
 FROM desktop-base AS desktop

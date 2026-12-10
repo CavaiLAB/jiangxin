@@ -104,6 +104,8 @@
 
 ### 沙箱
 
+- Jx-sandbox 工作桌面可以作为 CubeSandbox 模板部署，操作者通过授权的本机入口查看和接管桌面。（[#197](https://github.com/CavaiLAB/jiangxin/pull/197)）
+
 - 全屏时可从底部工具栏退出，回到窗口后可继续操作远程桌面。（[#195](https://github.com/CavaiLAB/jiangxin/pull/195)）
 
 - 工作桌面默认使用简体中文，退出全屏后会重新适配窗口并恢复远程键盘操作。（[#193](https://github.com/CavaiLAB/jiangxin/pull/193)）
