@@ -1,7 +1,7 @@
 ---
 id: JX-SBX-011
 title: 工作桌面银灰主题与 Google Chrome 公网浏览
-status: review
+status: done
 stage: MX
 area: SBX
 wave: 7
@@ -30,3 +30,4 @@ updated: 2026-12-10
 - 2026-12-10 codex：创建任务
 - 2026-12-10 codex：开始桌面主题与 Chrome 公网连通性验证
 - 2026-12-10 codex：本机验银灰主题、紧凑面板、官方 Chrome 公网页面与离线工具；图形初次启动显示原生条款
+- 2026-12-10 codex：已合入 PR #191，银灰工作桌面、本机 HTTPS 与离线回归完成
