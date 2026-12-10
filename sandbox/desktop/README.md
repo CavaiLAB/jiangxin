@@ -26,7 +26,7 @@ JX_DESKTOP_TARGET=workstation LANG=zh_CN.UTF-8 ./run-local.sh
 
 Node.js 版本及校验值在 [Dockerfile](Dockerfile)，JavaScript 工具版本和校验值在 [npm 锁文件](workstation/package-lock.json)，Python 版本和 wheel 校验值在 [Python 锁文件](workstation/requirements.txt)及[办公锁文件](samples/office/requirements.txt)。系统软件随 Ubuntu 22.04 软件源取当前软件包版本。可在已启动的容器中用 `dpkg-query -W`、`python -m pip list` 和各命令的 `--version` 核对。
 
-`workstation` 目前用于本机 Docker 运行。在已有镜像上进行完全断网的命令与样例检查：
+在已有 `workstation` 镜像上，可进行完全断网的命令与样例检查：
 
 ```sh
 docker run --rm --platform linux/amd64 --network none --user user \
@@ -44,6 +44,29 @@ JX_DESKTOP_TAG=workstation-dev docker compose -f compose.yaml -f compose.worksta
 ```
 
 Google Chrome 由 [Google 官方签名 APT 仓库](https://www.google.com/linuxrepositories/)安装，浏览器本身的沙箱保持启用。可在 Chrome 打开 `chrome://sandbox` 核对命名空间及 Seccomp-BPF 状态。需要更新 Chrome 时，先在本目录重新构建 `workstation` 镜像，使用 `docker build --no-cache-filter workstation --platform linux/amd64 --target workstation -t jx-sandbox-desktop:workstation-dev .`，再以新镜像创建实例。
+
+## CubeSandbox 中的工作桌面
+
+`cube-workstation` 构建目标把工作桌面和接管验证页放进同一个镜像。运行时由 Xfce、noVNC 和验证页共享一个 CubeSandbox 实例。健康检查通过后，模板即可用来创建桌面。以下命令在本目录运行。镜像需先用 CubeSandbox 节点能访问的 OCI 地址发布。
+
+```sh
+docker build --platform linux/amd64 --target cube-workstation -t jx-sandbox:v1 .
+cubemastercli tpl create-from-image --alias jx-sandbox --image "$JX_CUBE_IMAGE" \
+  --expose-port 6081 --expose-port 49983 --probe 6081 --probe-path /health \
+  --cpu 4000 --memory 4096 --writable-layer-size 5Gi --allow-internet-access
+```
+
+桌面仅通过私有流量令牌访问。由有权限的操作者把 CubeAPI 和 CubeProxy 的 HTTP 监听转发到本机 `55111` 和 `55112`，然后创建独立桌面实例并启动本机代理。
+
+```sh
+jx_preview_dir=$(mktemp -d)
+python3 -m venv "${jx_preview_dir}/venv"
+"${jx_preview_dir}/venv/bin/pip" install 'cubesandbox==0.8.0'
+"${jx_preview_dir}/venv/bin/python" cube/create-preview.py "${jx_preview_dir}/viewer.json"
+node cube/open-preview.mjs "${jx_preview_dir}/viewer.json"
+```
+
+打开 [本机接管页](http://127.0.0.1:55110/)。工具栏初始为「仅查看」，可以全屏或接管远程操作。验证页口令在实例创建后设置，接入配置仅保存在操作者拥有的本机文件中。接入配置也可用于重新打开同一实例的本机代理。
 
 ## 本机启动
 
@@ -242,7 +265,7 @@ SH
 | Playwright 1.56.1 | Apache-2.0。构建阶段下载 Chromium 141.0.7390.37（revision 1194），最终桌面镜像仅复制浏览器 |
 | 办公目标（可选） | LibreOffice、Poppler 和生成文档的 Python 库，版本及许可见[办公目标新增软件](samples/office/software.md) |
 | 工作桌面 | 系统包的来源和版权见 Ubuntu 包附带的 `/usr/share/doc/<包名>/copyright`。npm 工具的包目录和 Python 包的 `.dist-info` 可查看各自的许可证 |
-| Node.js | 验证页运行于独立的 Node 容器，仅使用内置模块。工作桌面也提供 Node.js。Node.js 采用 MIT 及其依赖各自的许可 |
+| Node.js | 验证页仅使用 Node.js 内置模块。本机 Compose 用独立服务运行验证页，CubeSandbox 用桌面镜像附带的 Node.js。Node.js 采用 MIT 及其依赖各自的许可 |
 
 要查看 Ubuntu 包内每个文件适用的声明，在容器中读取 `/usr/share/doc/<包名>/copyright`。镜像使用系统包提供 noVNC，工作区没有为验证页新增 pnpm 依赖。
 
@@ -250,4 +273,4 @@ SH
 
 办公软件是否进入缺省桌面，待产品负责人根据镜像体积、启动时间和闲置内存确定。
 
-后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换、多用户协调及按角色隔离剪贴板，再到 CubeSandbox 上创建和验收模板。
+后续再接入对话里的电脑卡片、Agent 的交接工具和平台授权，处理接管期间的实例续期、凭据轮换、多用户协调及按角色隔离剪贴板。
