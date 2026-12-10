@@ -17,7 +17,7 @@ export interface Credits {
 export interface Capabilities {
   input?: string[] | null; output?: string[] | null; contextTokens?: number | null; maxInputTokens?: number | null; maxOutputTokens?: number | null
   streaming?: boolean | null; toolCalling?: boolean | null; reasoning?: boolean | null; structuredOutput?: boolean | null; gui?: boolean | null; efforts?: string[] | null
-  credits?: Credits | null; tpm?: number | null; fallback?: string | null
+  credits?: Credits | null; tpm?: number | null; fallback?: string | null; quotaGroup?: string | null
 }
 export interface DirectoryModel {
   id: string; name?: string; family?: string; modalities?: { input?: string[]; output?: string[] }
@@ -55,9 +55,14 @@ export interface Catalog { upstreams: Upstream[]; models: Model[] }
 
 export interface PlaygroundMessage { role: 'user' | 'assistant'; content: string }
 export interface PlaygroundReply { choices: { message: { content: string | null; reasoning_content?: string | null } }[] }
+export interface PlaygroundQuota {
+  enabled: boolean; period: 'day' | 'week' | 'month'; resetAt: string
+  items: { group: string; models: string[]; usedCredits: number; remainingCredits: number | null; low: boolean }[]
+}
 
 export interface ModelGatewayApi {
   playgroundModels?(signal?: AbortSignal): Promise<{ data: { id: string }[] }>
+  playgroundQuota?(signal?: AbortSignal): Promise<PlaygroundQuota>
   playgroundChat?(model: string, messages: PlaygroundMessage[]): Promise<PlaygroundReply>
   catalog(signal?: AbortSignal): Promise<Catalog>
   directory(id: string, signal?: AbortSignal): Promise<Directory>

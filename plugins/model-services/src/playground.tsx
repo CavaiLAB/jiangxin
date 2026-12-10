@@ -1,7 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
-import { message, RequestError, type ModelGatewayApi, type PlaygroundMessage } from './api'
+import { message, RequestError, type ModelGatewayApi, type PlaygroundMessage, type PlaygroundQuota } from './api'
+
+const credits = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 12 })
+const time = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
+function resetLabel(date?: string) {
+  if (!date) return ''
+  const reset = new Date(date)
+  return Number.isNaN(reset.getTime()) ? '' : time.format(reset) + '（北京时间）'
+}
 
 export function createPlayground(api: ModelGatewayApi) {
   return function Playground({ onAccessError }: { onAccessError(error: unknown): void }) {
@@ -11,6 +22,9 @@ export function createPlayground(api: ModelGatewayApi) {
     const [history, setHistory] = useState<PlaygroundMessage[]>([])
     const [busy, setBusy] = useState(false)
     const [error, report] = useState('')
+    const [quota, setQuota] = useState<PlaygroundQuota>()
+    const [quotaUnavailable, setQuotaUnavailable] = useState(false)
+    const [revision, refreshQuota] = useState(0)
     useEffect(() => {
       const abort = new AbortController()
       void api.playgroundModels!(abort.signal).then(result => {
@@ -23,6 +37,18 @@ export function createPlayground(api: ModelGatewayApi) {
       })
       return () => abort.abort()
     }, [onAccessError])
+    useEffect(() => {
+      if (!api.playgroundQuota) return
+      const abort = new AbortController()
+      void api.playgroundQuota(abort.signal).then(value => {
+        if (abort.signal.aborted) return
+        setQuota(value); setQuotaUnavailable(false)
+      }, () => {
+        if (abort.signal.aborted) return
+        setQuota(undefined); setQuotaUnavailable(true)
+      })
+      return () => abort.abort()
+    }, [revision])
     async function send(event: FormEvent<HTMLFormElement>) {
       event.preventDefault()
       const text = prompt.trim()
@@ -36,10 +62,16 @@ export function createPlayground(api: ModelGatewayApi) {
         setHistory([...turn, { role: 'assistant', content: answer }])
         setPrompt('')
       } catch (e) {
-        report(e instanceof RequestError && e.status === 429 ? '当前调用达到限额，请稍后重试。' : message(e))
+        if (e instanceof RequestError && e.status === 429) {
+          const reset = resetLabel(e.resetAt)
+          report(e.code === 'insufficient_quota'
+            ? '当前模型组的积分额度已用尽。' + (reset ? reset + '重置。' : '')
+            : '已达到每分钟 Token 限额，请稍后重试。')
+        } else report(message(e))
         onAccessError(e)
-      } finally { setBusy(false) }
+      } finally { setBusy(false); refreshQuota(value => value + 1) }
     }
+    const bucket = quota?.items.find(item => item.models.includes(model))
     return <section className="model-page">
       <header className="model-heading"><div><h1>试验场</h1></div></header>
       {error && <Notice role="alert" tone="danger"><NoticeDescription>{error}</NoticeDescription></Notice>}
@@ -52,6 +84,12 @@ export function createPlayground(api: ModelGatewayApi) {
           }}>{models.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select></label>
           <Button type="button" variant="outline" disabled={busy || history.length === 0} onClick={() => { setHistory([]); report('') }}>清空对话</Button>
         </div>
+        {quotaUnavailable && <p role="status">暂时无法读取积分额度。</p>}
+        {bucket && quota && <p role="status">
+          已用积分 {credits.format(bucket.usedCredits)} · 剩余 {bucket.remainingCredits == null ? '不限' : credits.format(bucket.remainingCredits)}
+          {' · '}{resetLabel(quota.resetAt)}重置{!quota.enabled && ' · 积分拦截已关闭'}
+        </p>}
+        {quota?.enabled && bucket?.low && <Notice tone="neutral" role="status"><NoticeDescription>当前模型组积分余额已不足一成。</NoticeDescription></Notice>}
         <ol aria-label="对话记录" aria-live="polite">
           {history.map((turn, index) => <li key={index}><strong>{turn.role === 'user' ? '你' : '模型'}</strong><p>{turn.content}</p></li>)}
         </ol>

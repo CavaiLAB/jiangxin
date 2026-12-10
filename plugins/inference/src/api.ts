@@ -1,9 +1,15 @@
 import type {} from '@deepseek-ai/cordis'
 
-export type Permission = 'compute:read' | 'compute:manage' | 'deployment:read' | 'deployment:write' | 'deployment:retire' | 'deployment:logs' | 'usage:read' | 'model:write' | 'model-file:read' | 'model-file:write' | 'trace:read'
+export type Permission = 'compute:read' | 'compute:manage' | 'deployment:read' | 'deployment:write' | 'deployment:retire' | 'deployment:logs' | 'usage:read' | 'model:write' | 'model-file:read' | 'model-file:write' | 'trace:read' | 'limit:read' | 'limit:write'
 export const permissionName = (permission: Permission) => 'qian.model-gateway:' + permission
 export interface InferenceAccess { permissions: string[]; upstreams: { id: string; label: string }[] }
 export interface Items<T> { items: T[] }
+export type CreditPeriod = 'day' | 'week' | 'month'
+export interface LimitInput {
+  actor: string; modelGroup: string; enabled: boolean | null; period: CreditPeriod | null
+  credits: number | null; defaultMemberCredits: number | null; tokensPerMinute: number | null
+}
+export interface LimitRule extends LimitInput { scope: string }
 export interface Node {
   uuid: string; name: string; state: string; scheduling: string; runtime_driver?: string
 }
@@ -76,6 +82,8 @@ export interface InferenceApi {
   overview(upstream: string, signal?: AbortSignal): Promise<Overview>
   metrics(upstream: string, range: string, signal?: AbortSignal): Promise<Metrics>
   usage(group: UsageGroup, day: string, signal?: AbortSignal): Promise<Items<UsageRow>>
+  limits(signal?: AbortSignal): Promise<Items<LimitRule>>
+  saveLimit(scope: string, input: LimitInput): Promise<void>
   reconciledUsage(upstream: string, day: string, signal?: AbortSignal): Promise<{ rows: ComparedUsage[] }>
   nodes(upstream: string, signal?: AbortSignal): Promise<Items<Node>>
   accelerators(upstream: string, signal?: AbortSignal): Promise<Items<Accelerator>>

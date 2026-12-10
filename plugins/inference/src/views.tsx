@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { GpuDetails, RequestReceipts } from './analysis'
 import type { Metrics, Series, UsageGroup } from './api'
-import { count, dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
+import { count, dashboardState, errorText, Feedback, formatCredits, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
 
 export function OverviewView({ api, upstream, onAccessError }: ViewProps) {
   const load = useCallback((signal: AbortSignal) => api.overview(upstream, signal), [api, upstream])
@@ -72,7 +72,8 @@ export function MonitoringView({ api, upstream, onAccessError }: ViewProps) {
   </>
 }
 
-const usageTabs = [segmentedTab('model', '按模型'), segmentedTab('workspace', '按工作空间'), segmentedTab('member', '按成员'), segmentedTab('deployment', '按部署对账')] as const
+const usageTabs = [segmentedTab('model', '按模型'), segmentedTab('workspace', '按工作空间'), segmentedTab('member', '按成员')] as const
+const upstreamTabs = [...usageTabs, segmentedTab('deployment', '按部署对账')] as const
 export function UsageView(props: ViewProps) {
   const { api, upstream, onAccessError } = props
   const [tab, setTab] = useState('model')
@@ -85,7 +86,7 @@ export function UsageView(props: ViewProps) {
   const comparisonState = useRead(comparison)
   return <>
     <div className="inference-toolbar">
-      <SegmentedTabs label="用量分组" items={usageTabs} value={tab} onChange={setTab} />
+      <SegmentedTabs label="用量分组" items={upstream ? upstreamTabs : usageTabs} value={tab} onChange={setTab} />
       <label>日期 <input type="date" value={day} onChange={event => { if (event.target.value) setDay(event.target.value) }} /></label>
     </div>
     {tab === 'deployment'
@@ -99,10 +100,10 @@ export function UsageView(props: ViewProps) {
       }</ReadPanel>
       : <ReadPanel state={localState} permission="usage:read" onAccessError={onAccessError}>{value =>
         <Table title="Kun 用量" columns={['名称或编号', '请求数', '输入 Token', '输出 Token', '积分']} empty={value.items.length ? undefined : '所选日期暂无用量记录。'}>
-          {value.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{count(row.requests)}</td><td>{count(row.inputTokens)}</td><td>{count(row.outputTokens)}</td><td>{row.credits == null ? '未计量' : count(row.credits)}</td></tr>)}
+          {value.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{count(row.requests)}</td><td>{count(row.inputTokens)}</td><td>{count(row.outputTokens)}</td><td>{row.credits == null ? '未计量' : formatCredits(row.credits)}</td></tr>)}
         </Table>
       }</ReadPanel>}
-    <RequestReceipts {...props} day={day} />
+    {upstream && <RequestReceipts {...props} day={day} />}
   </>
 }
 
