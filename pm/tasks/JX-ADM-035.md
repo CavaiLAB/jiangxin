@@ -1,13 +1,13 @@
 ---
 id: JX-ADM-035
 title: 模型服务的自托管供应商改接 GPUWorks，接收推理服务发布的候选模型
-status: todo
+status: doing
 stage: MX
 area: ADM
 wave: 6
 priority: P1
 type: feature
-owner: ""
+owner: "cody"
 estimate: 2d
 depends: []
 refs:
@@ -29,3 +29,4 @@ updated: 2026-12-11
 ## 进度日志
 
 - 2026-12-11 antigravity：创建任务
+- 2026-12-11 cody：切换自托管供应商预设并对接部署来源投影。
