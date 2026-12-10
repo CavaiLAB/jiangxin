@@ -28,6 +28,8 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@iconify-json/bi": "^1.2.7",
+    "@iconify-json/simple-icons": "^1.2.106",
     "@jx/auth-code": "workspace:*",
     "@jx/auth-password": "workspace:*",
     "@jx/auth-sso": "workspace:*",

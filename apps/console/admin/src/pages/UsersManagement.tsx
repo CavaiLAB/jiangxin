@@ -390,10 +390,12 @@ function UsersWorkbench({
       }
       directory.refresh()
     }}>
-      <label>用户组名称<input name="name" defaultValue={groupEditor === 'new' ? '' : groupEditor.name} required /></label>
-      <label>用户组编码<input name="code" defaultValue={groupEditor === 'new' ? '' : (groupEditor.code ?? '')} placeholder="选填，留空自动生成" /></label>
-      <label>排序<input type="number" name="sortOrder" defaultValue={String(groupEditor === 'new' ? 0 : (groupEditor.sortOrder ?? 0))} /></label>
-      <label>说明<textarea name="description" defaultValue={groupEditor === 'new' ? '' : (groupEditor.description ?? '')} placeholder="选填，分组用途说明" /></label>
+      <div className="jx-h-form">
+        <label><span className="jx-h-label" data-required>用户组名称</span><input name="name" defaultValue={groupEditor === 'new' ? '' : groupEditor.name} required placeholder="请输入" /></label>
+        <label><span className="jx-h-label">用户组编码</span><input name="code" defaultValue={groupEditor === 'new' ? '' : (groupEditor.code ?? '')} placeholder="选填，留空自动生成" /></label>
+        <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(groupEditor === 'new' ? 0 : (groupEditor.sortOrder ?? 0))} /></label>
+        <label><span className="jx-h-label">说明</span><textarea name="description" defaultValue={groupEditor === 'new' ? '' : (groupEditor.description ?? '')} placeholder="选填，分组用途说明" /></label>
+      </div>
     </WorkbenchForm>}
 
     {deleteGroup && <WorkbenchForm title="删除用户组" close={() => setDeleteGroup(null)} onError={onError} submitLabel="删除" submit={async () => {

@@ -10,7 +10,7 @@ import { AuthorizeMatrixPanel } from './authorize-matrix'
 import { AssignmentFields } from './Members'
 import {
   Badge, CheckList, DateField, EmptyBox, field, formatDate, PortalContainerProvider,
-  ReadStatus, required, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
+  ReadStatus, renderRequiredLabel, required, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
 } from './workbench'
 
 const BASE_RANK_OPTIONS = [
@@ -243,9 +243,11 @@ export function ResetPasswordModal({ api, tenant, member, close, onError }: {
       confirmPassword: confirm,
     })
   }}>
-    <label>账户<input value={`${member.displayName} (${member.account})`} readOnly /></label>
-    <label>新密码 *<input type="password" name="newPassword" minLength={8} required autoComplete="new-password" placeholder="请输入符合系统密码策略的新密码" /></label>
-    <label>确认新密码 *<input type="password" name="validatePassword" minLength={8} required autoComplete="new-password" placeholder="请再次输入新密码" /></label>
+    <div className="jx-h-form">
+      <label><span className="jx-h-label">账户</span><input value={`${member.displayName} (${member.account})`} readOnly /></label>
+      <label><span className="jx-h-label">{renderRequiredLabel('新密码 *')}</span><input type="password" name="newPassword" minLength={8} required autoComplete="new-password" placeholder="请输入符合系统密码策略的新密码" /></label>
+      <label><span className="jx-h-label">{renderRequiredLabel('确认新密码 *')}</span><input type="password" name="validatePassword" minLength={8} required autoComplete="new-password" placeholder="请再次输入新密码" /></label>
+    </div>
     {mismatch && <p role="alert">{mismatch}</p>}
   </WorkbenchForm>
 }

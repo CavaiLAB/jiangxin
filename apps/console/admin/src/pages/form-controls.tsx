@@ -8,6 +8,7 @@ import {
   Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, Search, X,
 } from 'lucide-react'
+export { IconPickerBox, LUCIDE_ICON_CATALOG as MENU_ICON_CATALOG, MenuIconGraphic, renderMenuIcon } from './icon-picker'
 
 export { PortalContainerProvider }
 
@@ -21,6 +22,7 @@ export interface TreeOptionNode {
   id: string
   parentId: string | null
   name: string
+  icon?: ReactNode
   disabled?: boolean
   badge?: string
 }
@@ -33,7 +35,7 @@ interface FloatingPosition {
 }
 
 function useFloatingPopup(open: boolean, setOpen: (next: boolean) => void, preferredMaxHeight = 320) {
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const triggerRef = useRef<HTMLElement | null>(null)
   const popupRef = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<FloatingPosition>({ top: 0, left: 0, minWidth: 180, maxHeight: preferredMaxHeight })
 
@@ -198,7 +200,7 @@ export function SelectBox({
   return <>
     {name && <input type="hidden" name={name} value={current} required={required} />}
     <button
-      ref={triggerRef}
+      ref={triggerRef as React.RefObject<HTMLButtonElement>}
       id={controlId}
       type="button"
       value={current}
@@ -285,6 +287,8 @@ export function TreeSelectBox({
   change,
   nodes,
   rootOptionLabel,
+  rootOptionValue = '',
+  rootAsParent = false,
   placeholder = '请选择',
   disabled = false,
   required = false,
@@ -297,8 +301,12 @@ export function TreeSelectBox({
   defaultValue?: string
   change?(value: string): void
   nodes: readonly TreeOptionNode[]
-  /** 置顶根节点选项文案（如「根节点」「顶级节点」），点击选中空字符串 '' */
+  /** 置顶根节点选项文案（如「根节点」「顶级节点」） */
   rootOptionLabel?: string
+  /** 选中置顶根节点时产出的值，默认 '' */
+  rootOptionValue?: string
+  /** 是否将 rootOptionLabel 作为包裹所有顶层节点的父级根节点（可折叠展开） */
+  rootAsParent?: boolean
   placeholder?: string
   disabled?: boolean
   required?: boolean
@@ -328,8 +336,8 @@ export function TreeSelectBox({
     return map
   }, [nodes, nodeMap])
 
-  const selectedNode = current ? nodeMap.get(current) : undefined
-  const isRootSelected = current === '' && rootOptionLabel !== undefined
+  const selectedNode = current && current !== rootOptionValue ? nodeMap.get(current) : undefined
+  const isRootSelected = rootOptionLabel !== undefined && current === rootOptionValue
   const displayLabel = selectedNode
     ? selectedNode.name
     : isRootSelected
@@ -398,6 +406,7 @@ export function TreeSelectBox({
               className="jx-tree-select-pill"
               onClick={() => { if (!node.disabled) commit(node.id) }}
             >
+              {node.icon && <span className="jx-tree-select-icon" aria-hidden>{node.icon}</span>}
               <span>{node.name}</span>
               {node.badge && <small className="jx-tree-select-badge">{node.badge}</small>}
             </button>
@@ -412,42 +421,61 @@ export function TreeSelectBox({
     })
   }
 
+  const rootChildren = (childrenMap.get(null) ?? []).filter(c => !visibleSet || visibleSet.has(c.id))
+  const rootExpanded = kw ? true : !closedIds.includes('__TREE_ROOT__')
+
   return <>
     {name && <input type="hidden" name={name} value={current} required={required} />}
-    <button
-      ref={triggerRef}
-      id={controlId}
-      type="button"
-      value={current}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      aria-haspopup="tree"
-      aria-expanded={open}
-      data-open={open || undefined}
-      data-placeholder={isPlaceholder || undefined}
-      className="jx-select-trigger"
-      onClick={() => { if (!disabled) { setOpen(v => !v); setQuery('') } }}
-      onKeyDown={e => {
-        if (!disabled && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault()
-          setOpen(v => !v)
-        }
-      }}
-    >
-      <span className="jx-select-value">{displayLabel}</span>
-      {clearable && !disabled && current !== '' && (
-        <span
-          role="button"
-          tabIndex={-1}
-          aria-label="清空选择"
-          className="jx-select-clear"
-          onClick={e => { e.stopPropagation(); e.preventDefault(); commit('') }}
+    <div ref={triggerRef as React.RefObject<HTMLDivElement>} className="jx-tree-trigger-host">
+      {open ? (
+        <div className="jx-select-trigger jx-tree-search-trigger" data-open="true">
+          <input
+            id={controlId}
+            type="text"
+            className="jx-tree-inline-input"
+            aria-label={ariaLabel}
+            value={query}
+            placeholder={displayLabel}
+            autoFocus
+            onChange={e => setQuery(e.target.value)}
+          />
+          <Search size={14} className="jx-select-chevron" aria-hidden />
+        </div>
+      ) : (
+        <button
+          id={controlId}
+          type="button"
+          value={current}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          aria-haspopup="tree"
+          aria-expanded={open}
+          data-placeholder={isPlaceholder || undefined}
+          className="jx-select-trigger"
+          onClick={() => { if (!disabled) { setOpen(true); setQuery('') } }}
+          onKeyDown={e => {
+            if (!disabled && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault()
+              setOpen(true)
+            }
+          }}
         >
-          <X size={13} />
-        </span>
+          <span className="jx-select-value">{displayLabel}</span>
+          {clearable && !disabled && current !== '' && (
+            <span
+              role="button"
+              tabIndex={-1}
+              aria-label="清空选择"
+              className="jx-select-clear"
+              onClick={e => { e.stopPropagation(); e.preventDefault(); commit('') }}
+            >
+              <X size={13} />
+            </span>
+          )}
+          <ChevronDown size={15} className="jx-select-chevron" aria-hidden />
+        </button>
       )}
-      <ChevronDown size={15} className="jx-select-chevron" aria-hidden />
-    </button>
+    </div>
     {open && portalTarget && createPortal(
       <div
         ref={popupRef}
@@ -459,38 +487,60 @@ export function TreeSelectBox({
           maxHeight: `${pos.maxHeight}px`,
         }}
       >
-        {nodes.length >= 8 && (
-          <div className="jx-select-search">
-            <Search size={13} aria-hidden />
-            <input
-              type="search"
-              aria-label="搜索树节点"
-              placeholder="搜索节点名称…"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              autoFocus
-            />
-          </div>
-        )}
         <ul role="tree" aria-label={ariaLabel || '树形选项'} className="jx-tree-select-list">
-          {rootOptionLabel !== undefined && (!kw || rootOptionLabel.toLocaleLowerCase().includes(kw)) && (
-            <li role="treeitem" aria-selected={current === ''}>
+          {rootOptionLabel !== undefined && rootAsParent ? (
+            <li role="treeitem" aria-expanded={rootChildren.length > 0 ? rootExpanded : undefined} aria-selected={isRootSelected}>
               <div className="jx-tree-select-row" style={{ '--tree-select-depth': 0 } as CSSProperties}>
-                <span className="jx-tree-select-caret" aria-hidden />
+                {rootChildren.length > 0 ? (
+                  <button
+                    type="button"
+                    className="jx-tree-select-caret"
+                    aria-label={(rootExpanded ? '折叠 ' : '展开 ') + rootOptionLabel}
+                    onClick={e => toggleExpand('__TREE_ROOT__', e)}
+                  >
+                    <span className="jx-caret-triangle" data-expanded={rootExpanded || undefined} aria-hidden />
+                  </button>
+                ) : <span className="jx-tree-select-caret" aria-hidden />}
                 <button
                   type="button"
-                  data-selected={current === '' || undefined}
+                  data-selected={isRootSelected || undefined}
                   className="jx-tree-select-pill"
-                  onClick={() => commit('')}
+                  onClick={() => commit(rootOptionValue)}
                 >
                   <span>{rootOptionLabel}</span>
                 </button>
               </div>
+              {rootChildren.length > 0 && rootExpanded && (
+                <ul role="group" className="jx-tree-select-group">
+                  {renderTreeBranch(null, 1, new Set())}
+                </ul>
+              )}
             </li>
+          ) : (
+            <>
+              {rootOptionLabel !== undefined && (!kw || rootOptionLabel.toLocaleLowerCase().includes(kw)) && (
+                <li role="treeitem" aria-selected={isRootSelected}>
+                  <div className="jx-tree-select-row" style={{ '--tree-select-depth': 0 } as CSSProperties}>
+                    <span className="jx-tree-select-caret" aria-hidden />
+                    <button
+                      type="button"
+                      data-selected={isRootSelected || undefined}
+                      className="jx-tree-select-pill"
+                      onClick={() => commit(rootOptionValue)}
+                    >
+                      <span>{rootOptionLabel}</span>
+                    </button>
+                  </div>
+                </li>
+              )}
+              {renderTreeBranch(null, 0, new Set())}
+            </>
           )}
-          {renderTreeBranch(null, 0, new Set())}
           {nodes.length === 0 && rootOptionLabel === undefined && (
             <li className="jx-select-empty">暂无可选节点</li>
+          )}
+          {kw && visibleSet && visibleSet.size === 0 && (!rootOptionLabel || !rootOptionLabel.toLocaleLowerCase().includes(kw)) && (
+            <li className="jx-select-empty">无匹配节点</li>
           )}
         </ul>
       </div>,
@@ -608,7 +658,7 @@ export function DatePickerBox({
   return <>
     {name && <input type="hidden" name={name} value={current} required={required} />}
     <button
-      ref={triggerRef}
+      ref={triggerRef as React.RefObject<HTMLButtonElement>}
       id={controlId}
       type="button"
       value={current}

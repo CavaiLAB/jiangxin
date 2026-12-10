@@ -2,11 +2,17 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type For
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
 import {
-  collectSubtreeIds, DatePickerBox, PortalContainerProvider, SelectBox, TreeSelectBox,
+  collectSubtreeIds, DatePickerBox, IconPickerBox, MENU_ICON_CATALOG, PortalContainerProvider,
+  renderMenuIcon, SelectBox, TreeSelectBox,
   type SelectOption, type TreeOptionNode,
 } from './form-controls'
+import { FORM_LAYOUT_STANDARD, FormCol, FormGrid, type FormColSpan } from './form-layout-spec'
 
-export { collectSubtreeIds, DatePickerBox, PortalContainerProvider, SelectBox, TreeSelectBox, type SelectOption, type TreeOptionNode }
+export {
+  collectSubtreeIds, DatePickerBox, FORM_LAYOUT_STANDARD, FormCol, FormGrid, IconPickerBox,
+  MENU_ICON_CATALOG, PortalContainerProvider, renderMenuIcon, SelectBox, TreeSelectBox,
+  type FormColSpan, type SelectOption, type TreeOptionNode,
+}
 
 export interface InvitationTarget { tenantId: string; organizationId: string; positionId?: string }
 export const WorkbenchContext = createContext<{
@@ -20,7 +26,15 @@ export function required<T>(method: T | undefined): T {
   return method
 }
 
+export class FormValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FormValidationError'
+  }
+}
+
 export function errorMessage(error: unknown) {
+  if (error instanceof FormValidationError) return error.message
   if (error instanceof RequestError) {
     if (error.status === 403) return '当前身份无权执行此操作。'
     if (error.status === 404) return '当前服务未提供此接口，或该记录已不存在。'
@@ -128,16 +142,21 @@ export function SelectField({ label, items, value, defaultValue, name, change, e
   </div>
 }
 
-export function TreeSelectField({ label, nodes, value, defaultValue, name, change, rootOptionLabel, placeholder, required: mandatory, disabled, clearable }: {
+export function TreeSelectField({
+  label, nodes, value, defaultValue, name, change, rootOptionLabel, rootOptionValue, rootAsParent,
+  placeholder, required: mandatory, disabled, clearable,
+}: {
   label: string; nodes: readonly TreeOptionNode[]; value?: string; defaultValue?: string; name?: string
-  change?(value: string): void; rootOptionLabel?: string; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+  change?(value: string): void; rootOptionLabel?: string; rootOptionValue?: string; rootAsParent?: boolean
+  placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
 }) {
   const id = useId()
   const showPrefixReq = mandatory && !label.endsWith(' *')
   return <div className="jx-field">
     <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
     <TreeSelectBox id={id} name={name} nodes={nodes} value={value} defaultValue={defaultValue} change={change}
-      rootOptionLabel={rootOptionLabel} placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+      rootOptionLabel={rootOptionLabel} rootOptionValue={rootOptionValue} rootAsParent={rootAsParent}
+      placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
   </div>
 }
 
@@ -176,7 +195,10 @@ export function useAction(onError: (error: unknown) => void) {
     setBusy(true)
     setError('')
     try { await action() }
-    catch (cause) { setError(errorMessage(cause)); onError(cause) }
+    catch (cause) {
+      setError(errorMessage(cause))
+      if (!(cause instanceof FormValidationError)) onError(cause)
+    }
     finally { running.current = false; setBusy(false) }
   }
   return { busy, error, run }

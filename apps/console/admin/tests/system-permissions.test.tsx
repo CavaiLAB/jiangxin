@@ -11,6 +11,7 @@ import {
 } from '../src/api'
 import { createConsoleHost } from '../src/host'
 import { parseSpreadsheetText, IMPORT_SCHEMAS, triggerCsvDownload, triggerJsonDownload } from '../src/pages/permission-import-export'
+import { FORM_LAYOUT_STANDARD, FormCol, FormGrid, renderMenuIcon } from '../src/pages/workbench'
 
 const now = '2026-12-10T10:00:00Z'
 const space: EnterpriseSpace = {
@@ -946,16 +947,27 @@ it('覆盖组织/岗位角色分类、身份岗位绑定、权限集合抽屉、
 
   await user.click(screen.getByRole('button', { name: '新建菜单' }))
   const menuModal = within(screen.getByRole('dialog', { name: '新建菜单' }))
-  await user.click(menuModal.getByLabelText('上级菜单'))
-  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '生产执行目录' }))
-  await user.click(menuModal.getByLabelText('菜单类型 *'))
+  await user.click(menuModal.getByLabelText('上级'))
+  const parentTree = within(await screen.findByRole('tree'))
+  expect(parentTree.getByRole('button', { name: '顶级节点' })).toBeTruthy()
+  await user.click(parentTree.getByRole('button', { name: '生产执行目录' }))
+  await user.type(menuModal.getByLabelText('名称'), '工艺看板外链')
+  await user.type(menuModal.getByLabelText('编码'), 'mes.board.link')
+  await user.click(menuModal.getByLabelText('图标'))
+  const iconDialog = within(await screen.findByRole('dialog', { name: '选择菜单图标' }))
+  await user.click(await iconDialog.findByRole('button', { name: 'bi:grid-fill' }))
+  await user.click(menuModal.getByLabelText('类型'))
   await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '外链' }))
-  await user.type(menuModal.getByLabelText(/菜单名称/), '工艺看板外链')
-  await user.type(menuModal.getByLabelText(/菜单编码/), 'mes.board.link')
-  await user.type(menuModal.getByLabelText('外链地址'), 'https://board.example.test')
-  await user.click(menuModal.getByRole('button', { name: '保存' }))
+  await user.type(menuModal.getByLabelText('路由地址'), 'board-frame')
+  await user.type(menuModal.getByLabelText('页面地址'), 'https://board.example.test')
+  await user.click(menuModal.getByRole('button', { name: '确定' }))
   await waitFor(() => expect(saveMenu).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
-    parentId: 'menu-dir', type: 7, urlAddress: 'https://board.example.test',
+    parentId: 'menu-dir',
+    icon: 'bi:grid-fill',
+    iconColor: '',
+    type: 7,
+    urlAddress: '/board-frame',
+    pageAddress: 'https://board.example.test',
   }), undefined))
 
   await user.click(screen.getByRole('button', { name: '权限资源' }))
@@ -1057,4 +1069,86 @@ it('覆盖菜单子资源删除、条件构建器自定义常量切换、导入�
   await user.click(await imp.findByRole('button', { name: '移除文件' }))
   await user.click(within(screen.getByRole('dialog', { name: '确认移除文件' })).getByRole('button', { name: '确定' }))
   expect(imp.queryByText(/u\.csv/)).toBeNull()
+})
+
+it('覆盖双图标库（Bootstrap Icons / Simple Icons / 系统精选）、菜单页面类型与 24 栅格表单布局规范', async () => {
+  const user = userEvent.setup()
+  const saveMenu = vi.fn<OperationsApi['saveMenu']>(async (_t, body) => ({ ...sampleMenus[1]!, ...body, id: 'menu-page-new' }))
+  await mountConsole('?section=menus', {
+    menus: async () => ({ items: sampleMenus, apps: [] }),
+    saveMenu,
+  })
+
+  await user.click(await screen.findByRole('button', { name: '新建菜单' }))
+  const modal = within(screen.getByRole('dialog', { name: '新建菜单' }))
+
+  // 1. 必填与编码格式校验：未选上级 -> 报错；选顶级节点 + 非法编码 -> 报错
+  await user.type(modal.getByLabelText('名称'), '质量追溯大屏')
+  await user.type(modal.getByLabelText('编码'), '.bad.code.')
+  await user.click(modal.getByRole('button', { name: '确定' }))
+  expect((await modal.findByRole('alert')).textContent).toContain('请选择上级菜单')
+
+  await user.click(modal.getByLabelText('上级'))
+  await user.type(modal.getByLabelText('上级'), '生产')
+  await user.clear(modal.getByLabelText('上级'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '顶级节点' }))
+  await user.click(modal.getByRole('button', { name: '确定' }))
+  expect((await modal.findByRole('alert')).textContent).toContain('编码只能输入英文')
+
+  await user.clear(modal.getByLabelText('编码'))
+  await user.type(modal.getByLabelText('编码'), 'mes.quality.trace')
+  await user.click(modal.getByRole('button', { name: '确定' }))
+  expect((await modal.findByRole('alert')).textContent).toContain('请选择菜单图标')
+
+  // 2. 双图标库切换：Bootstrap 通用（实心/描边过滤 + 中文同义词搜索 + 分页）与 Simple 品牌库
+  await user.click(modal.getByLabelText('图标'))
+  const picker = within(await screen.findByRole('dialog', { name: '选择菜单图标' }))
+  await waitFor(() => expect(picker.getByRole('button', { name: '图标下一页' })).toBeTruthy())
+  await user.click(picker.getByRole('button', { name: '图标下一页' }))
+  await user.click(picker.getByRole('button', { name: '图标上一页' }))
+  await user.click(picker.getByRole('button', { name: '实心' }))
+  await user.click(picker.getByRole('button', { name: '描边' }))
+  await user.type(picker.getByLabelText('搜索图标'), '权限')
+  await user.clear(picker.getByLabelText('搜索图标'))
+  await user.click(picker.getByRole('tab', { name: '系统精选' }))
+  expect(picker.getByRole('button', { name: /系统权限/ })).toBeTruthy()
+  await user.click(picker.getByRole('tab', { name: 'Simple 品牌' }))
+  await user.click(await picker.findByRole('button', { name: 'simple-icons:github' }))
+
+  // 3. 页面类型（type=2）：校验类型必填后选择「页面」，填写路由地址与页面地址并切换开关
+  await user.click(modal.getByRole('button', { name: '确定' }))
+  expect((await modal.findByRole('alert')).textContent).toContain('请选择菜单类型')
+
+  await user.click(modal.getByLabelText('类型'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '页面' }))
+  await user.type(modal.getByLabelText('路由地址'), 'quality/trace')
+  await user.type(modal.getByLabelText('页面地址'), 'mes/quality/index')
+  await user.click(modal.getByRole('switch', { name: '隐藏' }))
+  await user.click(modal.getByRole('button', { name: '确定' }))
+
+  await waitFor(() => expect(saveMenu).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    parentId: null,
+    name: '质量追溯大屏',
+    code: 'mes.quality.trace',
+    icon: 'simple-icons:github',
+    iconColor: '',
+    type: 2,
+    urlAddress: '/quality/trace',
+    pageAddress: 'mes/quality/index',
+    hidden: true,
+  }), undefined))
+
+  // 4. 校验标准化表单栅格规范（24 栅格 / 600px 弹窗基准 / 主题色图标渲染）
+  expect(FORM_LAYOUT_STANDARD.carriers.modal.widths.sm).toBe(600)
+  expect(FORM_LAYOUT_STANDARD.grid.columns).toBe(24)
+  expect(FORM_LAYOUT_STANDARD.grid.itemGap).toBe(20)
+  const { container } = render(
+    <FormGrid>
+      <FormCol span={12}>{renderMenuIcon('bi:grid-fill', 16)}</FormCol>
+      <FormCol span={12}>{renderMenuIcon('simple-icons:openai', 16)}</FormCol>
+    </FormGrid>,
+  )
+  expect(container.querySelector('.jx-form-grid-24')).toBeTruthy()
+  expect(container.querySelectorAll('.jx-form-col').length).toBe(2)
+  expect(container.querySelector('.jx-theme-icon')).toBeTruthy()
 })

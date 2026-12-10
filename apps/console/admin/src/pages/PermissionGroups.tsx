@@ -12,7 +12,7 @@ import type {
 } from '../api'
 import { AuthorizeMatrixPanel } from './authorize-matrix'
 import {
-  Badge, EmptyBox, field, formatDate, PermissionSpaceBar, ReadStatus,
+  Badge, EmptyBox, field, formatDate, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
   required, Segments, Table, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
@@ -135,10 +135,12 @@ function PermissionGroupsWorkbench({ tenant, api, onError }: {
         }, current?.id)
         groupsState.refresh()
       }}>
-        <label>权限集合名称 *<input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="请输入权限集合名称" /></label>
-        <label>权限集合编码<input name="code" defaultValue={editor === 'new' ? '' : editor.code} placeholder="选填，留空自动生成" /></label>
-        <label>排序<input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 0 : editor.sortOrder)} /></label>
-        <label>说明<textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，描述该权限模板包含的业务能力" /></label>
+        <div className="jx-h-form">
+          <label><span className="jx-h-label">{renderRequiredLabel('权限集合名称 *')}</span><input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="请输入权限集合名称" /></label>
+          <label><span className="jx-h-label">权限集合编码</span><input name="code" defaultValue={editor === 'new' ? '' : editor.code} placeholder="选填，留空自动生成" /></label>
+          <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 0 : editor.sortOrder)} /></label>
+          <label><span className="jx-h-label">说明</span><textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，描述该权限模板包含的业务能力" /></label>
+        </div>
       </WorkbenchForm>
     )}
 

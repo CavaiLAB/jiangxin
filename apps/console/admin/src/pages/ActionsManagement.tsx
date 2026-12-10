@@ -4,7 +4,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { ActionItem, OperationsApi } from '../api'
 import {
-  Badge, EmptyBox, field, PagingBar, PermissionSpaceBar, ReadStatus,
+  Badge, EmptyBox, field, PagingBar, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
   required, SelectBox, Table, useRead, useSpace, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -113,10 +113,12 @@ function ActionsWorkbench({ tenant, api, onError }: {
         }, current?.id)
         state.refresh()
       }}>
-        <label>动作名称 *<input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="例如：放行审核" /></label>
-        <label>动作编码 *<input name="code" defaultValue={editor === 'new' ? '' : editor.code} required placeholder="例如：btn_release" /></label>
-        <label>排序<input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 10 : editor.sortOrder)} /></label>
-        <label>动作说明<textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，说明该标准按钮动作的触发语义" /></label>
+        <div className="jx-h-form">
+          <label><span className="jx-h-label">{renderRequiredLabel('动作名称 *')}</span><input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="例如：放行审核" /></label>
+          <label><span className="jx-h-label">{renderRequiredLabel('动作编码 *')}</span><input name="code" defaultValue={editor === 'new' ? '' : editor.code} required placeholder="例如：btn_release" /></label>
+          <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 10 : editor.sortOrder)} /></label>
+          <label><span className="jx-h-label">动作说明</span><textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，说明该标准按钮动作的触发语义" /></label>
+        </div>
       </WorkbenchForm>
     )}
 

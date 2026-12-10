@@ -11,7 +11,7 @@ import type {
 import { orgTypeLabels } from './OrganizationDirectory'
 import {
   Badge, CheckList, EmptyBox, field, genderLabels, PermissionSpaceBar,
-  ReadStatus, required, Segments, statusLabels, Table, useAction,
+  ReadStatus, renderRequiredLabel, required, Segments, statusLabels, Table, useAction,
   useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -370,10 +370,19 @@ function RoleFormModal({
     }, role?.id)
     saved(result.id)
   }}>
-    <div className="jx-two-col-form">
-      <label>角色名称 *<input name="name" defaultValue={role?.name ?? ''} required placeholder={`请输入${catLabel}名称`} /></label>
-      <label>角色编码<input name="code" defaultValue={role?.code ?? ''} placeholder="选填，留空自动生成" /></label>
-    </div>
+    {isUserRole ? (
+      <div className="jx-h-grid">
+        <label><span className="jx-h-label">{renderRequiredLabel('角色名称 *')}</span><input name="name" defaultValue={role?.name ?? ''} required placeholder={`请输入${catLabel}名称`} /></label>
+        <label><span className="jx-h-label">角色编码</span><input name="code" defaultValue={role?.code ?? ''} placeholder="选填，留空自动生成" /></label>
+      </div>
+    ) : (
+      <div className="jx-h-form">
+        <label><span className="jx-h-label">{renderRequiredLabel('角色名称 *')}</span><input name="name" defaultValue={role?.name ?? ''} required placeholder={`请输入${catLabel}名称`} /></label>
+        <label><span className="jx-h-label">角色编码</span><input name="code" defaultValue={role?.code ?? ''} placeholder="选填，留空自动生成" /></label>
+        <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(role?.sortOrder ?? 0)} /></label>
+        <label><span className="jx-h-label">角色说明</span><textarea name="description" defaultValue={role?.description ?? ''} placeholder="选填，说明该角色的职责与授权范围" /></label>
+      </div>
+    )}
 
     {isUserRole && (
       <div className="jx-tools">
@@ -414,8 +423,12 @@ function RoleFormModal({
       )}
     </>}
 
-    <label>排序<input type="number" name="sortOrder" defaultValue={String(role?.sortOrder ?? 0)} /></label>
-    <label>角色说明<textarea name="description" defaultValue={role?.description ?? ''} placeholder="选填，说明该角色的职责与授权范围" /></label>
+    {isUserRole && (
+      <div className="jx-h-grid">
+        <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(role?.sortOrder ?? 0)} /></label>
+        <label className="jx-h-span-2"><span className="jx-h-label">角色说明</span><textarea name="description" defaultValue={role?.description ?? ''} placeholder="选填，说明该角色的职责与授权范围" /></label>
+      </div>
+    )}
   </WorkbenchForm>
 }
 

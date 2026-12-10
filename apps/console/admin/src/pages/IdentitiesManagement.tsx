@@ -6,7 +6,7 @@ import {
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { IdentityBundle, OperationsApi, OrganizationDirectory, Position, Role } from '../api'
 import {
-  Badge, EmptyBox, field, PermissionSpaceBar, ReadStatus,
+  Badge, EmptyBox, field, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
   required, Segments, Table, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
@@ -222,10 +222,12 @@ function IdentitiesWorkbench({ tenant, api, onError }: {
         setSelectedId(saved.id)
         rbac.refresh()
       }}>
-        <label>身份名称 *<input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="请输入身份名称" /></label>
-        <label>身份编码<input name="code" defaultValue={editor === 'new' ? '' : editor.code} placeholder="选填，留空自动生成" /></label>
-        <label>排序<input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 0 : (editor.sortOrder ?? 0))} /></label>
-        <label>身份描述<textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，说明该身份适用的业务视角" /></label>
+        <div className="jx-h-form">
+          <label><span className="jx-h-label">{renderRequiredLabel('身份名称 *')}</span><input name="name" defaultValue={editor === 'new' ? '' : editor.name} required placeholder="请输入身份名称" /></label>
+          <label><span className="jx-h-label">身份编码</span><input name="code" defaultValue={editor === 'new' ? '' : editor.code} placeholder="选填，留空自动生成" /></label>
+          <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editor === 'new' ? 0 : (editor.sortOrder ?? 0))} /></label>
+          <label><span className="jx-h-label">身份描述</span><textarea name="description" defaultValue={editor === 'new' ? '' : editor.description} placeholder="选填，说明该身份适用的业务视角" /></label>
+        </div>
       </WorkbenchForm>
     )}
 

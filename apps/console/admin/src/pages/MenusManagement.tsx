@@ -2,7 +2,7 @@ import { useContext, useId, useState, type CSSProperties } from 'react'
 import { Button, Menu, Modal, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
-  ChevronDown, ChevronRight, Download, ExternalLink, FileCode2, Folder, MoreHorizontal,
+  ChevronDown, ChevronRight, Download, MoreHorizontal,
   Plus, RefreshCw, SlidersHorizontal, Trash2, Upload,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
@@ -10,10 +10,10 @@ import type { MenuItem, OperationsApi } from '../api'
 import { MenuResourceConfigPanel } from './menu-resources'
 import { triggerJsonDownload } from './permission-import-export'
 import {
-  Badge, collectSubtreeIds, EmptyBox, field, PermissionSpaceBar, PortalContainerProvider,
-  ReadStatus, required, SelectBox, SelectField, Table, TreeSelectField,
-  useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
-  type TreeOptionNode,
+  Badge, collectSubtreeIds, EmptyBox, field, FormValidationError, IconPickerBox, PermissionSpaceBar,
+  PortalContainerProvider, ReadStatus, renderMenuIcon, required, SelectBox,
+  SelectField, Table, TreeSelectField, useAction, useRead, useSpace,
+  WorkbenchContext, WorkbenchForm, Workspace, type TreeOptionNode,
 } from './workbench'
 
 export const MENU_TYPE_LABELS: Record<number, string> = {
@@ -23,7 +23,7 @@ export const MENU_TYPE_LABELS: Record<number, string> = {
   4: '数据字典',
   5: '数据报表',
   6: '数字大屏',
-  7: '外部链接',
+  7: '外链',
   8: '门户看板',
   9: '协同流程',
   10: '统计报表',
@@ -35,6 +35,9 @@ const CORE_MENU_TYPES = [
   { id: '2', name: '页面' },
   { id: '7', name: '外链' },
 ] as const
+
+const TOP_ROOT_VALUE = '__ROOT__'
+const ENCODE_PATTERN = /^(?!\.)(?!.*\.$)[A-Za-z0-9._-]+$/
 
 export function MenusManagement({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
@@ -131,7 +134,7 @@ function MenusWorkbench({ tenant, api, onError }: {
         enabled: field(form, 'enabled') as '' | 'true' | 'false',
       })
     }} onReset={() => setFilter({ q: '', enabled: '' })}>
-      <label>关键词<input name="q" placeholder="搜索菜单名称、编码或路由地址" /></label>
+      <label>关键词<input name="q" placeholder="请输入关键词" /></label>
       <div className="jx-inline-select-field">
         <label htmlFor={statusSelectId}>状态</label>
         <SelectBox
@@ -142,7 +145,7 @@ function MenusWorkbench({ tenant, api, onError }: {
           items={[
             { id: '', name: '全部' },
             { id: 'true', name: '启用' },
-            { id: 'false', name: '停用' },
+            { id: 'false', name: '禁用' },
           ]}
         />
       </div>
@@ -164,7 +167,7 @@ function MenusWorkbench({ tenant, api, onError }: {
     {exportAction.error && <p className="jx-work-status" role="alert">{exportAction.error}</p>}
 
     <Table label="菜单树表格" columns={[
-      '菜单名称', '编码', '路由地址', '隐藏', '类型', '排序', '状态', '操作',
+      '菜单名称', '编码', '菜单地址', '是否隐藏', '图标', '类型', '排序', '状态', '操作',
     ]} rows={flatRows.map(({ item, depth, hasChildren }) => {
       const open = !closedIds.includes(item.id)
       const isDir = item.type === 1
@@ -181,20 +184,16 @@ function MenusWorkbench({ tenant, api, onError }: {
                 {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
               </button>
             ) : <span className="jx-tree-expander" aria-hidden />}
-            {isDir
-              ? <Folder size={14} className="jx-tree-node-icon" aria-hidden />
-              : item.type === 7
-                ? <ExternalLink size={14} className="jx-tree-node-icon" aria-hidden />
-                : <FileCode2 size={14} className="jx-tree-node-icon" aria-hidden />}
             <strong>{item.name}</strong>
             {item.isMain && <Badge tone="neutral">核心</Badge>}
           </div>,
           <code>{item.code}</code>,
           item.urlAddress || item.pageAddress || '—',
-          item.hidden ? <Badge tone="amber">是</Badge> : '否',
-          <Badge tone={isDir ? 'neutral' : 'blue'}>{MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`}</Badge>,
+          item.hidden ? '是' : '否',
+          renderMenuIcon(item.icon || (isDir ? 'Folder' : 'FileCode2'), 16),
+          MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`,
           item.sortOrder,
-          <Badge tone={item.enabled ? 'green' : 'neutral'}>{item.enabled ? '启用' : '停用'}</Badge>,
+          <Badge tone={item.enabled ? 'green' : 'red'}>{item.enabled ? '启用' : '禁用'}</Badge>,
           <div className="jx-tools">
             <button type="button" className="jx-table-link" onClick={() => setEditor({ mode: 'edit', target: item })}>编辑</button>
             {!isDir && (
@@ -289,7 +288,8 @@ function MenuResourceDrawer({ api, tenant, menu, close, onChanged, onError }: {
   </Drawer>
 }
 
-function toDirectoryTreeNodes(directories: MenuItem[], excludeRootId?: string): TreeOptionNode[] {
+function toParentMenuTreeNodes(menus: MenuItem[], excludeRootId?: string): TreeOptionNode[] {
+  const directories = menus.filter(m => m.type === 1)
   const excluded = excludeRootId ? collectSubtreeIds(directories, excludeRootId) : new Set<string>()
   return [...directories]
     .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -298,6 +298,7 @@ function toDirectoryTreeNodes(directories: MenuItem[], excludeRootId?: string): 
       id: m.id,
       parentId: m.parentId,
       name: m.name,
+      icon: renderMenuIcon(m.icon || 'Folder', 15),
     }))
 }
 
@@ -313,34 +314,68 @@ function MenuFormModal({
   saved(): void
   onError(error: unknown): void
 }) {
-  const [parentId, setParentId] = useState<string>(editing ? (editing.parentId ?? '') : (defaultParentId ?? ''))
-  const [type, setType] = useState<number>(() => {
-    if (editing) return editing.type
-    return parentId ? 2 : 1
+  const iconFieldId = useId()
+  const urlInputId = useId()
+  const pageInputId = useId()
+
+  const [parentId, setParentId] = useState<string>(() => {
+    if (editing) return editing.parentId ?? TOP_ROOT_VALUE
+    return defaultParentId ?? ''
   })
+  const [icon, setIcon] = useState<string>(editing?.icon ?? '')
+  const [type, setType] = useState<number | ''>(() => (editing ? editing.type : ''))
   const [linkTarget, setLinkTarget] = useState<'_self' | '_blank'>(editing?.linkTarget ?? '_self')
   const [enabled, setEnabled] = useState<boolean>(editing?.enabled ?? true)
   const [hidden, setHidden] = useState<boolean>(editing?.hidden ?? false)
 
-  const dirTreeNodes = toDirectoryTreeNodes(allMenus.filter(m => m.type === 1), editing?.id)
-  const typeOptions = CORE_MENU_TYPES.some(t => Number(t.id) === type)
-    ? CORE_MENU_TYPES
-    : [...CORE_MENU_TYPES, { id: String(type), name: MENU_TYPE_LABELS[type] ?? `类型${type}` }]
+  const dirTreeNodes = toParentMenuTreeNodes(allMenus, editing?.id)
+  const typeOptions = type !== '' && !CORE_MENU_TYPES.some(t => Number(t.id) === type)
+    ? [...CORE_MENU_TYPES, { id: String(type), name: MENU_TYPE_LABELS[type] ?? `类型${type}` }]
+    : CORE_MENU_TYPES
 
-  return <WorkbenchForm title={editing ? '编辑菜单' : '新建菜单'} wide close={close} onError={onError} submit={async form => {
+  const showRouteAddress = type === 2 || (type === 7 && linkTarget === '_self')
+  const showPageAddress = type === 2 || type === 7
+
+  return <WorkbenchForm title={editing ? '编辑菜单' : '新建菜单'} submitLabel="确定" close={close} onError={onError} submit={async form => {
+    if (!parentId) {
+      throw new FormValidationError('请选择上级菜单。')
+    }
+    const name = field(form, 'name')
+    const code = field(form, 'code')
+    if (!ENCODE_PATTERN.test(code)) {
+      throw new FormValidationError('编码只能输入英文、数字、小数点、下划线或连字符，且小数点不能放在首尾。')
+    }
+    if (!icon) {
+      throw new FormValidationError('请选择菜单图标。')
+    }
+    if (type === '') {
+      throw new FormValidationError('请选择菜单类型。')
+    }
+
+    const rawUrl = showRouteAddress ? field(form, 'urlAddress') : ''
+    const rawPage = showPageAddress ? field(form, 'pageAddress') : ''
+    if (type === 7 && rawPage && !/^https?:\/\//i.test(rawPage)) {
+      throw new FormValidationError('外链页面地址须以 http:// 或 https:// 开头。')
+    }
+
+    const normalizedUrl = showRouteAddress && rawUrl
+      ? (rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`)
+      : (type === 7 ? rawPage : '')
+
     await required(api.saveMenu)(tenant, {
-      parentId: parentId || null,
+      parentId: parentId === TOP_ROOT_VALUE ? null : parentId,
       systemScope: editing?.systemScope ?? 'system',
       appCode: editing?.appCode ?? 'system',
       appName: editing?.appName ?? '平台控制台',
       category: editing?.category ?? 'Web',
-      name: field(form, 'name'),
-      code: field(form, 'code'),
-      icon: field(form, 'icon') || (type === 1 ? 'Folder' : 'FileCode2'),
+      name,
+      code,
+      icon,
+      iconColor: '',
       type,
-      urlAddress: type === 1 ? '' : field(form, 'urlAddress'),
-      pageAddress: type === 1 ? '' : field(form, 'pageAddress'),
-      linkTarget,
+      urlAddress: normalizedUrl,
+      pageAddress: rawPage,
+      linkTarget: type === 7 ? linkTarget : '_self',
       moduleRef: editing?.moduleRef ?? null,
       sortOrder: Number(field(form, 'sortOrder') || '0'),
       enabled,
@@ -349,47 +384,98 @@ function MenuFormModal({
     }, editing?.id)
     saved()
   }}>
-    <div className="jx-h-grid">
+    <div className="jx-h-form">
       <TreeSelectField
-        label="上级菜单"
+        label="上级"
         nodes={dirTreeNodes}
         value={parentId}
+        placeholder="请选择"
         rootOptionLabel="顶级节点"
-        change={setParentId}
-      />
-      <SelectField
-        label="菜单类型 *"
-        items={typeOptions}
-        value={String(type)}
-        change={v => setType(Number(v))}
+        rootOptionValue={TOP_ROOT_VALUE}
+        rootAsParent
         required
+        change={next => setParentId(next)}
       />
-      <label><span className="jx-h-label">菜单名称 <span className="jx-req-star">*</span></span><input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入" /></label>
-      <label><span className="jx-h-label">菜单编码 <span className="jx-req-star">*</span></span><input name="code" defaultValue={editing?.code ?? ''} required placeholder="如 system.users" /></label>
-      {type !== 1 && <>
-        <label><span className="jx-h-label">{type === 7 ? '外链地址' : '路由地址'}</span><input name="urlAddress" defaultValue={editing?.urlAddress ?? ''} placeholder={type === 7 ? 'https://...' : '/admin/?section=...'} /></label>
-        {type === 7 ? (
-          <SelectField
-            label="打开方式"
-            value={linkTarget}
-            change={v => setLinkTarget(v as '_self' | '_blank')}
-            items={[
-              { id: '_self', name: '内嵌工作区打开' },
-              { id: '_blank', name: '新窗口标签页打开' },
-            ]}
-          />
-        ) : (
-          <label><span className="jx-h-label">页面地址</span><input name="pageAddress" defaultValue={editing?.pageAddress ?? ''} placeholder="选填，前端视图路径" /></label>
-        )}
-      </>}
-      <label><span className="jx-h-label">菜单图标</span><input name="icon" defaultValue={editing?.icon ?? ''} placeholder="如 ShieldCheck" /></label>
-      <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} /></label>
-      <label className="jx-h-span-2"><span className="jx-h-label">说明</span><textarea name="description" defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
-    </div>
+      <label><span className="jx-h-label" data-required>名称</span><input name="name" defaultValue={editing?.name ?? ''} maxLength={50} required placeholder="请输入" /></label>
+      <label><span className="jx-h-label" data-required>编码</span><input name="code" defaultValue={editing?.code ?? ''} maxLength={50} required placeholder="请输入" /></label>
+      <div className="jx-field">
+        <label htmlFor={iconFieldId} data-required>图标</label>
+        <IconPickerBox
+          id={iconFieldId}
+          value={icon}
+          change={next => setIcon(next)}
+          placeholder="请选择"
+        />
+      </div>
+      <SelectField
+        label="类型"
+        items={typeOptions}
+        value={type === '' ? '' : String(type)}
+        placeholder="请选择"
+        required
+        change={v => {
+          const nextType = Number(v)
+          setType(nextType)
+          if (nextType !== 7) setLinkTarget('_self')
+        }}
+      />
 
-    <div className="jx-tools">
-      <Switch checked={enabled} onChange={setEnabled} label="启用菜单" />
-      <Switch checked={hidden} onChange={setHidden} label="在导航栏中隐藏" />
+      {showRouteAddress && (
+        <div className="jx-field">
+          <label htmlFor={urlInputId} data-required>路由地址</label>
+          <div className="jx-input-addon-group">
+            <span className="jx-input-addon-prefix">/</span>
+            <input
+              id={urlInputId}
+              name="urlAddress"
+              defaultValue={(editing?.urlAddress ?? '').replace(/^\/+/, '')}
+              required
+              placeholder="请输入"
+            />
+          </div>
+        </div>
+      )}
+
+      {showPageAddress && (
+        <div className="jx-field">
+          <label htmlFor={pageInputId} data-required>页面地址</label>
+          <div className="jx-input-addon-group">
+            {type === 2 && <span className="jx-input-addon-prefix">@/views/</span>}
+            <input
+              id={pageInputId}
+              name="pageAddress"
+              defaultValue={type === 2 ? (editing?.pageAddress ?? '').replace(/^@\/views\//, '') : (editing?.pageAddress || editing?.urlAddress || '')}
+              required
+              placeholder={type === 7 ? '请输入（以 http:// 或 https:// 开头）' : '请输入'}
+            />
+            {type === 7 && (
+              <span className="jx-input-addon-suffix">
+                <SelectBox
+                  ariaLabel="外链打开方式"
+                  compact
+                  value={linkTarget}
+                  change={v => setLinkTarget(v as '_self' | '_blank')}
+                  items={[
+                    { id: '_self', name: '_self' },
+                    { id: '_blank', name: '_blank' },
+                  ]}
+                />
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" min={0} max={999999} defaultValue={String(editing?.sortOrder ?? 0)} placeholder="请输入" /></label>
+      <div className="jx-h-row">
+        <span className="jx-h-label">状态</span>
+        <div><Switch checked={enabled} onChange={setEnabled} label="状态" /></div>
+      </div>
+      <div className="jx-h-row">
+        <span className="jx-h-label">隐藏</span>
+        <div><Switch checked={hidden} onChange={setHidden} label="隐藏" /></div>
+      </div>
+      <label><span className="jx-h-label">说明</span><textarea name="description" rows={4} defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
     </div>
   </WorkbenchForm>
 }
@@ -405,7 +491,7 @@ function MenuTemplateImportModal({
   onError(error: unknown): void
 }) {
   const active = useContext(WorkbenchContext)?.active ?? true
-  const [parentId, setParentId] = useState('')
+  const [parentId, setParentId] = useState(TOP_ROOT_VALUE)
   const [strategy, setStrategy] = useState<0 | 1>(0)
   const [templateJson, setTemplateJson] = useState('')
   const [fileName, setFileName] = useState('')
@@ -441,7 +527,7 @@ function MenuTemplateImportModal({
     setLocalError('')
     void action.run(async () => {
       await required(api.importMenuTemplate)(tenant, {
-        parentId: parentId || null,
+        parentId: !parentId || parentId === TOP_ROOT_VALUE ? null : parentId,
         systemScope: 'system',
         category: 'Web',
         conflictMode: strategy === 0 ? 'skip' : 'append',
@@ -456,10 +542,12 @@ function MenuTemplateImportModal({
     <PortalContainerProvider>
       <div className="jx-work-form">
         <TreeSelectField
-          label="上级菜单"
-          nodes={toDirectoryTreeNodes(directories)}
+          label="上级"
+          nodes={toParentMenuTreeNodes(directories)}
           value={parentId}
           rootOptionLabel="顶级节点"
+          rootOptionValue={TOP_ROOT_VALUE}
+          rootAsParent
           change={setParentId}
         />
         <fieldset className="jx-check-list">
