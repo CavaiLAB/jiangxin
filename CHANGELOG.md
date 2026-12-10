@@ -41,6 +41,7 @@
 
 ### 管理端与认证页
 
+- 匠心自托管模型供应商可在线配置 GPUWorks 的内网管理地址和平台令牌。（[#207](https://github.com/CavaiLAB/jiangxin/pull/207)）
 - 「算力与推理」可管理模型文件、查看节点副本、加速卡占用、调度原因和请求追踪，「模型服务」试验场支持多轮对话。（[#205](https://github.com/CavaiLAB/jiangxin/pull/205)、[#206](https://github.com/CavaiLAB/jiangxin/pull/206)）
 - 「算力与推理」提供计算资源、监控、用量和推理部署管理，自托管服务的部署就绪后可登记为模型目录候选。（[#203](https://github.com/CavaiLAB/jiangxin/pull/203)、[#204](https://github.com/CavaiLAB/jiangxin/pull/204)）
 - 管理端「MCP 服务」升级为「已开通 MCP / 自定义 MCP」双页签与「接入已有 MCP 服务（支持 `npx`、`uvx`、`http` 标准 JSON 直贴脱敏及按需唤醒/极速热备沙箱调度）」「API 转 MCP（支持 OpenAPI / `curl` 导入、写接口默认人工确认与在线试调）」双创建流程；「插件市场」支持拖拽 `.zip` 或 `.md` 文件零表单自动目录纠偏与三格白话快写自动生成标准技能包。
