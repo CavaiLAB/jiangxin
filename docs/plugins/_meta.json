@@ -8,6 +8,7 @@
   "desktop-account",
   {"type": "section-header", "label": "管理端与连接器"},
   "model-services",
+  "inference",
   "integrations",
   "connections",
   {"type": "section-header", "label": "工作区"},
