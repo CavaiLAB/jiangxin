@@ -57,24 +57,38 @@ async function connect(controlling) {
   }
 }
 
+function updateViewportScale() {
+  if (activeConnection) activeConnection.scaleViewport = !showOriginalSize
+}
+
+// 页内全屏只改变桌面的尺寸，不触发 noVNC 所监听的窗口 resize。
+new ResizeObserver(updateViewportScale).observe(desktop)
+
 originalSize.addEventListener('click', () => {
   showOriginalSize = !showOriginalSize
   originalSize.setAttribute('aria-pressed', String(showOriginalSize))
-  if (activeConnection) activeConnection.scaleViewport = !showOriginalSize
+  updateViewportScale()
 })
 
-function renderFullscreenAction() {
-  const expanded = document.fullscreenElement === workspace
-  fullscreen.setAttribute('aria-pressed', String(expanded || compact))
-  if (expanded) fullscreen.textContent = '退出全屏'
-  else if (compact) fullscreen.textContent = '恢复布局'
-  else fullscreen.textContent = document.fullscreenEnabled ? '全屏' : '展开桌面'
+function syncFullscreenState() {
+  const expanded = document.fullscreenElement === workspace || compact
+  fullscreen.setAttribute('aria-pressed', String(expanded))
+  fullscreen.textContent = expanded ? '退出全屏' : '全屏'
+}
+
+function returnDesktopFocus() {
+  const connection = activeConnection
+  if (!connection || connection.viewOnly) return
+  requestAnimationFrame(() => {
+    if (connection === activeConnection) connection.focus()
+  })
 }
 
 function setCompactLayout(enabled) {
   compact = enabled
   workspace.toggleAttribute('data-compact', enabled)
-  renderFullscreenAction()
+  syncFullscreenState()
+  returnDesktopFocus()
 }
 
 fullscreen.addEventListener('click', async () => {
@@ -92,8 +106,17 @@ fullscreen.addEventListener('click', async () => {
     fullscreen.disabled = false
   }
 })
-document.addEventListener('fullscreenchange', renderFullscreenAction)
-renderFullscreenAction()
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenState()
+  returnDesktopFocus()
+})
+document.addEventListener('keydown', event => {
+  if (!compact || event.key !== 'Escape') return
+  event.preventDefault()
+  event.stopPropagation()
+  setCompactLayout(false)
+}, true)
+syncFullscreenState()
 
 takeover.addEventListener('click', () => connect(true))
 finish.addEventListener('click', () => connect(false))

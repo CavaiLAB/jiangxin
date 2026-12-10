@@ -98,6 +98,20 @@ RUN install -d /etc/apt/keyrings \
     && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends google-chrome-stable \
     && rm -f /etc/apt/sources.list.d/jx-google-chrome.list /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/jx-google-chrome.asc \
     && rm -rf /var/lib/apt/lists/*
+# 基础镜像排除了消息目录中的 mo 文件，只恢复工作桌面需要的简体中文翻译。
+RUN printf '%s\n' \
+        'path-include=/usr/share/locale/zh_CN/LC_MESSAGES/*.mo' \
+        'path-include=/usr/share/locale/zh_Hans/LC_MESSAGES/*.mo' \
+        >/etc/dpkg/dpkg.cfg.d/zz-jx-simplified-chinese \
+    && apt-get -o Acquire::Retries=3 update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends --reinstall \
+        locales language-pack-zh-hans language-pack-gnome-zh-hans libreoffice-l10n-zh-cn \
+        libexo-common libgarcon-common libxfce4ui-common libxfce4util-common \
+        thunar-data xfce4-appfinder xfce4-panel xfce4-session xfce4-settings xfce4-terminal xfdesktop4-data xfwm4 \
+    && localedef -i zh_CN -f UTF-8 zh_CN.UTF-8 \
+    && localedef -i en_US -f UTF-8 en_US.UTF-8 \
+    && rm -rf /var/lib/apt/lists/*
+ENV LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8
 COPY workstation/silver-workspace.jpg /usr/share/backgrounds/jx-silver-workspace.jpg
 COPY workstation/xfconf/ /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
 COPY workstation/applications.menu /etc/xdg/menus/jx-workstation.menu
