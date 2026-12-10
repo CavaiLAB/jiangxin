@@ -3,7 +3,7 @@ import { RequestError } from '@jx/platform/contracts'
 
 export { RequestError }
 
-export type Provider = 'openai-compatible' | 'gpustack'
+export type Provider = 'openai-compatible' | 'gpustack' | 'gpuworks'
 export type ConnectionMode = 'public' | 'internal'
 export interface ApiKeyView { id: string; name: string; maskedKey: string }
 export interface ApiKeyInput { id?: string; name: string; apiKey?: string }
@@ -26,14 +26,20 @@ export interface DirectoryModel {
 }
 export interface Directory { source: string; fetchedAt: string | null; stale: boolean; baseUrl?: string | null; models: DirectoryModel[] }
 export interface Probe { remoteName: string; kind: string; at: string; elapsedMs: number; outcome: string; answer: string | null }
+export interface DeploymentSource {
+  deploymentId: number
+  servedName: string
+  health: 'healthy' | 'degraded' | 'unknown'
+}
 export interface Upstream extends Binding {
   catalogId?: string | null; probe?: Probe | null
   connectionMode?: ConnectionMode
   hasApiKey?: boolean
   apiKeys?: ApiKeyView[]
   candidateModels?: string[]
+  deploymentSources?: DeploymentSource[]
   id: string; label: string; revision: number; active: Binding | null; reviewed: boolean
-  health: 'unknown' | 'healthy' | 'unavailable'; checkedAt: string | null; discovered: string[]
+  health: 'unknown' | 'healthy' | 'degraded' | 'unavailable'; checkedAt: string | null; discovered: string[]
 }
 export interface Model {
   name: string; label: string; upstreamId: string; remoteName: string; kind: 'chat' | 'embedding'

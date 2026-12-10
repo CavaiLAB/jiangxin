@@ -77,7 +77,7 @@ export function ProviderModelPicker({
   const currentPage = Math.min(page, pages - 1)
   const visible = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
   const selectedOnPage = visible.filter(id => chosen.has(id)).length
-  const selfHosted = preset.id === 'gpustack'
+  const selfHosted = preset.id === 'gpuworks'
   const noCatalog = selfHosted || preset.id === 'custom'
 
   function toggle(idsToChange: string[], add: boolean) {
