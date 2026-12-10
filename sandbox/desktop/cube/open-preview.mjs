@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 
-const [configPath, port = '55110'] = process.argv.slice(2)
-if (!configPath) {
-  console.error('用法：node cube/open-preview.mjs <接入配置> [本机端口]')
+const [configPath, port = '55110', mode] = process.argv.slice(2)
+if (!configPath || (mode && mode !== '--dsh')) {
+  console.error('用法：node cube/open-preview.mjs <接入配置> [本机端口] [--dsh]')
   process.exit(1)
 }
 const { sandboxHost, proxyPort, trafficToken, viewerToken } = JSON.parse(await readFile(configPath, 'utf8'))
@@ -31,6 +31,14 @@ const server = createServer((incoming, outgoing) => {
   }
   const upstream = proxy(incoming)
   upstream.on('response', remote => {
+    const policy = remote.headers['content-security-policy']
+    if (mode === '--dsh' && incoming.url === '/' && typeof policy === 'string') {
+      // 只在专用入口允许 DSH 桌面外壳嵌入，保留其他 CSP 指令。
+      remote.headers['content-security-policy'] = policy.replace(
+        /(^|;\s*)frame-ancestors\s+'none'(?=;|$)/,
+        '$1frame-ancestors dsh-app://app',
+      )
+    }
     outgoing.writeHead(remote.statusCode, remote.headers)
     remote.pipe(outgoing)
   })

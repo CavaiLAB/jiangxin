@@ -10,6 +10,9 @@ import type {
 } from '../api'
 import { useNotifications } from '../notifications'
 import {
+  deriveSkillSlug, extractZipEntries, normalizeUploadedSkillFiles, SKILL_QUICK_TEMPLATES, synthesizeQuickSkillPackage,
+} from './skill-package-utils'
+import {
   Badge, CheckList, field, formatDate, ReadStatus, required, Segments, SpacePicker, Table,
   useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
@@ -461,90 +464,401 @@ function PackageImportModal({ mode, tenant, close, onError, scan, submitImport, 
 }) {
   const active = useContext(WorkbenchContext)?.active ?? true
   const { busy, error, run } = useAction(onError)
-  const [slug, setSlug] = useState('process-sop-assistant')
+
+  const [entryMode, setEntryMode] = useState<'drop' | 'quick' | 'advanced'>('drop')
+  const [dragging, setDragging] = useState(false)
+  const [dropNotes, setDropNotes] = useState<string[]>([])
+  const [localError, setLocalError] = useState<string | null>(null)
+
   const [displayName, setDisplayName] = useState('')
+  const [customSlug, setCustomSlug] = useState('')
   const [version, setVersion] = useState('1.0.0')
   const [primaryKind, setPrimaryKind] = useState<MarketplaceKind>('skill')
   const [originBadge, setOriginBadge] = useState<MarketplaceOrigin>('enterprise')
   const [targetScope, setTargetScope] = useState<'workspace_only' | 'enterprise_market'>('enterprise_market')
   const [summary, setSummary] = useState('')
-  const [filePath, setFilePath] = useState('skills/process-sop-assistant/SKILL.md')
-  const [fileContent, setFileContent] = useState(() => defaultSkillTemplate('process-sop-assistant', '核对产线标准工序参数与质量记录'))
+  const [instructions, setInstructions] = useState(() => SKILL_QUICK_TEMPLATES.sop.body)
+  const [attachments, setAttachments] = useState<MarketplaceImportFile[]>([])
+
+  const [packageFiles, setPackageFiles] = useState<MarketplaceImportFile[]>(() => [
+    {
+      path: 'skills/process-sop-assistant/SKILL.md',
+      content: defaultSkillTemplate('process-sop-assistant', '核对产线标准工序参数与质量记录'),
+    },
+  ])
+  const [selectedFileIdx, setSelectedFileIdx] = useState(0)
   const [autoEnable, setAutoEnable] = useState(true)
   const [report, setReport] = useState<MarketplaceScanReport | null>(null)
 
-  function buildFiles(): MarketplaceImportFile[] {
-    return [{ path: filePath.trim(), content: fileContent }]
+  const effectiveSlug = customSlug.trim()
+    ? deriveSkillSlug(customSlug)
+    : deriveSkillSlug(displayName || 'process-sop-assistant')
+
+  function resolveEffectiveDraft(): {
+    slug: string
+    name: string
+    summaryText: string
+    files: MarketplaceImportFile[]
+  } {
+    if (entryMode === 'quick') {
+      const synthesized = synthesizeQuickSkillPackage({
+        displayName: displayName.trim() || '自定义业务技能',
+        slug: effectiveSlug,
+        triggerDescription: summary.trim() || SKILL_QUICK_TEMPLATES.sop.trigger,
+        instructions,
+        version,
+        attachments,
+      })
+      return {
+        slug: synthesized.slug,
+        name: synthesized.displayName,
+        summaryText: synthesized.summary,
+        files: synthesized.files,
+      }
+    }
+    return {
+      slug: customSlug.trim() || effectiveSlug,
+      name: displayName.trim() || customSlug.trim() || '新导入技能包',
+      summaryText: summary.trim() || '企业业务扩展能力包',
+      files: packageFiles,
+    }
   }
 
-  return <Modal open={active} title={mode === 'import' ? '导入并核验插件包' : '提交插件上架申请'} closeLabel="关闭"
+  async function handleDroppedOrPickedFiles(fileList: FileList | File[]) {
+    const arr = Array.from(fileList)
+    if (arr.length === 0) return
+    setLocalError(null)
+
+    try {
+      let rawFiles: MarketplaceImportFile[] = []
+      if (arr.length === 1 && arr[0]!.name.toLowerCase().endsWith('.zip')) {
+        const buf = await arr[0]!.arrayBuffer()
+        rawFiles = await extractZipEntries(buf)
+      } else {
+        for (const f of arr) {
+          const relPath = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name
+          const content = await f.text()
+          rawFiles.push({ path: relPath, content })
+        }
+      }
+
+      const normalized = normalizeUploadedSkillFiles(rawFiles, arr[0]!.name)
+      setCustomSlug(normalized.slug)
+      setDisplayName(normalized.displayName)
+      setSummary(normalized.summary)
+      setVersion(normalized.version)
+      setPrimaryKind(normalized.primaryKind)
+      setPackageFiles(normalized.files)
+      setSelectedFileIdx(0)
+      setDropNotes(normalized.notes)
+
+      await run(async () => {
+        const scanRes = await scan({ expectedId: undefined, originBadge, files: normalized.files })
+        setReport(scanRes)
+      })
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : '解析上传文件失败。')
+    }
+  }
+
+  function applyQuickTemplate(key: keyof typeof SKILL_QUICK_TEMPLATES) {
+    const tpl = SKILL_QUICK_TEMPLATES[key]
+    if (!summary.trim()) setSummary(tpl.trigger)
+    setInstructions(tpl.body)
+    setReport(null)
+  }
+
+  function switchEntryMode(next: 'drop' | 'quick' | 'advanced') {
+    if (entryMode === 'quick' && next === 'advanced') {
+      const draft = synthesizeQuickSkillPackage({
+        displayName: displayName.trim() || '自定义业务技能',
+        slug: effectiveSlug,
+        triggerDescription: summary.trim() || SKILL_QUICK_TEMPLATES.sop.trigger,
+        instructions,
+        version,
+        attachments,
+      })
+      setPackageFiles(draft.files)
+      setSelectedFileIdx(0)
+    }
+    setEntryMode(next)
+    setLocalError(null)
+  }
+
+  const activeFile = packageFiles[selectedFileIdx] ?? packageFiles[0]
+
+  return <Modal open={active} title={mode === 'import' ? '上传或新建技能 / 插件包' : '提交技能 / 插件上架申请'} closeLabel="关闭"
     onClose={() => { if (!busy) close() }} className="jx-work-modal jx-work-modal-wide">
     <div className="jx-work-form">
-      <label>插件唯一标识 (kebab-case)<input aria-label="插件唯一标识" value={slug} onChange={e => {
-        const next = e.target.value.trim().toLowerCase()
-        setSlug(next)
-        if (primaryKind === 'skill') setFilePath(`skills/${next || 'my-skill'}/SKILL.md`)
-      }} required /></label>
-      <label>显示名称<input aria-label="插件显示名称" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="例如 工序规程核对技能" required /></label>
-      <label>语义化版本号<input aria-label="语义化版本号" value={version} onChange={e => setVersion(e.target.value)} required /></label>
-      <label>主能力形态<select aria-label="主能力形态" value={primaryKind} onChange={e => setPrimaryKind(e.target.value as MarketplaceKind)}>
-        <option value="skill">技能包 (SKILL.md)</option>
-        <option value="connector">连接器包 (.mcp.json)</option>
-        <option value="app">工作台应用 (plugin.json)</option>
-      </select></label>
-      <label>来源标识<select aria-label="来源标识" value={originBadge} onChange={e => setOriginBadge(e.target.value as MarketplaceOrigin)}>
-        <option value="enterprise">企业私有</option>
-        <option value="community">受控社区</option>
-        {!tenant && <option value="official">官方签名</option>}
-      </select></label>
-      {mode === 'submit' && <label>申请上架范围<select aria-label="申请上架范围" value={targetScope} onChange={e => setTargetScope(e.target.value as typeof targetScope)}>
-        <option value="enterprise_market">企业全局插件市场</option>
-        <option value="workspace_only">仅当前企业工作区私有</option>
-      </select></label>}
-      <label>功能简介<input aria-label="功能简介" value={summary} onChange={e => setSummary(e.target.value)} placeholder="简述适用业务场景与权限需求" required /></label>
-      <label>包内相对路径<input aria-label="包内相对路径" value={filePath} onChange={e => setFilePath(e.target.value)} required /></label>
-      <label>清单或技能定义内容
-        <textarea aria-label="清单或技能定义内容" rows={6} value={fileContent} onChange={e => setFileContent(e.target.value)} required />
-      </label>
-      {mode === 'import' && tenant && <label className="jx-tools">
-        <input type="checkbox" checked={autoEnable} onChange={e => setAutoEnable(e.target.checked)} />导入后立即对当前企业空间启用
-      </label>}
+      <Segments
+        label="上传与创建方式"
+        options={[
+          { id: 'drop', label: '拖拽 .zip / .md 直传' },
+          { id: 'quick', label: '三格白话快写技能' },
+          { id: 'advanced', label: '包结构与源码预览' },
+        ] as const}
+        value={entryMode}
+        change={switchEntryMode}
+      />
+
+      {entryMode === 'drop' && (
+        <div className="jx-work-form">
+          <label
+            className="jx-skill-dropzone"
+            data-dragging={dragging}
+            onDragOver={e => { e.preventDefault(); setDragging(true) }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={e => {
+              e.preventDefault()
+              setDragging(false)
+              if (e.dataTransfer.files?.length) void handleDroppedOrPickedFiles(e.dataTransfer.files)
+            }}
+          >
+            <Upload size={22} aria-hidden />
+            <strong>将技能 .zip 压缩包或单个 .md 文档拖入此处，或点击选择文件</strong>
+            <small className="jx-muted">
+              无需手写 YAML 头或目录层级：自动剥离外层多余文件夹、自动补齐 skills/&lt;标识&gt;/SKILL.md 并立即执行 5 道安全扫描
+            </small>
+            <input
+              aria-label="选择技能包文件"
+              type="file"
+              multiple
+              accept=".zip,.md,.markdown,.json,.txt,.py,.mjs,.js,.sh"
+              style={{ display: 'none' }}
+              onChange={e => {
+                if (e.target.files?.length) void handleDroppedOrPickedFiles(e.target.files)
+              }}
+            />
+          </label>
+
+          {displayName && (
+            <div className="jx-deploy-box" role="status">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong>已自动识别：{displayName} (<code>{customSlug || effectiveSlug}</code>)</strong>
+                <Badge tone="green">已整理 {packageFiles.length} 个文件</Badge>
+              </div>
+              <small style={{ color: 'var(--jx-muted)' }}>{summary}</small>
+              {dropNotes.length > 0 && (
+                <div className="jx-mcp-meta-chips">
+                  {dropNotes.map((n, idx) => <Badge key={idx} tone="blue">{n}</Badge>)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {entryMode === 'quick' && (
+        <div className="jx-work-form">
+          <label>
+            <span>
+              1. 技能名称（直接填中文，自动生成标识 <code>{effectiveSlug}</code>）*
+            </span>
+            <input
+              aria-label="技能名称"
+              value={displayName}
+              onChange={e => { setDisplayName(e.target.value); setReport(null) }}
+              placeholder="例如：产线异常归因助手、来料检验报告核对"
+              required
+            />
+          </label>
+
+          <label>
+            2. 什么时候触发它？（一句话告诉 AI 触发场景）*
+            <input
+              aria-label="什么时候触发它"
+              value={summary}
+              onChange={e => { setSummary(e.target.value); setReport(null) }}
+              placeholder="例如：当用户询问工序公差、良率波动原因或上传巡检记录表时自动调用"
+              required
+            />
+          </label>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>3. 技能执行指令（纯白话步骤，免写 YAML 头）*</span>
+              <div className="jx-tools">
+                {(Object.keys(SKILL_QUICK_TEMPLATES) as (keyof typeof SKILL_QUICK_TEMPLATES)[]).map(k => (
+                  <Button key={k} size="sm" variant="outline" type="button" onClick={() => applyQuickTemplate(k)}>
+                    填入{SKILL_QUICK_TEMPLATES[k].label}模板
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <textarea
+              aria-label="技能执行指令"
+              rows={6}
+              value={instructions}
+              onChange={e => { setInstructions(e.target.value); setReport(null) }}
+              placeholder="分步骤写出希望 AI 遵循的核对规则、输出格式与人工确认要求"
+              required
+            />
+          </div>
+
+          <label className="jx-tools" style={{ cursor: 'pointer' }}>
+            <span className="jx-alert-link">+ 附带参考标准或模板文档（可选，自动放入 references/ 目录）</span>
+            <input
+              aria-label="附带参考文档"
+              type="file"
+              multiple
+              accept=".md,.markdown,.txt,.json,.csv"
+              style={{ display: 'none' }}
+              onChange={async e => {
+                const list = Array.from(e.target.files ?? [])
+                const loaded: MarketplaceImportFile[] = []
+                for (const f of list) {
+                  loaded.push({ path: f.name, content: await f.text() })
+                }
+                setAttachments(prev => [...prev, ...loaded])
+                setReport(null)
+              }}
+            />
+            {attachments.length > 0 && <Badge tone="blue">已附 {attachments.length} 份参考文档</Badge>}
+          </label>
+        </div>
+      )}
+
+      {entryMode === 'advanced' && (
+        <div className="jx-work-form">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 120px', gap: 10 }}>
+            <label>插件唯一标识 (kebab-case)
+              <input aria-label="插件唯一标识" value={customSlug || effectiveSlug} onChange={e => {
+                setCustomSlug(e.target.value.trim().toLowerCase())
+                setReport(null)
+              }} />
+            </label>
+            <label>显示名称
+              <input aria-label="插件显示名称" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="例如 工序规程核对技能" />
+            </label>
+            <label>版本号
+              <input aria-label="语义化版本号" value={version} onChange={e => setVersion(e.target.value)} />
+            </label>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <label>主能力形态
+              <select aria-label="主能力形态" value={primaryKind} onChange={e => setPrimaryKind(e.target.value as MarketplaceKind)}>
+                <option value="skill">技能包 (SKILL.md)</option>
+                <option value="connector">连接器包 (.mcp.json)</option>
+                <option value="app">工作台应用 (plugin.json)</option>
+              </select>
+            </label>
+            <label>来源标识
+              <select aria-label="来源标识" value={originBadge} onChange={e => setOriginBadge(e.target.value as MarketplaceOrigin)}>
+                <option value="enterprise">企业私有</option>
+                <option value="community">受控社区</option>
+                {!tenant && <option value="official">官方签名</option>}
+              </select>
+            </label>
+          </div>
+
+          <label>功能简介
+            <input aria-label="功能简介" value={summary} onChange={e => setSummary(e.target.value)} placeholder="简述适用业务场景与权限需求" />
+          </label>
+
+          {packageFiles.length > 1 && (
+            <div className="jx-mcp-meta-chips" role="tablist" aria-label="包内文件列表">
+              {packageFiles.map((f, idx) => (
+                <Button
+                  key={f.path + idx}
+                  size="sm"
+                  type="button"
+                  variant={idx === selectedFileIdx ? 'primary' : 'outline'}
+                  onClick={() => setSelectedFileIdx(idx)}
+                >
+                  {f.path}
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {activeFile && <>
+            <label>包内相对路径
+              <input
+                aria-label="包内相对路径"
+                value={activeFile.path}
+                onChange={e => {
+                  const nextPath = e.target.value
+                  setPackageFiles(prev => prev.map((f, i) => i === selectedFileIdx ? { ...f, path: nextPath } : f))
+                  setReport(null)
+                }}
+              />
+            </label>
+            <label>清单或技能定义内容
+              <textarea
+                aria-label="清单或技能定义内容"
+                rows={6}
+                value={activeFile.content}
+                onChange={e => {
+                  const nextContent = e.target.value
+                  setPackageFiles(prev => prev.map((f, i) => i === selectedFileIdx ? { ...f, content: nextContent } : f))
+                  setReport(null)
+                }}
+              />
+            </label>
+          </>}
+        </div>
+      )}
+
+      {mode === 'submit' && (
+        <label>申请上架范围
+          <select aria-label="申请上架范围" value={targetScope} onChange={e => setTargetScope(e.target.value as typeof targetScope)}>
+            <option value="enterprise_market">企业全局插件市场</option>
+            <option value="workspace_only">仅当前企业工作区私有</option>
+          </select>
+        </label>
+      )}
+
+      {mode === 'import' && tenant && (
+        <label className="jx-tools">
+          <input type="checkbox" checked={autoEnable} onChange={e => setAutoEnable(e.target.checked)} />
+          导入后立即对当前企业空间启用
+        </label>
+      )}
 
       <div className="jx-tools">
         <Button type="button" variant="outline" disabled={busy} icon={<ShieldCheck size={15} />}
           onClick={() => void run(async () => {
-            const res = await scan({ expectedId: undefined, originBadge, files: buildFiles() })
+            const draft = resolveEffectiveDraft()
+            const res = await scan({ expectedId: undefined, originBadge, files: draft.files })
             setReport(res)
           })}>执行 5 道安全扫描</Button>
       </div>
 
       {report && <ScanReportBox report={report} />}
-      {error && <p role="alert">{error}</p>}
+      {(localError || error) && <p role="alert">{localError ?? error}</p>}
 
       <div className="jx-form-actions">
         <Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
         <Button type="button" variant="primary" disabled={busy || report?.passed === false} onClick={() => void run(async () => {
+          const draft = resolveEffectiveDraft()
+          let currentReport = report
+          if (!currentReport) {
+            currentReport = await scan({ expectedId: undefined, originBadge, files: draft.files })
+            setReport(currentReport)
+            if (!currentReport.passed) return
+          }
           if (mode === 'import' && submitImport) {
             await submitImport({
-              id: slug,
-              displayName,
+              id: draft.slug,
+              displayName: draft.name,
               version,
               primaryKind,
               originBadge,
-              summary,
+              summary: draft.summaryText,
               autoEnableForTenant: autoEnable,
-              files: buildFiles(),
+              files: draft.files,
             })
           } else if (submitApplication) {
             await submitApplication({
-              packageId: slug,
-              displayName,
+              packageId: draft.slug,
+              displayName: draft.name,
               version,
               primaryKind,
               originBadge,
               targetScope,
-              summary,
-              files: buildFiles(),
+              summary: draft.summaryText,
+              files: draft.files,
             })
           }
           close()

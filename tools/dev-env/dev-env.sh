@@ -186,6 +186,11 @@ choose_ports() {
   CHOSEN_PORTS="${CHOSEN_PORTS}${PG_PORT} "
   REDIS_PORT="$(pick_port JX_DEVENV_REDIS_PORT 47915)"
   CHOSEN_PORTS="${CHOSEN_PORTS}${REDIS_PORT} "
+  MCP_RUNNER_PORT=""
+  if [ "${instance}" = aspire ]; then
+    MCP_RUNNER_PORT="$(pick_port JX_DEVENV_MCP_RUNNER_PORT 47918)"
+    CHOSEN_PORTS="${CHOSEN_PORTS}${MCP_RUNNER_PORT} "
+  fi
   cat > "${PORTS_FILE}" <<EOF
 JX_DEVENV_IDENTITY_PORT=${IDENTITY_PORT}
 JX_DEVENV_GATEWAY_PORT=${GATEWAY_PORT}
@@ -193,6 +198,7 @@ JX_DEVENV_GATEWAY_TLS_PORT=${GATEWAY_TLS_PORT}
 JX_DEVENV_MODEL_PORT=${MODEL_PORT}
 JX_DEVENV_PG_PORT=${PG_PORT}
 JX_DEVENV_REDIS_PORT=${REDIS_PORT}
+${MCP_RUNNER_PORT:+JX_DEVENV_MCP_RUNNER_PORT=${MCP_RUNNER_PORT}}
 EOF
 }
 
@@ -204,6 +210,7 @@ load_ports() {
   MODEL_PORT="$(sed -n 's/^JX_DEVENV_MODEL_PORT=//p' "${PORTS_FILE}")"
   PG_PORT="$(sed -n 's/^JX_DEVENV_PG_PORT=//p' "${PORTS_FILE}")"
   REDIS_PORT="$(sed -n 's/^JX_DEVENV_REDIS_PORT=//p' "${PORTS_FILE}")"
+  MCP_RUNNER_PORT="$(sed -n 's/^JX_DEVENV_MCP_RUNNER_PORT=//p' "${PORTS_FILE}")"
 }
 
 endpoints() {
@@ -422,6 +429,9 @@ POSTGRES_PASSWORD=${PW_ADMIN}
   write_secret "${SECRETS}/redis" "127.0.0.1:${REDIS_PORT}"
   cp "${SECRETS}/gateway-client-secret" "${SECRETS}/gateway-mount/qian/identity/client-secret"
   chmod 600 "${SECRETS}/gateway-mount/qian/identity/client-secret"
+  if [ "${instance}" = aspire ] && [ ! -f "${SECRETS}/mcp-runner-token" ]; then
+    write_secret "${SECRETS}/mcp-runner-token" "$(random_hex 24)"
+  fi
   # 身份服务的签名、加密证书（RSA，自签名）：只给本机的身份服务签发令牌用。
   local purpose
   for purpose in signing encryption; do
@@ -485,10 +495,11 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 ' "${CONFIG}/environment.yml" "${ISSUER}" "${UPSTREAM_ID}" "${MODEL_BASE}" "${AUTHZ_ROLE}" "${AUDIT_ROLE}"
   # 给种子脚本、端到端验证和人看的一份地址清单。
   node -e '
-const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer] = process.argv.slice(1)
+const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer, mcpRunnerPort] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
   ...(process.env.JX_DEVENV_APPHOST_PID && { appHostPid: Number(process.env.JX_DEVENV_APPHOST_PID) }),
+  ...(mcpRunnerPort && { mcpRunner: { baseUrl: "http://127.0.0.1:" + mcpRunnerPort } }),
   clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
   tenant: { code: tenantCode, name: tenantName },
   operator: { username: operator, displayName: operatorName },
@@ -509,7 +520,7 @@ fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n")
 fs.renameSync(tmp, file)
 ' "${STATE}/endpoints.json" "${ISSUER}" "${GATEWAY}" "${GATEWAY_TLS}" "${MODEL_BASE}" "${AUDIENCE}" "${DESKTOP_CLIENT}" "${DESKTOP_NAME}" "${SEED_CLIENT}" "${GATEWAY_CLIENT}" \
     "${TENANT_CODE}" "${TENANT_NAME}" "${UPSTREAM_ID}" "${OPERATOR_USERNAME}" "${OPERATOR_DISPLAY}" "${DEMO_ADMIN_USERNAME}" "${DEMO_ADMIN_DISPLAY}" "${STATE}" \
-    "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}"
+    "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}" "${MCP_RUNNER_PORT:-}"
 }
 
 # 平台宿主的启动参数（Job 和在线副本共用）。不含凭据：凭据都在状态目录的文件里，参数里只有文件路径。
@@ -552,6 +563,12 @@ platform_args() {
     "--Identity:Clients:2:RedirectUri=http://127.0.0.1/callback"
     "--Identity:Clients:2:Resource=${AUDIENCE}"
   )
+  if [ -n "${MCP_RUNNER_PORT:-}" ] && [ -f "${SECRETS}/mcp-runner-token" ]; then
+    PLATFORM_ARGS+=(
+      "--Identity:Connectors:RunnerUrl=http://127.0.0.1:${MCP_RUNNER_PORT}"
+      "--Identity:Connectors:RunnerTokenFile=${SECRETS}/mcp-runner-token"
+    )
+  fi
   if [ -n "${HOSTED_RUNNER}" ]; then
     PLATFORM_ARGS+=("--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${IDENTITY_PORT}"
       "--Kestrel:Endpoints:Https:Url=${ISSUER}" "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
@@ -633,8 +650,35 @@ check_prerequisites() {
   dotnet --list-sdks 2>/dev/null | grep -q '^10\.' || die "没有 .NET 10 的 SDK（Kun 的 global.json 要 10.0.100 以上），先装好或把它放进 PATH"
 }
 
+ensure_kun_dotnet() {
+  if (cd "${KUN_ROOT}" && dotnet --version >/dev/null 2>&1); then
+    return 0
+  fi
+  local candidate
+  for candidate in "${HOME}/.dotnet" "${HERE}/aspire/.aspire/dotnet"; do
+    if [ -x "${candidate}/dotnet" ] && (cd "${KUN_ROOT}" && DOTNET_ROOT="${candidate}" PATH="${candidate}:${PATH}" dotnet --version >/dev/null 2>&1); then
+      export DOTNET_ROOT="${candidate}"
+      export PATH="${candidate}:${PATH}"
+      return 0
+    fi
+  done
+  local required_sdk="" local_dotnet="${HERE}/aspire/.aspire/dotnet"
+  if [ -f "${KUN_ROOT}/global.json" ]; then
+    required_sdk="$(node -e 'const fs=require("node:fs");try{console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).sdk?.version||"")}catch{}' "${KUN_ROOT}/global.json")"
+  fi
+  [ -n "${required_sdk}" ] || die "当前 PATH 中的 dotnet 不满足 ${KUN_ROOT}/global.json，且无法解析所需的 SDK 版本"
+  info "本机 dotnet 版本低于 Kun global.json 要求的 ${required_sdk}，正在安装匹配的 .NET SDK 至 ${local_dotnet}"
+  (umask "${ORIGINAL_UMASK}" && mkdir -p "${local_dotnet}" \
+    && curl -fsSL https://dot.net/v1/dotnet-install.sh | bash /dev/stdin --version "${required_sdk}" --install-dir "${local_dotnet}") \
+    || die "自动安装 .NET SDK ${required_sdk} 失败"
+  export DOTNET_ROOT="${local_dotnet}"
+  export PATH="${local_dotnet}:${PATH}"
+  (cd "${KUN_ROOT}" && dotnet --version >/dev/null 2>&1) || die "安装后仍不满足 ${KUN_ROOT}/global.json 要求的 .NET SDK ${required_sdk}"
+}
+
 kun_paths() {
   KUN_ROOT="$(kun_root)"
+  ensure_kun_dotnet
   PLATFORM_DLL="${KUN_ROOT}/hosts/Kun.Platform.Host/bin/Release/net10.0/Kun.Platform.Host.dll"
   GATEWAY_DLL="${KUN_ROOT}/hosts/Kun.Gateway.Host/bin/Release/net10.0/Kun.Gateway.Host.dll"
   GATEWAY_DIR="$(dirname "${GATEWAY_DLL}")"
@@ -649,12 +693,16 @@ prepare_environment() {
   write_config
 }
 
-prepare_build() {
-  prepare_pages
+prepare_kun_build() {
   build_kun
   node "${HERE}/lib/sign-system-revisions.mjs" "${KUN_ROOT}/plugins" "${SECRETS}/system-revisions.key" "${CONFIG}/system-revisions.json" \
     "${SECRETS}/platform-mount/qian/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
     || { cat "${LOGS}/jobs/sign-system-revisions.log" >&2; die "生成系统组件修订的签名清单失败"; }
+}
+
+prepare_build() {
+  prepare_pages
+  prepare_kun_build
 }
 
 run_platform_jobs() {
@@ -853,12 +901,21 @@ aspire_service() {
   endpoints
   kun_paths
   case "${action}" in
-    aspire-build)
+    aspire-pages)
       if [ ! -x "${REPO}/apps/console/node_modules/.bin/vite" ]; then
         (umask "${ORIGINAL_UMASK}" && cd "${REPO}" && pnpm install --frozen-lockfile)
       fi
-      # 身份服务开始接登录请求前，使用这次检出的源码构建它要托管的页面。
-      JX_DEVENV_BUILD_PAGES=1 prepare_build ;;
+      JX_DEVENV_BUILD_PAGES=1 prepare_pages ;;
+    aspire-build)
+      if [ "${JX_DEVENV_SKIP_PAGES:-0}" = 1 ]; then
+        prepare_kun_build
+      else
+        if [ ! -x "${REPO}/apps/console/node_modules/.bin/vite" ]; then
+          (umask "${ORIGINAL_UMASK}" && cd "${REPO}" && pnpm install --frozen-lockfile)
+        fi
+        # 身份服务开始接登录请求前，使用这次检出的源码构建它要托管的页面。
+        JX_DEVENV_BUILD_PAGES=1 prepare_build
+      fi ;;
     aspire-migrate)
       wait_containers
       create_roles
@@ -879,7 +936,7 @@ command="${1:-}"
 case "${command}" in
   up) cmd_up ;;
   aspire-prepare) aspire_prepare ;;
-  aspire-build|aspire-migrate|aspire-platform|aspire-gateway) aspire_service "${command}" ;;
+  aspire-pages|aspire-build|aspire-migrate|aspire-platform|aspire-gateway) aspire_service "${command}" ;;
   down) cmd_down "$@" ;;
   status) cmd_status ;;
   env) cmd_env ;;

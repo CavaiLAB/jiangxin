@@ -214,53 +214,99 @@
   </div>
 </div>
 
-<!-- 弹窗 1：导入插件 / 技能包（含五道安全门禁扫描预览） -->
+<!-- 弹窗 1：极简上传与创建技能 / 插件包（拖拽直传 + 三格白话快写 + 五道安全门禁） -->
 <div class="modal-backdrop" id="modal-import">
-  <div class="modal-card" role="dialog" aria-labelledby="imp-title">
+  <div class="modal-card" style="width:720px" role="dialog" aria-labelledby="imp-title">
     <div class="modal-head">
-      <h3 id="imp-title">导入插件 / 技能包（静态安全门禁校验）</h3>
+      <div>
+        <h3 id="imp-title">上传或新建技能 / 插件包</h3>
+        <small style="color:var(--ink-3)">无需手写 YAML 头或目录路径，系统自动规范化结构并执行五道静态安全扫描</small>
+      </div>
       <button type="button" class="tb-icon-btn" id="btn-close-import">✕</button>
     </div>
     <div class="modal-body">
-      <div style="display:grid;grid-template-columns:1.3fr 0.7fr 0.8fr;gap:10px">
-        <div class="fld"><label>商品展示名</label><input type="text" id="imp-name" value="生产日报"></div>
-        <div class="fld"><label>唯一标识 (slug)</label><input type="text" id="imp-id" value="daily-production-report"></div>
-        <div class="fld">
-          <label>客户端分类</label>
-          <select id="imp-kind">
-            <option value="app">应用</option>
-            <option value="skill">技能</option>
-            <option value="connector">连接器</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="fld">
-          <label>来源标识</label>
-          <select id="imp-origin">
-            <option value="企业自建">企业自建</option>
-            <option value="匠心">匠心</option>
-            <option value="社区">社区（强制纯声明式）</option>
-          </select>
-        </div>
-        <div class="fld"><label>一句话功能简介</label><input type="text" id="imp-desc" value="每人每天一张单子，主管能看能汇总"></div>
+      <div class="seg-bar" id="imp-mode-tabs">
+        <button type="button" class="seg-btn active" data-imp-mode="drop">1. 拖拽 .zip / .md 直传（推荐）</button>
+        <button type="button" class="seg-btn" data-imp-mode="quick">2. 三格白话快写技能</button>
+        <button type="button" class="seg-btn" data-imp-mode="raw">3. 自动生成包结构预览</button>
       </div>
 
-      <div class="fld">
-        <label>SKILL.md / 清单正文人工安全预览（当不可信输入审查）</label>
-        <textarea readonly>---
-name: daily-production-report
-description: 汇总班次产量、良品率与异常工时并生成日报单据。当用户要求填报或汇总生产日报时使用。
+      <!-- 模式 1：拖拽直传零表单 -->
+      <div id="imp-pane-drop" style="display:flex;flex-direction:column;gap:12px">
+        <div id="drop-zone" style="padding:22px 18px;border-radius:12px;border:1.5px dashed var(--brand);background:rgba(37,99,235,0.04);text-align:center;cursor:pointer">
+          <div style="font-size:14px;font-weight:650;color:var(--ink-1)">将技能 .zip 压缩包、文件夹或单个 .md 文档拖入此处</div>
+          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px">支持任意目录层级自动纠偏（自动剥离多余外层目录、去 BOM、补齐 skills/&lt;标识&gt;/SKILL.md）</div>
+          <button type="button" class="btn-outline btn-sm" id="btn-sim-drop" style="margin-top:10px">模拟拖入「设备点检SOP.zip」</button>
+        </div>
+        <div style="padding:11px 14px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-l2);display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <strong style="font-size:13.5px" id="drop-parsed-title">已自动识别技能：设备巡检与公差核对（equipment-sop-check）</strong>
+            <div style="font-size:12px;color:var(--ink-3);margin-top:2px" id="drop-parsed-meta">已自动规范化 3 个文件：.qian-plugin/plugin.json · skills/equipment-sop-check/SKILL.md · references/tolerance.md</div>
+          </div>
+          <span class="pill ok">自动纠偏完成</span>
+        </div>
+      </div>
+
+      <!-- 模式 2：三格白话快写 -->
+      <div id="imp-pane-quick" style="display:none;flex-direction:column;gap:12px">
+        <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px">
+          <div class="fld">
+            <label>1. 技能名称（直接填中文） <b style="color:var(--danger)">*</b></label>
+            <input type="text" id="imp-name" value="产线异常归因助手" placeholder="例如：产线良率波动归因助手">
+          </div>
+          <div class="fld">
+            <label>客户端分类 / 自动标识</label>
+            <div style="display:flex;gap:6px">
+              <select id="imp-kind" style="flex:1">
+                <option value="skill" selected>技能 (Skill)</option>
+                <option value="app">应用 (App)</option>
+                <option value="connector">连接器</option>
+              </select>
+              <input type="text" id="imp-id" value="anomaly-attribution" style="width:140px;font-family:var(--mono);font-size:12px" title="自动生成的英文标识">
+            </div>
+          </div>
+        </div>
+        <div class="fld">
+          <label>2. 什么时候触发它？（一句话告诉 AI 触发时机） <b style="color:var(--danger)">*</b></label>
+          <input type="text" id="imp-desc" value="当用户询问产线良率波动、设备报警原因或上传停机记录表时自动调用">
+        </div>
+        <div class="fld">
+          <label style="display:flex;justify-content:space-between;align-items:center">
+            <span>3. 技能执行步骤与要求（纯白话 Markdown，无需写 YAML 头） <b style="color:var(--danger)">*</b></span>
+            <span style="display:inline-flex;gap:6px">
+              <button type="button" class="btn-outline btn-sm" data-tpl="sop" style="height:24px;font-size:11.5px">填入 SOP 核对模板</button>
+              <button type="button" class="btn-outline btn-sm" data-tpl="report" style="height:24px;font-size:11.5px">填入报表透视模板</button>
+            </span>
+          </label>
+          <textarea id="imp-instructions" style="height:108px;font-family:inherit;font-size:13px">1. 先调取当班工单与设备停机报警记录，按「人、机、料、法、环」五维归类。
+2. 对照随包附带的标准公差表标注超标项，给出前 3 项疑似根因。
+3. 如需发起返工单或锁批操作，必须先列出影响批次并等待人工确认。</textarea>
+        </div>
+        <input type="hidden" id="imp-origin" value="企业自建">
+      </div>
+
+      <!-- 模式 3：自动生成的标准源码预览 -->
+      <div id="imp-pane-raw" style="display:none;flex-direction:column;gap:8px">
+        <div class="fld">
+          <label>系统自动合成的标准 skills/&lt;slug&gt;/SKILL.md 与清单预览</label>
+          <textarea id="imp-raw-preview" readonly style="height:150px">---
+name: anomaly-attribution
+description: 当用户询问产线良率波动、设备报警原因或上传停机记录表时自动调用
 ---
-1. 调用 mcp__huachen-mes__list_work_orders 读取当班工单记录。
-2. 生成结构化日报摘要，提交正式入库前必须停下等待人工确认。</textarea>
+
+# 产线异常归因助手
+
+1. 先调取当班工单与设备停机报警记录，按「人、机、料、法、环」五维归类。
+2. 对照随包附带的标准公差表标注超标项，给出前 3 项疑似根因。
+3. 如需发起返工单或锁批操作，必须先列出影响批次并等待人工确认。</textarea>
+        </div>
       </div>
 
       <div>
-        <div style="font-size:13px;font-weight:600;margin-bottom:6px">五道自动准入门禁检测结果</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">五道静态安全准入门禁实时扫描</div>
         <div class="gate-list">
           <div class="gate-item"><span>1. 无符号链接与控制字符</span><span class="pill ok">通过</span></div>
-          <div class="gate-item"><span>2. 清单与 front matter 规范</span><span class="pill ok">通过</span></div>
+          <div class="gate-item"><span>2. 清单与 front matter 契约</span><span class="pill ok">自动合成合规</span></div>
           <div class="gate-item"><span>3. 零硬编码密钥与零内联 Shell</span><span class="pill ok">通过</span></div>
           <div class="gate-item"><span>4. 反向权限与外联域名提取</span><span class="pill blue">0 外部域</span></div>
           <div class="gate-item" style="grid-column:span 2"><span>5. 不可变制品 D4 摘要封存</span><code style="font-size:11.5px">sha256:4c9a1e7d30b8…f219</code></div>
@@ -269,7 +315,7 @@ description: 汇总班次产量、良品率与异常工时并生成日报单据�
     </div>
     <div class="modal-foot">
       <button type="button" class="btn-outline" id="btn-cancel-import">取消</button>
-      <button type="button" class="btn-primary" id="btn-confirm-import">通过核验并上架企业市场</button>
+      <button type="button" class="btn-primary" id="btn-confirm-import">一键确认上架企业市场</button>
     </div>
   </div>
 </div>
@@ -455,6 +501,38 @@ description: 汇总班次产量、良品率与异常工时并生成日报单据�
   document.getElementById('btn-open-import').addEventListener('click', () => document.getElementById('modal-import').classList.add('open'));
   document.getElementById('btn-close-import').addEventListener('click', () => document.getElementById('modal-import').classList.remove('open'));
   document.getElementById('btn-cancel-import').addEventListener('click', () => document.getElementById('modal-import').classList.remove('open'));
+  document.querySelectorAll('#imp-mode-tabs .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-imp-mode');
+      document.querySelectorAll('#imp-mode-tabs .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      ['drop', 'quick', 'raw'].forEach((k) => {
+        document.getElementById('imp-pane-' + k).style.display = k === mode ? 'flex' : 'none';
+      });
+      if (mode === 'raw') {
+        const slug = document.getElementById('imp-id').value.trim() || 'custom-skill';
+        const title = document.getElementById('imp-name').value.trim() || '自定义技能';
+        const desc = document.getElementById('imp-desc').value.trim();
+        const body = document.getElementById('imp-instructions').value.trim();
+        document.getElementById('imp-raw-preview').value =
+          `---\nname: ${slug}\ndescription: ${desc}\n---\n\n# ${title}\n\n${body}`;
+      }
+    });
+  });
+  document.getElementById('btn-sim-drop').addEventListener('click', () => {
+    document.getElementById('imp-name').value = '设备点检与公差核对';
+    document.getElementById('imp-id').value = 'equipment-sop-check';
+    document.getElementById('imp-desc').value = '按车间点检规程核对关键参数并给出异常处置建议';
+    document.getElementById('drop-parsed-title').textContent = '已自动识别技能：设备点检与公差核对（equipment-sop-check）';
+    window.__triggerLivePush && window.__triggerLivePush('压缩包自动解析纠偏成功', '已剥离外层冗余目录并自动通过五道安全门禁扫描');
+  });
+  document.querySelectorAll('[data-tpl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tpl = btn.getAttribute('data-tpl');
+      document.getElementById('imp-instructions').value = tpl === 'sop'
+        ? '1. 读取用户上传或关联工单中的工序实测记录。\n2. 逐项比对企业 SOP 公差上下限，列出偏离项与风险等级。\n3. 输出标准化整改清单，涉及停机或锁批必须先请求人工确认。'
+        : '1. 自动识别表格字段口径与时间周期，清洗空值与重复记录。\n2. 按产线、班组与异常类别输出核心透视摘要及环比变化。\n3. 标出波动超过阈值的 Top 3 指标并附数据出处。';
+    });
+  });
   document.getElementById('btn-confirm-import').addEventListener('click', () => {
     const name = document.getElementById('imp-name').value.trim() || '新导入扩展';
     const id = document.getElementById('imp-id').value.trim() || ('imported-' + Date.now());

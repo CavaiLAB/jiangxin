@@ -25,8 +25,8 @@ node design/admin-console/serve.mjs
    - `boards/07-EnterpriseInfo.html`：企业与身份 · 企业信息设置（基础资料、Logo、联系人与客户端门户实时预览）
 3. **智能中心（本地模型服务、MCP 服务、插件市场）与登录集成**
    - `boards/08-ModelServices.html`：智能中心 · 本地模型服务接入（结合现有 `@jx/model-services` 工作台接入内网自托管推理节点，设为 DSH 默认主模型）
-   - `boards/16-McpServices.html`：智能中心 · MCP 服务管理（在线登记 `none / static_credential / oauth_delegated` 连接器、内网单 IP 白名单、在线探测与工具 Schema 摘要锁定、`@jx/mcp-apps` 交互界面 CSP 域名白名单）
-   - `boards/09-PluginsAndSkills.html`：智能中心 · 企业插件市场（按「连接器 / 技能 / 应用」对齐客户端分类、导入五道静态安全门禁扫描、工作区分发模式与组织/角色范围、成员「我的提交」审核与市场源管理）
+   - `boards/16-McpServices.html`：智能中心 · MCP 服务管理（「已开通 MCP / 自定义 MCP」双页签、`+ 创建MCP服务` 双入口、标准 `mcpServers` JSON 直贴接入 `npx / uvx / http`、服务器沙箱按需唤醒与极速热备模式、`API转MCP` 零代码包装 HTTP 接口、工具 Schema 摘要锁定与 `@jx/mcp-apps` 交互界面 CSP 策略）
+   - `boards/09-PluginsAndSkills.html`：智能中心 · 企业插件市场（按「连接器 / 技能 / 应用」对齐客户端分类、拖拽 `.zip`/`.md` 自动目录纠偏与三格白话快写技能、五道静态安全门禁扫描、工作区分发模式与组织/角色范围、成员「我的提交」审核与市场源管理）
    - `boards/10-AuthAndIntegrations.html`：企业与身份 · 登录方式编排与通知集成（衔接现有登录渠道优先级、管理端/客户端独立开关、企业 SSO 检索与协议链接）
 
 ## 交互与版式规范约定

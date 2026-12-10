@@ -63,7 +63,8 @@ var redis = builder.AddContainer("redis", "redis", "7-alpine")
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 
 var autoSeed = Environment.GetEnvironmentVariable("JX_DEVENV_AUTO_SEED") == "1";
-var build = KunResource("build");
+var pages = KunResource("pages");
+var build = KunResource("build").WithEnvironment("JX_DEVENV_SKIP_PAGES", "1");
 var migrate = KunResource("migrate").WaitForCompletion(build).WaitFor(postgres).WaitFor(redis);
 var mock = builder.AddExecutable("mock-model", "node", repo, "tools/mock-model/server.mjs")
     .WithEnvironment("MOCK_MODEL_HOST", "127.0.0.1")
@@ -71,27 +72,40 @@ var mock = builder.AddExecutable("mock-model", "node", repo, "tools/mock-model/s
     .WithEnvironment("MOCK_MODEL_LOG", Path.Combine(state, "logs", "mock-model-requests.jsonl"))
     .WithHttpEndpoint(port: endpoints.Upstream.BaseUrl.Port, isProxied: false)
     .WithHttpHealthCheck("/healthz");
+var runnerTokenPath = Path.Combine(state, "secrets", "mcp-runner-token");
+if (endpoints.McpRunner is { } mcpRunner && File.Exists(runnerTokenPath))
+{
+    builder.AddExecutable("mcp-runner", "node", repo, "tools/mcp-runner/server.mjs")
+        .WithEnvironment("MCP_RUNNER_HOST", "127.0.0.1")
+        .WithEnvironment("MCP_RUNNER_PORT", mcpRunner.BaseUrl.Port.ToString())
+        .WithEnvironment("MCP_RUNNER_TOKEN", File.ReadAllText(runnerTokenPath).Trim())
+        .WithEnvironment("MCP_RUNNER_WORK_DIR", Path.Combine(state, "data", "mcp-runner"))
+        .WithHttpEndpoint(port: mcpRunner.BaseUrl.Port, isProxied: false)
+        .WithHttpHealthCheck("/healthz");
+}
 var platform = KunResource("platform")
     .WithHttpEndpoint(port: endpoints.Issuer.Port, isProxied: false)
     .WithHttpHealthCheck("/readyz")
-    .WaitForCompletion(migrate);
+    .WaitForCompletion(migrate)
+    .WaitForCompletion(pages);
 var gateway = KunResource("gateway")
     .WithHttpEndpoint(port: endpoints.Gateway.Port, isProxied: false)
     .WithHttpsEndpoint(port: endpoints.GatewayTls.Port, isProxied: false)
     .WithHttpHealthCheck("/readyz", endpointName: "http")
     .WithUrl(endpoints.Admin, "管理端")
-    .WaitFor(platform);
+    .WaitFor(platform)
+    .WaitForCompletion(pages);
 if (autoSeed)
 {
     builder.AddExecutable("seed", "node", repo, Path.Combine(devEnv, "lib", "seed.mjs"), state)
         .WaitFor(gateway).WaitFor(mock);
 }
 
-// 两个入口各自写回宿主托管的目录，浏览器刷新时继续使用真实的同源登录与会话。
+// 两个入口各自写回宿主托管的目录，仅依赖前端初始产物，不再受 Kun C# 编译状态拖累而无法启动。
 foreach (var entry in new[] { "admin", "auth" })
 {
     builder.AddExecutable($"{entry}-watch", "pnpm", Path.Combine(repo, "apps", "console"),
-        "exec", "vite", "build", "--watch", "--config", $"vite.{entry}.config.ts").WaitForCompletion(build);
+        "exec", "vite", "build", "--watch", "--config", $"vite.{entry}.config.ts").WaitForCompletion(pages);
 }
 
 Console.WriteLine($"platform（桌面登录） {endpoints.Issuer}  gateway（平台 API） {endpoints.Gateway}");
@@ -107,6 +121,6 @@ IResourceBuilder<ExecutableResource> KunResource(string name) =>
         .WithEnvironment("JX_DEVENV_KUN_ROOT", kun)
         .WithEnvironment("JX_DEVENV_AUTO_SEED", autoSeed ? "1" : "0");
 
-record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure);
+record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure, Upstream? McpRunner = null);
 record Upstream(Uri BaseUrl);
 record Infrastructure(int PgPort, int RedisPort, string PgContainer, string PgVolume, string RedisContainer);

@@ -3,15 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>16 · 智能中心：MCP 服务（在线登记 · 工具快照锁定 · 交互界面安全策略）</title>
+<title>16 · 智能中心：MCP 服务（双模式创建 · 代码包沙箱 · API 转 MCP · 工具锁定）</title>
 <link rel="stylesheet" href="../shared.css">
 <style>
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .page-head h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 .page-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-3); }
-.kpi-strip {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+.top-tabs-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-bottom: 1px solid var(--border-l2); padding-bottom: 2px;
 }
+.main-tabs { display: flex; align-items: center; gap: 22px; }
+.main-tab {
+  height: 40px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font-size: 16px; font-weight: 550; color: var(--ink-3);
+  border-bottom: 2.5px solid transparent; display: inline-flex; align-items: center; gap: 6px;
+}
+.main-tab.active { color: var(--ink-1); font-weight: 700; border-bottom-color: var(--ink-1); }
+.create-menu-wrap { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.btn-dark-pill {
+  height: 36px; padding: 0 16px; border-radius: 999px; border: 0;
+  background: var(--ink-1); color: var(--bg-elevated); font-size: 13.5px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+}
+.create-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 288px;
+  border-radius: 14px; background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  box-shadow: var(--shadow-pop); padding: 8px; display: none; flex-direction: column; gap: 4px; z-index: 90;
+}
+.create-dropdown.open { display: flex; }
+.create-opt {
+  padding: 11px 12px; border-radius: 10px; border: 0; background: transparent;
+  display: flex; align-items: flex-start; gap: 11px; text-align: left; cursor: pointer;
+}
+.create-opt:hover { background: var(--surface-subtle); }
+.create-opt-ic {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--surface-subtle);
+  border: 1px solid var(--border-l2); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none;
+}
+.create-opt strong { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; color: var(--ink-1); }
+.create-opt small { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.new-badge {
+  padding: 1px 6px; border-radius: 5px; background: rgba(99, 102, 241, 0.14);
+  color: #4F46E5; font-size: 11px; font-weight: 700;
+}
+.info-banner {
+  padding: 10px 14px; border-radius: 10px;
+  background: rgba(37, 99, 235, 0.06); border: 1px solid rgba(37, 99, 235, 0.2);
+  color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 8px;
+}
+.kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .kpi-card {
   padding: 14px 16px; border-radius: 12px;
   background: var(--bg-elevated); border: 1px solid var(--border-l2);
@@ -30,7 +71,7 @@
 }
 .drawer-mask.open { display: flex; }
 .drawer-panel {
-  width: 660px; max-width: 92vw; height: 100%; background: var(--bg-elevated);
+  width: 740px; max-width: 94vw; height: 100%; background: var(--bg-elevated);
   border-left: 1px solid var(--border-l2); box-shadow: var(--shadow-pop);
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -48,15 +89,43 @@
   background: var(--surface-subtle); display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .fld-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.fld { display: flex; flex-direction: column; gap: 5px; }
-.fld label { font-size: 13px; font-weight: 550; color: var(--ink-1); }
-.fld label b { color: var(--danger); }
+.fld { display: flex; flex-direction: column; gap: 6px; }
+.fld label { font-size: 13px; font-weight: 600; color: var(--ink-1); display: flex; align-items: center; justify-content: space-between; }
+.fld label b { color: var(--danger); margin-left: 2px; }
 .fld input, .fld select, .fld textarea {
-  height: 34px; padding: 0 11px; border-radius: calc(var(--radius) - 2px);
-  border: 1px solid var(--border-l2); background: var(--bg-elevated); font-size: 13px; outline: none;
+  height: 36px; padding: 0 11px; border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border-l2); background: var(--bg-elevated); font-size: 13px; outline: none; color: var(--ink-1);
 }
-.fld textarea { height: 68px; padding: 8px 11px; resize: vertical; font-family: var(--mono); font-size: 12.5px; }
+.fld textarea { height: 72px; padding: 8px 11px; resize: vertical; font-size: 13px; }
 .fld small { font-size: 12px; color: var(--ink-3); }
+.install-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.install-card {
+  padding: 13px 14px; border-radius: 10px; border: 1.5px solid var(--border-l2);
+  background: var(--bg-elevated); display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; cursor: pointer; text-align: left;
+}
+.install-card.active { border-color: var(--brand); background: rgba(37, 99, 235, 0.04); }
+.install-card-left { display: flex; align-items: center; gap: 10px; }
+.pkg-badge {
+  width: 28px; height: 28px; border-radius: 7px; font-size: 11px; font-weight: 800;
+  display: grid; place-items: center; color: #fff; flex: none;
+}
+.radio-dot {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-l2); flex: none;
+}
+.install-card.active .radio-dot { border-color: var(--brand); border-width: 5px; }
+.code-editor-box {
+  border-radius: 10px; background: #1E1E22; color: #E5E7EB;
+  border: 1px solid #2E3038; overflow: hidden;
+}
+.code-editor-bar {
+  padding: 7px 12px; background: #26272C; border-bottom: 1px solid #32343D;
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #9CA3AF;
+}
+.code-editor-area {
+  width: 100%; min-height: 196px; padding: 12px 14px; border: 0; outline: none;
+  background: transparent; color: #A7F3D0; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; resize: vertical;
+}
 .sub-box {
   padding: 14px 16px; border-radius: 10px; background: var(--surface-subtle);
   border: 1px solid var(--border-l2); display: flex; flex-direction: column; gap: 10px;
@@ -71,6 +140,18 @@
   padding: 9px 0; border-bottom: 1px solid var(--border-l1); font-size: 12.5px;
 }
 .tool-row:last-child { border-bottom: 0; }
+.api-tool-row {
+  display: grid; grid-template-columns: 26px 74px 1.2fr 1.2fr 112px 68px; align-items: center; gap: 8px;
+  padding: 9px 10px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border-l2); font-size: 12.5px;
+}
+.method-pill {
+  display: inline-grid; place-items: center; height: 22px; border-radius: 5px;
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+}
+.method-GET { background: rgba(16, 185, 129, 0.14); color: #059669; }
+.method-POST { background: rgba(37, 99, 235, 0.14); color: #2563EB; }
+.method-PUT, .method-PATCH { background: rgba(245, 158, 11, 0.16); color: #D97706; }
+.method-DELETE { background: rgba(239, 68, 68, 0.14); color: #DC2626; }
 .code-tag { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
 </style>
 </head>
@@ -78,37 +159,61 @@
 <div class="console-shell" data-console-page="mcp-services" data-ent-configured="true">
   <div class="console-frame">
     <main class="console-main">
-      <div class="page-head">
-        <div>
-          <h1>MCP 服务</h1>
-          <p>统一登记面向工作区的 Streamable HTTP 远程连接器，托管凭据与内网白名单，在线探测锁定工具快照并配置交互界面安全边界。</p>
+      <div class="top-tabs-bar">
+        <div class="main-tabs" role="tablist" aria-label="MCP 服务视角">
+          <button type="button" class="main-tab active" data-main-tab="enabled">已开通 MCP <span class="pill" id="cnt-enabled">4</span></button>
+          <button type="button" class="main-tab" data-main-tab="custom">自定义 MCP <span class="pill" id="cnt-custom">6</span></button>
         </div>
-        <div style="display:flex;gap:10px">
-          <button type="button" class="btn-outline" id="btn-view-grants">成员授权与 180 天统计（42）</button>
-          <button type="button" class="btn-primary" id="btn-new-mcp"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>登记 MCP 服务</button>
+        <div class="create-menu-wrap">
+          <button type="button" class="btn-outline" id="btn-view-grants">成员授权统计（42）</button>
+          <button type="button" class="btn-dark-pill" id="btn-create-trigger">
+            <span>＋ 创建MCP服务</span>
+          </button>
+          <div class="create-dropdown" id="create-dropdown" role="menu">
+            <button type="button" class="create-opt" id="opt-existing-mcp">
+              <span class="create-opt-ic">{ }</span>
+              <span>
+                <strong>接入已有MCP服务</strong>
+                <small>已有 MCP 代码包（npx / uvx）或服务器地址</small>
+              </span>
+            </button>
+            <button type="button" class="create-opt" id="opt-api-to-mcp">
+              <span class="create-opt-ic">⇄</span>
+              <span>
+                <strong>API转MCP <span class="new-badge">New</span></strong>
+                <small>把企业存量 HTTP API 零代码包装成 MCP</small>
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
+      <div class="info-banner" id="tab-info-banner">
+        <span>ⓘ</span>
+        <span>以下是在当前空间与企业市场中开通使用的 MCP 服务；平台内置基础工具无需单独开通，不在此列表展示。所有凭据由服务器加密托管，Web 工作区与桌面端均零安装即用。</span>
+      </div>
+
       <section class="kpi-strip" aria-label="MCP 服务运行概览">
-        <div class="kpi-card"><span>已登记 MCP 服务</span><strong>5 <small>在线 4 · 种子 1</small></strong></div>
-        <div class="kpi-card"><span>本空间已启用</span><strong>4 <small>默认对新空间关闭</small></strong></div>
-        <div class="kpi-card"><span>已核准模型工具</span><strong>34 <small>Schema 摘要已锁定</small></strong></div>
-        <div class="kpi-card"><span>含交互界面 (ui://)</span><strong>2 <small>外部域默认全关</small></strong></div>
-        <div class="kpi-card"><span>近 30 日平台代发</span><strong>12,480 <small>拒绝 19 · 错误 4</small></strong></div>
+        <div class="kpi-card"><span>当前空间已开通</span><strong>4 <small>含 1 个 API 转 MCP</small></strong></div>
+        <div class="kpi-card"><span>自定义 MCP 总数</span><strong>6 <small>HTTP 3 · 代码包 2 · API 1</small></strong></div>
+        <div class="kpi-card"><span>服务器沙箱池 (npx/uvx)</span><strong>2 <small>热备 1 · 按需休眠 1</small></strong></div>
+        <div class="kpi-card"><span>已核准模型工具</span><strong>38 <small>Schema 摘要已锁定</small></strong></div>
+        <div class="kpi-card"><span>近 30 日网关代发</span><strong>12,480 <small>零明文密钥出境</small></strong></div>
       </section>
 
       <section class="card" style="overflow:hidden">
         <div class="filter-head">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <div class="seg-bar" id="mcp-filter-bar">
-              <button type="button" class="seg-btn active" data-filter="all">全部 (5)</button>
-              <button type="button" class="seg-btn" data-filter="enabled">已启用 (4)</button>
-              <button type="button" class="seg-btn" data-filter="review">待复审 · Schema 变更 (1)</button>
-              <button type="button" class="seg-btn" data-filter="ui">含交互界面 (2)</button>
+              <button type="button" class="seg-btn active" data-filter="all">全部类型</button>
+              <button type="button" class="seg-btn" data-filter="http">HTTP 直连</button>
+              <button type="button" class="seg-btn" data-filter="stdio">代码包 (npx / uvx)</button>
+              <button type="button" class="seg-btn" data-filter="api_to_mcp">API 转 MCP</button>
+              <button type="button" class="seg-btn" data-filter="review">待复审 Schema (1)</button>
             </div>
           </div>
           <div class="jx-pill-search" style="width:260px">
-            <input type="text" id="mcp-search" placeholder="搜索服务名称、编号或地址…">
+            <input type="text" id="mcp-search" placeholder="搜索服务名称、编号或包名…">
             <svg class="ic" style="width:14px;height:14px;color:var(--ink-4)"><use href="#i-search"/></svg>
           </div>
         </div>
@@ -117,10 +222,10 @@
           <thead>
             <tr>
               <th>服务名称 / 编号</th>
-              <th>认证与凭据代持</th>
-              <th>端点与出网策略</th>
+              <th>接入形态与服务器运行态</th>
+              <th>连接配置 / 托管凭据</th>
               <th>核准工具与交互界面</th>
-              <th>空间状态 / 连接</th>
+              <th>空间状态</th>
               <th>操作</th>
             </tr>
           </thead>
@@ -131,118 +236,184 @@
   </div>
 </div>
 
-<!-- 抽屉 1：登记 / 编辑 MCP 服务（带吸底操作栏） -->
-<div class="drawer-mask" id="drawer-register">
+<!-- 抽屉 1：接入已有 MCP 服务（npx / uvx / http + 标准 mcpServers JSON） -->
+<div class="drawer-mask" id="drawer-existing">
   <aside class="drawer-panel" role="dialog" aria-labelledby="reg-title">
     <div class="drawer-head">
       <div>
-        <h3 id="reg-title">登记 MCP 服务</h3>
-        <small style="color:var(--ink-3)">所有上游密钥写入平台凭据库，绝不下发至客户端或 DSH 实例</small>
+        <h3 id="reg-title">接入已有MCP服务</h3>
+        <small style="color:var(--ink-3)">支持直接粘贴标准 mcpServers JSON，环境变量与密钥自动剥离存入平台加密凭据库</small>
       </div>
-      <button type="button" class="tb-icon-btn" data-close-drawer="drawer-register">✕</button>
+      <button type="button" class="tb-icon-btn" data-close-drawer="drawer-existing">✕</button>
     </div>
     <div class="drawer-body">
-      <div class="fld-grid">
-        <div class="fld">
-          <label>连接器编号 (ID) <b>*</b></label>
-          <input type="text" id="f-mcp-id" placeholder="例如：huachen-mes">
-          <small>小写字母开头，字母、数字与连字符，上限 40 字符</small>
-        </div>
-        <div class="fld">
-          <label>服务展示名称 <b>*</b></label>
-          <input type="text" id="f-mcp-name" placeholder="例如：MES 生产工单与工序服务">
-        </div>
+      <div class="fld">
+        <label><span>服务名称 <b>*</b></span><small id="name-count">0 / 50</small></label>
+        <input type="text" id="f-mcp-name" maxlength="50" placeholder="MCP服务名称（如：产线物流地图、工单文档检索）">
       </div>
       <div class="fld">
-        <label>Streamable HTTP 资源地址 (HTTPS) <b>*</b></label>
-        <input type="text" id="f-mcp-url" placeholder="https://mes-mcp.huachen.internal/mcp">
-        <small>与受保护资源元数据 resource 逐字节一致；禁止携带用户名、口令、查询串与片段</small>
+        <label><span>描述</span><small id="desc-count">0 / 500</small></label>
+        <textarea id="f-mcp-desc" maxlength="500" placeholder="描述你的 MCP 服务用途与适用业务场景"></textarea>
       </div>
-      <div class="fld-grid">
-        <div class="fld">
-          <label>认证与凭据模式 <b>*</b></label>
-          <select id="f-mcp-auth">
-            <option value="oauth_delegated">成员 OAuth 2.1 代持授权（推荐）</option>
-            <option value="static_credential">平台统一凭据代持（Bearer / API Key）</option>
-            <option value="none">免登录直连（公开或内网受控无状态服务）</option>
-            <option value="auto_connect" disabled>企业身份自动连接（规划预留）</option>
-          </select>
-        </div>
-        <div class="fld">
-          <label>市场分类与来源标</label>
-          <select id="f-mcp-origin">
-            <option value="enterprise">连接器 · 企业自建</option>
-            <option value="official">连接器 · 匠心</option>
-            <option value="community">连接器 · 社区审核导入</option>
-          </select>
+
+      <div class="fld">
+        <label><span>安装方式 <b>*</b></span></label>
+        <div class="install-cards" id="install-kind-cards">
+          <button type="button" class="install-card active" data-kind="npx">
+            <span class="install-card-left">
+              <span class="pkg-badge" style="background:#CB3837">n</span>
+              <strong style="font-size:13px">MCP代码包 (npx)</strong>
+            </span>
+            <span class="radio-dot"></span>
+          </button>
+          <button type="button" class="install-card" data-kind="uvx">
+            <span class="install-card-left">
+              <span class="pkg-badge" style="background:#3776AB">py</span>
+              <strong style="font-size:13px">MCP代码包 (uvx)</strong>
+            </span>
+            <span class="radio-dot"></span>
+          </button>
+          <button type="button" class="install-card" data-kind="http">
+            <span class="install-card-left">
+              <span class="pkg-badge" style="background:#111827">🌐</span>
+              <strong style="font-size:13px">MCP服务地址 (http)</strong>
+            </span>
+            <span class="radio-dot"></span>
+          </button>
         </div>
       </div>
 
-      <div class="sub-box" id="box-auth-oauth">
-        <h4>OAuth 2.1 授权服务器与预登记客户端</h4>
-        <div class="fld">
-          <label>授权服务器 Issuer <b>*</b></label>
-          <input type="text" id="f-oauth-issuer" value="https://sso.huachen.internal/oauth2">
+      <div class="sub-box" id="box-deploy-mode">
+        <h4><span>服务器沙箱运行模式 <b>*</b></span><span class="pill blue">jx-mcp-runner 受控隔离</span></h4>
+        <div style="font-size:12.5px;color:var(--ink-2)">
+          <strong>基础模式：按需唤醒（默认）</strong>
+          <div style="color:var(--ink-3);margin-top:2px">首次请求自动在服务器隔离沙箱拉起进程（利用本地缓存约 1~3 秒就绪），空闲 15 分钟无调用自动释放服务器内存。</div>
         </div>
-        <div class="fld-grid">
-          <div class="fld">
-            <label>Client ID <b>*</b></label>
-            <input type="text" id="f-oauth-client" value="jx-mes-connector">
+        <label style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border-l2);font-size:13px;cursor:pointer">
+          <span>
+            <strong>极速模式（常驻热备）</strong>
+            <small style="display:block;color:var(--ink-3)">在服务器沙箱池保持预热常驻实例，冷启动耗时 ≤ 5 毫秒，适合高频生产作业</small>
+          </span>
+          <input type="checkbox" id="f-warm-mode">
+        </label>
+      </div>
+
+      <div class="fld">
+        <label>
+          <span>MCP服务配置 <small style="font-weight:400">使用标准 mcpServers JSON 表示，提交时自动剥离明文密钥</small> <b>*</b></span>
+        </label>
+        <div class="code-editor-box">
+          <div class="code-editor-bar">
+            <span id="json-tpl-hint">标准 npx 代码包配置 · env 密钥入库后自动转为掩码</span>
+            <button type="button" class="btn-outline btn-sm" id="btn-reset-tpl" style="height:24px;font-size:11.5px;background:#32343D;color:#E5E7EB;border-color:#4B5563">填入示例模板</button>
           </div>
-          <div class="fld">
-            <label>客户端密钥（只写转 secretRef）</label>
-            <input type="password" placeholder="已托管于 secretRef://platform/mcp/…（留空保持不变）">
-          </div>
-        </div>
-        <div class="fld">
-          <label>申请授权范围 (Scopes，空格分隔)</label>
-          <input type="text" id="f-oauth-scopes" value="workorder:read workorder:report">
-          <small>回调地址固定为：<code>/connect/grant/callback/&lt;连接器编号&gt;</code></small>
+          <textarea class="code-editor-area" id="f-mcp-json" spellcheck="false"></textarea>
         </div>
       </div>
 
-      <div class="sub-box" id="box-auth-static" style="display:none">
-        <h4>平台统一服务凭据（存入平台凭据库）</h4>
-        <div class="fld-grid">
+      <details class="sub-box">
+        <summary style="cursor:pointer;font-size:13px;font-weight:650">高级安全与授权选项（内网单 IP 白名单 · OAuth 2.1 个人授权）</summary>
+        <div class="fld-grid" style="margin-top:10px">
           <div class="fld">
-            <label>注入请求头名称 <b>*</b></label>
-            <input type="text" value="Authorization" placeholder="Authorization 或 X-Api-Key">
+            <label>成员访问鉴权方式</label>
+            <select id="f-mcp-auth">
+              <option value="static_credential">使用 JSON 内托管凭据（全空间共享代发）</option>
+              <option value="none">免凭据内网直连</option>
+              <option value="oauth_delegated">成员个人 OAuth 2.1 代持授权</option>
+            </select>
           </div>
           <div class="fld">
-            <label>凭据前缀</label>
-            <input type="text" value="Bearer ">
+            <label>内网单 IP 放行名单（仅访问私网地址时填写）</label>
+            <input type="text" id="f-mcp-ips" placeholder="逗号分隔精确单 IP，如 10.24.8.15">
           </div>
         </div>
-        <div class="fld">
-          <label>密钥明文（只写不回显） <b>*</b></label>
-          <input type="password" placeholder="保存时自动加密写入 secretRef://platform/…">
-        </div>
-      </div>
-
-      <div class="sub-box">
-        <h4>内网出网单 IP 白名单（AllowedInternalAddresses）</h4>
-        <div class="fld">
-          <textarea id="f-mcp-ips" placeholder="每行一个单 IPv4/IPv6 字面量，如 198.51.100.24">10.24.8.15</textarea>
-          <small>未列出的私网地址与全部云元数据地址（如 169.254.169.254）在探测与代发阶段一律阻断。</small>
-        </div>
-      </div>
-
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px">
-        <input type="checkbox" id="f-sync-market" checked>
-        <span>保存后同步关联至「插件市场」（分类：连接器，供客户端「企业市场」展示）</span>
-      </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:6px">
+          <input type="checkbox" id="f-sync-market" checked>
+          <span>部署后自动在当前空间开通，并同步至企业「插件市场 → 连接器」目录</span>
+        </label>
+      </details>
     </div>
     <div class="drawer-dock">
-      <span style="font-size:12px;color:var(--ink-3)">变更记入哈希链操作审计并递增修订号</span>
+      <span style="font-size:12px;color:var(--ink-3)">所有 env / headers / URL 密钥写入 Vault，客户端零明文接触</span>
       <div style="display:flex;gap:8px">
-        <button type="button" class="btn-outline" data-close-drawer="drawer-register">放弃修改</button>
-        <button type="button" class="btn-primary" id="btn-save-mcp">保存并校验元数据</button>
+        <button type="button" class="btn-outline" data-close-drawer="drawer-existing">取消</button>
+        <button type="button" class="btn-primary" id="btn-save-existing">提交部署</button>
       </div>
     </div>
   </aside>
 </div>
 
-<!-- 抽屉 2：工具快照核准与 @jx/mcp-apps 交互界面策略 -->
+<!-- 抽屉 2：API 转 MCP（把企业 HTTP API 零代码包装成 MCP） -->
+<div class="drawer-mask" id="drawer-api2mcp">
+  <aside class="drawer-panel" role="dialog" aria-labelledby="api-title">
+    <div class="drawer-head">
+      <div>
+        <h3 id="api-title">API转MCP（零容器开销 · 内存协议转换）</h3>
+        <small style="color:var(--ink-3)">导入 OpenAPI / Swagger 或粘贴 curl，勾选接口即可生成受控 MCP 工具集</small>
+      </div>
+      <button type="button" class="tb-icon-btn" data-close-drawer="drawer-api2mcp">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="sub-box">
+        <h4><span>快速导入接口定义</span><span class="pill teal">支持 OpenAPI 3.0 / Swagger 2.0 / curl</span></h4>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-outline btn-sm" id="btn-demo-openapi">导入示例 OpenAPI JSON</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-demo-curl">粘贴 curl 命令反解</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-add-api-row">＋ 手动添加一条 HTTP 接口</button>
+        </div>
+      </div>
+
+      <div class="fld-grid">
+        <div class="fld">
+          <label><span>MCP 服务名称 <b>*</b></span></label>
+          <input type="text" id="f-api-name" value="WMS 仓储库位与出入库 REST 桥接">
+        </div>
+        <div class="fld">
+          <label><span>基础地址 (Base URL) <b>*</b></span></label>
+          <input type="text" id="f-api-base" value="https://wms-api.huachen.internal/v1">
+        </div>
+      </div>
+
+      <div class="fld-grid">
+        <div class="fld">
+          <label><span>下游 API 统一鉴权</span></label>
+          <select id="f-api-auth">
+            <option value="bearer">Bearer Token（存入平台凭据库）</option>
+            <option value="api_key_header">API Key 请求头（如 X-Api-Key）</option>
+            <option value="basic">Basic Auth</option>
+            <option value="none">内网免鉴权</option>
+          </select>
+        </div>
+        <div class="fld">
+          <label><span>鉴权密钥（只写不回显）</span></label>
+          <input type="password" id="f-api-secret" placeholder="保存后自动写入 secretRef://platform/mcp-connectors/…">
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h4>
+          <span>工具映射清单（写操作默认强制开启人工确认）</span>
+          <small style="font-weight:400;color:var(--ink-3)">已勾选 <b id="api-tool-count">3</b> 个接口暴露给大模型</small>
+        </h4>
+        <div id="api-tools-container" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <div class="sub-box" id="api-test-box" style="display:none">
+        <h4><span>在线试调结果预览</span><span class="pill ok">HTTP 200 · 耗时 42ms</span></h4>
+        <div class="digest-line" id="api-test-output"></div>
+      </div>
+    </div>
+    <div class="drawer-dock">
+      <span style="font-size:12px;color:var(--ink-3)">由 Kun 内置 HttpApiToMcpEngine 直接响应 tools/list 与 tools/call</span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-outline" data-close-drawer="drawer-api2mcp">取消</button>
+        <button type="button" class="btn-primary" id="btn-save-api2mcp">生成并开通 MCP 服务</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- 抽屉 3：工具快照核准与 @jx/mcp-apps 交互界面策略 -->
 <div class="drawer-mask" id="drawer-policy">
   <aside class="drawer-panel" role="dialog" aria-labelledby="pol-title">
     <div class="drawer-head">
@@ -256,10 +427,10 @@
       <div class="sub-box">
         <h4>
           <span>工具 Schema 摘要锁定（防上游投毒篡改）</span>
-          <button type="button" class="btn-outline btn-sm" id="btn-probe-now">立即探测上游</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-probe-now">立即探测工具集</button>
         </h4>
         <div class="digest-line" id="pol-digest">sha256:8f4e2b9c71d04a3e6b5c12a9e04d7f31c8b2094a6d1e5f7032b8a4c1d9e07b2a</div>
-        <small id="pol-diff-note" style="color:var(--ok)">当前线上运行快照与最近一次上游探测结果一致。</small>
+        <small id="pol-diff-note" style="color:var(--ok)">当前线上运行快照与最近一次探测结果一致。</small>
       </div>
 
       <div class="sub-box">
@@ -276,10 +447,6 @@
           <label>资源与连接白名单（allowedDomains，每行一个源）</label>
           <textarea id="f-csp-res" placeholder="默认全空（推荐界面自带脚本与字体）；如 https://cdn.huachen.internal"></textarea>
         </div>
-        <div class="fld">
-          <label>允许嵌入子框域名（allowedFrameDomains）</label>
-          <input type="text" id="f-csp-frame" placeholder="默认留空；放开后该界面自动降级为只读展示，禁止代调工具与读资源">
-        </div>
       </div>
     </div>
     <div class="drawer-dock">
@@ -295,82 +462,142 @@
 <script src="../shared.js"></script>
 <script>
 (function () {
+  const TEMPLATES = {
+    npx: JSON.stringify({
+      mcpServers: {
+        'enterprise-logistics-map': {
+          command: 'npx',
+          args: ['-y', '@huachen/logistics-map-mcp'],
+          env: {
+            LOGISTICS_API_KEY: '在此填入密钥（提交后自动加密入库并掩码显示）'
+          }
+        }
+      }
+    }, null, 2),
+    uvx: JSON.stringify({
+      mcpServers: {
+        'quality-spc-analyzer': {
+          command: 'uvx',
+          args: ['mcp-server-spc-stats'],
+          env: {
+            SPC_DB_READONLY_TOKEN: '在此填入只读令牌'
+          }
+        }
+      }
+    }, null, 2),
+    http: JSON.stringify({
+      mcpServers: {
+        'huachen-mes-sse': {
+          url: 'https://mes-mcp.huachen.internal/mcp?key=在此填入密钥',
+          type: 'streamableHttp',
+          headers: {
+            Authorization: 'Bearer 在此填入访问令牌'
+          }
+        }
+      }
+    }, null, 2)
+  };
+
   let items = [
     {
-      id: 'huachen-mes', name: 'MES 生产工单与工序服务', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
-      url: 'https://mes-mcp.huachen.internal/mcp', ips: '10.24.8.15', hasUi: false, reviewNeeded: false,
-      enabled: true, connected: '24 名成员已连接', source: '在线登记',
+      id: 'huachen-mes', name: 'MES 生产工单与工序服务', kind: 'http', kindLabel: 'HTTP 直连',
+      runtime: '直连就绪 · OAuth 2.1 代持', target: 'https://mes-mcp.huachen.internal/mcp',
+      secretNote: 'OAuth 客户端密钥已托管 · 24 名成员连接', hasUi: false, reviewNeeded: false, enabled: true, custom: true,
       tools: [
         { name: 'list_work_orders', desc: '按产线与班次查询在制工单', model: true, app: false, confirm: false },
-        { name: 'get_operation_progress', desc: '读取工序良品数与节拍记录', model: true, app: false, confirm: false },
         { name: 'submit_shift_report', desc: '提交班次报工单（写操作）', model: true, app: false, confirm: true },
       ],
     },
     {
-      id: 'huachen-erp', name: 'ERP 物料与采购订单服务', auth: 'static_credential', authLabel: '平台统一凭据 · secretRef',
-      url: 'https://erp-mcp.huachen.internal/mcp', ips: '10.24.12.8', hasUi: false, reviewNeeded: false,
-      enabled: true, connected: '全空间代持（免个人授权）', source: '在线登记',
+      id: 'logistics-route-npx', name: '厂区物流与路径规划包', kind: 'npx', kindLabel: 'npx 代码包',
+      runtime: '极速热备运行中 (PID 4182)', target: 'npx -y @huachen/logistics-map-mcp',
+      secretNote: 'env.LOGISTICS_API_KEY = ******（Vault 托管）', hasUi: false, reviewNeeded: false, enabled: true, custom: true,
       tools: [
-        { name: 'query_material_stock', desc: '查询物料齐套率与安全库存', model: true, app: false, confirm: false },
-        { name: 'get_purchase_eta', desc: '查询采购订单预计到货期', model: true, app: false, confirm: false },
+        { name: 'plan_agv_route', desc: '计算车间线边仓至工位最短路径', model: true, app: false, confirm: false },
+        { name: 'estimate_dock_eta', desc: '估算月台装卸排队时长', model: true, app: false, confirm: false },
       ],
     },
     {
-      id: 'excalidraw-board', name: 'Excalidraw 工艺与架构画板', auth: 'none', authLabel: '免登录直连',
-      url: 'https://draw-mcp.huachen.internal/mcp', ips: '10.24.20.6', hasUi: true, reviewNeeded: false,
-      enabled: true, connected: '全空间可用', source: '在线登记',
+      id: 'wms-rest-bridge', name: 'WMS 仓储库位 REST 桥接', kind: 'api_to_mcp', kindLabel: 'API 转 MCP',
+      runtime: '内存协议引擎 · 0 容器开销', target: 'https://wms-api.huachen.internal/v1 (3 个接口)',
+      secretNote: 'Bearer 凭据已托管 · 写接口默认人工确认', hasUi: false, reviewNeeded: false, enabled: true, custom: true,
       tools: [
-        { name: 'create_view', desc: '生成交互式矢量架构图（带 ui:// 界面）', model: true, app: false, confirm: false },
-        { name: 'save_checkpoint', desc: '保存画板快照（visibility: app）', model: false, app: true, confirm: false },
-        { name: 'read_checkpoint', desc: '读取画板快照（visibility: app）', model: false, app: true, confirm: false },
+        { name: 'get_bin_stock', desc: 'GET /bins/{binCode} · 查询库位批次库存', model: true, app: false, confirm: false },
+        { name: 'lock_material_lot', desc: 'POST /lots/lock · 冻结异常批次（写操作）', model: true, app: false, confirm: true },
       ],
     },
     {
-      id: 'corp-mail-calendar', name: '企业邮箱与日程协同连接器', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
-      url: 'https://mail-mcp.huachen.internal/mcp', ips: '10.24.6.10', hasUi: true, reviewNeeded: true,
-      enabled: true, connected: '18 名成员已连接', source: '在线登记',
+      id: 'excalidraw-board', name: 'Excalidraw 工艺与架构画板', kind: 'http', kindLabel: 'HTTP 直连',
+      runtime: '直连就绪 · 免登录', target: 'https://draw-mcp.huachen.internal/mcp',
+      secretNote: '无托管密钥 · 全空间可用', hasUi: true, reviewNeeded: false, enabled: true, custom: false,
       tools: [
-        { name: 'search_messages', desc: '检索本人收件箱与往来邮件', model: true, app: false, confirm: false },
-        { name: 'find_free_slots', desc: '查询参会人空闲时段（带 ui:// 时间轴）', model: true, app: true, confirm: false },
-        { name: 'send_mail', desc: '发送正式外部邮件（新探测变更 · 待复审）', model: false, app: false, confirm: true },
+        { name: 'create_view', desc: '生成交互式矢量工艺流程图（带 ui:// 界面）', model: true, app: true, confirm: false },
       ],
     },
     {
-      id: 'huachen-wms', name: 'WMS 仓储出入库与库位连接器', auth: 'oauth_delegated', authLabel: '成员 OAuth 2.1 代持',
-      url: 'https://wms-mcp.huachen.internal/mcp', ips: '10.24.9.11', hasUi: false, reviewNeeded: false,
-      enabled: false, connected: '0 名成员连接', source: '配置种子 · 只读',
+      id: 'spc-stats-uvx', name: '质量 SPC 过程能力统计包', kind: 'uvx', kindLabel: 'uvx 代码包',
+      runtime: '按需休眠 · 空闲 15m 自动释放', target: 'uvx mcp-server-spc-stats',
+      secretNote: 'env.SPC_DB_READONLY_TOKEN = ******', hasUi: false, reviewNeeded: false, enabled: false, custom: true,
       tools: [
-        { name: 'query_bin_location', desc: '查询批次库位与冻结状态', model: true, app: false, confirm: false },
+        { name: 'calc_cpk_chart', desc: '计算工序 CPK 与控制限判异', model: true, app: false, confirm: false },
+      ],
+    },
+    {
+      id: 'corp-mail-calendar', name: '企业邮箱与日程协同连接器', kind: 'http', kindLabel: 'HTTP 直连',
+      runtime: '直连就绪 · OAuth 2.1 代持', target: 'https://mail-mcp.huachen.internal/mcp',
+      secretNote: '18 名成员已授权', hasUi: true, reviewNeeded: true, enabled: false, custom: true,
+      tools: [
+        { name: 'find_free_slots', desc: '查询参会人空闲时段', model: true, app: true, confirm: false },
+        { name: 'send_mail', desc: '发送外部邮件（新探测变更 · 待复审）', model: false, app: false, confirm: true },
       ],
     },
   ];
 
+  let apiDraftTools = [
+    { enabled: true, method: 'GET', path: '/bins/{binCode}', name: 'get_bin_stock', desc: '按库位编码查询实时物料批次与数量', confirm: false },
+    { enabled: true, method: 'GET', path: '/inbound/orders', name: 'list_inbound_orders', desc: '查询当日待收货入库单列表', confirm: false },
+    { enabled: true, method: 'POST', path: '/lots/{lotNo}/lock', name: 'lock_material_lot', desc: '冻结指定质检异常物料批次', confirm: true },
+  ];
+
+  let mainTab = 'enabled';
   let filter = 'all';
+  let installKind = 'npx';
   let activeId = null;
 
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
   function render() {
+    document.getElementById('cnt-enabled').textContent = items.filter((x) => x.enabled).length;
+    document.getElementById('cnt-custom').textContent = items.filter((x) => x.custom).length;
+    document.getElementById('tab-info-banner').style.display = mainTab === 'enabled' ? 'flex' : 'none';
+
     const kw = document.getElementById('mcp-search').value.trim().toLowerCase();
-    const tbody = document.getElementById('mcp-tbody');
     const list = items.filter((it) => {
-      if (filter === 'enabled' && !it.enabled) return false;
+      if (mainTab === 'enabled' && !it.enabled) return false;
+      if (mainTab === 'custom' && !it.custom) return false;
+      if (filter === 'http' && it.kind !== 'http') return false;
+      if (filter === 'stdio' && it.kind !== 'npx' && it.kind !== 'uvx') return false;
+      if (filter === 'api_to_mcp' && it.kind !== 'api_to_mcp') return false;
       if (filter === 'review' && !it.reviewNeeded) return false;
-      if (filter === 'ui' && !it.hasUi) return false;
-      if (kw && !(it.name.toLowerCase().includes(kw) || it.id.includes(kw) || it.url.toLowerCase().includes(kw))) return false;
+      if (kw && !(it.name.toLowerCase().includes(kw) || it.id.includes(kw) || it.target.toLowerCase().includes(kw))) return false;
       return true;
     });
 
-    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const pillCls = (k) => (k === 'api_to_mcp' ? 'purple' : (k === 'npx' || k === 'uvx' ? 'blue' : 'teal'));
+    const tbody = document.getElementById('mcp-tbody');
     tbody.innerHTML = list.map((it) => `
       <tr>
         <td>
           <strong style="display:block;font-weight:600">${esc(it.name)}</strong>
           <span class="code-tag">${esc(it.id)}</span>
-          <span class="pill" style="margin-left:6px">${esc(it.source)}</span>
         </td>
-        <td><span class="pill ${it.auth === 'oauth_delegated' ? 'blue' : (it.auth === 'static_credential' ? 'purple' : 'teal')}">${esc(it.authLabel)}</span></td>
         <td>
-          <div class="code-tag" style="color:var(--ink-2)">${esc(it.url)}</div>
-          <small style="color:var(--ink-3)">内网白名单：${esc(it.ips)}</small>
+          <span class="pill ${pillCls(it.kind)}">${esc(it.kindLabel)}</span>
+          <div style="font-size:12px;color:var(--ink-3);margin-top:3px">${esc(it.runtime)}</div>
+        </td>
+        <td>
+          <div class="code-tag" style="color:var(--ink-2)">${esc(it.target)}</div>
+          <small style="color:var(--ink-3)">${esc(it.secretNote)}</small>
         </td>
         <td>
           <div>${it.tools.length} 个工具 ${it.hasUi ? '· <span class="pill teal">ui:// 界面</span>' : ''}</div>
@@ -379,72 +606,196 @@
             : '<small style="color:var(--ink-3)">Schema 摘要已核准锁定</small>'}
         </td>
         <td>
-          <div>${it.enabled ? '<span class="dot-status ok">已启用</span>' : '<span class="dot-status">已停用</span>'}</div>
-          <small style="color:var(--ink-3)">${esc(it.connected)}</small>
+          ${it.enabled ? '<span class="dot-status ok">已开通</span>' : '<span class="dot-status">未开通</span>'}
         </td>
         <td>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn-outline btn-sm" data-policy="${esc(it.id)}">${it.reviewNeeded ? '复审工具' : '工具与策略'}</button>
-            ${it.source !== '配置种子 · 只读' ? `<button type="button" class="btn-outline btn-sm" data-edit="${esc(it.id)}">编辑</button>` : ''}
-            <button type="button" class="btn-outline btn-sm" data-toggle="${esc(it.id)}">${it.enabled ? '停用' : '启用'}</button>
+            <button type="button" class="btn-outline btn-sm" data-toggle="${esc(it.id)}">${it.enabled ? '停用' : '开通'}</button>
           </div>
         </td>
       </tr>
     `).join('');
 
     tbody.querySelectorAll('[data-policy]').forEach((b) => b.addEventListener('click', () => openPolicy(b.getAttribute('data-policy'))));
-    tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openRegister(b.getAttribute('data-edit'))));
     tbody.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-toggle');
       items = items.map((x) => (x.id === id ? { ...x, enabled: !x.enabled } : x));
       const target = items.find((x) => x.id === id);
       render();
       window.__triggerLivePush && window.__triggerLivePush(
-        target.enabled ? 'MCP 服务已启用' : 'MCP 服务已停用',
-        `「${target.name}」空间状态已更新${target.enabled ? '' : '，本空间已有成员授权已转入后台收回'}`
+        target.enabled ? 'MCP 服务已开通' : 'MCP 服务已停用',
+        `「${target.name}」空间状态已实时更新`
       );
     }));
   }
 
-  function openRegister(id) {
-    activeId = id || null;
-    const item = items.find((x) => x.id === id);
-    document.getElementById('reg-title').textContent = item ? '编辑 MCP 服务' : '登记 MCP 服务';
-    const idInp = document.getElementById('f-mcp-id');
-    idInp.value = item ? item.id : '';
-    idInp.disabled = !!item;
-    document.getElementById('f-mcp-name').value = item ? item.name : '';
-    document.getElementById('f-mcp-url').value = item ? item.url : '';
-    document.getElementById('f-mcp-auth').value = item ? item.auth : 'oauth_delegated';
-    document.getElementById('f-mcp-ips').value = item ? item.ips : '';
-    syncAuthBoxes();
-    document.getElementById('drawer-register').classList.add('open');
+  function renderApiTools() {
+    document.getElementById('api-tool-count').textContent = apiDraftTools.filter((t) => t.enabled).length;
+    const box = document.getElementById('api-tools-container');
+    box.innerHTML = apiDraftTools.map((t, idx) => `
+      <div class="api-tool-row">
+        <input type="checkbox" data-api-en="${idx}" ${t.enabled ? 'checked' : ''}>
+        <span class="method-pill method-${esc(t.method)}">${esc(t.method)}</span>
+        <code style="font-size:12px">${esc(t.path)}</code>
+        <div>
+          <strong style="font-family:var(--mono);font-size:12px">${esc(t.name)}</strong>
+          <div style="font-size:11.5px;color:var(--ink-3)">${esc(t.desc)}</div>
+        </div>
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px">
+          <input type="checkbox" ${t.confirm ? 'checked' : ''}> 需人工确认
+        </label>
+        <button type="button" class="btn-outline btn-sm" data-api-test="${idx}">试调</button>
+      </div>
+    `).join('');
+
+    box.querySelectorAll('[data-api-en]').forEach((cb) => cb.addEventListener('change', () => {
+      const i = Number(cb.getAttribute('data-api-en'));
+      apiDraftTools[i].enabled = cb.checked;
+      document.getElementById('api-tool-count').textContent = apiDraftTools.filter((t) => t.enabled).length;
+    }));
+    box.querySelectorAll('[data-api-test]').forEach((btn) => btn.addEventListener('click', () => {
+      const t = apiDraftTools[Number(btn.getAttribute('data-api-test'))];
+      document.getElementById('api-test-box').style.display = '';
+      document.getElementById('api-test-output').textContent =
+        `[MCP tools/call → ${t.name}] → ${t.method} ${document.getElementById('f-api-base').value}${t.path} · 返回 {"code":0,"data":{"status":"OK","sample":true}}`;
+    }));
   }
 
-  function syncAuthBoxes() {
-    const mode = document.getElementById('f-mcp-auth').value;
-    document.getElementById('box-auth-oauth').style.display = mode === 'oauth_delegated' ? '' : 'none';
-    document.getElementById('box-auth-static').style.display = mode === 'static_credential' ? '' : 'none';
+  function setInstallKind(kind) {
+    installKind = kind;
+    document.querySelectorAll('#install-kind-cards .install-card').forEach((c) => {
+      c.classList.toggle('active', c.getAttribute('data-kind') === kind);
+    });
+    document.getElementById('box-deploy-mode').style.display = (kind === 'npx' || kind === 'uvx') ? '' : 'none';
+    document.getElementById('f-mcp-json').value = TEMPLATES[kind];
+    document.getElementById('json-tpl-hint').textContent = kind === 'http'
+      ? '支持 streamableHttp 或 sse 地址 · URL 参数与 headers 中的密钥自动剥离入库'
+      : `标准 ${kind} 代码包配置 · 服务器隔离沙箱执行，env 密钥自动脱敏托管`;
   }
+
+  // 下拉菜单与标签切换
+  const dropdown = document.getElementById('create-dropdown');
+  document.getElementById('btn-create-trigger').addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdown.classList.toggle('open');
+  });
+  document.addEventListener('click', () => dropdown.classList.remove('open'));
+
+  document.getElementById('opt-existing-mcp').addEventListener('click', () => {
+    dropdown.classList.remove('open');
+    document.getElementById('f-mcp-name').value = '';
+    document.getElementById('f-mcp-desc').value = '';
+    setInstallKind('npx');
+    document.getElementById('drawer-existing').classList.add('open');
+  });
+
+  document.getElementById('opt-api-to-mcp').addEventListener('click', () => {
+    dropdown.classList.remove('open');
+    document.getElementById('api-test-box').style.display = 'none';
+    renderApiTools();
+    document.getElementById('drawer-api2mcp').classList.add('open');
+  });
+
+  document.querySelectorAll('[data-main-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('[data-main-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+      mainTab = tab.getAttribute('data-main-tab');
+      render();
+    });
+  });
+
+  document.querySelectorAll('#install-kind-cards .install-card').forEach((card) => {
+    card.addEventListener('click', () => setInstallKind(card.getAttribute('data-kind')));
+  });
+  document.getElementById('btn-reset-tpl').addEventListener('click', () => setInstallKind(installKind));
+
+  document.getElementById('f-mcp-name').addEventListener('input', (e) => {
+    document.getElementById('name-count').textContent = `${e.target.value.length} / 50`;
+  });
+  document.getElementById('f-mcp-desc').addEventListener('input', (e) => {
+    document.getElementById('desc-count').textContent = `${e.target.value.length} / 500`;
+  });
+
+  document.getElementById('btn-save-existing').addEventListener('click', () => {
+    const rawJson = document.getElementById('f-mcp-json').value;
+    let parsedKey = 'custom-mcp-' + (items.length + 1);
+    let targetSummary = '';
+    try {
+      const obj = JSON.parse(rawJson);
+      const servers = obj.mcpServers || obj;
+      const firstKey = Object.keys(servers)[0];
+      if (firstKey) {
+        parsedKey = firstKey.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+        const cfg = servers[firstKey];
+        targetSummary = cfg.url ? cfg.url.split('?')[0] : `${cfg.command || installKind} ${(cfg.args || []).join(' ')}`;
+      }
+    } catch (_) {
+      targetSummary = installKind === 'http' ? 'https://mcp.huachen.internal/mcp' : `${installKind} custom-package`;
+    }
+    const name = document.getElementById('f-mcp-name').value.trim() || parsedKey;
+    const warm = document.getElementById('f-warm-mode').checked;
+    const kindLabel = installKind === 'http' ? 'HTTP 直连' : `${installKind} 代码包`;
+    const runtime = installKind === 'http'
+      ? '直连就绪 · 托管凭据代发'
+      : (warm ? '极速热备运行中' : '按需休眠 · 空闲 15m 自动释放');
+    items.unshift({
+      id: parsedKey, name, kind: installKind, kindLabel, runtime, target: targetSummary,
+      secretNote: '敏感凭据已自动剥离写入 Vault (******)', hasUi: false, reviewNeeded: false, enabled: true, custom: true,
+      tools: [{ name: 'ping_capability', desc: '首次连接自动探测锁定工具集', model: true, app: false, confirm: false }],
+    });
+    document.getElementById('drawer-existing').classList.remove('open');
+    render();
+    window.__triggerLivePush && window.__triggerLivePush('MCP 服务部署成功', `「${name} (${kindLabel})」已剥离明文密钥并完成部署`);
+  });
+
+  document.getElementById('btn-demo-curl').addEventListener('click', () => {
+    apiDraftTools.push({
+      enabled: true, method: 'PUT', path: '/orders/{orderId}/priority',
+      name: 'update_order_priority', desc: '从 curl 解析：调整在制工单插单优先级', confirm: true,
+    });
+    renderApiTools();
+  });
+  document.getElementById('btn-add-api-row').addEventListener('click', () => {
+    apiDraftTools.push({
+      enabled: true, method: 'GET', path: '/inventory/summary',
+      name: 'get_inventory_summary', desc: '查询车间线边仓实时汇总', confirm: false,
+    });
+    renderApiTools();
+  });
+  document.getElementById('btn-save-api2mcp').addEventListener('click', () => {
+    const name = document.getElementById('f-api-name').value.trim() || 'API 转 MCP 服务';
+    const base = document.getElementById('f-api-base').value.trim();
+    const selected = apiDraftTools.filter((t) => t.enabled);
+    items.unshift({
+      id: 'api-mcp-' + (items.length + 1), name, kind: 'api_to_mcp', kindLabel: 'API 转 MCP',
+      runtime: '内存协议引擎 · 0 容器开销', target: `${base} (${selected.length} 个接口)`,
+      secretNote: '下游鉴权密钥已入 Vault · 写接口强制确认', hasUi: false, reviewNeeded: false, enabled: true, custom: true,
+      tools: selected.map((t) => ({ name: t.name, desc: `${t.method} ${t.path} · ${t.desc}`, model: true, app: false, confirm: t.confirm })),
+    });
+    document.getElementById('drawer-api2mcp').classList.remove('open');
+    render();
+    window.__triggerLivePush && window.__triggerLivePush('API 转 MCP 已开通', `已将 ${selected.length} 个 HTTP 接口零代码包装为标准 MCP 服务`);
+  });
 
   function openPolicy(id) {
     activeId = id;
     const item = items.find((x) => x.id === id);
     if (!item) return;
-    document.getElementById('pol-sub').textContent = `${item.name} (${item.id}) · ${item.url}`;
+    document.getElementById('pol-sub').textContent = `${item.name} (${item.id}) · ${item.kindLabel}`;
     const note = document.getElementById('pol-diff-note');
     if (item.reviewNeeded) {
       note.style.color = 'var(--warn)';
       note.textContent = '上游探测新增高副作用工具 send_mail，核准前工作区仍沿用旧版锁定快照。';
     } else {
       note.style.color = 'var(--ok)';
-      note.textContent = '当前线上运行快照与最近一次上游探测结果一致。';
+      note.textContent = '当前线上运行快照与最近一次探测结果一致。';
     }
     document.getElementById('pol-tools-list').innerHTML = item.tools.map((t) => `
       <div class="tool-row">
         <div>
-          <strong style="font-family:var(--mono);font-size:12.5px">${t.name}</strong>
-          <div style="color:var(--ink-3);font-size:12px">${t.desc}</div>
+          <strong style="font-family:var(--mono);font-size:12.5px">${esc(t.name)}</strong>
+          <div style="color:var(--ink-3);font-size:12px">${esc(t.desc)}</div>
         </div>
         <label><input type="checkbox" ${t.model ? 'checked' : ''}> 开放模型</label>
         <label><input type="checkbox" ${t.app ? 'checked' : ''}> 界面可调</label>
@@ -455,43 +806,20 @@
     document.getElementById('drawer-policy').classList.add('open');
   }
 
-  document.getElementById('f-mcp-auth').addEventListener('change', syncAuthBoxes);
-  document.getElementById('btn-new-mcp').addEventListener('click', () => openRegister(null));
   document.querySelectorAll('[data-close-drawer]').forEach((b) => {
     b.addEventListener('click', () => document.getElementById(b.getAttribute('data-close-drawer')).classList.remove('open'));
   });
-  document.getElementById('btn-save-mcp').addEventListener('click', () => {
-    const id = document.getElementById('f-mcp-id').value.trim() || ('custom-mcp-' + (items.length + 1));
-    const name = document.getElementById('f-mcp-name').value.trim() || '未命名 MCP 服务';
-    const url = document.getElementById('f-mcp-url').value.trim() || 'https://mcp.huachen.internal/mcp';
-    const auth = document.getElementById('f-mcp-auth').value;
-    const ips = document.getElementById('f-mcp-ips').value.trim() || '—';
-    const authLabel = auth === 'oauth_delegated' ? '成员 OAuth 2.1 代持' : (auth === 'static_credential' ? '平台统一凭据 · secretRef' : '免登录直连');
-    if (activeId) {
-      items = items.map((x) => (x.id === activeId ? { ...x, name, url, auth, authLabel, ips } : x));
-    } else {
-      items.unshift({
-        id, name, auth, authLabel, url, ips, hasUi: false, reviewNeeded: false, enabled: false,
-        connected: '新登记（默认关闭）', source: '在线登记',
-        tools: [{ name: 'health_ping', desc: '探测连通性', model: true, app: false, confirm: false }],
-      });
-    }
-    document.getElementById('drawer-register').classList.remove('open');
-    render();
-    window.__triggerLivePush && window.__triggerLivePush('MCP 服务已保存', `「${name} (${id})」已登记并写入审计日志`);
-  });
   document.getElementById('btn-approve-policy').addEventListener('click', () => {
     items = items.map((x) => (x.id === activeId ? { ...x, reviewNeeded: false } : x));
-    const target = items.find((x) => x.id === activeId);
     document.getElementById('drawer-policy').classList.remove('open');
     render();
-    window.__triggerLivePush && window.__triggerLivePush('工具快照已核准锁定', `「${target?.name}」最新 Schema 摘要与界面策略已下发`);
+    window.__triggerLivePush && window.__triggerLivePush('工具快照已核准锁定', '最新 Schema 摘要与确认卡策略已下发');
   });
   document.getElementById('btn-probe-now').addEventListener('click', () => {
-    window.__triggerLivePush && window.__triggerLivePush('上游 MCP 探测成功', '已通过受控出口完成资源元数据与 tools/list 校验');
+    window.__triggerLivePush && window.__triggerLivePush('MCP 工具集探测成功', '已完成 tools/list 校验与 SHA-256 摘要比对');
   });
   document.getElementById('btn-view-grants').addEventListener('click', () => {
-    window.__triggerLivePush && window.__triggerLivePush('成员授权视图', '仅展示已连接成员与连接时间，不展示个人单人调用量');
+    window.__triggerLivePush && window.__triggerLivePush('成员授权视图', '仅展示已连接成员与最近活跃时间，不统计个人单人调用量');
   });
   document.getElementById('mcp-search').addEventListener('input', render);
   document.querySelectorAll('#mcp-filter-bar .seg-btn').forEach((btn) => {
@@ -502,6 +830,7 @@
     });
   });
 
+  setInstallKind('npx');
   render();
 })();
 </script>
