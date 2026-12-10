@@ -33,6 +33,7 @@
     "@jx/auth-sso": "workspace:*",
     "@jx/auth-wechat": "workspace:*",
     "@jx/connections": "workspace:*",
+    "@jx/inference": "workspace:*",
     "@jx/integrations": "workspace:*",
     "@jx/model-services": "workspace:*",
     "@jx/platform": "workspace:*",

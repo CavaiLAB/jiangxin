@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AppWindow, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
 import { Button, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
+import { isInferenceRoute } from '@jx/inference'
 import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { ConsoleNotification, Session } from './api'
@@ -21,6 +22,7 @@ const modules = [
 type Module = typeof modules[number]['id']
 function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
+  if (isInferenceRoute(page.id)) return 'intelligence'
   if (['agent-services', 'models', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
@@ -304,6 +306,7 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
   collapsed: boolean; hoverExpand: boolean; collapsedTitle: boolean; navLink(page: JxPageDescriptor): ReactNode; favorites: string[]
 }) {
   const groupFor = (page: JxPageDescriptor) => {
+    if (isInferenceRoute(page.id)) return page.group
     if (contextual && moduleFor(page) === 'intelligence') return '模型与智能体'
     if (contextual && moduleFor(page) === 'integrations') return '企业与认证门户'
     return page.group
