@@ -12,21 +12,32 @@ export interface EnterpriseSpace {
 }
 export type SpaceInput = Pick<EnterpriseSpace, 'code' | 'name'>
 
-export type OrgType = 'group' | 'company' | 'sub' | 'dept'
+export type OrgType = 'group' | 'company' | 'sub' | 'dept' | 'agency' | 'office' | 'unit'
 export interface OrganizationInput {
   parentId: string | null
   orgType: OrgType
   name: string
   code: string
   sortOrder: number
+  description?: string
 }
-export interface Organization extends OrganizationInput {
+export interface Organization {
   id: string
+  parentId: string | null
+  orgType: OrgType
+  name: string
+  code: string
+  fullNamePath?: string
+  sortOrder: number
   status: string
   depth: number
   leaderMembershipId: string | null
   leaderName: string | null
+  dutyPositionId?: string | null
+  description?: string
 }
+
+export type ConstraintKind = 'mutex' | 'cardinality' | 'prerequisite'
 export interface PositionInput {
   organizationId: string
   parentPositionId: string | null
@@ -34,13 +45,69 @@ export interface PositionInput {
   name: string
   isResponsible: boolean
   isDefault: boolean
+  isCondition?: boolean
+  constraintTypes?: ConstraintKind[]
   mutexPositionIds: string[]
   maxHolders: number | null
+  maxPermissions?: number | null
   prerequisitePositionIds: string[]
+  sortOrder?: number
+  description?: string
 }
-export interface Position extends PositionInput { id: string; status: string }
-export interface UserGroup { id: string; name: string; memberCount: number }
-export interface OrganizationDirectory { organizations: Organization[]; positions: Position[]; groups: UserGroup[] }
+export interface Position extends PositionInput {
+  id: string
+  code: string
+  organizationName?: string
+  fullNamePath?: string
+  status: string
+  isPrePosition?: boolean
+  allowDuty?: boolean
+  dutyMembershipId?: string | null
+  dutyMemberName?: string | null
+}
+
+export interface UserGroupInput {
+  name: string
+  code?: string
+  sortOrder?: number
+  description?: string
+}
+export interface UserGroup {
+  id: string
+  name: string
+  code?: string
+  sortOrder?: number
+  description?: string
+  memberCount: number
+}
+export interface OrganizationDirectory {
+  organizations: Organization[]
+  positions: Position[]
+  groups: UserGroup[]
+}
+
+export interface MemberExtendedProfile {
+  gender: 'male' | 'female' | 'secret'
+  rank: string
+  sortOrder: number
+  description: string
+  avatar: string
+  nation: string
+  nativePlace: string
+  certificateType: string
+  certificateNumber: string
+  entryDate: string | null
+  education: string
+  birthday: string | null
+  officePhone: string
+  landline: string
+  emergencyContact: string
+  emergencyPhone: string
+  postalAddress: string
+  standingId: string | null
+  appStandingId: string | null
+  handoverFromIds?: string[]
+}
 
 export interface Member {
   membershipId: string
@@ -59,40 +126,433 @@ export interface Member {
   groupIds: string[]
   roleNames: string[]
   createdAt: string
+  gender?: 'male' | 'female' | 'secret'
+  sortOrder?: number
+  rank?: string
+  positionIds?: string[]
+  positionFullNames?: string[]
+  roleIds?: string[]
+  isTenantAdministrator?: boolean
+  isDutyUser?: boolean
+  standingId?: string | null
+  appStandingId?: string | null
+  description?: string
 }
+
+export interface MemberDetail {
+  summary: Member
+  profile: MemberExtendedProfile
+}
+
 export interface Paging { offset?: number; limit?: number; q?: string }
 export interface MemberQuery extends Paging {
-  orgId?: string; positionId?: string; groupId?: string; descendants?: boolean; status?: Member['status'] | ''
+  orgId?: string
+  positionId?: string
+  groupId?: string
+  descendants?: boolean
+  status?: Member['status'] | ''
+  gender?: string
 }
+
 export interface MemberInput {
-  identifier: string; displayName: string; initialPassword?: string; organizationId?: string; positionId?: string; groupIds?: string[]
+  identifier?: string
+  account?: string
+  displayName: string
+  initialPassword?: string
+  organizationId?: string
+  positionId?: string
+  positionIds?: string[]
+  roleIds?: string[]
+  groupIds?: string[]
+  email?: string
+  phone?: string
+  gender?: string
+  rank?: string
+  sortOrder?: number
+  status?: Member['status']
+  description?: string
+  avatar?: string
+  nation?: string
+  nativePlace?: string
+  certificateType?: string
+  certificateNumber?: string
+  entryDate?: string
+  education?: string
+  birthday?: string
+  officePhone?: string
+  landline?: string
+  emergencyContact?: string
+  emergencyPhone?: string
+  postalAddress?: string
 }
+
+export interface UpdateMemberInput extends Omit<MemberInput, 'identifier' | 'account' | 'initialPassword'> {
+  primaryOrgId?: string | null
+  primaryPositionId?: string | null
+  standingId?: string | null
+  appStandingId?: string | null
+}
+
 export interface Assignment {
-  primaryOrgId: string | null
-  primaryPositionId: string | null
+  primaryOrgId?: string | null
+  primaryPositionId?: string | null
   isLeader?: boolean
   groupIds?: string[]
   secondaryRelations?: { organizationId: string; positionId: string | null }[]
+  positionIds?: string[]
 }
+
 export interface MemberBatch {
   action: 'enable' | 'disable' | 'lock' | 'unlock' | 'assign_position' | 'bind_node' | 'unbind_node' | 'remove'
   membershipIds: string[]
   organizationId?: string
   positionId?: string
+  positionIds?: string[]
   reason?: string
+}
+
+export interface SocialBindingItem {
+  connectorId: string
+  name: string
+  description: string
+  bound: boolean
+  bindingId: string | null
+  subject: string | null
+  boundAt: string | null
+}
+
+export interface HandoverItemNode { id: string; name: string }
+export interface HandoverCandidate { membershipId: string; account: string; displayName: string }
+export interface HandoverRecord {
+  id: string
+  fromMembershipId: string
+  fromName: string
+  toMembershipId: string
+  toName: string
+  appToMembershipId: string | null
+  appToName: string | null
+  flowIds: string[]
+  taskIds: string[]
+  appIds: string[]
+  createdAt: string
+}
+export interface HandoverPreview {
+  transferMemberId: string
+  transferName: string
+  transferAccount: string
+  isAppShow: boolean
+  flows: HandoverItemNode[]
+  tasks: HandoverItemNode[]
+  apps: HandoverItemNode[]
+  samePositionCandidates: HandoverCandidate[]
+  developerCandidates: HandoverCandidate[]
+  history: HandoverRecord[]
+}
+export interface HandoverInput {
+  handoverMemberId: string
+  appHandoverMemberId?: string | null
+  flowIds?: string[]
+  taskIds?: string[]
+  appIds?: string[]
 }
 
 export type RoleCategory = 'user' | 'org' | 'position'
 export type DataScope = 'all' | 'company' | 'dept_and_sub' | 'dept' | 'self'
 export interface BindingInput { targetType: 'member' | 'org' | 'position'; targetId: string; targetName: string }
-export interface RoleBinding extends BindingInput { id: string }
+export interface RoleBinding { id: string; targetType: 'member' | 'org' | 'position'; targetId: string; targetName: string }
+
 export interface RoleInput {
-  code: string; name: string; category: RoleCategory; dataScope: DataScope; menuIds: string[]; actionCodes: string[]; description?: string
+  code: string
+  name: string
+  category: RoleCategory
+  dataScope: DataScope
+  menuIds: string[]
+  actionCodes: string[]
+  description?: string
+  sortOrder?: number
+  isCondition?: boolean
+  constraintTypes?: ConstraintKind[]
+  mutexRoleIds?: string[]
+  maxUsers?: number | null
+  maxPermissions?: number | null
+  prerequisiteRoleIds?: string[]
 }
-export interface Role extends RoleInput { id: string; isSystem: boolean; bindings: RoleBinding[] }
-export interface IdentityInput { code: string; name: string; description: string; roleIds: string[]; positionIds: string[] }
-export interface IdentityBundle extends IdentityInput { id: string }
-export interface RbacDirectory { roles: Role[]; identities: IdentityBundle[] }
+export interface Role {
+  id: string
+  code: string
+  name: string
+  category: RoleCategory
+  dataScope: DataScope
+  menuIds: string[]
+  actionCodes: string[]
+  description?: string
+  sortOrder?: number
+  isSystem: boolean
+  isCondition?: boolean
+  constraintTypes?: ConstraintKind[]
+  mutexRoleIds?: string[]
+  maxUsers?: number | null
+  maxPermissions?: number | null
+  prerequisiteRoleIds?: string[]
+  isPreRole?: boolean
+  bindings: RoleBinding[]
+}
+
+export interface IdentityInput {
+  code: string
+  name: string
+  description: string
+  roleIds: string[]
+  positionIds: string[]
+  sortOrder?: number
+}
+export interface IdentityBundle {
+  id: string
+  code: string
+  name: string
+  description: string
+  roleIds: string[]
+  positionIds: string[]
+  sortOrder?: number
+  isSystem?: boolean
+  lockedRoleIds?: string[]
+}
+
+export interface ActionItemInput {
+  name: string
+  code: string
+  description?: string
+  sortOrder?: number
+}
+export interface ActionItem extends ActionItemInput {
+  id: string
+  description: string
+  sortOrder: number
+  isSystem: boolean
+}
+
+export interface MenuButtonInput {
+  name: string
+  code: string
+  sortOrder?: number
+  enabled?: boolean
+  description?: string
+}
+export interface MenuButton {
+  id: string
+  name: string
+  code: string
+  sortOrder: number
+  enabled: boolean
+  isMain: boolean
+  description: string
+}
+
+export interface MenuFieldInput {
+  name: string
+  code: string
+  bindTable?: string
+  fieldRule?: 0 | 1 | 2
+  childTableKey?: string | null
+  fieldType?: string
+  sortOrder?: number
+  enabled?: boolean
+  description?: string
+}
+export interface MenuField {
+  id: string
+  name: string
+  code: string
+  bindTable: string
+  fieldRule: 0 | 1 | 2
+  childTableKey: string | null
+  fieldType: string
+  sortOrder: number
+  enabled: boolean
+  isMain: boolean
+  description: string
+}
+
+export interface DataConditionRow {
+  field: string
+  fieldName: string
+  fieldType: string
+  symbol: string
+  valueType: 'custom' | 'systemVar'
+  value: string
+}
+export interface DataConditionGroup {
+  logic: 'and' | 'or'
+  conditions: DataConditionRow[]
+}
+export interface MenuDataSchemeInput {
+  code: string
+  name: string
+  allData?: boolean
+  matchLogic: 'and' | 'or'
+  groups: DataConditionGroup[]
+}
+export interface MenuDataScheme {
+  id: string
+  code: string
+  name: string
+  allData: boolean
+  matchLogic: 'and' | 'or'
+  groups: DataConditionGroup[]
+  conditionText: string
+  isMain: boolean
+}
+
+export interface MenuItemInput {
+  parentId?: string | null
+  systemScope?: 'system' | 'app'
+  appCode?: string
+  appName?: string
+  category?: 'Web' | 'App'
+  name: string
+  code: string
+  icon?: string
+  iconColor?: string
+  type: number
+  urlAddress?: string
+  pageAddress?: string
+  linkTarget?: '_self' | '_blank'
+  moduleRef?: string | null
+  sortOrder?: number
+  enabled?: boolean
+  hidden?: boolean
+  description?: string
+}
+export interface MenuItem {
+  id: string
+  parentId: string | null
+  systemScope: 'system' | 'app'
+  appCode: string
+  appName: string
+  category: 'Web' | 'App'
+  name: string
+  code: string
+  icon: string
+  iconColor: string
+  type: number
+  urlAddress: string
+  pageAddress: string
+  linkTarget: '_self' | '_blank'
+  moduleRef: string | null
+  sortOrder: number
+  enabled: boolean
+  hidden: boolean
+  isMain: boolean
+  description: string
+  buttons: MenuButton[]
+  columns: MenuField[]
+  forms: MenuField[]
+  dataSchemes: MenuDataScheme[]
+}
+
+export interface GrantSet {
+  menuIds: string[]
+  buttonIds: string[]
+  columnIds: string[]
+  formIds: string[]
+  dataSchemeIds: string[]
+  agentServiceIds: string[]
+}
+
+export type AuthorizeSubjectType = 'org' | 'position' | 'role' | 'permissionGroup'
+export interface SubjectAuthorizeOverview {
+  subjectType: AuthorizeSubjectType
+  subjectId: string
+  grant: GrantSet
+  ceiling: GrantSet
+  maxPermissions: number | null
+  menus: MenuItem[]
+  agentServices: AgentService[]
+}
+export interface SubjectAuthorizeSaveResult {
+  subjectType: AuthorizeSubjectType
+  subjectId: string
+  grant: GrantSet
+  truncated: boolean
+  maxPermissions: number | null
+  message: string
+}
+
+export interface PermissionGroupTarget {
+  targetType: 'org' | 'position' | 'role'
+  targetId: string
+  targetName: string
+}
+export interface PermissionGroupInput {
+  name: string
+  code?: string
+  sortOrder?: number
+  description?: string
+}
+export interface PermissionGroup {
+  id: string
+  name: string
+  code: string
+  sortOrder: number
+  description: string
+  createdAt: string
+  members: PermissionGroupTarget[]
+}
+
+export interface RbacDirectory {
+  roles: Role[]
+  identities: IdentityBundle[]
+  actions?: ActionItem[]
+  permissionGroups?: PermissionGroup[]
+}
+
+export interface PermissionScopeNode {
+  id: string
+  scopeType: 'all' | 'group' | 'identity' | 'position' | 'role'
+  scopeId?: string | null
+  label: string
+  tags: string[]
+  children: PermissionScopeNode[]
+}
+export interface DataScopePlanView {
+  menuId: string
+  menuName: string
+  allData: boolean
+  expression: string
+}
+export interface MemberPermissionsOverview {
+  membershipId: string
+  displayName: string
+  isAdministrator: boolean
+  standingEnabled: boolean
+  scopes: PermissionScopeNode[]
+  effective: GrantSet
+  menus: MenuItem[]
+  agentServices: AgentService[]
+  dataScopePlans: DataScopePlanView[]
+}
+
+export type ImportEntityType = 'organize' | 'position' | 'user'
+export interface ImportPreviewResult {
+  type: ImportEntityType
+  total: number
+  items: { index: number; fields: Record<string, string> }[]
+}
+export interface ImportFailureRow {
+  rowIndex: number
+  fields: Record<string, string>
+  errorsInfo: string
+}
+export interface ImportCommitResult {
+  resultType: 0 | 1
+  successCount: number
+  failCount: number
+  failures: ImportFailureRow[]
+}
+export interface ExportDataResult {
+  type: ImportEntityType
+  rows: Record<string, string>[]
+}
 
 export interface Invitation {
   id: string
@@ -467,19 +927,65 @@ export interface OperationsApi {
   deleteOrganization(tenant: string, id: string): Promise<void>
   savePosition(tenant: string, input: PositionInput, id?: string): Promise<Position>
   deletePosition(tenant: string, id: string): Promise<void>
-  createGroup(tenant: string, input: { name: string }): Promise<UserGroup>
+  setDutyPosition(tenant: string, positionId: string): Promise<void>
+  setPositionDutyUser(tenant: string, positionId: string, membershipId: string | null): Promise<void>
+  createGroup(tenant: string, input: UserGroupInput): Promise<UserGroup>
+  saveGroup(tenant: string, input: UserGroupInput, id?: string): Promise<UserGroup>
   deleteGroup(tenant: string, id: string): Promise<void>
+  addGroupMembers(tenant: string, groupId: string, membershipIds: string[]): Promise<{ affected: number }>
+  removeGroupMembers(tenant: string, groupId: string, membershipIds: string[]): Promise<{ affected: number }>
   members(tenant: string, query?: MemberQuery, signal?: AbortSignal): Promise<PageResult<Member>>
   createMember(tenant: string, input: MemberInput): Promise<Member>
+  memberDetail(tenant: string, id: string, signal?: AbortSignal): Promise<MemberDetail>
+  updateMember(tenant: string, id: string, input: UpdateMemberInput): Promise<MemberDetail>
+  deleteMember(tenant: string, id: string): Promise<void>
   assignMember(tenant: string, id: string, input: Assignment): Promise<void>
   batchMembers(tenant: string, input: MemberBatch): Promise<{ affected: number }>
+  resetMemberPassword(tenant: string, id: string, input: { newPassword: string; confirmPassword: string }): Promise<void>
+  unlockMember(tenant: string, id: string): Promise<void>
+  memberSocials(tenant: string, id: string, signal?: AbortSignal): Promise<Items<SocialBindingItem>>
+  unbindMemberSocial(tenant: string, id: string, bindingId: string): Promise<void>
+  handoverPreview(tenant: string, id: string, signal?: AbortSignal): Promise<HandoverPreview>
+  executeHandover(tenant: string, id: string, input: HandoverInput): Promise<HandoverRecord>
+  memberPermissions(tenant: string, id: string, query?: { scopeType?: string; scopeId?: string }, signal?: AbortSignal): Promise<MemberPermissionsOverview>
+  previewImport(tenant: string, type: ImportEntityType, rows: Record<string, string>[]): Promise<ImportPreviewResult>
+  commitImport(tenant: string, type: ImportEntityType, rows: Record<string, string>[]): Promise<ImportCommitResult>
+  exportData(tenant: string, type: ImportEntityType, query?: { fields?: string; offset?: number; limit?: number }): Promise<ExportDataResult>
   rbac(tenant: string, signal?: AbortSignal): Promise<RbacDirectory>
   saveRole(tenant: string, input: RoleInput, id?: string): Promise<Role>
   deleteRole(tenant: string, id: string): Promise<void>
   createRoleBinding(tenant: string, role: string, input: BindingInput): Promise<RoleBinding>
+  batchRoleBindings(tenant: string, role: string, input: { targetType: 'member' | 'org' | 'position'; targetIds: string[] }): Promise<Items<RoleBinding>>
+  removeRoleBindings(tenant: string, role: string, input: { bindingIds?: string[]; targetIds?: string[]; targetType?: string }): Promise<{ removed: number }>
   deleteRoleBinding(tenant: string, role: string, id: string): Promise<void>
   saveIdentity(tenant: string, input: IdentityInput, id?: string): Promise<IdentityBundle>
   deleteIdentity(tenant: string, id: string): Promise<void>
+  addIdentityObjects(tenant: string, id: string, input: { objectType: 'role' | 'position'; ids: string[] }): Promise<IdentityBundle>
+  removeIdentityObjects(tenant: string, id: string, input: { objectType: 'role' | 'position'; ids: string[] }): Promise<IdentityBundle>
+  subjectAuthorize(tenant: string, subjectType: AuthorizeSubjectType, subjectId: string, signal?: AbortSignal): Promise<SubjectAuthorizeOverview>
+  saveSubjectAuthorize(tenant: string, subjectType: AuthorizeSubjectType, subjectId: string, input: Partial<GrantSet>): Promise<SubjectAuthorizeSaveResult>
+  permissionGroups(tenant: string, q?: string, signal?: AbortSignal): Promise<Items<PermissionGroup>>
+  savePermissionGroup(tenant: string, input: PermissionGroupInput, id?: string): Promise<PermissionGroup>
+  deletePermissionGroup(tenant: string, id: string): Promise<void>
+  copyPermissionGroup(tenant: string, id: string): Promise<PermissionGroup>
+  authorizePermissionGroupTargets(tenant: string, id: string, targets: PermissionGroupTarget[]): Promise<PermissionGroup>
+  actions(tenant: string, query?: Paging & { type?: string }, signal?: AbortSignal): Promise<PageResult<ActionItem>>
+  saveAction(tenant: string, input: ActionItemInput, id?: string): Promise<ActionItem>
+  deleteAction(tenant: string, id: string): Promise<void>
+  menus(tenant: string, query?: { systemScope?: string; appCode?: string; category?: string; enabled?: string; q?: string }, signal?: AbortSignal): Promise<{ items: MenuItem[]; apps: { appCode: string; appName: string }[] }>
+  saveMenu(tenant: string, input: MenuItemInput, id?: string): Promise<MenuItem>
+  deleteMenu(tenant: string, id: string): Promise<void>
+  exportMenuTemplate(tenant: string, id: string): Promise<{ formatVersion: string; menu: MenuItem }>
+  importMenuTemplate(tenant: string, input: { parentId?: string | null; conflictMode: 'skip' | 'append'; systemScope?: string; appCode?: string; appName?: string; category?: string; template: MenuItem }): Promise<MenuItem>
+  saveMenuButton(tenant: string, menuId: string, input: MenuButtonInput, id?: string): Promise<MenuButton>
+  deleteMenuButton(tenant: string, menuId: string, id: string): Promise<void>
+  importMenuButtonsFromActions(tenant: string, menuId: string, actionIds: string[]): Promise<Items<MenuButton>>
+  saveMenuField(tenant: string, menuId: string, kind: 'form' | 'column', input: MenuFieldInput, id?: string): Promise<MenuField>
+  batchSaveMenuFields(tenant: string, menuId: string, kind: 'form' | 'column', items: MenuFieldInput[]): Promise<Items<MenuField>>
+  deleteMenuField(tenant: string, menuId: string, kind: 'form' | 'column', id: string): Promise<void>
+  saveMenuDataScheme(tenant: string, menuId: string, input: MenuDataSchemeInput, id?: string): Promise<MenuDataScheme>
+  createPresetAllDataScheme(tenant: string, menuId: string): Promise<MenuDataScheme>
+  deleteMenuDataScheme(tenant: string, menuId: string, id: string): Promise<void>
   invitations(tenant: string, signal?: AbortSignal): Promise<InvitationDirectory>
   createInvitations(tenant: string, input: InvitationInput): Promise<Items<Invitation>>
   revokeInvitation(tenant: string, id: string): Promise<void>
@@ -503,7 +1009,7 @@ export interface OperationsApi {
   saveMcpPolicy(id: string, input: McpPolicyInput): Promise<McpService>
   setMcpTenantEnabled(id: string, tenantId: string, input: McpTenantToggleInput): Promise<McpService>
   marketplace(tenantId?: string, signal?: AbortSignal): Promise<MarketplaceOverview>
-  scanMarketplacePackage(input: { expectedId?: string; originBadge?: MarketplaceOrigin; files: MarketplaceImportFile[] }): Promise<MarketplaceScanReport>
+  scanMarketplacePackage(input: { files: MarketplaceImportFile[] }): Promise<MarketplaceScanReport>
   importMarketplacePackage(input: MarketplaceImportInput): Promise<MarketplacePackage>
   updateMarketplacePackage(id: string, input: MarketplacePackageUpdateInput): Promise<MarketplacePackage>
   saveTenantPluginPolicy(tenantId: string, packageId: string, input: TenantPluginPolicyInput): Promise<TenantPluginPolicy>

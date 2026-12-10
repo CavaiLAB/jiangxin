@@ -1,0 +1,1034 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { defaultSystemSettings, SYSTEM_SETTINGS_UPDATED_EVENT, type SystemSettings } from '@jx/integrations'
+import { App } from '../src/App'
+import {
+  createApi, type ActionItem, type EnterpriseSpace, type GrantSet, type HandoverPreview,
+  type IdentityBundle, type Member, type MenuItem, type OperationsApi,
+  type OrganizationDirectory, type PermissionGroup, type Role, type SubjectAuthorizeOverview,
+} from '../src/api'
+import { createConsoleHost } from '../src/host'
+import { parseSpreadsheetText, IMPORT_SCHEMAS, triggerCsvDownload, triggerJsonDownload } from '../src/pages/permission-import-export'
+
+const now = '2026-12-10T10:00:00Z'
+const space: EnterpriseSpace = {
+  tenantId: 'tenant-perm',
+  code: 'perm',
+  name: '权限验证企业空间',
+  status: 'active',
+  memberCount: 3,
+  pendingApprovalCount: 0,
+  createdAt: now,
+}
+
+const sampleDirectory: OrganizationDirectory = {
+  organizations: [
+    { id: 'org-group', parentId: null, code: 'zz.grp', orgType: 'group', name: '匠心智造集团', fullNamePath: '匠心智造集团', status: 'active', sortOrder: 0, depth: 0, leaderMembershipId: null, leaderName: null },
+    { id: 'org-agency', parentId: null, code: 'zz.ag', orgType: 'agency', name: '华东质检院', fullNamePath: '华东质检院', status: 'active', sortOrder: 1, depth: 0, leaderMembershipId: null, leaderName: null },
+    { id: 'org-dept', parentId: 'org-group', code: 'zz.dept', orgType: 'dept', name: '精密加工部', fullNamePath: '匠心智造集团/精密加工部', status: 'active', sortOrder: 2, depth: 1, leaderMembershipId: null, leaderName: null, dutyPositionId: 'pos-lead' },
+  ],
+  positions: [
+    { id: 'pos-def', organizationId: 'org-dept', parentPositionId: null, code: 'gw.def', name: '默认岗位', fullNamePath: '精密加工部/默认岗位', isDefault: true, isResponsible: false, allowDuty: false, status: 'active', maxHolders: null, mutexPositionIds: [], prerequisitePositionIds: [] },
+    { id: 'pos-lead', organizationId: 'org-dept', parentPositionId: null, code: 'gw.lead', name: '车间主任岗', fullNamePath: '精密加工部/车间主任岗', isDefault: false, isResponsible: true, allowDuty: true, status: 'active', maxHolders: 2, maxPermissions: 10, isCondition: true, constraintTypes: ['cardinality'], mutexPositionIds: [], prerequisitePositionIds: [] },
+    { id: 'pos-qa', organizationId: 'org-dept', parentPositionId: 'pos-lead', code: 'gw.qa', name: '质量放行岗', fullNamePath: '精密加工部/质量放行岗', isDefault: false, isResponsible: false, allowDuty: false, isPrePosition: true, status: 'active', maxHolders: null, mutexPositionIds: [], prerequisitePositionIds: [] },
+  ],
+  groups: [
+    { id: 'grp-day', name: '白班组', code: 'yh.day', sortOrder: 1, description: '日间产线值守', memberCount: 1 },
+  ],
+}
+
+const activeMember: Member = {
+  membershipId: 'm-active',
+  personId: 'p-active',
+  account: 'lisi',
+  email: 'lisi@example.test',
+  phone: '13800138001',
+  displayName: '李四',
+  gender: 'male',
+  status: 'active',
+  isLeader: false,
+  isDutyUser: false,
+  primaryOrgId: 'org-dept',
+  primaryOrgName: '精密加工部',
+  primaryPositionId: 'pos-lead',
+  primaryPositionName: '车间主任岗',
+  positionIds: ['pos-lead'],
+  positionFullNames: ['精密加工部/车间主任岗'],
+  secondaryOrgNames: [],
+  groupIds: ['grp-day'],
+  roleIds: ['role-dev'],
+  roleNames: ['开发者'],
+  sortOrder: 1,
+  createdAt: now,
+}
+
+const lockedMember: Member = {
+  ...activeMember,
+  membershipId: 'm-locked',
+  personId: 'p-locked',
+  account: 'wangwu',
+  displayName: '王五',
+  status: 'locked',
+}
+
+const disabledMember: Member = {
+  ...activeMember,
+  membershipId: 'm-disabled',
+  personId: 'p-disabled',
+  account: 'zhaoliu',
+  displayName: '赵六',
+  status: 'disabled',
+}
+
+const sampleMenus: MenuItem[] = [
+  {
+    id: 'menu-dir',
+    parentId: null,
+    systemScope: 'system',
+    appCode: 'system',
+    appName: '平台控制台',
+    category: 'Web',
+    name: '生产执行目录',
+    code: 'mes.root',
+    icon: 'Folder',
+    iconColor: '',
+    type: 1,
+    urlAddress: '/mes',
+    pageAddress: '',
+    linkTarget: '_self',
+    moduleRef: null,
+    sortOrder: 1,
+    enabled: true,
+    hidden: false,
+    isMain: true,
+    description: '核心目录',
+    buttons: [],
+    columns: [],
+    forms: [],
+    dataSchemes: [],
+  },
+  {
+    id: 'menu-order',
+    parentId: 'menu-dir',
+    systemScope: 'system',
+    appCode: 'system',
+    appName: '平台控制台',
+    category: 'Web',
+    name: '工单排产',
+    code: 'mes.workOrder',
+    icon: 'FileCog',
+    iconColor: '',
+    type: 2,
+    urlAddress: '/mes/orders',
+    pageAddress: 'mes/orders/index',
+    linkTarget: '_self',
+    moduleRef: null,
+    sortOrder: 2,
+    enabled: true,
+    hidden: false,
+    isMain: false,
+    description: '工单管理页面',
+    buttons: [
+      { id: 'btn-add', name: '新增工单', code: 'btn_add', sortOrder: 1, enabled: true, isMain: false, description: '' },
+    ],
+    columns: [
+      { id: 'col-no', name: '工单号', code: 'orderNo', bindTable: 'mes_order', fieldRule: 0, childTableKey: null, fieldType: 'varchar', sortOrder: 1, enabled: true, isMain: false, description: '' },
+    ],
+    forms: [
+      { id: 'frm-qty', name: '计划数量', code: 'planQty', bindTable: 'mes_order', fieldRule: 0, childTableKey: null, fieldType: 'int', sortOrder: 1, enabled: true, isMain: false, description: '' },
+    ],
+    dataSchemes: [
+      { id: 'ds-dept', code: 'dept_only', name: '本组织及子孙数据', allData: false, matchLogic: 'and', groups: [], conditionText: 'organizeId == @organizeAndProgeny', isMain: false },
+    ],
+  },
+]
+
+const disposeHosts: (() => void)[] = []
+
+beforeEach(() => {
+  history.replaceState(null, '', '/admin/')
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('EventSource', undefined)
+})
+
+afterEach(() => {
+  cleanup()
+  for (const dispose of disposeHosts.splice(0)) dispose()
+  localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+async function mountConsole(route: string, operations: Partial<OperationsApi>, systemSettings: SystemSettings = defaultSystemSettings) {
+  history.replaceState(null, '', '/admin/' + route)
+  const api = {
+    ...createApi(),
+    session: async () => ({ subject: 'ops-root', displayName: '平台超管' }),
+    enterprise: undefined,
+    systemSettings: async () => systemSettings,
+    catalog: async () => ({ models: [], upstreams: [] }),
+    integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    operations: {
+      spaces: async () => ({ items: [space] }),
+      organizationDirectory: async () => sampleDirectory,
+      ...operations,
+    },
+  } as ReturnType<typeof createApi>
+  const host = await createConsoleHost(api)
+  disposeHosts.push(() => host.dispose())
+  render(<App host={host} api={api} />)
+  await screen.findByRole('tablist', { name: '工作区页签' })
+  return { host, api }
+}
+
+it('侧栏包含系统权限八大模块，关闭身份功能开关时动态隐藏身份管理，且各工作台不再显示黄色提示条', async () => {
+  const user = userEvent.setup()
+  await mountConsole('?section=org-directory', {
+    members: async () => ({ items: [activeMember], total: 1 }),
+  })
+
+  // 无黄色警告提示条
+  expect(screen.queryByText(/请查阅使用帮助/)).toBeNull()
+  expect(document.querySelector('.jx-alert-warn')).toBeNull()
+
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  expect(nav.getAllByRole('link').map(l => l.getAttribute('aria-label'))).toEqual([
+    '组织管理', '用户管理', '角色管理', '身份管理', '权限管理', '权限集合', '动作管理', '菜单管理',
+  ])
+
+  // 动态派发系统参数关闭身份开关 -> 身份管理立即隐藏
+  const disabledSettings: SystemSettings = {
+    ...defaultSystemSettings,
+    revision: 2,
+    basic: { ...defaultSystemSettings.basic, standingSwitch: false },
+  }
+  fireEvent(window, new CustomEvent(SYSTEM_SETTINGS_UPDATED_EVENT, { detail: disabledSettings }))
+  await waitFor(() => expect(nav.queryByRole('link', { name: '身份管理' })).toBeNull())
+
+  // 重新开启身份开关 -> 身份管理恢复可见
+  fireEvent(window, new CustomEvent(SYSTEM_SETTINGS_UPDATED_EVENT, { detail: defaultSystemSettings }))
+  await waitFor(() => expect(nav.getByRole('link', { name: '身份管理' })).toBeTruthy())
+  void user
+})
+
+it('组织管理支持七类组织矩阵、默认岗位编辑删除保护、岗位三类约束配置及责任岗位/责任人设置', async () => {
+  const user = userEvent.setup()
+  const saveOrganization = vi.fn<OperationsApi['saveOrganization']>(async (_t, input) => ({
+    ...input, id: 'org-office', depth: 1, status: 'active', leaderMembershipId: null, leaderName: null,
+  }))
+  const savePosition = vi.fn<OperationsApi['savePosition']>(async (_t, input, id) => ({
+    ...input, id: id ?? 'pos-new', status: 'active',
+  }))
+  const setDutyPosition = vi.fn<OperationsApi['setDutyPosition']>(async () => {})
+  const setPositionDutyUser = vi.fn<OperationsApi['setPositionDutyUser']>(async () => {})
+
+  await mountConsole('?section=org-directory', {
+    members: async () => ({ items: [activeMember], total: 1 }),
+    saveOrganization,
+    savePosition,
+    setDutyPosition,
+    setPositionDutyUser,
+  })
+
+  const orgTree = within(await screen.findByRole('region', { name: '组织树' }))
+  // 选中机构节点 -> 新建下级可选「机关 / 单位 / 部门」
+  await user.click(await orgTree.findByRole('button', { name: /华东质检院/ }))
+  await user.click(orgTree.getByRole('button', { name: '新建组织' }))
+  const orgDialog = within(screen.getByRole('dialog', { name: '新建组织' }))
+  expect(within(orgDialog.getByLabelText('组织类型')).getAllByRole('option').map(o => o.textContent)).toEqual(['机关', '单位', '部门'])
+  await user.type(orgDialog.getByLabelText('组织名称'), '计量检定处')
+  await user.click(orgDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveOrganization).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    parentId: 'org-agency', orgType: 'office', name: '计量检定处', code: '',
+  })))
+
+  // 切换到精密加工部：验证默认岗位无编辑/删除按钮，普通岗位可设责任岗位并配置三类岗位约束
+  await user.click(orgTree.getByRole('button', { name: /精密加工部/ }))
+  const posTree = within(screen.getByRole('region', { name: '岗位树' }))
+  await user.click(posTree.getByRole('button', { name: /默认岗位/ }))
+  expect(posTree.queryByRole('button', { name: '编辑当前岗位' })).toBeNull()
+  expect(posTree.queryByRole('button', { name: '删除当前岗位' })).toBeNull()
+
+  await user.click(posTree.getByRole('button', { name: /质量放行岗/ }))
+  await user.click(posTree.getByRole('button', { name: '设为责任岗位' }))
+  await user.click(within(screen.getByRole('dialog', { name: '设为责任岗位' })).getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(setDutyPosition).toHaveBeenCalledWith(space.tenantId, 'pos-qa'))
+
+  // 编辑已作为先决岗位的质量放行岗：开启约束后先决约束复选框锁定
+  await user.click(posTree.getByRole('button', { name: '编辑当前岗位' }))
+  const editPosDialog = within(screen.getByRole('dialog', { name: '编辑岗位' }))
+  await user.click(editPosDialog.getByRole('switch', { name: '岗位约束' }))
+  expect((editPosDialog.getByLabelText('先决约束') as HTMLInputElement).disabled).toBe(true)
+  await user.type(editPosDialog.getByLabelText(/用户基数/), '5')
+  await user.type(editPosDialog.getByLabelText(/权限基数/), '12')
+  await user.click(editPosDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePosition).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    isCondition: true, maxHolders: 5, maxPermissions: 12,
+  }), 'pos-qa'))
+
+  // 选中责任岗位车间主任岗并设置责任人
+  await user.click(posTree.getByRole('button', { name: /^车间主任岗/ }))
+  await user.click(await screen.findByRole('button', { name: '设为责任人' }))
+  await user.click(within(screen.getByRole('dialog', { name: '设为责任人' })).getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(setPositionDutyUser).toHaveBeenCalledWith(space.tenantId, 'pos-lead', 'm-active'))
+})
+
+it('用户管理支持 23 字段抽屉、重置密码、解锁、社交解绑、禁用用户工作交接、权限透视及三步导入导出', async () => {
+  const user = userEvent.setup()
+  const createMember = vi.fn<OperationsApi['createMember']>(async (_t, input) => ({
+    ...activeMember, membershipId: 'm-new', account: input.account ?? 'new', displayName: input.displayName,
+  }))
+  const resetMemberPassword = vi.fn<OperationsApi['resetMemberPassword']>(async () => {})
+  const unlockMember = vi.fn<OperationsApi['unlockMember']>(async () => {})
+  const unbindMemberSocial = vi.fn<OperationsApi['unbindMemberSocial']>(async () => {})
+  const executeHandover = vi.fn<OperationsApi['executeHandover']>(async () => ({
+    id: 'ho-1', fromMembershipId: 'm-disabled', fromName: '赵六', toMembershipId: 'm-active', toName: '李四',
+    appToMembershipId: 'm-active', appToName: '李四', flowIds: ['fl-1'], taskIds: ['tk-1'], appIds: ['ap-1'], createdAt: now,
+  }))
+  const previewImport = vi.fn<OperationsApi['previewImport']>(async (_t, type, rows) => ({
+    type, total: rows.length, items: rows.map((fields, index) => ({ index, fields })),
+  }))
+  const commitImport = vi.fn<OperationsApi['commitImport']>(async () => ({
+    resultType: 1,
+    successCount: 1,
+    failCount: 1,
+    failures: [{ rowIndex: 2, fields: { account: 'dup', displayName: '重复人' }, errorsInfo: '账户编码已存在' }],
+  }))
+  const exportData = vi.fn<OperationsApi['exportData']>(async (_t, type) => ({
+    type, rows: [{ account: 'lisi', displayName: '李四', gender: '男', status: '启用' }],
+  }))
+
+  const handoverData: HandoverPreview = {
+    transferMemberId: 'm-disabled',
+    transferName: '赵六',
+    transferAccount: 'zhaoliu',
+    isAppShow: true,
+    flows: [{ id: 'fl-1', name: '采购审批流' }],
+    tasks: [{ id: 'tk-1', name: '待审工单 #108' }],
+    apps: [{ id: 'ap-1', name: '车间排产应用' }],
+    samePositionCandidates: [{ membershipId: 'm-active', account: 'lisi', displayName: '李四' }],
+    developerCandidates: [{ membershipId: 'm-active', account: 'lisi', displayName: '李四' }],
+    history: [],
+  }
+
+  await mountConsole('?section=users', {
+    members: async () => ({ items: [activeMember, lockedMember, disabledMember], total: 3 }),
+    rbac: async () => ({
+      roles: [{ id: 'role-dev', code: 'role.dev', name: '开发者', category: 'user', isSystem: true, dataScope: 'all', menuIds: [], actionCodes: [], bindings: [] }],
+      identities: [{ id: 'id-dev', code: 'id.dev', name: '开发者', description: '', roleIds: ['role-dev'], positionIds: [], isSystem: true }],
+    }),
+    createMember,
+    resetMemberPassword,
+    unlockMember,
+    memberSocials: async () => ({
+      items: [{ connectorId: 'wechat', name: '企业微信', description: '扫码快捷登录', bound: true, bindingId: 'soc-1', subject: 'wx_lisi', boundAt: now }],
+    }),
+    unbindMemberSocial,
+    handoverPreview: async () => handoverData,
+    executeHandover,
+    memberPermissions: async () => ({
+      membershipId: 'm-active',
+      displayName: '李四',
+      isAdministrator: false,
+      standingEnabled: true,
+      scopes: [
+        { id: 'all', scopeType: 'all', label: '全部权限', tags: [], children: [] },
+        { id: 'grp-id', scopeType: 'group', label: '身份', tags: [], children: [
+          { id: 'id-dev', scopeType: 'identity', scopeId: 'id-dev', label: '开发者', tags: ['PC', 'APP'], children: [] },
+        ] },
+      ],
+      effective: { menuIds: ['menu-dir', 'menu-order'], buttonIds: ['btn-add'], columnIds: ['col-no'], formIds: ['frm-qty'], dataSchemeIds: ['ds-dept'], agentServiceIds: [] },
+      menus: sampleMenus,
+      agentServices: [],
+      dataScopePlans: [{ menuId: 'menu-order', menuName: '工单排产', allData: false, expression: '(organizeId == @organizeAndProgeny)' }],
+    }),
+    previewImport,
+    commitImport,
+    exportData,
+  })
+
+  await screen.findByText('李四')
+
+  // 1. 新建用户抽屉（账户信息 + 个人资料）
+  await user.click(screen.getByRole('button', { name: '新建' }))
+  const createDrawer = within(screen.getByRole('dialog', { name: '新建用户' }))
+  await user.type(createDrawer.getByLabelText('账户 *'), 'chenqi')
+  await user.type(createDrawer.getByLabelText('姓名 *'), '陈七')
+  await user.type(createDrawer.getByLabelText('职级'), 'P7')
+  await user.type(createDrawer.getByLabelText('民族'), '汉族')
+  await user.click(createDrawer.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(createMember).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    account: 'chenqi', displayName: '陈七', rank: 'P7', nation: '汉族',
+  })))
+
+  // 2. 更多菜单：启用用户工作交接处于禁用态；重置密码、社交解绑、查看权限（含数据范围合并表达式）
+  await user.click(screen.getByRole('button', { name: '更多操作 李四' }))
+  const activeHandoverItem = await screen.findByRole('menuitem', { name: /工作交接/ })
+  expect(activeHandoverItem.getAttribute('aria-disabled') === 'true' || (activeHandoverItem as HTMLButtonElement).disabled).toBe(true)
+  await user.click(screen.getByRole('menuitem', { name: '重置密码' }))
+  const pwdModal = within(screen.getByRole('dialog', { name: '重置密码' }))
+  await user.type(pwdModal.getByLabelText('新密码 *'), 'Pass-2026!')
+  await user.type(pwdModal.getByLabelText('确认新密码 *'), 'Pass-2026!')
+  await user.click(pwdModal.getByRole('button', { name: '确定重置' }))
+  await waitFor(() => expect(resetMemberPassword).toHaveBeenCalledWith(space.tenantId, 'm-active', {
+    newPassword: 'Pass-2026!', confirmPassword: 'Pass-2026!',
+  }))
+
+  await user.click(screen.getByRole('button', { name: '更多操作 李四' }))
+  await user.click(await screen.findByRole('menuitem', { name: '社交账号' }))
+  const socialDrawer = within(screen.getByRole('dialog', { name: /社交账号绑定/ }))
+  await user.click(await socialDrawer.findByRole('button', { name: '解绑' }))
+  await waitFor(() => expect(unbindMemberSocial).toHaveBeenCalledWith(space.tenantId, 'm-active', 'soc-1'))
+  await user.click(socialDrawer.getByRole('button', { name: '关闭社交账号抽屉' }))
+
+  await user.click(screen.getByRole('button', { name: '更多操作 李四' }))
+  await user.click(await screen.findByRole('menuitem', { name: '查看权限' }))
+  const permDrawer = within(screen.getByRole('dialog', { name: '李四的权限' }))
+  expect(await permDrawer.findByText('PC')).toBeTruthy()
+  await user.click(permDrawer.getByRole('tab', { name: '5. 数据权限' }))
+  expect(await permDrawer.findByText('(organizeId == @organizeAndProgeny)')).toBeTruthy()
+  await user.click(permDrawer.getByRole('button', { name: '关闭权限明细抽屉' }))
+
+  // 3. 锁定用户解除锁定 & 禁用用户执行工作交接
+  await user.click(screen.getByRole('button', { name: '更多操作 王五' }))
+  await user.click(await screen.findByRole('menuitem', { name: '解除锁定' }))
+  await user.click(within(screen.getByRole('dialog', { name: '解除锁定' })).getByRole('button', { name: '解除锁定' }))
+  await waitFor(() => expect(unlockMember).toHaveBeenCalledWith(space.tenantId, 'm-locked'))
+
+  await user.click(screen.getByRole('button', { name: '更多操作 赵六' }))
+  await user.click(await screen.findByRole('menuitem', { name: '工作交接' }))
+  const handoverModal = within(screen.getByRole('dialog', { name: '工作交接' }))
+  await handoverModal.findByText('采购审批流')
+  await user.click(handoverModal.getByRole('button', { name: '确认交接' }))
+  await waitFor(() => expect(executeHandover).toHaveBeenCalledWith(space.tenantId, 'm-disabled', expect.objectContaining({
+    handoverMemberId: 'm-active', appHandoverMemberId: 'm-active', flowIds: ['fl-1'], taskIds: ['tk-1'], appIds: ['ap-1'],
+  })))
+
+  // 4. 三步批量导入（上传 CSV -> 行内编辑预览 -> 异常明细与导出异常） & 自选字段导出
+  const csvSample = '*账户,*姓名,*性别,*状态\nzhang_a,张甲,男,启用\ndup,重复人,女,启用'
+  expect(parseSpreadsheetText(csvSample, IMPORT_SCHEMAS.user.columns)).toHaveLength(2)
+
+  await user.click(screen.getByRole('button', { name: '导入' }))
+  const importModal = within(screen.getByRole('dialog', { name: '批量导入用户' }))
+  const file = new File([csvSample], 'users.csv', { type: 'text/csv' })
+  await user.upload(importModal.getByLabelText('上传导入文件'), file)
+  await importModal.findByText(/users\.csv/)
+  await user.click(importModal.getByRole('button', { name: '下一步' }))
+  const row1Name = await importModal.findByLabelText('第1行 *姓名')
+  await user.clear(row1Name)
+  await user.type(row1Name, '张甲修正')
+  await user.click(importModal.getByRole('button', { name: '下一步' }))
+  await importModal.findByText('账户编码已存在')
+  await user.click(importModal.getByRole('button', { name: '导出异常数据' }))
+  await user.click(importModal.getByRole('button', { name: '关闭' }))
+  expect(commitImport).toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: '导出' }))
+  const exportModal = within(screen.getByRole('dialog', { name: '导出用户数据' }))
+  await user.click(exportModal.getByLabelText('全部页面数据'))
+  await user.click(exportModal.getByRole('button', { name: '导出' }))
+  await waitFor(() => expect(exportData).toHaveBeenCalledWith(space.tenantId, 'user', expect.objectContaining({
+    fields: expect.stringContaining('account'),
+  })))
+})
+
+it('角色管理与身份管理支持三分类角色约束、批量绑定解绑以及内置身份锁定关联保护', async () => {
+  const user = userEvent.setup()
+  let roles: Role[] = [
+    { id: 'role-admin', code: 'role.admin', name: '管理员', category: 'user', isSystem: true, dataScope: 'all', menuIds: [], actionCodes: [], bindings: [] },
+    { id: 'role-custom', code: 'js.audit', name: '工艺审核员', category: 'user', isSystem: false, isPreRole: true, dataScope: 'dept', menuIds: [], actionCodes: [], bindings: [] },
+  ]
+  let identities: IdentityBundle[] = [
+    { id: 'id-admin', code: 'sf.admin', name: '管理员', description: '系统管理员身份', roleIds: ['role-admin', 'role-custom'], positionIds: [], isSystem: true, lockedRoleIds: ['role-admin'] },
+  ]
+
+  const saveRole = vi.fn<OperationsApi['saveRole']>(async (_t, input, id) => {
+    const saved: Role = { ...input, id: id ?? 'role-created', isSystem: false, bindings: [] }
+    roles = id ? roles.map(r => r.id === id ? saved : r) : [...roles, saved]
+    return saved
+  })
+  const batchRoleBindings = vi.fn<OperationsApi['batchRoleBindings']>(async (_t, roleId, input) => {
+    const created = input.targetIds.map(tid => ({ id: 'rb-' + tid, targetType: input.targetType, targetId: tid, targetName: '李四' }))
+    roles = roles.map(r => r.id === roleId ? { ...r, bindings: [...r.bindings, ...created] } : r)
+    return { items: created }
+  })
+  const removeIdentityObjects = vi.fn<OperationsApi['removeIdentityObjects']>(async (_t, id, input) => {
+    identities = identities.map(item => item.id === id ? { ...item, roleIds: item.roleIds.filter(rid => !input.ids.includes(rid)) } : item)
+    return identities[0]!
+  })
+
+  await mountConsole('?section=roles', {
+    members: async () => ({ items: [activeMember], total: 1 }),
+    rbac: async () => ({ roles, identities }),
+    saveRole,
+    batchRoleBindings,
+    removeIdentityObjects,
+  })
+
+  // 内置「管理员」角色没有编辑/删除入口
+  await screen.findByRole('heading', { name: '管理员' })
+  expect(screen.queryByRole('button', { name: '删除角色' })).toBeNull()
+
+  // 选中自定义「工艺审核员」：编辑约束（isPreRole 锁定先决约束）并批量添加用户
+  const rolePane = within(screen.getByRole('complementary', { name: '角色列表' }))
+  await user.click(rolePane.getByRole('button', { name: /工艺审核员/ }))
+  await user.click(screen.getByRole('button', { name: '编辑角色' }))
+  const roleModal = within(screen.getByRole('dialog', { name: '编辑用户角色' }))
+  await user.click(roleModal.getByRole('switch', { name: '角色约束' }))
+  expect((roleModal.getByLabelText('先决约束') as HTMLInputElement).disabled).toBe(true)
+  await user.type(roleModal.getByLabelText(/用户基数/), '10')
+  await user.click(roleModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveRole).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    isCondition: true, maxUsers: 10,
+  }), 'role-custom'))
+
+  await user.click(screen.getByRole('button', { name: '添加用户' }))
+  const picker = within(screen.getByRole('dialog', { name: '选择用户' }))
+  await user.click(within(picker.getByLabelText('候选对象列表')).getByText('李四'))
+  await user.click(picker.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(batchRoleBindings).toHaveBeenCalledWith(space.tenantId, 'role-custom', {
+    targetType: 'member', targetIds: ['m-active'],
+  }))
+
+  // 切换到身份管理：验证管理员身份中「管理员」角色复选框被系统锁定不可移除，而自定义附加角色可移除
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '身份管理' }))
+  await screen.findByText('系统固定关联')
+  expect((screen.getByRole('checkbox', { name: '选择身份角色 管理员' }) as HTMLInputElement).disabled).toBe(true)
+  await user.click(screen.getByRole('checkbox', { name: '选择身份角色 工艺审核员' }))
+  await user.click(screen.getAllByRole('button', { name: '移除' })[0]!)
+  await user.click(within(screen.getByRole('dialog', { name: '移除身份关联' })).getByRole('button', { name: '移除' }))
+  await waitFor(() => expect(removeIdentityObjects).toHaveBeenCalledWith(space.tenantId, 'id-admin', {
+    objectType: 'role', ids: ['role-custom'],
+  }))
+})
+
+it('权限管理与权限集合支持五维权限矩阵任意步骤直跳保存、上级天花板禁用提示、集合复制与目标批量授权', async () => {
+  const user = userEvent.setup()
+  let currentGrant: GrantSet = {
+    menuIds: ['menu-dir', 'menu-order'],
+    buttonIds: [],
+    columnIds: [],
+    formIds: [],
+    dataSchemeIds: [],
+    agentServiceIds: [],
+  }
+  const overview: SubjectAuthorizeOverview = {
+    subjectType: 'position',
+    subjectId: 'pos-lead',
+    grant: currentGrant,
+    ceiling: {
+      menuIds: ['menu-dir', 'menu-order'],
+      buttonIds: ['btn-add'],
+      columnIds: ['col-no'],
+      formIds: ['frm-qty'],
+      dataSchemeIds: ['ds-dept'],
+      agentServiceIds: [],
+    },
+    maxPermissions: 10,
+    menus: sampleMenus,
+    agentServices: [],
+  }
+
+  const saveSubjectAuthorize = vi.fn<OperationsApi['saveSubjectAuthorize']>(async (_t, subjectType, subjectId, input) => {
+    currentGrant = { ...currentGrant, ...input }
+    return { subjectType, subjectId, grant: currentGrant, truncated: false, maxPermissions: 10, message: '权限已保存并完成下级裁剪' }
+  })
+  const copyPermissionGroup = vi.fn<OperationsApi['copyPermissionGroup']>(async () => ({
+    id: 'pg-copy', name: '生产班组权限包.副本01', code: 'qx.prod_copy', sortOrder: 1, description: '', createdAt: now, members: [],
+  }))
+  const authorizePermissionGroupTargets = vi.fn<OperationsApi['authorizePermissionGroupTargets']>(async (_t, _id, targets) => ({
+    id: 'pg-1', name: '生产班组权限包', code: 'qx.prod', sortOrder: 1, description: '', createdAt: now, members: targets,
+  }))
+
+  const groups: PermissionGroup[] = [
+    { id: 'pg-1', name: '生产班组权限包', code: 'qx.prod', sortOrder: 1, description: '一线排产标准包', createdAt: now, members: [] },
+  ]
+
+  await mountConsole('?section=permissions', {
+    rbac: async () => ({ roles: [], identities: [] }),
+    subjectAuthorize: async () => ({ ...overview, grant: currentGrant }),
+    saveSubjectAuthorize,
+    permissionGroups: async () => ({ items: groups }),
+    copyPermissionGroup,
+    authorizePermissionGroupTargets,
+  })
+
+  // 1. 权限管理：左侧混合组织+岗位树选中「车间主任岗」，直接跳到「2. 按钮权限」勾选并即时保存
+  const subjectTree = within(await screen.findByRole('complementary', { name: '授权对象树' }))
+  await user.click(await subjectTree.findByRole('button', { name: /^车间主任岗/ }))
+  await screen.findByText(/功能菜单基数：1 \/ 10/)
+  await user.click(screen.getByRole('tab', { name: '2. 按钮权限' }))
+  await user.click(await screen.findByLabelText(/新增工单/))
+  await user.click(screen.getByRole('button', { name: '保存权限' }))
+  await waitFor(() => expect(saveSubjectAuthorize).toHaveBeenCalledWith(
+    space.tenantId, 'position', 'pos-lead', expect.objectContaining({ buttonIds: ['btn-add'] }),
+  ))
+
+  // 2. 权限集合：配置权限抽屉、目标授权弹窗（选岗位）与复制集合
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '权限集合' }))
+  await screen.findByText('生产班组权限包')
+
+  await user.click(screen.getByRole('button', { name: '更多操作 生产班组权限包' }))
+  await user.click(await screen.findByRole('menuitem', { name: '授权' }))
+  const targetModal = within(screen.getByRole('dialog', { name: /权限集合授权/ }))
+  await user.click(targetModal.getByRole('button', { name: '岗位' }))
+  await user.click(within(targetModal.getByLabelText('授权候选列表')).getByText('精密加工部/车间主任岗'))
+  await user.click(targetModal.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(authorizePermissionGroupTargets).toHaveBeenCalledWith(space.tenantId, 'pg-1', [
+    { targetType: 'position', targetId: 'pos-lead', targetName: '精密加工部/车间主任岗' },
+  ]))
+
+  await user.click(screen.getByRole('button', { name: '更多操作 生产班组权限包' }))
+  await user.click(await screen.findByRole('menuitem', { name: '复制' }))
+  await user.click(within(screen.getByRole('dialog', { name: '复制权限集合' })).getByRole('button', { name: '确定复制' }))
+  await waitFor(() => expect(copyPermissionGroup).toHaveBeenCalledWith(space.tenantId, 'pg-1'))
+})
+
+it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSON 批量字段与多分组运行时变量数据权限方案', async () => {
+  const user = userEvent.setup()
+  let actions: ActionItem[] = [
+    { id: 'act-sys', name: '新增', code: 'btn_add', sortOrder: 1, description: '系统标准新增', isSystem: true },
+    { id: 'act-cus', name: '工艺放行', code: 'btn_release', sortOrder: 2, description: '放行工序', isSystem: false },
+  ]
+  const saveAction = vi.fn<OperationsApi['saveAction']>(async (_t, input, id) => {
+    const saved: ActionItem = { id: id ?? 'act-new', name: input.name, code: input.code, description: input.description ?? '', sortOrder: input.sortOrder ?? 10, isSystem: false }
+    actions = [...actions, saved]
+    return saved
+  })
+  const importMenuButtonsFromActions = vi.fn<OperationsApi['importMenuButtonsFromActions']>(async () => ({ items: [] }))
+  const batchSaveMenuFields = vi.fn<OperationsApi['batchSaveMenuFields']>(async () => ({ items: [] }))
+  const saveMenuDataScheme = vi.fn<OperationsApi['saveMenuDataScheme']>(async (_t, _m, input) => ({
+    id: 'ds-new', ...input, allData: false, conditionText: 'orderNo == @organizeAndProgeny', isMain: false,
+  }))
+  const importMenuTemplate = vi.fn<OperationsApi['importMenuTemplate']>(async () => sampleMenus[1]!)
+
+  await mountConsole('?section=actions', {
+    actions: async () => ({ items: actions, total: actions.length }),
+    saveAction,
+    menus: async () => ({ items: sampleMenus, apps: [] }),
+    importMenuButtonsFromActions,
+    batchSaveMenuFields,
+    saveMenuDataScheme,
+    importMenuTemplate,
+  })
+
+  // 1. 动作管理：系统动作编辑/删除禁用，可新建自定义动作
+  await screen.findByText('工艺放行')
+  const editButtons = screen.getAllByRole('button', { name: '编辑' })
+  expect((editButtons[0] as HTMLButtonElement).disabled).toBe(true)
+  expect((editButtons[1] as HTMLButtonElement).disabled).toBe(false)
+
+  await user.click(screen.getByRole('button', { name: '新建' }))
+  const actModal = within(screen.getByRole('dialog', { name: '新建动作' }))
+  await user.type(actModal.getByLabelText('动作名称 *'), '质检归档')
+  await user.type(actModal.getByLabelText('动作编码 *'), 'btn_archive')
+  await user.click(actModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveAction).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    name: '质检归档', code: 'btn_archive',
+  }), undefined))
+
+  // 2. 菜单管理：导入 .bm 模板、打开「权限资源」抽屉完成全局动作导入、JSON 批量字段与多分组数据权限条件构建
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '菜单管理' }))
+  await screen.findByText('工单排产')
+
+  await user.click(screen.getByRole('button', { name: '导入模板 (.bm)' }))
+  const bmModal = within(screen.getByRole('dialog', { name: '导入菜单模板 (.bm)' }))
+  await user.click(bmModal.getByLabelText(/追加/))
+  fireEvent.change(bmModal.getByLabelText(/模板 JSON 内容预览/), {
+    target: { value: JSON.stringify({ formatVersion: '1.0', menu: sampleMenus[1] }) },
+  })
+  await user.click(bmModal.getByRole('button', { name: '开始导入' }))
+  await waitFor(() => expect(importMenuTemplate).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    conflictMode: 'append',
+  })))
+
+  // 打开工单排产的权限资源抽屉
+  const resButtons = screen.getAllByRole('button', { name: '权限资源' })
+  expect((resButtons[0] as HTMLButtonElement).disabled).toBe(true) // 目录节点禁用
+  await user.click(resButtons[1]!)
+  const resDrawer = within(screen.getByRole('dialog', { name: '权限资源管理 · 工单排产' }))
+
+  // 从动作管理选取动作
+  await user.click(resDrawer.getByRole('button', { name: '从动作管理选取' }))
+  const pickModal = within(screen.getByRole('dialog', { name: '从全局动作管理选取' }))
+  await user.click(await pickModal.findByLabelText(/工艺放行/))
+  await user.click(pickModal.getByRole('button', { name: '导入所选动作' }))
+  await waitFor(() => expect(importMenuButtonsFromActions).toHaveBeenCalledWith(space.tenantId, 'menu-order', ['act-cus']))
+
+  // 列表字段 JSON 批量新增
+  await user.click(resDrawer.getByRole('button', { name: '列表字段' }))
+  await user.click(resDrawer.getByRole('button', { name: 'JSON 批量新增' }))
+  const jsonModal = within(screen.getByRole('dialog', { name: 'JSON 批量新增字段' }))
+  await user.click(jsonModal.getByRole('button', { name: '解析并批量导入' }))
+  await waitFor(() => expect(batchSaveMenuFields).toHaveBeenCalledWith(
+    space.tenantId, 'menu-order', 'column', expect.arrayContaining([expect.objectContaining({ code: 'orderNo' })]),
+  ))
+
+  // 数据权限多分组且/或条件构建器（选择 @organizeAndProgeny 系统变量）
+  await user.click(resDrawer.getByRole('button', { name: '数据权限' }))
+  await user.click(resDrawer.getByRole('button', { name: '新建数据权限方案' }))
+  const dsModal = within(screen.getByRole('dialog', { name: '新建数据权限方案' }))
+  await user.type(dsModal.getByLabelText('方案编码 *'), 'org_tree_scope')
+  await user.type(dsModal.getByLabelText('方案名称 *'), '本组织及所有子孙组织')
+  await user.click(dsModal.getByRole('button', { name: '添加条件分组' }))
+  await user.selectOptions(dsModal.getByLabelText('分组1条件1变量值'), '@organizeAndProgeny')
+  await user.click(dsModal.getByRole('button', { name: '保存方案' }))
+  await waitFor(() => expect(saveMenuDataScheme).toHaveBeenCalledWith(
+    space.tenantId,
+    'menu-order',
+    expect.objectContaining({
+      code: 'org_tree_scope',
+      name: '本组织及所有子孙组织',
+      groups: expect.arrayContaining([
+        expect.objectContaining({
+          conditions: expect.arrayContaining([expect.objectContaining({ valueType: 'systemVar', value: '@organizeAndProgeny' })]),
+        }),
+      ]),
+    }),
+    undefined,
+  ))
+})
+
+it('用户组加减成员、编辑删除用户、批量状态操作、组织岗位更多菜单导出与文件下载助手完整工作', async () => {
+  const user = userEvent.setup()
+  const createUrl = vi.fn(() => 'blob:mock-url')
+  const revokeUrl = vi.fn()
+  const origCreate = URL.createObjectURL
+  const origRevoke = URL.revokeObjectURL
+  URL.createObjectURL = createUrl
+  URL.revokeObjectURL = revokeUrl
+  try {
+    expect(triggerCsvDownload('demo.csv', [{ key: 'a', label: '列A' }], [{ a: 'hello, "world"' }])).toContain('"hello, ""world"""')
+    expect(triggerJsonDownload('demo.bm', { ok: true })).toContain('"ok": true')
+    expect(createUrl).toHaveBeenCalledTimes(2)
+    expect(revokeUrl).toHaveBeenCalledTimes(2)
+  } finally {
+    URL.createObjectURL = origCreate
+    URL.revokeObjectURL = origRevoke
+  }
+
+  const updateMember = vi.fn<OperationsApi['updateMember']>(async () => ({
+    summary: activeMember,
+    profile: {
+      gender: 'male', rank: 'P8', sortOrder: 1, description: '', avatar: '', nation: '汉族',
+      nativePlace: '上海', certificateType: '身份证', certificateNumber: '310000', entryDate: '2026-01-01',
+      education: '硕士', birthday: '1995-01-01', officePhone: '', landline: '', emergencyContact: '',
+      emergencyPhone: '', postalAddress: '上海市浦东新区', standingId: 'id-dev', appStandingId: 'id-dev',
+    },
+  }))
+  const deleteMember = vi.fn<OperationsApi['deleteMember']>(async () => {})
+  const batchMembers = vi.fn<OperationsApi['batchMembers']>(async () => ({ affected: 1 }))
+  const addGroupMembers = vi.fn<OperationsApi['addGroupMembers']>(async () => ({ affected: 1 }))
+  const removeGroupMembers = vi.fn<OperationsApi['removeGroupMembers']>(async () => ({ affected: 1 }))
+  const saveGroup = vi.fn<OperationsApi['saveGroup']>(async (_t, input, id) => ({
+    id: id ?? 'grp-new', name: input.name, code: input.code, memberCount: 1,
+  }))
+  const exportData = vi.fn<OperationsApi['exportData']>(async (_t, type) => ({ type, rows: [] }))
+  const deletePosition = vi.fn<OperationsApi['deletePosition']>(async () => {})
+
+  await mountConsole('?section=users', {
+    members: async (_t, q) => q?.groupId === 'grp-day'
+      ? { items: [activeMember], total: 1 }
+      : { items: [activeMember, lockedMember], total: 2 },
+    memberDetail: async () => ({
+      summary: activeMember,
+      profile: {
+        gender: 'male', rank: 'P7', sortOrder: 1, description: '骨干', avatar: '', nation: '汉族',
+        nativePlace: '苏州', certificateType: '身份证', certificateNumber: '', entryDate: '2025-05-01',
+        education: '本科', birthday: null, officePhone: '', landline: '', emergencyContact: '',
+        emergencyPhone: '', postalAddress: '', standingId: 'id-dev', appStandingId: 'id-dev',
+      },
+    }),
+    rbac: async () => ({
+      roles: [{ id: 'role-dev', code: 'role.dev', name: '开发者', category: 'user', isSystem: true, dataScope: 'all', menuIds: [], actionCodes: [], bindings: [] }],
+      identities: [{ id: 'id-dev', code: 'id.dev', name: '开发者', description: '', roleIds: ['role-dev'], positionIds: [], isSystem: true }],
+    }),
+    updateMember,
+    deleteMember,
+    batchMembers,
+    addGroupMembers,
+    removeGroupMembers,
+    saveGroup,
+    exportData,
+    deletePosition,
+  })
+
+  // 1. 编辑现有用户（加载 memberDetail 并切换身份保存）与删除单个用户
+  await screen.findByText('李四')
+  await user.click(screen.getAllByRole('button', { name: '编辑' })[0]!)
+  const editDrawer = within(screen.getByRole('dialog', { name: /编辑用户 · 李四/ }))
+  await waitFor(() => expect((editDrawer.getByLabelText('籍贯') as HTMLInputElement).value).toBe('苏州'))
+  await user.clear(editDrawer.getByLabelText('职级'))
+  await user.type(editDrawer.getByLabelText('职级'), 'P8')
+  await user.click(editDrawer.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(updateMember).toHaveBeenCalledWith(space.tenantId, 'm-active', expect.objectContaining({ rank: 'P8' })))
+
+  await user.click(screen.getAllByRole('button', { name: '删除' })[0]!)
+  await user.click(within(screen.getByRole('dialog', { name: '删除用户' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMember).toHaveBeenCalledWith(space.tenantId, 'm-active'))
+
+  // 2. 勾选用户执行批量禁用
+  await user.click(screen.getByRole('checkbox', { name: '选择 王五' }))
+  await user.click(screen.getByRole('button', { name: '禁用' }))
+  await user.click(within(screen.getByRole('dialog', { name: '禁用用户' })).getByRole('button', { name: '禁用' }))
+  await waitFor(() => expect(batchMembers).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    action: 'disable', membershipIds: ['m-locked'],
+  })))
+
+  // 3. 选中用户组「白班组」：编辑分组、添加现有成员入组、移出用户组
+  await user.click(screen.getByRole('button', { name: '编辑用户组 白班组' }))
+  await user.click(within(screen.getByRole('dialog', { name: '编辑用户组' })).getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveGroup).toHaveBeenCalled())
+
+  const groupPane = within(screen.getByRole('complementary', { name: '用户目录与分组' }))
+  await user.click(groupPane.getByRole('button', { name: /^白班组/ }))
+  await user.click(await screen.findByRole('button', { name: '添加用户' }))
+  const picker = within(screen.getByRole('dialog', { name: '选择用户' }))
+  await user.click(await within(picker.getByLabelText('候选用户列表')).findByText(/王五/))
+  await user.click(picker.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(addGroupMembers).toHaveBeenCalledWith(space.tenantId, 'grp-day', ['m-locked']))
+
+  await user.click(await screen.findByRole('checkbox', { name: '选择 李四' }))
+  await user.click(screen.getByRole('button', { name: '移出用户组' }))
+  await user.click(within(screen.getByRole('dialog', { name: '移出用户组' })).getByRole('button', { name: '移出' }))
+  await waitFor(() => expect(removeGroupMembers).toHaveBeenCalledWith(space.tenantId, 'grp-day', ['m-active']))
+
+  // 4. 切换到组织管理：更多菜单导出组织 + 删除普通岗位
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '组织管理' }))
+  const orgTree = within(await screen.findByRole('region', { name: '组织树' }))
+  await user.click(orgTree.getByRole('button', { name: '组织更多操作' }))
+  await user.click(await screen.findByRole('menuitem', { name: '导出组织' }))
+  await waitFor(() => expect(exportData).toHaveBeenCalledWith(space.tenantId, 'organize'))
+
+  await user.click(orgTree.getByRole('button', { name: /精密加工部/ }))
+  const posTree = within(screen.getByRole('region', { name: '岗位树' }))
+  await user.click(posTree.getByRole('button', { name: /质量放行岗/ }))
+  await user.click(posTree.getByRole('button', { name: '删除当前岗位' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除岗位' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deletePosition).toHaveBeenCalledWith(space.tenantId, 'pos-qa'))
+})
+
+it('覆盖组织/岗位角色分类、身份岗位绑定、权限集合抽屉、菜单权限资源双视图与 App 顶级目录锁定', async () => {
+  const user = userEvent.setup()
+  const orgRole: Role = {
+    id: 'r-org', code: 'js.org', name: '制造分厂组织角色', category: 'org', isSystem: false,
+    dataScope: 'dept', menuIds: [], actionCodes: [],
+    bindings: [{ id: 'b-org-1', targetType: 'org', targetId: 'org-dept', targetName: '精密加工部' }],
+  }
+  const posRole: Role = {
+    id: 'r-pos', code: 'js.pos', name: '主任岗位角色', category: 'position', isSystem: false,
+    dataScope: 'dept', menuIds: [], actionCodes: [],
+    bindings: [{ id: 'b-pos-1', targetType: 'position', targetId: 'pos-lead', targetName: '车间主任岗' }],
+  }
+  const customIdentity: IdentityBundle = {
+    id: 'id-mfg', code: 'sf.mfg', name: '生产指挥身份', description: '车间指挥台',
+    roleIds: [], positionIds: ['pos-lead'], isSystem: false,
+  }
+
+  const addIdentityObjects = vi.fn<OperationsApi['addIdentityObjects']>(async () => customIdentity)
+  const savePermissionGroup = vi.fn<OperationsApi['savePermissionGroup']>(async (_t, input, id) => ({
+    id: id ?? 'pg-new', name: input.name, code: input.code ?? 'qx.new', sortOrder: 1, description: '', createdAt: now, members: [],
+  }))
+  const deletePermissionGroup = vi.fn<OperationsApi['deletePermissionGroup']>(async () => {})
+  const saveSubjectAuthorize = vi.fn<OperationsApi['saveSubjectAuthorize']>(async (_t, subjectType, subjectId, grant) => ({
+    subjectType, subjectId,
+    grant: { menuIds: grant.menuIds ?? [], buttonIds: grant.buttonIds ?? [], columnIds: grant.columnIds ?? [], formIds: grant.formIds ?? [], dataSchemeIds: grant.dataSchemeIds ?? [], agentServiceIds: grant.agentServiceIds ?? [] },
+    truncated: false, maxPermissions: null, message: '保存完成',
+  }))
+  const saveMenu = vi.fn<OperationsApi['saveMenu']>(async () => sampleMenus[0]!)
+  const saveMenuButton = vi.fn<OperationsApi['saveMenuButton']>(async () => sampleMenus[1]!.buttons[0]!)
+  const saveMenuField = vi.fn<OperationsApi['saveMenuField']>(async () => sampleMenus[1]!.columns[0]!)
+  const createPresetAllDataScheme = vi.fn<OperationsApi['createPresetAllDataScheme']>(async () => ({
+    id: 'ds-all', code: 'all_data', name: '全部数据', allData: true, matchLogic: 'and', groups: [], conditionText: '全部数据', isMain: false,
+  }))
+  const exportMenuTemplate = vi.fn<OperationsApi['exportMenuTemplate']>(async () => ({
+    formatVersion: '1.0', menu: sampleMenus[1]!,
+  }))
+
+  await mountConsole('?section=roles', {
+    rbac: async () => ({ roles: [orgRole, posRole], identities: [customIdentity] }),
+    addIdentityObjects,
+    permissionGroups: async () => ({
+      items: [{ id: 'pg-1', name: '标准班组包', code: 'qx.std', sortOrder: 1, description: '', createdAt: now, members: [{ targetType: 'role', targetId: 'r-org', targetName: '制造分厂组织角色' }] }],
+    }),
+    savePermissionGroup,
+    deletePermissionGroup,
+    subjectAuthorize: async (_t, subjectType, subjectId) => ({
+      subjectType, subjectId,
+      grant: { menuIds: ['menu-dir', 'menu-order'], buttonIds: [], columnIds: ['col-no'], formIds: ['frm-qty'], dataSchemeIds: [], agentServiceIds: [] },
+      ceiling: { menuIds: ['menu-dir', 'menu-order'], buttonIds: ['btn-add'], columnIds: ['col-no'], formIds: ['frm-qty'], dataSchemeIds: ['ds-dept'], agentServiceIds: ['ag-1'] },
+      maxPermissions: null,
+      menus: sampleMenus,
+      agentServices: [{ id: 'ag-1', name: '排产助手', code: 'sched', agentName: '排产Agent', description: '自动排产', type: 'builtin', updatedAt: now }],
+    }),
+    saveSubjectAuthorize,
+    menus: async () => ({ items: sampleMenus, apps: [] }),
+    saveMenu,
+    saveMenuButton,
+    saveMenuField,
+    createPresetAllDataScheme,
+    exportMenuTemplate,
+  })
+
+  // 1. 角色管理：切换组织角色与岗位角色提示及列表展示
+  await user.click(await screen.findByRole('button', { name: '组织角色' }))
+  expect(await screen.findByText('组织角色用于给组织附加权限')).toBeTruthy()
+  expect(await screen.findByText('精密加工部')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '岗位角色' }))
+  expect(await screen.findByText('岗位角色用于给岗位附加权限')).toBeTruthy()
+  expect(await screen.findByText('车间主任岗')).toBeTruthy()
+
+  // 2. 身份管理：岗位列表页签与添加岗位
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '身份管理' }))
+  await user.click(await screen.findByRole('button', { name: '岗位列表' }))
+  await user.click(screen.getByRole('button', { name: '添加岗位' }))
+  const posPicker = within(screen.getByRole('dialog', { name: '选择岗位' }))
+  await user.click(within(posPicker.getByLabelText('候选列表')).getByText('质量放行岗'))
+  await user.click(posPicker.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(addIdentityObjects).toHaveBeenCalledWith(space.tenantId, 'id-mfg', {
+    objectType: 'position', ids: ['pos-qa'],
+  }))
+
+  // 3. 权限集合：新建、配置权限抽屉（含全部勾选/取消全选/折叠全部/智能体与扩展权限页签）、删除
+  await user.click(nav.getByRole('link', { name: '权限集合' }))
+  await user.click(await screen.findByRole('button', { name: '新建' }))
+  const pgForm = within(screen.getByRole('dialog', { name: '新建权限集合' }))
+  await user.type(pgForm.getByLabelText('权限集合名称 *'), '检验员权限集合')
+  await user.click(pgForm.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePermissionGroup).toHaveBeenCalled())
+
+  await user.click(screen.getByRole('button', { name: '配置权限' }))
+  const pgDrawer = within(screen.getByRole('dialog', { name: '标准班组包的权限' }))
+  await user.click(await pgDrawer.findByRole('button', { name: '折叠全部' }))
+  await user.click(pgDrawer.getByRole('button', { name: '展开全部' }))
+  await user.click(pgDrawer.getByRole('button', { name: '下一步' }))
+  await user.click(pgDrawer.getByRole('button', { name: '全部勾选' }))
+  await user.click(pgDrawer.getByRole('button', { name: '取消全选' }))
+  await user.click(pgDrawer.getByRole('button', { name: '智能体与扩展权限' }))
+  await user.click(await pgDrawer.findByLabelText(/排产助手/))
+  await user.click(pgDrawer.getByRole('button', { name: '保存权限' }))
+  await waitFor(() => expect(saveSubjectAuthorize).toHaveBeenCalledWith(
+    space.tenantId, 'permissionGroup', 'pg-1', expect.objectContaining({ agentServiceIds: ['ag-1'] }),
+  ))
+  await user.click(pgDrawer.getByRole('button', { name: '关闭权限配置抽屉' }))
+
+  await user.click(screen.getByRole('button', { name: '更多操作 标准班组包' }))
+  await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除权限集合' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deletePermissionGroup).toHaveBeenCalledWith(space.tenantId, 'pg-1'))
+
+  // 4. 菜单管理：导出 .bm 模板、业务应用 App 顶级节点锁定为目录、切换「权限资源配置」分栏新建动作/子表字段/全部数据预设方案
+  await user.click(nav.getByRole('link', { name: '菜单管理' }))
+  await user.click(await screen.findByRole('button', { name: '更多菜单操作 工单排产' }))
+  await user.click(await screen.findByRole('menuitem', { name: '导出模板 (.bm)' }))
+  await waitFor(() => expect(exportMenuTemplate).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
+
+  await user.click(screen.getByRole('button', { name: '业务应用菜单 (App)' }))
+  await user.click(screen.getByRole('button', { name: '新建菜单' }))
+  const appMenuModal = within(screen.getByRole('dialog', { name: '新建菜单' }))
+  expect((appMenuModal.getByLabelText(/App 顶级节点固定为目录/) as HTMLSelectElement).disabled).toBe(true)
+  await user.type(appMenuModal.getByLabelText('菜单名称 *'), '移动报工目录')
+  await user.type(appMenuModal.getByLabelText('菜单编码 *'), 'app.report')
+  await user.click(appMenuModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveMenu).toHaveBeenCalled())
+
+  await user.click(screen.getByRole('button', { name: '系统菜单 (Web)' }))
+  await user.click(screen.getByRole('button', { name: '权限资源配置' }))
+  await user.click(await screen.findByRole('button', { name: '新建动作' }))
+  const btnModal = within(screen.getByRole('dialog', { name: '新建菜单动作' }))
+  await user.type(btnModal.getByLabelText('动作名称 *'), '一键排程')
+  await user.type(btnModal.getByLabelText('动作编码 *'), 'btn_schedule')
+  await user.click(btnModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveMenuButton).toHaveBeenCalled())
+
+  await user.click(screen.getByRole('button', { name: '列表字段' }))
+  await user.click(screen.getByRole('button', { name: '新建列表字段' }))
+  const colModal = within(screen.getByRole('dialog', { name: '新建列表字段' }))
+  await user.type(colModal.getByLabelText('字段编码 *'), 'subItemCode')
+  await user.type(colModal.getByLabelText('字段名称 *'), '子件物料号')
+  await user.selectOptions(colModal.getByLabelText('字段规则'), '2')
+  await user.type(colModal.getByLabelText('关联子表标识 Key *'), 'tableField_bom')
+  await user.click(colModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveMenuField).toHaveBeenCalledWith(
+    space.tenantId, 'menu-order', 'column', expect.objectContaining({ fieldRule: 2, childTableKey: 'tableField_bom' }), undefined,
+  ))
+
+  await user.click(screen.getByRole('button', { name: '数据权限' }))
+  await user.click(screen.getByRole('button', { name: '常用方案 · 全部数据' }))
+  await waitFor(() => expect(createPresetAllDataScheme).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
+})
+
+it('覆盖菜单子资源删除、条件构建器自定义常量切换、导入模板下载及移除文件确认', async () => {
+  const user = userEvent.setup()
+  const deleteMenuButton = vi.fn<OperationsApi['deleteMenuButton']>(async () => {})
+  const deleteMenuField = vi.fn<OperationsApi['deleteMenuField']>(async () => {})
+  const deleteMenuDataScheme = vi.fn<OperationsApi['deleteMenuDataScheme']>(async () => {})
+  const deleteMenu = vi.fn<OperationsApi['deleteMenu']>(async () => {})
+  const saveMenuDataScheme = vi.fn<OperationsApi['saveMenuDataScheme']>(async (_t, _m, input) => ({
+    id: 'ds-2', ...input, allData: false, conditionText: 'planQty >= 100', isMain: false,
+  }))
+
+  await mountConsole('?section=menus', {
+    menus: async () => ({ items: sampleMenus, apps: [] }),
+    deleteMenuButton,
+    deleteMenuField,
+    deleteMenuDataScheme,
+    deleteMenu,
+    saveMenuDataScheme,
+  })
+
+  // 菜单树：删除非核心菜单
+  await screen.findByText('工单排产')
+  const delButtons = screen.getAllByRole('button', { name: '删除' })
+  expect((delButtons[0] as HTMLButtonElement).disabled).toBe(true) // 核心菜单禁用删除
+  await user.click(delButtons[1]!)
+  await user.click(within(screen.getByRole('dialog', { name: '删除菜单' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMenu).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
+
+  // 切换至权限资源配置：删除动作、删除表单字段、新建自定义数值条件数据方案并删除方案
+  await user.click(screen.getByRole('button', { name: '权限资源配置' }))
+  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除菜单动作' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMenuButton).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'btn-add'))
+
+  await user.click(screen.getByRole('button', { name: '表单字段' }))
+  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除字段资源' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMenuField).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'form', 'frm-qty'))
+
+  await user.click(screen.getByRole('button', { name: '数据权限' }))
+  await user.click(screen.getByRole('button', { name: '新建数据权限方案' }))
+  const dsModal = within(screen.getByRole('dialog', { name: '新建数据权限方案' }))
+  await user.type(dsModal.getByLabelText('方案编码 *'), 'high_qty')
+  await user.type(dsModal.getByLabelText('方案名称 *'), '大批量排产工单')
+  await user.selectOptions(dsModal.getByLabelText('分组1条件1字段'), 'planQty')
+  await user.selectOptions(dsModal.getByLabelText('分组1条件1运算符'), '>=')
+  await user.selectOptions(dsModal.getByLabelText('分组1条件1值类型'), 'custom')
+  await user.type(dsModal.getByLabelText('分组1条件1常量值'), '100')
+  await user.click(dsModal.getByRole('button', { name: '保存方案' }))
+  await waitFor(() => expect(saveMenuDataScheme).toHaveBeenCalledWith(
+    space.tenantId, 'menu-order', expect.objectContaining({ code: 'high_qty' }), undefined,
+  ))
+
+  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除数据权限方案' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMenuDataScheme).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'ds-dept'))
+
+  // 用户管理导入向导：下载模板 + 上传后确认移除文件
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '用户管理' }))
+  await user.click(await screen.findByRole('button', { name: '导入' }))
+  const imp = within(screen.getByRole('dialog', { name: '批量导入用户' }))
+  await user.click(imp.getByRole('button', { name: '下载模板' }))
+  const file = new File(['*账户,*姓名,*性别,*状态\nu1,测试,男,启用'], 'u.csv', { type: 'text/csv' })
+  await user.upload(imp.getByLabelText('上传导入文件'), file)
+  await user.click(await imp.findByRole('button', { name: '移除文件' }))
+  await user.click(within(screen.getByRole('dialog', { name: '确认移除文件' })).getByRole('button', { name: '确定' }))
+  expect(imp.queryByText(/u\.csv/)).toBeNull()
+})

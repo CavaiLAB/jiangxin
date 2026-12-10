@@ -3,7 +3,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { AgentService, OperationsApi } from '../api'
-import { Badge, field, ReadStatus, required, Segments, useRead, Warning, WorkbenchForm, Workspace } from './workbench'
+import { Badge, field, ReadStatus, required, Segments, useRead, WorkbenchForm, Workspace } from './workbench'
 
 const filters = [{ id: 'all', label: '全部' }, { id: 'builtin', label: '内置' }, { id: 'custom', label: '自定义' }] as const
 
@@ -18,7 +18,6 @@ export function AgentServices({ api, onAccessError }: JxPageProps & { api: Parti
   const items = catalog.data?.items.filter(service => (type === 'all' || type === service.type)
     && [service.name, service.code, service.agentName, service.description].some(text => text.toLocaleLowerCase().includes(q))) ?? []
   return <Workspace title="智能服务">
-    <Warning>系统内置的智能服务可修改绑定的智能体。自定义服务可按服务编码调用。</Warning>
     <div className="jx-card-container-header">
       <div className="jx-tools"><Button variant="primary" onClick={() => setEditor('new')} icon={<Plus size={15} />}>新建</Button>
         <Segments label="服务类型" options={filters} value={type} change={setType} /></div>

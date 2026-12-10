@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
-import { ENTERPRISE_UPDATED_EVENT, type EnterpriseProfile } from '@jx/integrations'
+import { ENTERPRISE_UPDATED_EVENT, SYSTEM_SETTINGS_UPDATED_EVENT, type EnterpriseProfile, type SystemSettings } from '@jx/integrations'
 import { Boxes, CircleAlert, RefreshCw } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
@@ -64,6 +64,7 @@ export function App({
   const [logoutError, setLogoutError] = useState('')
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false)
   const [enterprise, setEnterprise] = useState<EnterpriseProfile | null>(null)
+  const [standingEnabled, setStandingEnabled] = useState(true)
   const expire = useCallback(() => {
     setSwitchingWorkspace(false)
     setAuth({ mode: 'unauthenticated' })
@@ -92,8 +93,29 @@ export function App({
     }
   }, [api, auth])
 
+  useEffect(() => {
+    if (auth.mode !== 'ready' || !api.systemSettings) {
+      setStandingEnabled(true)
+      return
+    }
+    const abort = new AbortController()
+    void api.systemSettings(abort.signal).then(
+      next => { if (!abort.signal.aborted) setStandingEnabled(next?.basic?.standingSwitch !== false) },
+      () => { /* 读取失败时默认展示身份管理 */ },
+    )
+    const onSettingsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SystemSettings | undefined>).detail
+      if (detail?.basic) setStandingEnabled(detail.basic.standingSwitch !== false)
+    }
+    window.addEventListener(SYSTEM_SETTINGS_UPDATED_EVENT, onSettingsUpdated)
+    return () => {
+      abort.abort()
+      window.removeEventListener(SYSTEM_SETTINGS_UPDATED_EVENT, onSettingsUpdated)
+    }
+  }, [api, auth])
+
   const member = auth.mode === 'ready' && auth.session.kind === 'user' && auth.session.tenantId && auth.session.membershipId
-  const visiblePages = member ? pages : pages.filter(p => p.id !== 'connectors')
+  const visiblePages = pages.filter(p => (member || p.id !== 'connectors') && (standingEnabled || p.id !== 'identities'))
   const activePage = visiblePages.find(p => p.routes.includes(route)) ?? visiblePages[0]
   const handleAccessError = useCallback((error: unknown) => {
     if (error instanceof ConnectionSessionChanged) { setAuth({ mode: 'loading' }); retry(n => n + 1) }

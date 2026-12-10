@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { CircleAlert } from 'lucide-react'
 import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
 
 export interface InvitationTarget { tenantId: string; organizationId: string; positionId?: string }
@@ -19,7 +18,7 @@ export function errorMessage(error: unknown) {
   if (error instanceof RequestError) {
     if (error.status === 403) return '当前身份无权执行此操作。'
     if (error.status === 404) return '当前服务未提供此接口，或该记录已不存在。'
-    if (error.status === 409) return '记录仍被引用或已被更新，请刷新后重试。'
+    if (error.status === 409) return '记录仍被引用、编码重复或违反约束条件，请检查后重试。'
     if (error.status === 400 || error.status === 422) return '提交内容不符合要求，请检查后重试。'
   }
   return '暂时无法完成操作，请重试。'
@@ -53,16 +52,6 @@ export function ReadStatus({ state }: { state: { error?: string; pending?: boole
   if (state.error) return <div className="jx-work-status" role="alert">{state.error} <Button size="sm" variant="outline" onClick={state.refresh}>重试</Button></div>
   if (state.pending) return <div className="jx-work-status" role="status">正在加载…</div>
   return null
-}
-
-export function Warning({ children, extra, compact }: { children: ReactNode; extra?: ReactNode; compact?: boolean }) {
-  return <div className={compact ? 'jx-content-alert jx-content-alert-compact' : 'jx-content-alert'}>
-    <div className="jx-alert-warn">
-      <CircleAlert size={16} aria-hidden />
-      <div className="jx-alert-body">{children}</div>
-      {extra && <div className="jx-alert-extra">{extra}</div>}
-    </div>
-  </div>
 }
 
 export function Badge({ children, tone = 'blue' }: { children: ReactNode; tone?: 'blue' | 'green' | 'amber' | 'red' | 'neutral' }) {
@@ -113,19 +102,24 @@ export function Segments<K extends string>({ label, options, value, change, unde
 }
 
 export type SelectItem = { id: string; name: string }
-export function SelectField({ label, items, value, change, empty, required: mandatory }: {
-  label: string; items: readonly SelectItem[]; value: string; change(value: string): void; empty?: string; required?: boolean
+export function SelectField({ label, items, value, change, empty, required: mandatory, disabled }: {
+  label: string; items: readonly SelectItem[]; value: string; change(value: string): void; empty?: string; required?: boolean; disabled?: boolean
 }) {
-  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required={mandatory}>
+  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required={mandatory} disabled={disabled}>
     {empty !== undefined && <option value="">{empty}</option>}
     {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
   </select></label>
 }
 
-export function CheckList({ label, items, values, change }: { label: string; items: readonly SelectItem[]; values: string[]; change(values: string[]): void }) {
+export function CheckList({ label, items, values, change, disabledIds }: {
+  label: string; items: readonly SelectItem[]; values: string[]; change(values: string[]): void; disabledIds?: readonly string[]
+}) {
   return <fieldset className="jx-check-list"><legend>{label}</legend>
-    {items.map(item => <label key={item.id}><input type="checkbox" checked={values.includes(item.id)}
-      onChange={event => change(event.target.checked ? [...values, item.id] : values.filter(id => id !== item.id))} />{item.name}</label>)}
+    {items.map(item => {
+      const locked = disabledIds?.includes(item.id)
+      return <label key={item.id}><input type="checkbox" checked={values.includes(item.id)} disabled={locked}
+        onChange={event => change(event.target.checked ? [...values, item.id] : values.filter(id => id !== item.id))} />{item.name}</label>
+    })}
   </fieldset>
 }
 
@@ -166,7 +160,7 @@ export function WorkbenchForm({ title, close, submit, onError, children, submitL
 }
 
 export function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim() }
-export function formatDate(value: string | null) {
+export function formatDate(value: string | null | undefined) {
   return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
 }
 
@@ -190,8 +184,31 @@ export function SpacePicker({ items, tenant, change, disabled }: { items: Enterp
   </select></label>
 }
 
+export function PermissionSpaceBar({ items, tenant, locked, select, left, actions }: {
+  items: EnterpriseSpace[]
+  tenant: string
+  locked: boolean
+  select(id: string): void
+  left?: ReactNode
+  actions?: ReactNode
+}) {
+  const showPicker = !locked || items.length > 1
+  if (!showPicker && !left && !actions) return null
+  return <div className="jx-work-toolbar jx-space-topbar">
+    <div className="jx-tools">{left}</div>
+    <div className="jx-tools jx-org-space-tools">
+      {showPicker && <SpacePicker items={items} tenant={tenant} change={select} disabled={locked} />}
+      {actions}
+    </div>
+  </div>
+}
+
 export const statusLabels: Record<string, string> = {
   active: '正常', disabled: '已禁用', locked: '已锁定', pending_approval: '待审批', approved: '已通过', rejected: '已驳回',
   accepted: '已接受', revoked: '已撤销', expired: '已过期', succeeded: '成功', failed: '失败', blocked: '已拦截',
   sent: '已发送', skipped: '已跳过',
+}
+
+export const genderLabels: Record<string, string> = {
+  male: '男', female: '女', secret: '保密',
 }

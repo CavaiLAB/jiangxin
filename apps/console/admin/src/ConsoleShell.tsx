@@ -30,7 +30,9 @@ const english: Record<string, string> = {
   'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
   'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
-  invitations: 'Users and invitations', 'roles-permissions': 'Roles and permissions', 'audit-notify': 'Audit and notifications',
+  users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
+  identities: 'Identities', permissions: 'Permissions', 'permission-groups': 'Permission groups',
+  actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',
 }
 
 export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, enterprise, loggingOut, logout, switchWorkspace, children,

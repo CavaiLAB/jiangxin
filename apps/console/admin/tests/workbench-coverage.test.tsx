@@ -176,61 +176,65 @@ it('角色与身份权限工作台支持角色增删改、用户绑定与解绑�
   await screen.findByRole('heading', { name: '班组长' })
 
   // 添加绑定并移除绑定
-  await user.click(screen.getByRole('button', { name: '添加绑定' }))
-  const bindDialog = within(await screen.findByRole('dialog', { name: '添加角色绑定' }))
-  await user.type(bindDialog.getByLabelText('搜索用户'), '张')
-  await waitFor(() => expect(within(bindDialog.getByLabelText('用户')).getAllByRole('option').length).toBeGreaterThan(1))
-  await user.selectOptions(bindDialog.getByLabelText('用户'), 'mem-1')
-  await user.click(bindDialog.getByRole('button', { name: '保存' }))
+  await user.click(screen.getByRole('button', { name: '添加用户' }))
+  const bindDialog = within(await screen.findByRole('dialog', { name: '选择用户' }))
+  await user.type(bindDialog.getByLabelText('搜索候选对象'), '张')
+  await user.click(await within(bindDialog.getByLabelText('候选对象列表')).findByText('张三'))
+  await user.click(bindDialog.getByRole('button', { name: '确定' }))
   await waitFor(() => expect(createRoleBinding).toHaveBeenCalledWith(space.tenantId, 'role-1', {
     targetType: 'member',
     targetId: 'mem-1',
     targetName: '张三',
   }))
 
-  await user.click(await screen.findByRole('button', { name: '移除绑定' }))
-  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await user.click(await within(screen.getByRole('table', { name: '角色成员列表' })).findByRole('button', { name: '移除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '移除角色绑定' })).getByRole('button', { name: '移除' }))
   await waitFor(() => expect(deleteRoleBinding).toHaveBeenCalledWith(space.tenantId, 'role-1', 'bind-1'))
 
   // 新建、编辑、删除角色
   await user.click(screen.getByRole('button', { name: '新建角色' }))
-  const createDialog = within(screen.getByRole('dialog', { name: '新建角色' }))
-  await user.type(createDialog.getByLabelText('角色名称'), '质检员')
+  const createDialog = within(screen.getByRole('dialog', { name: '新建用户角色' }))
+  await user.type(createDialog.getByLabelText('角色名称 *'), '质检员')
   await user.type(createDialog.getByLabelText('角色编码'), 'role.qa')
   await user.type(createDialog.getByLabelText('角色说明'), '负责来料质检')
   await user.click(createDialog.getByRole('button', { name: '保存' }))
   await screen.findByRole('heading', { name: '质检员' })
 
   await user.click(screen.getByRole('button', { name: '编辑角色' }))
-  const editDialog = within(screen.getByRole('dialog', { name: '编辑角色' }))
+  const editDialog = within(screen.getByRole('dialog', { name: '编辑用户角色' }))
   await user.clear(editDialog.getByLabelText('角色说明'))
   await user.type(editDialog.getByLabelText('角色说明'), '负责来料与出货质检')
   await user.click(editDialog.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(saveRole).toHaveBeenCalledTimes(2))
 
   await user.click(screen.getByRole('button', { name: '删除角色' }))
-  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除角色' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteRole).toHaveBeenCalledWith(space.tenantId, 'role-2'))
 
-  // 身份管理：新建、编辑、删除
-  await user.click(screen.getByRole('button', { name: '身份管理' }))
+  // 切换到独立「身份管理」页面：新建、编辑、关联角色与岗位、删除
+  const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(nav.getByRole('link', { name: '身份管理' }))
   await user.click(await screen.findByRole('button', { name: '新建身份' }))
   const idCreate = within(screen.getByRole('dialog', { name: '新建身份' }))
-  await user.type(idCreate.getByLabelText('身份名称'), '制造班组标准身份')
+  await user.type(idCreate.getByLabelText('身份名称 *'), '制造班组标准身份')
   await user.type(idCreate.getByLabelText('身份编码'), 'id.mfg.lead')
   await user.type(idCreate.getByLabelText('身份描述'), '含班组长角色与工艺岗位')
-  await user.click(idCreate.getByLabelText('班组长'))
-  await user.click(idCreate.getByLabelText('工艺工程师'))
   await user.click(idCreate.getByRole('button', { name: '保存' }))
-  await screen.findByText('制造班组标准身份')
+  await screen.findByRole('heading', { name: '制造班组标准身份' })
+
+  await user.click(screen.getByRole('button', { name: '添加用户角色' }))
+  const roleObjPicker = within(screen.getByRole('dialog', { name: '选择用户角色' }))
+  await user.click(within(roleObjPicker.getByLabelText('候选列表')).getByText('班组长'))
+  await user.click(roleObjPicker.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(saveIdentity).toHaveBeenCalledTimes(2))
 
   await user.click(screen.getByRole('button', { name: '编辑身份' }))
   const idEdit = within(screen.getByRole('dialog', { name: '编辑身份' }))
   await user.click(idEdit.getByRole('button', { name: '保存' }))
-  await waitFor(() => expect(saveIdentity).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(saveIdentity).toHaveBeenCalledTimes(3))
 
   await user.click(screen.getByRole('button', { name: '删除身份' }))
-  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除身份' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteIdentity).toHaveBeenCalledWith(space.tenantId, 'ident-1'))
 })
 
@@ -507,10 +511,9 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
     createRoleBinding,
   })
 
-  // 使用帮助弹窗
-  await user.click(await screen.findByRole('button', { name: '点击查看' }))
-  const helpModal = within(screen.getByRole('dialog', { name: '组织与权限配置说明' }))
-  await user.click(helpModal.getByRole('button', { name: '我知道了' }))
+  // 顶部不再显示黄色警告提示条
+  await screen.findByRole('region', { name: '组织树' })
+  expect(screen.queryByText(/请查阅使用帮助/)).toBeNull()
 
   // 选中部门并设置责任人、新建岗位
   const orgTree = within(screen.getByRole('region', { name: '组织树' }))
@@ -539,6 +542,14 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
   await waitFor(() => expect(saveRole).toHaveBeenCalled())
   await user.click(roleModal.getByRole('button', { name: '确定' }))
   await waitFor(() => expect(createRoleBinding).toHaveBeenCalled())
+
+  // 新建企业空间
+  await user.click(screen.getByRole('button', { name: '新建企业空间' }))
+  const spaceForm = within(screen.getByRole('dialog', { name: '新建企业空间' }))
+  await user.type(spaceForm.getByLabelText('企业空间名称'), '新分厂空间')
+  await user.type(spaceForm.getByLabelText('企业空间编码'), 'plant2')
+  await user.click(spaceForm.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ code: 'plant2', name: '新分厂空间' }))
 
   // 全局搜索、顶栏工具与工作区锁屏解锁
   await user.click(screen.getByRole('button', { name: '全局搜索' }))

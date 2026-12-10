@@ -3,7 +3,22 @@ import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 export type IntegrationTab = 'providers' | 'sms' | 'email'
 export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
 export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
-export const workbenchRoutes = ['agent-services', 'mcp-services', 'plugins', 'org-directory', 'invitations', 'roles-permissions', 'audit-notify'] as const
+export const workbenchRoutes = [
+  'agent-services',
+  'mcp-services',
+  'plugins',
+  'org-directory',
+  'users',
+  'invitations',
+  'roles',
+  'roles-permissions',
+  'identities',
+  'permissions',
+  'permission-groups',
+  'actions',
+  'menus',
+  'audit-notify',
+] as const
 export type WorkbenchRoute = typeof workbenchRoutes[number]
 function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)
@@ -26,11 +41,12 @@ export type ConsoleRoute =
 export function currentRoute(): ConsoleRoute {
   const query = new URLSearchParams(location.search)
   const section = query.get('section')
-  if (section === 'invitations') {
+  if (section === 'invitations' || section === 'users') {
     const view = query.get('view')
     if (view === 'history') return 'invitation-history'
     if (view === 'approvals') return 'join-approvals'
     if (view === 'send') return 'send-invitation'
+    return section
   }
   if (isWorkbenchRoute(section)) return section
   if (section === 'system-params') {
