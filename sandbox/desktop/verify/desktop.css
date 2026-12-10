@@ -25,6 +25,8 @@ body { margin: 0; }
   flex-wrap: wrap;
   min-width: 0;
   padding: 4px 2px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
 }
 
 .identity, .actions {
@@ -99,9 +101,22 @@ button:disabled { opacity: .55; cursor: default; }
 
 [hidden] { display: none !important; }
 
-.workspace[data-compact], .workspace:fullscreen { padding: 0; gap: 0; }
-.workspace[data-compact] .toolbar, .workspace:fullscreen .toolbar { padding: 4px 10px; }
-.workspace[data-compact] #desktop, .workspace:fullscreen #desktop { border-radius: 0; }
+.workspace:is([data-compact], :fullscreen) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0;
+  gap: 0;
+}
+
+/* 全屏时避开宿主窗口顶部的菜单和拖动区。 */
+.workspace:is([data-compact], :fullscreen) .toolbar {
+  grid-row: 2;
+  padding: 6px 14px max(6px, env(safe-area-inset-bottom));
+}
+
+.workspace:is([data-compact], :fullscreen) #desktop {
+  grid-row: 1;
+  border-radius: 0;
+}
 
 @media (max-width: 620px) {
   .workspace { padding: 8px; gap: 7px; }

@@ -9,6 +9,7 @@ const fullscreen = document.querySelector('#fullscreen')
 let activeConnection
 let showOriginalSize = false
 let compact = false
+let enteringFullscreen = false
 
 function renderState(state, message) {
   status.dataset.state = state
@@ -91,19 +92,37 @@ function setCompactLayout(enabled) {
   returnDesktopFocus()
 }
 
-fullscreen.addEventListener('click', async () => {
-  if (compact || !document.fullscreenEnabled) {
-    setCompactLayout(!compact)
+async function exitFullscreen() {
+  if (document.fullscreenElement === workspace) {
+    try {
+      await document.exitFullscreen()
+    } catch {
+      // 宿主可能正在退出全屏，按钮仍可重试。
+    } finally {
+      syncFullscreenState()
+    }
     return
   }
-  fullscreen.disabled = true
+  setCompactLayout(false)
+}
+
+fullscreen.addEventListener('click', async () => {
+  if (compact || document.fullscreenElement === workspace) {
+    await exitFullscreen()
+    return
+  }
+  if (enteringFullscreen) return
+  if (!document.fullscreenEnabled) {
+    setCompactLayout(true)
+    return
+  }
+  enteringFullscreen = true
   try {
-    if (document.fullscreenElement === workspace) await document.exitFullscreen()
-    else await workspace.requestFullscreen()
+    await workspace.requestFullscreen()
   } catch {
     if (document.fullscreenElement !== workspace) setCompactLayout(true)
   } finally {
-    fullscreen.disabled = false
+    enteringFullscreen = false
   }
 })
 document.addEventListener('fullscreenchange', () => {
@@ -111,10 +130,10 @@ document.addEventListener('fullscreenchange', () => {
   returnDesktopFocus()
 })
 document.addEventListener('keydown', event => {
-  if (!compact || event.key !== 'Escape') return
+  if (event.key !== 'Escape' || (!compact && document.fullscreenElement !== workspace)) return
   event.preventDefault()
   event.stopPropagation()
-  setCompactLayout(false)
+  void exitFullscreen()
 }, true)
 syncFullscreenState()
 
