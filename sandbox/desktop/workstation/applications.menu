@@ -18,7 +18,7 @@
   <Menu>
     <Name>Internet</Name>
     <Directory>xfce-network.directory</Directory>
-    <Include><Filename>jx-chromium.desktop</Filename></Include>
+    <Include><Filename>google-chrome.desktop</Filename></Include>
   </Menu>
   <Menu>
     <Name>Accessories</Name>

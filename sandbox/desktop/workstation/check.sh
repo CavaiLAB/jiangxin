@@ -2,7 +2,7 @@
 # 在断网的 workstation 镜像内以普通用户运行。
 set -euo pipefail
 
-for tool in bash curl wget chromium thunar xfce4-terminal plank picom \
+for tool in bash curl wget google-chrome-stable thunar xfce4-terminal plank picom \
   libreoffice jx-office pdfinfo pdftotext pdftoppm pdfunite \
   git gh gcc cc make go rustc cargo node npm npx corepack pnpm pnpx bun bunx \
   python3 pip uv uvx markitdown magika ffmpeg ffprobe ffplay pactl paplay parec \
@@ -10,7 +10,7 @@ for tool in bash curl wget chromium thunar xfce4-terminal plank picom \
     command -v "$tool"
 done
 
-for entry in jx-chromium thunar xfce4-terminal libreoffice-startcenter \
+for entry in google-chrome thunar xfce4-terminal libreoffice-startcenter \
   libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw; do
     test -r "/usr/share/applications/${entry}.desktop"
 done

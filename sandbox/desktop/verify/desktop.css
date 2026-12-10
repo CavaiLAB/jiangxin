@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
-  color: #e9edf2;
-  background: #0f131a;
+  color: #edf0f2;
+  background: #151719;
   font: 14px/1.4 system-ui, sans-serif;
 }
 
@@ -11,11 +11,11 @@ body { margin: 0; }
 .workspace {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 12px;
+  gap: 8px;
   height: 100vh;
   height: 100dvh;
-  padding: 14px;
-  background: #0f131a;
+  padding: 10px 14px;
+  background: #151719;
 }
 
 .toolbar {
@@ -39,10 +39,10 @@ body { margin: 0; }
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #33495b;
-  border-radius: 8px;
-  background: #1b2e42;
-  color: #add5f8;
+  border: 1px solid #41474c;
+  border-radius: 7px;
+  background: #282d31;
+  color: #e1e6eb;
   font-weight: 700;
 }
 
@@ -50,7 +50,7 @@ body { margin: 0; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #b7c4d3;
+  color: #bcc1c6;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -71,30 +71,30 @@ body { margin: 0; }
 button {
   min-height: 34px;
   padding: 5px 12px;
-  border: 1px solid #334150;
+  border: 1px solid #41464b;
   border-radius: 7px;
-  background: #1b2531;
+  background: #272b2f;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-button:hover:not(:disabled), button[aria-pressed="true"] { background: #304a61; }
+button:hover:not(:disabled), button[aria-pressed="true"] { background: #393f45; }
 button:focus-visible { outline: 2px solid #9dd0ff; outline-offset: 3px; }
 button:disabled { opacity: .55; cursor: default; }
-.primary { border-color: #72aafa; background: #8bbcff; color: #102238; font-weight: 650; }
-.primary:hover:not(:disabled) { background: #b4d6ff; }
-#finish { border-color: #a97c46; background: #e9ba7d; color: #271a10; }
-#finish:hover { background: #ffd7a1; }
+.primary { border-color: #c6d4e2; background: #d9e4ef; color: #152333; font-weight: 650; }
+.primary:hover:not(:disabled) { background: #edf4fc; }
+#finish { border-color: #c8ac85; background: #e4c79f; color: #21190d; }
+#finish:hover { background: #f5d9b5; }
 
 #desktop {
   position: relative;
   overflow: hidden;
   min-width: 0;
   min-height: 0;
-  border: 1px solid #344251;
-  border-radius: 11px;
-  background: #141b24;
+  border: 1px solid #3b3f43;
+  border-radius: 7px;
+  background: #25282a;
 }
 
 [hidden] { display: none !important; }

@@ -88,8 +88,20 @@ RUN python -m pip install --disable-pip-version-check --no-cache-dir \
         --index-url https://pypi.org/simple --only-binary=:all: --require-hashes \
         -r /usr/local/share/jx-workstation/requirements.txt \
     && python -m pip check
+# 官方 APT 仓库的签名密钥仅用于此仓库。工作桌面镜像重建时更新浏览器。
+RUN install -d /etc/apt/keyrings \
+    && curl -fsSL --retry 3 https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/jx-google-chrome.asc \
+    && printf '%s\n' 'deb [arch=amd64 signed-by=/etc/apt/keyrings/jx-google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main' \
+        > /etc/apt/sources.list.d/jx-google-chrome.list \
+    && printf '%s\n' 'repo_add_once="false"' 'repo_reenable_on_distupgrade="false"' > /etc/default/google-chrome \
+    && apt-get -o Acquire::Retries=3 update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends google-chrome-stable \
+    && rm -f /etc/apt/sources.list.d/jx-google-chrome.list /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/jx-google-chrome.asc \
+    && rm -rf /var/lib/apt/lists/*
+COPY workstation/silver-workspace.jpg /usr/share/backgrounds/jx-silver-workspace.jpg
 COPY workstation/xfconf/ /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
 COPY workstation/applications.menu /etc/xdg/menus/jx-workstation.menu
+COPY workstation/mimeapps.list /etc/xdg/mimeapps.list
 COPY workstation/launchers/ /etc/xdg/xfce4/panel/
 
 # 默认构建沿用桌面底座。办公镜像须显式选择 --target office。

@@ -1,0 +1,5 @@
+# 工作桌面的 Chrome 以普通用户运行，使用用户命名空间和浏览器自身的沙箱。
+services:
+  desktop:
+    security_opt:
+      - seccomp:./workstation/chrome-seccomp.json

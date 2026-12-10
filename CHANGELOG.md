@@ -104,6 +104,8 @@
 
 ### 沙箱
 
+- 工作桌面改用银灰主题和紧凑任务栏，并提供可访问公网的 Google Chrome 稳定版。（[#191](https://github.com/CavaiLAB/jiangxin/pull/191)）
+
 - 新增带办公、媒体和开发工具的首版工作桌面，可从 XFCE 面板启动常用应用，网页工具栏支持接管、交还、原始大小与全屏。（[#189](https://github.com/CavaiLAB/jiangxin/pull/189)）
 
 - 可选的 `office` 构建目标：桌面上加 LibreOffice 和 PDF 工具，能编辑 XLSX、DOCX、PPTX 并离线导出 PDF；缺省构建不变。（[#117](https://github.com/CavaiLAB/jiangxin/pull/117)）
