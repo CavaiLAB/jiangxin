@@ -72,6 +72,10 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
     if (url === provider + '/accelerators') return response({
       items: [{ uuid: 'gpu-unit', index: 0, name: '测试卡', node_uuid: node, node_name: '测试节点', schedulable: true, available_bytes: 8589934592 }],
     })
+    if (url === provider + '/deployments/42/scheduling') return response({
+      status: { node_names: ['测试节点'] },
+      candidates: [{ uuid: node, name: '候选节点', status: 'unmet', detail: '节点标签与部署要求不匹配' }],
+    })
     if (url.endsWith('/instances')) return response({ deployment: current, items: current?.readyReplicas ? [{ uuid: node, node_uuid: node, state: 'running', gpu_indexes: [0] }] : [] })
     if (url === provider + '/deployments' && init?.method !== 'POST') {
       const result = response(current ? [current] : [])
@@ -142,6 +146,9 @@ test('用同源假接口部署，等待就绪，缩到零、恢复、发布、�
     await screen.findByText('启动中')
     await user.click(screen.getByRole('button', { name: '刷新' }))
     await screen.findAllByText('运行中')
+    await user.click(screen.getByRole('tab', { name: '调度分析' }))
+    expect(await screen.findByText('节点标签与部署要求不匹配')).toBeTruthy()
+    expect(screen.getByText('未满足调度条件')).toBeTruthy()
     const copies = await screen.findByRole('spinbutton', { name: '副本数' })
     await user.clear(copies)
     await user.type(copies, '0')

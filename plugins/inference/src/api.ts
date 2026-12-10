@@ -47,7 +47,10 @@ export interface FileRecord {
 }
 export interface ModelDownload { provider: 'huggingface' | 'modelscope'; repository: string; name: string; nodeId: string }
 export interface LocalModel { name: string; sourceId: string; nodeId: string; path: string }
-export interface Scheduling { status: { placement_status?: { reason?: string; code?: string }; node_names?: string[] }; candidates: { uuid?: string; name?: string; node_name?: string; status?: string; reason_code?: string }[] }
+export interface Scheduling {
+  status: { placement_status?: { reason?: string; code?: string }; node_names?: string[] }
+  candidates: { uuid?: string; name?: string; node_name?: string; status?: string; detail?: string; reason?: string; reason_code?: string }[]
+}
 export interface CardScheduling {
   accelerator: Accelerator
   occupants: { instance_uuid: string; deployment_id: number; deployment_name: string; state: string }[]

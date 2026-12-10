@@ -118,7 +118,7 @@ export function PlacementDetails({ api, upstream, onAccessError, deployment }: V
     {!!data.status.placement_status?.reason && <p>{data.status.placement_status.reason}</p>}
     <Table title="候选计算节点" columns={['节点', '调度状态', '原因']} empty={data.candidates.length ? undefined : '暂无候选节点。'}>
       {data.candidates.map((row, index) => <tr key={row.uuid ?? index}><td>{row.name ?? row.node_name ?? row.uuid ?? '—'}</td>
-        <td>{row.status ?? '—'}</td><td>{row.reason_code ?? '—'}</td></tr>)}
+        <td>{row.status ? dashboardState(row.status) : '—'}</td><td>{row.detail ?? row.reason ?? row.reason_code ?? '—'}</td></tr>)}
     </Table>
   </>}</ReadPanel>
 }
