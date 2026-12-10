@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { FileX2, RefreshCw } from 'lucide-react'
 import type { Member, MemberQuery, OperationsApi, OrganizationDirectory } from '../api'
-import { Badge, field, genderLabels, PagingBar, ReadStatus, required, SelectField, Table, useRead, WorkbenchForm } from './workbench'
+import { Badge, field, genderLabels, PagingBar, ReadStatus, required, SelectField, Table, TreeSelectField, useRead, WorkbenchForm, type TreeOptionNode } from './workbench'
 
 const pageSize = 50
 const memberStatusText: Record<Member['status'], string> = { active: '启用', locked: '锁定', disabled: '禁用' }
@@ -140,16 +140,31 @@ export function MemberTable({ api, tenant, filter, onError, tools, externalSearc
   </>
 }
 
+function orgsToTreeNodes(directory: OrganizationDirectory): TreeOptionNode[] {
+  return [...directory.organizations]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(item => ({ id: item.id, parentId: item.parentId, name: item.name }))
+}
+
+function positionsToTreeNodes(directory: OrganizationDirectory, orgId: string): TreeOptionNode[] {
+  return directory.positions
+    .filter(item => item.organizationId === orgId)
+    .map(item => ({
+      id: item.id,
+      parentId: item.parentPositionId,
+      name: item.name,
+      badge: item.isResponsible ? '责任岗' : item.isDefault ? '默认' : undefined,
+    }))
+}
+
 export function AssignmentFields({ directory, orgId, positionId }: { directory: OrganizationDirectory; orgId?: string; positionId?: string }) {
   const [org, setOrg] = useState(orgId ?? '')
   const [position, setPosition] = useState(positionId ?? '')
   return <>
-    <label>归属组织<select name="organizationId" required value={org} onChange={e => { setOrg(e.target.value); setPosition('') }}>
-      <option value="">请选择组织</option>{directory.organizations.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-    </select></label>
-    <label>主岗位<select name="positionId" value={position} onChange={e => setPosition(e.target.value)}>
-      <option value="">不指定</option>{directory.positions.filter(item => item.organizationId === org).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-    </select></label>
+    <TreeSelectField label="归属组织" name="organizationId" required nodes={orgsToTreeNodes(directory)} value={org} placeholder="请选择组织"
+      change={next => { setOrg(next); setPosition('') }} />
+    <TreeSelectField label="主岗位" name="positionId" nodes={positionsToTreeNodes(directory, org)} value={position} rootOptionLabel="不指定"
+      change={setPosition} />
   </>
 }
 
@@ -158,7 +173,8 @@ export function PositionPicker({ directory, org, position, setOrg, setPosition, 
   setOrg(id: string): void; setPosition(id: string): void; mandatory?: boolean
 }) {
   return <>
-    <SelectField label="归属组织" items={directory.organizations} value={org} change={id => { setOrg(id); setPosition('') }} empty="请选择组织" required={mandatory} />
-    <SelectField label="主岗位" items={directory.positions.filter(item => item.organizationId === org)} value={position} change={setPosition} empty="不指定" />
+    <TreeSelectField label="归属组织" nodes={orgsToTreeNodes(directory)} value={org} change={id => { setOrg(id); setPosition('') }}
+      placeholder="请选择组织" required={mandatory} />
+    <TreeSelectField label="主岗位" nodes={positionsToTreeNodes(directory, org)} value={position} change={setPosition} rootOptionLabel="不指定" />
   </>
 }

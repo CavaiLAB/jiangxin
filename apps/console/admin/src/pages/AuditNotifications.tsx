@@ -1,17 +1,18 @@
-import { useContext, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import { Activity, Bell, Fingerprint, LogIn, Zap } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { ConsoleNotification, NotificationRule, OperationEvent, OperationsApi } from '../api'
 import { notificationCategories, useNotifications } from '../notifications'
-import { Badge, field, formatDate, PagingBar, ReadStatus, required, Segments, SpacePicker, statusLabels, Table, useAction, useRead, useSpace, WorkbenchContext, Workspace } from './workbench'
+import { Badge, field, formatDate, PagingBar, ReadStatus, required, Segments, SelectBox, SpacePicker, statusLabels, Table, useAction, useRead, useSpace, WorkbenchContext, Workspace } from './workbench'
 
 const views = [{ id: 'audit', label: '日志审计中心' }, { id: 'delivery', label: '消息通知与前端推送' }] as const
 const logViews = [{ id: 'logins', label: '登录日志' }, { id: 'operations', label: '操作与审批哈希链审计' }] as const
 const pageSize = 30
 
 export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
+  const scopeSelectId = useId()
   const space = useSpace(api, onAccessError)
   const [scope, setScope] = useState<'all' | 'tenant'>('all')
   const tenant = space.locked || scope === 'tenant' ? space.tenant : undefined
@@ -21,9 +22,21 @@ export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: 
   const stats = overview.data
   return <Workspace title="日志审计与消息">
     <div className="jx-work-toolbar jx-work-title"><h2>日志审计与实时消息推送</h2>
-      {!space.locked && <label>审计范围<select value={scope} onChange={e => setScope(e.target.value as typeof scope)}>
-        <option value="all">全部企业空间</option><option value="tenant">指定企业空间</option>
-      </select></label>}
+      {!space.locked && (
+        <div className="jx-inline-select-field">
+          <label htmlFor={scopeSelectId}>审计范围</label>
+          <SelectBox
+            id={scopeSelectId}
+            compact
+            value={scope}
+            change={v => setScope(v as typeof scope)}
+            items={[
+              { id: 'all', name: '全部企业空间' },
+              { id: 'tenant', name: '指定企业空间' },
+            ]}
+          />
+        </div>
+      )}
       {(scope === 'tenant' || space.locked) && <SpacePicker items={space.items} tenant={space.tenant} change={space.select} disabled={space.locked} />}
     </div>
     {scope === 'tenant' && <ReadStatus state={space.spaces} />}<ReadStatus state={overview} />
@@ -40,6 +53,7 @@ export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: 
 }
 
 function Logs({ api, tenant, onError }: { api: Partial<OperationsApi>; tenant?: string; onError(error: unknown): void }) {
+  const filterSelectId = useId()
   const [view, setView] = useState<typeof logViews[number]['id']>('logins')
   const [filters, setFilters] = useState({ q: '', status: '', category: '', offset: 0 })
   const [detail, setDetail] = useState<OperationEvent | null>(null)
@@ -58,9 +72,35 @@ function Logs({ api, tenant, onError }: { api: Partial<OperationsApi>; tenant?: 
       setFilters({ q: field(data, 'q'), status: field(data, 'status'), category: field(data, 'category'), offset: 0 })
     }} onReset={() => setFilters({ q: '', status: '', category: '', offset: 0 })}>
       <label>关键词<input name="q" placeholder="搜索日志" /></label>
-      {operation ? <label>类别<select name="category"><option value="">全部</option>
-        {Object.entries(auditCategories).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-      </select></label> : <label>状态<select name="status"><option value="">全部</option><option value="succeeded">成功</option><option value="failed">失败</option><option value="blocked">拦截</option></select></label>}
+      {operation ? (
+        <div className="jx-inline-select-field">
+          <label htmlFor={filterSelectId}>类别</label>
+          <SelectBox
+            id={filterSelectId}
+            name="category"
+            defaultValue=""
+            items={[
+              { id: '', name: '全部' },
+              ...Object.entries(auditCategories).map(([id, title]) => ({ id, name: title })),
+            ]}
+          />
+        </div>
+      ) : (
+        <div className="jx-inline-select-field">
+          <label htmlFor={filterSelectId}>状态</label>
+          <SelectBox
+            id={filterSelectId}
+            name="status"
+            defaultValue=""
+            items={[
+              { id: '', name: '全部' },
+              { id: 'succeeded', name: '成功' },
+              { id: 'failed', name: '失败' },
+              { id: 'blocked', name: '拦截' },
+            ]}
+          />
+        </div>
+      )}
       <Button type="submit" variant="primary" size="sm">查询</Button><Button type="reset" size="sm" variant="outline">重置</Button>
     </form>
     <ReadStatus state={current} />

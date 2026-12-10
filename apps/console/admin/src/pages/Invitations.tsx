@@ -94,9 +94,11 @@ export function InviteDrawer({ kind, api, tenant, spaceName, directory, roles, i
       <PositionPicker mandatory directory={directory} org={org} position={position} setOrg={setOrg} setPosition={setPosition} />
       <SelectField label="预设角色" items={roles} value={role} change={setRole} empty="不指定" />
       {kind === 'email' && <label>受邀人邮箱<textarea required placeholder="多个邮箱用逗号或换行分隔" value={emails} onChange={e => setEmails(e.target.value)} /></label>}
-      <label>有效期<select value={hours} onChange={e => setHours(e.target.value)}>
-        <option value="24">24 小时</option><option value="72">3 天</option><option value="168">7 天</option>
-      </select></label>
+      <SelectField label="有效期" value={hours} change={setHours} items={[
+        { id: '24', name: '24 小时' },
+        { id: '72', name: '3 天' },
+        { id: '168', name: '7 天' },
+      ]} />
       <label>邀请附言<textarea value={note} onChange={e => setNote(e.target.value)} /></label>
       <div className="jx-invite-preview"><strong>{kind === 'email' ? 'SMTP 邀请信预览' : '邀请预览'}</strong><Badge tone="amber">提交后需审批</Badge>
         <p>邀请你加入「{spaceName} · {directory.organizations.find(item => item.id === org)?.name ?? '请选择组织'}」</p>

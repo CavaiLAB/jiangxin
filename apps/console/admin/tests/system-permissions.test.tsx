@@ -236,7 +236,9 @@ it('组织管理支持七类组织矩阵、默认岗位编辑删除保护、岗�
   await user.click(await orgTree.findByRole('button', { name: /华东质检院/ }))
   await user.click(orgTree.getByRole('button', { name: '新建组织' }))
   const orgDialog = within(screen.getByRole('dialog', { name: '新建组织' }))
-  expect(within(orgDialog.getByLabelText('组织类型')).getAllByRole('option').map(o => o.textContent)).toEqual(['机关', '单位', '部门'])
+  await user.click(orgDialog.getByLabelText('组织类型'))
+  expect(within(await screen.findByRole('listbox')).getAllByRole('option').map(o => o.textContent)).toEqual(['机关', '单位', '部门'])
+  await user.keyboard('{Escape}')
   await user.type(orgDialog.getByLabelText('组织名称'), '计量检定处')
   await user.click(orgDialog.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(saveOrganization).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
@@ -350,16 +352,28 @@ it('用户管理支持 23 字段抽屉、重置密码、解锁、社交解绑、
 
   await screen.findByText('李四')
 
-  // 1. 新建用户抽屉（账户信息 + 个人资料）
+  // 1. 新建用户抽屉（精简版双栏账户信息 + 个人资料：下拉框 + 日历浮层时间选择框 + 头像上传）
   await user.click(screen.getByRole('button', { name: '新建' }))
   const createDrawer = within(screen.getByRole('dialog', { name: '新建用户' }))
-  await user.type(createDrawer.getByLabelText('账户 *'), 'chenqi')
-  await user.type(createDrawer.getByLabelText('姓名 *'), '陈七')
-  await user.type(createDrawer.getByLabelText('职级'), 'P7')
-  await user.type(createDrawer.getByLabelText('民族'), '汉族')
+  await user.type(createDrawer.getByLabelText(/账户/), 'chenqi')
+  await user.type(createDrawer.getByLabelText(/姓名/), '陈七')
+  await user.click(createDrawer.getByLabelText('职级'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '专家' }))
+  await user.click(createDrawer.getByLabelText('民族'))
+  const nationSearch = await screen.findByRole('searchbox', { name: '筛选下拉选项' })
+  await user.type(nationSearch, '汉族')
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '汉族' }))
+  // 日历时间选择框：翻页与点击「今天」快捷回填
+  await user.click(createDrawer.getByLabelText('入职时间'))
+  const calendar = within(await screen.findByRole('dialog', { name: /日历选择/ }))
+  await user.click(calendar.getByRole('button', { name: '上一年' }))
+  await user.click(calendar.getByRole('button', { name: '下一年' }))
+  await user.click(calendar.getByRole('button', { name: '上一月' }))
+  await user.click(calendar.getByRole('button', { name: '下一月' }))
+  await user.click(calendar.getByRole('button', { name: '今天' }))
   await user.click(createDrawer.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(createMember).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
-    account: 'chenqi', displayName: '陈七', rank: 'P7', nation: '汉族',
+    account: 'chenqi', displayName: '陈七', rank: '专家', nation: '汉族', entryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   })))
 
   // 2. 更多菜单：启用用户工作交接处于禁用态；重置密码、社交解绑、查看权限（含数据范围合并表达式）
@@ -646,10 +660,10 @@ it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSO
     conflictMode: 'append',
   })))
 
-  // 打开工单排产的权限资源抽屉
+  // 打开工单排产的权限资源抽屉（目录节点已精简隐藏无效的权限资源按钮）
   const resButtons = screen.getAllByRole('button', { name: '权限资源' })
-  expect((resButtons[0] as HTMLButtonElement).disabled).toBe(true) // 目录节点禁用
-  await user.click(resButtons[1]!)
+  expect(resButtons).toHaveLength(1)
+  await user.click(resButtons[0]!)
   const resDrawer = within(screen.getByRole('dialog', { name: '权限资源管理 · 工单排产' }))
 
   // 从动作管理选取动作
@@ -675,7 +689,8 @@ it('动作管理与菜单管理支持内置保护、.bm 模板导入导出、JSO
   await user.type(dsModal.getByLabelText('方案编码 *'), 'org_tree_scope')
   await user.type(dsModal.getByLabelText('方案名称 *'), '本组织及所有子孙组织')
   await user.click(dsModal.getByRole('button', { name: '添加条件分组' }))
-  await user.selectOptions(dsModal.getByLabelText('分组1条件1变量值'), '@organizeAndProgeny')
+  await user.click(dsModal.getByLabelText('分组1条件1变量值'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /@organizeAndProgeny/ }))
   await user.click(dsModal.getByRole('button', { name: '保存方案' }))
   await waitFor(() => expect(saveMenuDataScheme).toHaveBeenCalledWith(
     space.tenantId,
@@ -762,10 +777,10 @@ it('用户组加减成员、编辑删除用户、批量状态操作、组织岗�
   await user.click(screen.getAllByRole('button', { name: '编辑' })[0]!)
   const editDrawer = within(screen.getByRole('dialog', { name: /编辑用户 · 李四/ }))
   await waitFor(() => expect((editDrawer.getByLabelText('籍贯') as HTMLInputElement).value).toBe('苏州'))
-  await user.clear(editDrawer.getByLabelText('职级'))
-  await user.type(editDrawer.getByLabelText('职级'), 'P8')
+  await user.click(editDrawer.getByLabelText('职级'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '总监' }))
   await user.click(editDrawer.getByRole('button', { name: '保存' }))
-  await waitFor(() => expect(updateMember).toHaveBeenCalledWith(space.tenantId, 'm-active', expect.objectContaining({ rank: 'P8' })))
+  await waitFor(() => expect(updateMember).toHaveBeenCalledWith(space.tenantId, 'm-active', expect.objectContaining({ rank: '总监' })))
 
   await user.click(screen.getAllByRole('button', { name: '删除' })[0]!)
   await user.click(within(screen.getByRole('dialog', { name: '删除用户' })).getByRole('button', { name: '删除' }))
@@ -923,44 +938,50 @@ it('覆盖组织/岗位角色分类、身份岗位绑定、权限集合抽屉、
   await user.click(within(screen.getByRole('dialog', { name: '删除权限集合' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deletePermissionGroup).toHaveBeenCalledWith(space.tenantId, 'pg-1'))
 
-  // 4. 菜单管理：导出 .bm 模板、业务应用 App 顶级节点锁定为目录、切换「权限资源配置」分栏新建动作/子表字段/全部数据预设方案
+  // 4. 菜单管理：导出 .bm 模板、树形上级目录选择新建菜单、打开「权限资源」抽屉新建动作/子表字段/全部数据预设方案
   await user.click(nav.getByRole('link', { name: '菜单管理' }))
   await user.click(await screen.findByRole('button', { name: '更多菜单操作 工单排产' }))
   await user.click(await screen.findByRole('menuitem', { name: '导出模板 (.bm)' }))
   await waitFor(() => expect(exportMenuTemplate).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
 
-  await user.click(screen.getByRole('button', { name: '业务应用菜单 (App)' }))
   await user.click(screen.getByRole('button', { name: '新建菜单' }))
-  const appMenuModal = within(screen.getByRole('dialog', { name: '新建菜单' }))
-  expect((appMenuModal.getByLabelText(/App 顶级节点固定为目录/) as HTMLSelectElement).disabled).toBe(true)
-  await user.type(appMenuModal.getByLabelText('菜单名称 *'), '移动报工目录')
-  await user.type(appMenuModal.getByLabelText('菜单编码 *'), 'app.report')
-  await user.click(appMenuModal.getByRole('button', { name: '保存' }))
-  await waitFor(() => expect(saveMenu).toHaveBeenCalled())
+  const menuModal = within(screen.getByRole('dialog', { name: '新建菜单' }))
+  await user.click(menuModal.getByLabelText('上级菜单'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '生产执行目录' }))
+  await user.click(menuModal.getByLabelText('菜单类型 *'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '外链' }))
+  await user.type(menuModal.getByLabelText(/菜单名称/), '工艺看板外链')
+  await user.type(menuModal.getByLabelText(/菜单编码/), 'mes.board.link')
+  await user.type(menuModal.getByLabelText('外链地址'), 'https://board.example.test')
+  await user.click(menuModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveMenu).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    parentId: 'menu-dir', type: 7, urlAddress: 'https://board.example.test',
+  }), undefined))
 
-  await user.click(screen.getByRole('button', { name: '系统菜单 (Web)' }))
-  await user.click(screen.getByRole('button', { name: '权限资源配置' }))
-  await user.click(await screen.findByRole('button', { name: '新建动作' }))
+  await user.click(screen.getByRole('button', { name: '权限资源' }))
+  const resDrawer2 = within(screen.getByRole('dialog', { name: '权限资源管理 · 工单排产' }))
+  await user.click(await resDrawer2.findByRole('button', { name: '新建动作' }))
   const btnModal = within(screen.getByRole('dialog', { name: '新建菜单动作' }))
   await user.type(btnModal.getByLabelText('动作名称 *'), '一键排程')
   await user.type(btnModal.getByLabelText('动作编码 *'), 'btn_schedule')
   await user.click(btnModal.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(saveMenuButton).toHaveBeenCalled())
 
-  await user.click(screen.getByRole('button', { name: '列表字段' }))
-  await user.click(screen.getByRole('button', { name: '新建列表字段' }))
+  await user.click(resDrawer2.getByRole('button', { name: '列表字段' }))
+  await user.click(resDrawer2.getByRole('button', { name: '新建列表字段' }))
   const colModal = within(screen.getByRole('dialog', { name: '新建列表字段' }))
   await user.type(colModal.getByLabelText('字段编码 *'), 'subItemCode')
   await user.type(colModal.getByLabelText('字段名称 *'), '子件物料号')
-  await user.selectOptions(colModal.getByLabelText('字段规则'), '2')
+  await user.click(colModal.getByLabelText('字段规则'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /子表规则/ }))
   await user.type(colModal.getByLabelText('关联子表标识 Key *'), 'tableField_bom')
   await user.click(colModal.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(saveMenuField).toHaveBeenCalledWith(
     space.tenantId, 'menu-order', 'column', expect.objectContaining({ fieldRule: 2, childTableKey: 'tableField_bom' }), undefined,
   ))
 
-  await user.click(screen.getByRole('button', { name: '数据权限' }))
-  await user.click(screen.getByRole('button', { name: '常用方案 · 全部数据' }))
+  await user.click(resDrawer2.getByRole('button', { name: '数据权限' }))
+  await user.click(resDrawer2.getByRole('button', { name: '常用方案 · 全部数据' }))
   await waitFor(() => expect(createPresetAllDataScheme).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
 })
 
@@ -983,42 +1004,47 @@ it('覆盖菜单子资源删除、条件构建器自定义常量切换、导入�
     saveMenuDataScheme,
   })
 
-  // 菜单树：删除非核心菜单
+  // 菜单树：先打开权限资源抽屉完成子资源删除与自定义数值条件数据方案，再删除非核心菜单
   await screen.findByText('工单排产')
-  const delButtons = screen.getAllByRole('button', { name: '删除' })
-  expect((delButtons[0] as HTMLButtonElement).disabled).toBe(true) // 核心菜单禁用删除
-  await user.click(delButtons[1]!)
-  await user.click(within(screen.getByRole('dialog', { name: '删除菜单' })).getByRole('button', { name: '删除' }))
-  await waitFor(() => expect(deleteMenu).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
-
-  // 切换至权限资源配置：删除动作、删除表单字段、新建自定义数值条件数据方案并删除方案
-  await user.click(screen.getByRole('button', { name: '权限资源配置' }))
-  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(screen.getByRole('button', { name: '权限资源' }))
+  const resDrawer3 = within(screen.getByRole('dialog', { name: '权限资源管理 · 工单排产' }))
+  await user.click(await resDrawer3.findByRole('button', { name: '删除' }))
   await user.click(within(screen.getByRole('dialog', { name: '删除菜单动作' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteMenuButton).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'btn-add'))
 
-  await user.click(screen.getByRole('button', { name: '表单字段' }))
-  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(resDrawer3.getByRole('button', { name: '表单字段' }))
+  await user.click(await resDrawer3.findByRole('button', { name: '删除' }))
   await user.click(within(screen.getByRole('dialog', { name: '删除字段资源' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteMenuField).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'form', 'frm-qty'))
 
-  await user.click(screen.getByRole('button', { name: '数据权限' }))
-  await user.click(screen.getByRole('button', { name: '新建数据权限方案' }))
+  await user.click(resDrawer3.getByRole('button', { name: '数据权限' }))
+  await user.click(resDrawer3.getByRole('button', { name: '新建数据权限方案' }))
   const dsModal = within(screen.getByRole('dialog', { name: '新建数据权限方案' }))
   await user.type(dsModal.getByLabelText('方案编码 *'), 'high_qty')
   await user.type(dsModal.getByLabelText('方案名称 *'), '大批量排产工单')
-  await user.selectOptions(dsModal.getByLabelText('分组1条件1字段'), 'planQty')
-  await user.selectOptions(dsModal.getByLabelText('分组1条件1运算符'), '>=')
-  await user.selectOptions(dsModal.getByLabelText('分组1条件1值类型'), 'custom')
+  await user.click(dsModal.getByLabelText('分组1条件1字段'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /planQty/ }))
+  await user.click(dsModal.getByLabelText('分组1条件1运算符'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /大于等于/ }))
+  await user.click(dsModal.getByLabelText('分组1条件1值类型'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '自定义常量' }))
   await user.type(dsModal.getByLabelText('分组1条件1常量值'), '100')
   await user.click(dsModal.getByRole('button', { name: '保存方案' }))
   await waitFor(() => expect(saveMenuDataScheme).toHaveBeenCalledWith(
     space.tenantId, 'menu-order', expect.objectContaining({ code: 'high_qty' }), undefined,
   ))
 
-  await user.click(await screen.findByRole('button', { name: '删除' }))
+  await user.click(await resDrawer3.findByRole('button', { name: '删除' }))
   await user.click(within(screen.getByRole('dialog', { name: '删除数据权限方案' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteMenuDataScheme).toHaveBeenCalledWith(space.tenantId, 'menu-order', 'ds-dept'))
+  await user.click(resDrawer3.getByRole('button', { name: '关闭权限资源抽屉' }))
+
+  // 目录节点含子级菜单时禁止直接删除；叶子非核心菜单可删除
+  const delButtons = screen.getAllByRole('button', { name: '删除' })
+  expect((delButtons[0] as HTMLButtonElement).disabled).toBe(true)
+  await user.click(delButtons[1]!)
+  await user.click(within(screen.getByRole('dialog', { name: '删除菜单' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteMenu).toHaveBeenCalledWith(space.tenantId, 'menu-order'))
 
   // 用户管理导入向导：下载模板 + 上传后确认移除文件
   const nav = within(screen.getByRole('navigation', { name: '管理端导航' }))

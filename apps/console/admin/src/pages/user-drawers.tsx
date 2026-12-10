@@ -1,7 +1,7 @@
-import { useContext, useEffect, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
-import { KeyRound, Link2Off, Shield, UsersRound } from 'lucide-react'
+import { KeyRound, Link2Off, Plus, Shield, Trash2, UsersRound } from 'lucide-react'
 import type {
   IdentityBundle, Member, MemberBatch, OperationsApi,
   OrganizationDirectory, PermissionScopeNode, Role,
@@ -9,19 +9,56 @@ import type {
 import { AuthorizeMatrixPanel } from './authorize-matrix'
 import { AssignmentFields } from './Members'
 import {
-  Badge, CheckList, EmptyBox, field, formatDate, ReadStatus,
-  required, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
+  Badge, CheckList, DateField, EmptyBox, field, formatDate, PortalContainerProvider,
+  ReadStatus, required, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
 } from './workbench'
 
+const BASE_RANK_OPTIONS = [
+  { id: '初级', name: '初级' },
+  { id: '中级', name: '中级' },
+  { id: '高级', name: '高级' },
+  { id: '专家', name: '专家' },
+  { id: '主管', name: '主管' },
+  { id: '经理', name: '经理' },
+  { id: '总监', name: '总监' },
+] as const
+
+const NATION_OPTIONS = [
+  '汉族', '蒙古族', '回族', '藏族', '维吾尔族', '苗族', '彝族', '壮族',
+  '布依族', '满族', '侗族', '瑶族', '白族', '土家族', '哈尼族', '哈萨克族', '傣族', '黎族', '其他',
+].map(name => ({ id: name, name }))
+
+const CERTIFICATE_OPTIONS = [
+  { id: '居民身份证', name: '居民身份证' },
+  { id: '护照', name: '护照' },
+  { id: '港澳居民来往内地通行证', name: '港澳居民来往内地通行证' },
+  { id: '台湾居民来往大陆通行证', name: '台湾居民来往大陆通行证' },
+  { id: '其他', name: '其他' },
+] as const
+
+const EDUCATION_OPTIONS = [
+  { id: '博士研究生', name: '博士研究生' },
+  { id: '硕士研究生', name: '硕士研究生' },
+  { id: '本科', name: '本科' },
+  { id: '大专', name: '大专' },
+  { id: '高中及以下', name: '高中及以下' },
+  { id: '其他', name: '其他' },
+] as const
+
+function withCurrentOption(options: readonly { id: string; name: string }[], current?: string | null) {
+  if (!current || options.some(o => o.id === current)) return options
+  return [{ id: current, name: current }, ...options]
+}
+
 export function UserFormDrawer({
-  api, tenant, editing, directory, roles, identities, defaultGroupId, close, saved, onError,
+  api, tenant, editing, roles, defaultGroupId, close, saved, onError,
 }: {
   api: Partial<OperationsApi>
   tenant: string
   editing?: Member
-  directory: OrganizationDirectory
+  directory?: OrganizationDirectory
   roles: Role[]
-  identities: IdentityBundle[]
+  identities?: IdentityBundle[]
   defaultGroupId?: string
   close(): void
   saved(): void
@@ -36,40 +73,29 @@ export function UserFormDrawer({
   const summary = detailState.data?.summary ?? editing
   const profile = detailState.data?.profile
 
-  const [orgId, setOrgId] = useState(editing?.primaryOrgId ?? directory.organizations[0]?.id ?? '')
-  const [positionIds, setPositionIds] = useState<string[]>(() =>
-    editing?.positionIds?.length ? editing.positionIds : (editing?.primaryPositionId ? [editing.primaryPositionId] : []))
-  const [roleIds, setRoleIds] = useState<string[]>(() => editing?.roleIds ?? [])
-  const [gender, setGender] = useState<string>(editing?.gender ?? 'secret')
+  const [gender, setGender] = useState<string>(editing?.gender ?? 'male')
   const [status, setStatus] = useState<Member['status']>(editing?.status ?? 'active')
-  const [standingId, setStandingId] = useState<string>(editing?.standingId ?? '')
-  const [appStandingId, setAppStandingId] = useState<string>(editing?.appStandingId ?? '')
+  const [avatar, setAvatar] = useState<string>('')
   const action = useAction(onError)
 
   useEffect(() => {
     if (!detailState.data) return
     const s = detailState.data.summary
     const p = detailState.data.profile
-    if (s.primaryOrgId) setOrgId(s.primaryOrgId)
-    if (s.positionIds?.length) setPositionIds(s.positionIds)
-    if (s.roleIds?.length) setRoleIds(s.roleIds)
-    setGender(p.gender || s.gender || 'secret')
+    setGender(p.gender || s.gender || 'male')
     setStatus(s.status)
-    setStandingId(p.standingId ?? s.standingId ?? '')
-    setAppStandingId(p.appStandingId ?? s.appStandingId ?? '')
+    setAvatar(p.avatar ?? '')
   }, [detailState.data])
 
-  const userRoles = roles.filter(r => r.category === 'user')
-  const positionOptions = directory.positions.map(p => ({
-    id: p.id,
-    name: p.fullNamePath ?? `${directory.organizations.find(o => o.id === p.organizationId)?.name ?? ''}/${p.name}`,
-  }))
-  const candidateIdentityIds = new Set(
-    identities
-      .filter(i => i.roleIds.some(rid => roleIds.includes(rid)) || i.positionIds.some(pid => positionIds.includes(pid)) || i.isSystem)
-      .map(i => i.id),
-  )
-  const availableIdentities = identities.filter(i => candidateIdentityIds.has(i.id))
+  function handleAvatarFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setAvatar(reader.result)
+    }
+    reader.readAsDataURL(file)
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,9 +110,7 @@ export function UserFormDrawer({
         sortOrder: Number(field(form, 'sortOrder') || '0'),
         status,
         description: field(form, 'description'),
-        positionIds,
-        roleIds,
-        avatar: field(form, 'avatar'),
+        avatar,
         nation: field(form, 'nation'),
         nativePlace: field(form, 'nativePlace'),
         certificateType: field(form, 'certificateType'),
@@ -101,22 +125,27 @@ export function UserFormDrawer({
         postalAddress: field(form, 'postalAddress'),
       }
       if (editing) {
+        const preservedPositions = summary?.positionIds?.length
+          ? summary.positionIds
+          : (summary?.primaryPositionId ? [summary.primaryPositionId] : [])
         await required(api.updateMember)(tenant, editing.membershipId, {
           ...common,
-          primaryOrgId: orgId || null,
-          primaryPositionId: positionIds[0] ?? null,
-          standingId: standingId || null,
-          appStandingId: appStandingId || null,
+          positionIds: preservedPositions,
+          roleIds: summary?.roleIds ?? [],
+          primaryOrgId: summary?.primaryOrgId ?? null,
+          primaryPositionId: summary?.primaryPositionId ?? preservedPositions[0] ?? null,
+          standingId: profile?.standingId ?? summary?.standingId ?? null,
+          appStandingId: profile?.appStandingId ?? summary?.appStandingId ?? null,
         })
       } else {
         const account = field(form, 'account')
+        const defaultUserRole = roles.find(r => r.category === 'user' && (r.name === '使用者' || r.code === 'user' || r.code === 'role.user'))
         await required(api.createMember)(tenant, {
           ...common,
           account,
           identifier: account,
-          initialPassword: String(form.get('initialPassword') || '') || undefined,
-          organizationId: orgId || undefined,
-          positionId: positionIds[0] || undefined,
+          positionIds: [],
+          roleIds: defaultUserRole ? [defaultUserRole.id] : [],
           groupIds: defaultGroupId ? [defaultGroupId] : undefined,
         })
       }
@@ -125,75 +154,64 @@ export function UserFormDrawer({
     })
   }
 
-  return <Drawer open={active} title={editing ? `编辑用户 · ${editing.displayName}` : '新建用户'} onClose={() => { if (!action.busy) close() }} closeLabel="关闭用户抽屉" width="min(760px, 96vw)">
+  const initialRank = profile?.rank ?? summary?.rank ?? ''
+  const initialNation = profile?.nation ?? ''
+  const initialCert = profile?.certificateType ?? ''
+  const initialEdu = profile?.education ?? ''
+
+  return <Drawer open={active} title={editing ? `编辑用户 · ${editing.displayName}` : '新建用户'} onClose={() => { if (!action.busy) close() }} closeLabel="关闭用户抽屉" width="min(840px, 96vw)">
     {editing && <ReadStatus state={detailState} />}
     <form key={detailState.data ? 'loaded' : 'init'} className="jx-work-form" onSubmit={handleSubmit}>
       <h3 className="jx-section-divider">账户信息</h3>
-      <div className="jx-two-col-form">
-        <label>账户 *<input name="account" defaultValue={summary?.account ?? ''} readOnly={!!editing} required placeholder="登录账号或邮箱" /></label>
-        <label>姓名 *<input name="displayName" defaultValue={summary?.displayName ?? ''} required placeholder="请输入真实姓名" /></label>
-        <label>性别 *<select value={gender} onChange={e => setGender(e.target.value)} required>
-          <option value="male">男</option>
-          <option value="female">女</option>
-          <option value="secret">保密</option>
-        </select></label>
-        <label>电子邮箱<input type="email" name="email" defaultValue={summary?.email ?? ''} placeholder="name@company.com" /></label>
-        <SelectField label="主归属组织" items={directory.organizations} value={orgId} change={setOrgId} empty="不指定" />
-        <label>职级<input name="rank" defaultValue={profile?.rank ?? summary?.rank ?? ''} placeholder="如 P7 / 资深工程师" /></label>
-        <label>排序<input type="number" name="sortOrder" defaultValue={String(profile?.sortOrder ?? summary?.sortOrder ?? 0)} /></label>
-        <label>状态<select value={status} onChange={e => setStatus(e.target.value as Member['status'])}>
-          <option value="active">正常（启用）</option>
-          <option value="locked">锁定</option>
-          <option value="disabled">禁用</option>
-        </select></label>
-        {!editing && (
-          <label>初始密码<input type="password" name="initialPassword" autoComplete="new-password" placeholder="留空则使用系统密码策略默认密码" /></label>
-        )}
-        {editing && availableIdentities.length > 0 && <>
-          <SelectField label="PC 端当前身份" items={availableIdentities} value={standingId} change={setStandingId} empty="自动匹配" />
-          <SelectField label="App 端当前身份" items={availableIdentities} value={appStandingId} change={setAppStandingId} empty="自动匹配" />
-        </>}
+      <div className="jx-h-grid">
+        <label><span className="jx-h-label">账户 <span className="jx-req-star">*</span></span><input name="account" defaultValue={summary?.account ?? ''} readOnly={!!editing} required placeholder="请输入" /></label>
+        <label><span className="jx-h-label">姓名 <span className="jx-req-star">*</span></span><input name="displayName" defaultValue={summary?.displayName ?? ''} required placeholder="请输入" /></label>
+        <SelectField label="性别 *" value={gender} change={setGender} required items={[
+          { id: 'male', name: '男' },
+          { id: 'female', name: '女' },
+          { id: 'secret', name: '保密' },
+        ]} />
+        <label><span className="jx-h-label">电子邮箱</span><input type="email" name="email" defaultValue={summary?.email ?? ''} placeholder="请输入" /></label>
+        <label><span className="jx-h-label">手机号码</span><input name="phone" defaultValue={summary?.phone ?? ''} placeholder="请输入" /></label>
+        <SelectField label="职级" name="rank" defaultValue={initialRank} items={withCurrentOption(BASE_RANK_OPTIONS, initialRank)} placeholder="请选择" clearable />
+        <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(profile?.sortOrder ?? summary?.sortOrder ?? 0)} /></label>
+        <SelectField label="状态" value={status} change={v => setStatus(v as Member['status'])} items={[
+          { id: 'active', name: '启用' },
+          { id: 'locked', name: '锁定' },
+          { id: 'disabled', name: '禁用' },
+        ]} />
+        <label className="jx-h-span-2"><span className="jx-h-label">说明</span><textarea name="description" defaultValue={profile?.description ?? summary?.description ?? ''} placeholder="请输入" /></label>
       </div>
-
-      {positionOptions.length > 0 && (
-        <CheckList label="所属岗位（支持一人多岗，受岗位互斥/基数/先决约束校验）" items={positionOptions} values={positionIds} change={setPositionIds} />
-      )}
-      {userRoles.length > 0 && (
-        <CheckList label="用户角色（受角色互斥/基数/先决约束校验）" items={userRoles} values={roleIds} change={setRoleIds} />
-      )}
-      <label>说明<textarea name="description" defaultValue={profile?.description ?? summary?.description ?? ''} placeholder="选填，账户职责或备注说明" /></label>
 
       <h3 className="jx-section-divider">个人资料</h3>
-      <div className="jx-two-col-form">
-        <label>手机号码<input name="phone" defaultValue={summary?.phone ?? ''} placeholder="11 位手机号" /></label>
-        <label>头像地址<input name="avatar" defaultValue={profile?.avatar ?? ''} placeholder="头像 URL（选填）" /></label>
-        <label>民族<input name="nation" defaultValue={profile?.nation ?? ''} placeholder="如：汉族" /></label>
-        <label>籍贯<input name="nativePlace" defaultValue={profile?.nativePlace ?? ''} placeholder="如：江苏苏州" /></label>
-        <label>证件类型<select name="certificateType" defaultValue={profile?.certificateType ?? ''}>
-          <option value="">请选择</option>
-          <option value="身份证">身份证</option>
-          <option value="护照">护照</option>
-          <option value="港澳通行证">港澳通行证</option>
-          <option value="其他">其他</option>
-        </select></label>
-        <label>证件号码<input name="certificateNumber" defaultValue={profile?.certificateNumber ?? ''} /></label>
-        <label>入职时间<input type="date" name="entryDate" defaultValue={profile?.entryDate ?? ''} /></label>
-        <label>出生年月<input type="date" name="birthday" defaultValue={profile?.birthday ?? ''} /></label>
-        <label>文化程度<select name="education" defaultValue={profile?.education ?? ''}>
-          <option value="">请选择</option>
-          <option value="博士">博士</option>
-          <option value="硕士">硕士</option>
-          <option value="本科">本科</option>
-          <option value="大专">大专</option>
-          <option value="高中及以下">高中及以下</option>
-          <option value="其他">其他</option>
-        </select></label>
-        <label>办公电话<input name="officePhone" defaultValue={profile?.officePhone ?? ''} /></label>
-        <label>办公座机<input name="landline" defaultValue={profile?.landline ?? ''} /></label>
-        <label>紧急联系人<input name="emergencyContact" defaultValue={profile?.emergencyContact ?? ''} /></label>
-        <label>紧急联系电话<input name="emergencyPhone" defaultValue={profile?.emergencyPhone ?? ''} /></label>
+      <div className="jx-h-grid">
+        <div className="jx-field jx-h-span-2">
+          <span className="jx-h-label">头像</span>
+          <div className="jx-avatar-field">
+            <label className="jx-avatar-tile" title="点击上传头像">
+              <input type="file" aria-label="上传头像" accept="image/*" onChange={handleAvatarFile} />
+              {avatar ? <img src={avatar} alt="用户头像预览" /> : <Plus size={22} aria-hidden />}
+            </label>
+            {avatar && (
+              <Button type="button" size="sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => setAvatar('')}>
+                移除头像
+              </Button>
+            )}
+          </div>
+        </div>
+        <SelectField label="民族" name="nation" defaultValue={initialNation} items={withCurrentOption(NATION_OPTIONS, initialNation)} placeholder="请选择" clearable />
+        <label><span className="jx-h-label">籍贯</span><input name="nativePlace" defaultValue={profile?.nativePlace ?? ''} placeholder="请输入" /></label>
+        <SelectField label="证件类型" name="certificateType" defaultValue={initialCert} items={withCurrentOption(CERTIFICATE_OPTIONS, initialCert)} placeholder="请选择" clearable />
+        <DateField label="入职时间" name="entryDate" defaultValue={profile?.entryDate ?? ''} placeholder="请选择" />
+        <label><span className="jx-h-label">证件号码</span><input name="certificateNumber" defaultValue={profile?.certificateNumber ?? ''} placeholder="请输入" /></label>
+        <SelectField label="文化程度" name="education" defaultValue={initialEdu} items={withCurrentOption(EDUCATION_OPTIONS, initialEdu)} placeholder="请选择" clearable />
+        <DateField label="出生年月" name="birthday" defaultValue={profile?.birthday ?? ''} placeholder="请选择" />
+        <label><span className="jx-h-label">办公电话</span><input name="officePhone" defaultValue={profile?.officePhone ?? ''} placeholder="请输入" /></label>
+        <label><span className="jx-h-label">办公座机</span><input name="landline" defaultValue={profile?.landline ?? ''} placeholder="请输入" /></label>
+        <label><span className="jx-h-label">紧急联系</span><input name="emergencyContact" defaultValue={profile?.emergencyContact ?? ''} placeholder="请输入" /></label>
+        <label><span className="jx-h-label">紧急电话</span><input name="emergencyPhone" defaultValue={profile?.emergencyPhone ?? ''} placeholder="请输入" /></label>
+        <label className="jx-h-span-2"><span className="jx-h-label">通讯地址</span><textarea name="postalAddress" defaultValue={profile?.postalAddress ?? ''} placeholder="请输入" /></label>
       </div>
-      <label>通讯地址<textarea name="postalAddress" defaultValue={profile?.postalAddress ?? ''} /></label>
 
       {action.error && <p role="alert">{action.error}</p>}
       <div className="jx-form-actions">
@@ -326,56 +344,58 @@ export function WorkHandoverModal({ api, tenant, member, close, saved, onError }
   }
 
   return <Modal open={active} title="工作交接" closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal jx-work-modal-wide">
-    <ReadStatus state={preview} />
-    {data && <div className="jx-work-form">
-      <div className="jx-two-col-form">
-        <label>原负责人（已禁用）<input value={`${data.transferName} (${data.transferAccount})`} readOnly /></label>
-        <SelectField
-          label="交接人（同岗位启用成员） *"
-          items={data.samePositionCandidates.map(c => ({ id: c.membershipId, name: `${c.displayName} (${c.account})` }))}
-          value={toMemberId}
-          change={setToMemberId}
-          empty="请选择交接人"
-          required
-        />
-      </div>
+    <PortalContainerProvider>
+      <ReadStatus state={preview} />
+      {data && <div className="jx-work-form">
+        <div className="jx-two-col-form">
+          <label>原负责人（已禁用）<input value={`${data.transferName} (${data.transferAccount})`} readOnly /></label>
+          <SelectField
+            label="交接人（同岗位启用成员） *"
+            items={data.samePositionCandidates.map(c => ({ id: c.membershipId, name: `${c.displayName} (${c.account})` }))}
+            value={toMemberId}
+            change={setToMemberId}
+            empty="请选择交接人"
+            required
+          />
+        </div>
 
-      {data.isAppShow && (
-        <SelectField
-          label="应用交接人（具备开发者角色） *"
-          items={data.developerCandidates.map(c => ({ id: c.membershipId, name: `${c.displayName} (${c.account})` }))}
-          value={appToMemberId}
-          change={setAppToMemberId}
-          empty="请选择应用交接人"
-        />
-      )}
-
-      <div className="jx-auth-steps" role="tablist" aria-label="交接内容维度">
-        <button type="button" role="tab" aria-selected={tab === 'flows'} className="jx-auth-step-tab" data-active={tab === 'flows' || undefined} onClick={() => setTab('flows')}>
-          流程列表（{flowIds.length}/{data.flows.length}）
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'tasks'} className="jx-auth-step-tab" data-active={tab === 'tasks' || undefined} onClick={() => setTab('tasks')}>
-          流程实例（{taskIds.length}/{data.tasks.length}）
-        </button>
         {data.isAppShow && (
-          <button type="button" role="tab" aria-selected={tab === 'apps'} className="jx-auth-step-tab" data-active={tab === 'apps' || undefined} onClick={() => setTab('apps')}>
-            我的应用（{appIds.length}/{data.apps.length}）
-          </button>
+          <SelectField
+            label="应用交接人（具备开发者角色） *"
+            items={data.developerCandidates.map(c => ({ id: c.membershipId, name: `${c.displayName} (${c.account})` }))}
+            value={appToMemberId}
+            change={setAppToMemberId}
+            empty="请选择应用交接人"
+          />
         )}
-      </div>
 
-      {tab === 'flows' && <CheckList label="待交接流程模板" items={data.flows} values={flowIds} change={setFlowIds} />}
-      {tab === 'tasks' && <CheckList label="待办与审批中流程实例" items={data.tasks} values={taskIds} change={setTaskIds} />}
-      {tab === 'apps' && data.isAppShow && <CheckList label="负责的智能体与低代码应用" items={data.apps} values={appIds} change={setAppIds} />}
+        <div className="jx-auth-steps" role="tablist" aria-label="交接内容维度">
+          <button type="button" role="tab" aria-selected={tab === 'flows'} className="jx-auth-step-tab" data-active={tab === 'flows' || undefined} onClick={() => setTab('flows')}>
+            流程列表（{flowIds.length}/{data.flows.length}）
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'tasks'} className="jx-auth-step-tab" data-active={tab === 'tasks' || undefined} onClick={() => setTab('tasks')}>
+            流程实例（{taskIds.length}/{data.tasks.length}）
+          </button>
+          {data.isAppShow && (
+            <button type="button" role="tab" aria-selected={tab === 'apps'} className="jx-auth-step-tab" data-active={tab === 'apps' || undefined} onClick={() => setTab('apps')}>
+              我的应用（{appIds.length}/{data.apps.length}）
+            </button>
+          )}
+        </div>
 
-      {(localError || action.error) && <p role="alert">{localError || action.error}</p>}
-      <div className="jx-form-actions">
-        <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
-        <Button type="button" variant="primary" disabled={action.busy} onClick={submitHandover}>
-          {action.busy ? '正在交接…' : '确认交接'}
-        </Button>
-      </div>
-    </div>}
+        {tab === 'flows' && <CheckList label="待交接流程模板" items={data.flows} values={flowIds} change={setFlowIds} />}
+        {tab === 'tasks' && <CheckList label="待办与审批中流程实例" items={data.tasks} values={taskIds} change={setTaskIds} />}
+        {tab === 'apps' && data.isAppShow && <CheckList label="负责的智能体与低代码应用" items={data.apps} values={appIds} change={setAppIds} />}
+
+        {(localError || action.error) && <p role="alert">{localError || action.error}</p>}
+        <div className="jx-form-actions">
+          <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
+          <Button type="button" variant="primary" disabled={action.busy} onClick={submitHandover}>
+            {action.busy ? '正在交接…' : '确认交接'}
+          </Button>
+        </div>
+      </div>}
+    </PortalContainerProvider>
   </Modal>
 }
 

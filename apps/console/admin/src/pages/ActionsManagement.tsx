@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Plus, RefreshCw } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type { ActionItem, OperationsApi } from '../api'
 import {
   Badge, EmptyBox, field, PagingBar, PermissionSpaceBar, ReadStatus,
-  required, Table, useRead, useSpace, WorkbenchForm, Workspace,
+  required, SelectBox, Table, useRead, useSpace, WorkbenchForm, Workspace,
 } from './workbench'
 
 const pageSize = 50
@@ -24,6 +24,7 @@ function ActionsWorkbench({ tenant, api, onError }: {
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
+  const sourceSelectId = useId()
   const [query, setQuery] = useState<{ q: string; source: '' | 'system' | 'custom'; offset: number }>({
     q: '', source: '', offset: 0,
   })
@@ -54,11 +55,20 @@ function ActionsWorkbench({ tenant, api, onError }: {
       })
     }} onReset={() => setQuery({ q: '', source: '', offset: 0 })}>
       <label>关键词<input name="q" placeholder="搜索动作名称或编码" /></label>
-      <label>来源<select name="source" defaultValue="">
-        <option value="">全部</option>
-        <option value="system">系统预置</option>
-        <option value="custom">自定义</option>
-      </select></label>
+      <div className="jx-inline-select-field">
+        <label htmlFor={sourceSelectId}>来源</label>
+        <SelectBox
+          id={sourceSelectId}
+          name="source"
+          defaultValue=""
+          placeholder="请选择"
+          items={[
+            { id: '', name: '全部' },
+            { id: 'system', name: '系统预置' },
+            { id: 'custom', name: '自定义' },
+          ]}
+        />
+      </div>
       <Button type="submit" variant="primary" size="sm">查询</Button>
       <Button type="reset" size="sm" variant="outline">重置</Button>
     </form>

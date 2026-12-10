@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   ArrowRightLeft, Download, Eye, KeyRound, Link2, LockOpen, Mail, MoreHorizontal,
@@ -19,7 +19,7 @@ import {
 } from './user-drawers'
 import {
   Badge, EmptyBox, field, formatDate, genderLabels, PagingBar, PermissionSpaceBar,
-  ReadStatus, required, statusLabels, Table, useRead, useSpace,
+  ReadStatus, required, SelectBox, statusLabels, Table, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -67,6 +67,8 @@ function UsersWorkbench({
   navigate(route: string): void
   onError(error: unknown): void
 }) {
+  const genderSelectId = useId()
+  const statusSelectId = useId()
   const feed = useNotifications()
   const workspace = useContext(WorkbenchContext)
   const [groupId, setGroupId] = useState('')
@@ -207,18 +209,36 @@ function UsersWorkbench({
             setQuery({ q: '', gender: '', status: '', offset: 0 })
           }}>
             <label>关键词<input name="q" placeholder="账号、姓名、手机或邮箱" /></label>
-            <label>性别<select name="gender" defaultValue="">
-              <option value="">全部</option>
-              <option value="male">男</option>
-              <option value="female">女</option>
-              <option value="secret">保密</option>
-            </select></label>
-            <label>状态<select name="status" defaultValue="">
-              <option value="">全部</option>
-              <option value="active">正常</option>
-              <option value="disabled">已禁用</option>
-              <option value="locked">已锁定</option>
-            </select></label>
+            <div className="jx-inline-select-field">
+              <label htmlFor={genderSelectId}>性别</label>
+              <SelectBox
+                id={genderSelectId}
+                name="gender"
+                defaultValue=""
+                placeholder="请选择"
+                items={[
+                  { id: '', name: '全部' },
+                  { id: 'male', name: '男' },
+                  { id: 'female', name: '女' },
+                  { id: 'secret', name: '保密' },
+                ]}
+              />
+            </div>
+            <div className="jx-inline-select-field">
+              <label htmlFor={statusSelectId}>状态</label>
+              <SelectBox
+                id={statusSelectId}
+                name="status"
+                defaultValue=""
+                placeholder="请选择"
+                items={[
+                  { id: '', name: '全部' },
+                  { id: 'active', name: '正常' },
+                  { id: 'disabled', name: '已禁用' },
+                  { id: 'locked', name: '已锁定' },
+                ]}
+              />
+            </div>
             <Button type="submit" variant="primary" size="sm">查询</Button>
             <Button type="reset" size="sm" variant="outline">重置</Button>
           </form>

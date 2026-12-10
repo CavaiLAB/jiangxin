@@ -316,15 +316,18 @@ it('用户管理与邀请支持用户组增删、成员批量调岗、部门链�
 
   // 搜索与重置、全选与批量调整岗位
   await user.type(screen.getByLabelText('关键词'), '张三')
-  await user.selectOptions(screen.getByLabelText('状态'), 'active')
+  await user.click(screen.getByLabelText('状态'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '正常' }))
   await user.click(screen.getByRole('button', { name: '查询' }))
   await user.click(screen.getByRole('button', { name: '重置' }))
 
   await user.click(screen.getByRole('checkbox', { name: '全选本页用户' }))
   await user.click(screen.getAllByRole('button', { name: '调整岗位' })[0]!)
   const assignDialog = within(screen.getByRole('dialog', { name: '调整岗位用户' }))
-  await user.selectOptions(assignDialog.getByLabelText('归属组织'), 'org-dept')
-  await user.selectOptions(assignDialog.getByLabelText('主岗位'), 'pos-eng')
+  await user.click(assignDialog.getByLabelText('归属组织'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '制造部' }))
+  await user.click(assignDialog.getByLabelText('主岗位'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: /工艺工程师/ }))
   await user.type(assignDialog.getByLabelText('原因'), '调入工艺组')
   await user.click(assignDialog.getByRole('button', { name: '调整岗位' }))
   await waitFor(() => expect(batchMembers).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
@@ -356,7 +359,8 @@ it('用户管理与邀请支持用户组增删、成员批量调岗、部门链�
 
   await user.click(screen.getByRole('button', { name: '生成部门邀请链接' }))
   const linkDrawer = within(screen.getByRole('dialog', { name: '生成部门邀请链接' }))
-  await user.selectOptions(linkDrawer.getByLabelText('有效期'), '72')
+  await user.click(linkDrawer.getByLabelText('有效期'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '3 天' }))
   await user.type(linkDrawer.getByLabelText('邀请附言'), '请尽快加入制造部')
   await user.click(linkDrawer.getByRole('button', { name: '生成部门邀请链接' }))
   await linkDrawer.findByText(/已创建 1 条邀请/)
@@ -446,11 +450,13 @@ it('日志审计与消息支持空间筛选、操作审计详情抽屉、模拟�
   })
 
   await screen.findByText('校验通过')
-  await user.selectOptions(screen.getByLabelText('审计范围'), 'tenant')
+  await user.click(screen.getByLabelText('审计范围'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '指定企业空间' }))
 
   // 切换到操作与审批哈希链审计并查看详情
   await user.click(screen.getByRole('button', { name: '操作与审批哈希链审计' }))
-  await user.selectOptions(screen.getByLabelText('类别'), 'org')
+  await user.click(screen.getByLabelText('类别'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '组织' }))
   await user.click(screen.getByRole('button', { name: '查询' }))
   await user.click(await screen.findByRole('button', { name: '查看详情' }))
   const detailDrawer = within(screen.getByRole('dialog', { name: '审计链详情' }))
@@ -525,7 +531,7 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
   const posTree = within(screen.getByRole('region', { name: '岗位树' }))
   await user.click(posTree.getByRole('button', { name: '新建岗位' }))
   const posForm = within(screen.getByRole('dialog', { name: '新建岗位' }))
-  await user.type(posForm.getByLabelText('岗位名称'), '车间主任')
+  await user.type(posForm.getByLabelText(/岗位名称/), '车间主任')
   await user.type(posForm.getByLabelText('岗位编码'), 'director')
   await user.click(posForm.getByLabelText('责任岗位'))
   await user.click(posForm.getByRole('button', { name: '保存' }))

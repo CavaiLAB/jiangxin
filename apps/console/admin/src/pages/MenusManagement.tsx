@@ -1,8 +1,8 @@
-import { useContext, useState, type CSSProperties } from 'react'
+import { useContext, useId, useState, type CSSProperties } from 'react'
 import { Button, Menu, Modal, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
-  ChevronDown, ChevronRight, Download, FileCode2, Folder, MoreHorizontal,
+  ChevronDown, ChevronRight, Download, ExternalLink, FileCode2, Folder, MoreHorizontal,
   Plus, RefreshCw, SlidersHorizontal, Trash2, Upload,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
@@ -10,9 +10,10 @@ import type { MenuItem, OperationsApi } from '../api'
 import { MenuResourceConfigPanel } from './menu-resources'
 import { triggerJsonDownload } from './permission-import-export'
 import {
-  Badge, EmptyBox, field, PermissionSpaceBar, ReadStatus,
-  required, Segments, SelectField, Table, useAction, useRead, useSpace,
-  WorkbenchContext, WorkbenchForm, Workspace,
+  Badge, collectSubtreeIds, EmptyBox, field, PermissionSpaceBar, PortalContainerProvider,
+  ReadStatus, required, SelectBox, SelectField, Table, TreeSelectField,
+  useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
+  type TreeOptionNode,
 } from './workbench'
 
 export const MENU_TYPE_LABELS: Record<number, string> = {
@@ -29,76 +30,65 @@ export const MENU_TYPE_LABELS: Record<number, string> = {
   11: '移动视图',
 }
 
-const SYSTEM_TYPES = [1, 2, 7] as const
-const APP_WEB_TYPES = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const
-const APP_MOBILE_TYPES = [1, 3, 5, 7, 8, 9, 10, 11] as const
-
-type ScopeTab = 'system_web' | 'app_web' | 'app_mobile'
+const CORE_MENU_TYPES = [
+  { id: '1', name: '目录' },
+  { id: '2', name: '页面' },
+  { id: '7', name: '外链' },
+] as const
 
 export function MenusManagement({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
-  const [viewMode, setViewMode] = useState<'tree' | 'resources'>('tree')
 
   return <Workspace title="菜单管理">
-    <PermissionSpaceBar
-      items={items}
-      tenant={tenant}
-      locked={locked}
-      select={select}
-      left={
-        <Segments
-          label="菜单与资源视图"
-          options={[
-            { id: 'tree', label: '菜单树管理' },
-            { id: 'resources', label: '权限资源配置' },
-          ] as const}
-          value={viewMode}
-          change={setViewMode}
-        />
-      }
-    />
+    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
     {tenant ? (
-      <MenusWorkbench key={tenant} tenant={tenant} api={api} viewMode={viewMode} onError={onAccessError} />
+      <MenusWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} />
     ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function MenusWorkbench({ tenant, api, viewMode, onError }: {
+function MenusWorkbench({ tenant, api, onError }: {
   tenant: string
   api: Partial<OperationsApi>
-  viewMode: 'tree' | 'resources'
   onError(error: unknown): void
 }) {
-  const [scopeTab, setScopeTab] = useState<ScopeTab>('system_web')
+  const statusSelectId = useId()
   const [filter, setFilter] = useState<{ q: string; enabled: '' | 'true' | 'false' }>({ q: '', enabled: '' })
   const [closedIds, setClosedIds] = useState<string[]>([])
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; target?: MenuItem; parentId?: string | null } | null>(null)
   const [resourceDrawerMenuId, setResourceDrawerMenuId] = useState<string | null>(null)
-  const [selectedResourceMenuId, setSelectedResourceMenuId] = useState<string>('')
   const [importOpen, setImportOpen] = useState(false)
   const [deleting, setDeleting] = useState<MenuItem | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const exportAction = useAction(onError)
 
-  const systemScope: 'system' | 'app' = scopeTab === 'system_web' ? 'system' : 'app'
-  const category: 'Web' | 'App' = scopeTab === 'app_mobile' ? 'App' : 'Web'
-
   const menusState = useRead(
-    JSON.stringify(['menus-mgmt', tenant, systemScope, category]),
-    signal => api.menus?.(tenant, { systemScope, category }, signal),
+    JSON.stringify(['menus-mgmt', tenant, 'system', 'Web']),
+    signal => api.menus?.(tenant, { systemScope: 'system', category: 'Web' }, signal),
     onError,
   )
 
   const allItems = menusState.data?.items ?? []
   const kw = filter.q.trim().toLocaleLowerCase()
-  const filteredItems = allItems.filter(m => {
-    if (filter.enabled === 'true' && !m.enabled) return false
-    if (filter.enabled === 'false' && m.enabled) return false
-    if (!kw) return true
-    return (m.name + ' ' + m.code + ' ' + m.urlAddress).toLocaleLowerCase().includes(kw)
-  })
+  const matchedIds = (() => {
+    if (!kw && !filter.enabled) return null
+    const map = new Map(allItems.map(m => [m.id, m]))
+    const keep = new Set<string>()
+    for (const m of allItems) {
+      if (filter.enabled === 'true' && !m.enabled) continue
+      if (filter.enabled === 'false' && m.enabled) continue
+      if (kw && !(m.name + ' ' + m.code + ' ' + m.urlAddress).toLocaleLowerCase().includes(kw)) continue
+      let cur: MenuItem | undefined = m
+      while (cur) {
+        keep.add(cur.id)
+        cur = cur.parentId ? map.get(cur.parentId) : undefined
+      }
+    }
+    return keep
+  })()
 
+  const filteredItems = matchedIds ? allItems.filter(m => matchedIds.has(m.id)) : allItems
   const idsSet = new Set(filteredItems.map(m => m.id))
   const byParent = new Map<string | null, MenuItem[]>()
   for (const item of filteredItems) {
@@ -122,8 +112,6 @@ function MenusWorkbench({ tenant, api, viewMode, onError }: {
 
   const flatRows = flattenTree(null, 0)
   const resourceDrawerMenu = resourceDrawerMenuId ? allItems.find(m => m.id === resourceDrawerMenuId) ?? null : null
-  const leafMenus = allItems.filter(m => m.type !== 1)
-  const activeResourceMenu = allItems.find(m => m.id === selectedResourceMenuId) ?? leafMenus[0] ?? allItems[0]
 
   async function handleExportTemplate(item: MenuItem) {
     await exportAction.run(async () => {
@@ -135,148 +123,120 @@ function MenusWorkbench({ tenant, api, viewMode, onError }: {
   }
 
   return <>
-    <div className="jx-work-toolbar jx-underline-toolbar">
-      <Segments underline label="菜单归属端" options={[
-        { id: 'system_web', label: '系统菜单 (Web)' },
-        { id: 'app_web', label: '业务应用菜单 (Web)' },
-        { id: 'app_mobile', label: '业务应用菜单 (App)' },
-      ] as const} value={scopeTab} change={next => { setScopeTab(next); setClosedIds([]) }} />
-      {viewMode === 'tree' && (
-        <div className="jx-tools">
-          <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor({ mode: 'create', parentId: null })}>新建菜单</Button>
-          <Button variant="outline" size="sm" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>导入模板 (.bm)</Button>
-          <Button size="sm" variant="ghost" aria-label="刷新菜单树" title="刷新菜单树" onClick={menusState.refresh} icon={<RefreshCw size={14} />} />
-        </div>
-      )}
+    <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
+      e.preventDefault()
+      const form = new FormData(e.currentTarget)
+      setFilter({
+        q: field(form, 'q'),
+        enabled: field(form, 'enabled') as '' | 'true' | 'false',
+      })
+    }} onReset={() => setFilter({ q: '', enabled: '' })}>
+      <label>关键词<input name="q" placeholder="搜索菜单名称、编码或路由地址" /></label>
+      <div className="jx-inline-select-field">
+        <label htmlFor={statusSelectId}>状态</label>
+        <SelectBox
+          id={statusSelectId}
+          name="enabled"
+          defaultValue=""
+          placeholder="请选择"
+          items={[
+            { id: '', name: '全部' },
+            { id: 'true', name: '启用' },
+            { id: 'false', name: '停用' },
+          ]}
+        />
+      </div>
+      <Button type="submit" variant="primary" size="sm">查询</Button>
+      <Button type="reset" size="sm" variant="outline">重置</Button>
+    </form>
+
+    <div className="jx-work-toolbar jx-table-action-bar">
+      <div className="jx-tools">
+        <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor({ mode: 'create', parentId: null })}>新建菜单</Button>
+        <Button variant="outline" size="sm" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>导入模板 (.bm)</Button>
+      </div>
+      <div className="jx-tools">
+        <Button size="sm" variant="ghost" aria-label="刷新菜单树" title="刷新菜单树" onClick={menusState.refresh} icon={<RefreshCw size={14} />} />
+      </div>
     </div>
 
     <ReadStatus state={menusState} />
     {exportAction.error && <p className="jx-work-status" role="alert">{exportAction.error}</p>}
 
-    {viewMode === 'tree' ? <>
-      <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
-        e.preventDefault()
-        const form = new FormData(e.currentTarget)
-        setFilter({
-          q: field(form, 'q'),
-          enabled: field(form, 'enabled') as '' | 'true' | 'false',
-        })
-      }} onReset={() => setFilter({ q: '', enabled: '' })}>
-        <label>关键词<input name="q" placeholder="搜索菜单名称、编码或路由地址" /></label>
-        <label>状态<select name="enabled" defaultValue="">
-          <option value="">全部</option>
-          <option value="true">启用</option>
-          <option value="false">停用</option>
-        </select></label>
-        <Button type="submit" variant="primary" size="sm">查询</Button>
-        <Button type="reset" size="sm" variant="outline">重置</Button>
-      </form>
-
-      <Table label="菜单树表格" columns={[
-        '菜单名称', '编码', '路由地址', '隐藏', '类型', '排序', '状态', '操作',
-      ]} rows={flatRows.map(({ item, depth, hasChildren }) => {
-        const open = !closedIds.includes(item.id)
-        const moreEntries: MenuEntry[] = [
-          ...(item.type === 1 ? [{ id: 'addChild', label: '新建子级', icon: <Plus size={14} /> }] : []),
-          { id: 'exportBm', label: '导出模板 (.bm)', icon: <Download size={14} /> },
-        ]
-        return {
-          id: item.id,
-          cells: [
-            <div className="jx-menu-tree-cell" style={{ '--tree-depth': depth } as CSSProperties}>
-              {hasChildren ? (
-                <button type="button" className="jx-tree-expander" aria-label={(open ? '折叠 ' : '展开 ') + item.name}
-                  aria-expanded={open} onClick={() => setClosedIds(open ? [...closedIds, item.id] : closedIds.filter(x => x !== item.id))}>
-                  {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                </button>
-              ) : <span className="jx-tree-expander" aria-hidden />}
-              {item.type === 1 ? <Folder size={14} className="jx-tree-node-icon" aria-hidden /> : <FileCode2 size={14} className="jx-tree-node-icon" aria-hidden />}
-              <strong>{item.name}</strong>
-              {item.isMain && <Badge tone="neutral">核心</Badge>}
-            </div>,
-            <code>{item.code}</code>,
-            item.urlAddress || item.pageAddress || '—',
-            item.hidden ? <Badge tone="amber">是</Badge> : '否',
-            <Badge tone={item.type === 1 ? 'neutral' : 'blue'}>{MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`}</Badge>,
-            item.sortOrder,
-            <Badge tone={item.enabled ? 'green' : 'neutral'}>{item.enabled ? '启用' : '停用'}</Badge>,
-            <div className="jx-tools">
-              <button type="button" className="jx-table-link" onClick={() => setEditor({ mode: 'edit', target: item })}>编辑</button>
-              <button type="button" className="jx-table-link" disabled={item.type === 1}
-                title={item.type === 1 ? '目录节点无页面级资源' : '配置按钮、字段与数据权限方案'}
+    <Table label="菜单树表格" columns={[
+      '菜单名称', '编码', '路由地址', '隐藏', '类型', '排序', '状态', '操作',
+    ]} rows={flatRows.map(({ item, depth, hasChildren }) => {
+      const open = !closedIds.includes(item.id)
+      const isDir = item.type === 1
+      const moreEntries: MenuEntry[] = isDir
+        ? [{ id: 'addChild', label: '新建子级', icon: <Plus size={14} /> }]
+        : [{ id: 'exportBm', label: '导出模板 (.bm)', icon: <Download size={14} /> }]
+      return {
+        id: item.id,
+        cells: [
+          <div className="jx-menu-tree-cell" style={{ '--tree-depth': depth } as CSSProperties}>
+            {hasChildren ? (
+              <button type="button" className="jx-tree-expander" aria-label={(open ? '折叠 ' : '展开 ') + item.name}
+                aria-expanded={open} onClick={() => setClosedIds(open ? [...closedIds, item.id] : closedIds.filter(x => x !== item.id))}>
+                {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              </button>
+            ) : <span className="jx-tree-expander" aria-hidden />}
+            {isDir
+              ? <Folder size={14} className="jx-tree-node-icon" aria-hidden />
+              : item.type === 7
+                ? <ExternalLink size={14} className="jx-tree-node-icon" aria-hidden />
+                : <FileCode2 size={14} className="jx-tree-node-icon" aria-hidden />}
+            <strong>{item.name}</strong>
+            {item.isMain && <Badge tone="neutral">核心</Badge>}
+          </div>,
+          <code>{item.code}</code>,
+          item.urlAddress || item.pageAddress || '—',
+          item.hidden ? <Badge tone="amber">是</Badge> : '否',
+          <Badge tone={isDir ? 'neutral' : 'blue'}>{MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`}</Badge>,
+          item.sortOrder,
+          <Badge tone={item.enabled ? 'green' : 'neutral'}>{item.enabled ? '启用' : '停用'}</Badge>,
+          <div className="jx-tools">
+            <button type="button" className="jx-table-link" onClick={() => setEditor({ mode: 'edit', target: item })}>编辑</button>
+            {!isDir && (
+              <button type="button" className="jx-table-link"
+                title="配置按钮、列表字段、表单字段与数据权限方案"
                 onClick={() => setResourceDrawerMenuId(item.id)}>
                 <SlidersHorizontal size={12} aria-hidden />权限资源
               </button>
-              <button type="button" className="jx-remove-link" disabled={item.isMain}
-                title={item.isMain ? '平台核心菜单禁止删除' : undefined}
-                onClick={() => setDeleting(item)}>
-                <Trash2 size={12} aria-hidden />删除
-              </button>
-              <Menu
-                open={openMenuId === item.id}
-                portal
-                align="end"
-                anchor={
-                  <button type="button" className="jx-table-link" aria-label={'更多菜单操作 ' + item.name}
-                    aria-haspopup="menu" aria-expanded={openMenuId === item.id}
-                    onClick={() => setOpenMenuId(cur => cur === item.id ? null : item.id)}>
-                    更多 <MoreHorizontal size={13} />
-                  </button>
-                }
-                items={moreEntries}
-                onSelect={actionId => {
-                  setOpenMenuId(null)
-                  if (actionId === 'addChild') setEditor({ mode: 'create', parentId: item.id })
-                  if (actionId === 'exportBm') void handleExportTemplate(item)
-                }}
-                onClose={() => setOpenMenuId(null)}
-              />
-            </div>,
-          ],
-        }
-      })} />
-    </> : (
-      <div className="jx-two-split jx-rbac-split">
-        <aside className="jx-tree-pane jx-org-tree-pane" aria-label="权限资源菜单目录">
-          <header className="jx-tree-header"><strong>选择功能菜单</strong></header>
-          <ul className="jx-org-tree-list">
-            {flatRows.map(({ item, depth }) => {
-              const selected = activeResourceMenu?.id === item.id
-              return <li key={item.id}>
-                <div className="jx-tree-row" data-selected={selected || undefined} style={{ '--tree-depth': depth } as CSSProperties}>
-                  <button type="button" className="jx-tree-item" aria-pressed={selected} onClick={() => setSelectedResourceMenuId(item.id)}>
-                    <span className="jx-tree-node-icon" aria-hidden>
-                      {item.type === 1 ? <Folder size={14} /> : <FileCode2 size={14} />}
-                    </span>
-                    <span className="jx-tree-node-name">{item.name}</span>
-                    {item.type === 1 && <Badge tone="neutral">目录</Badge>}
-                  </button>
-                </div>
-              </li>
-            })}
-          </ul>
-        </aside>
-        <section className="jx-work-center" aria-label="菜单四维权限资源">
-          {activeResourceMenu ? (
-            <MenuResourceConfigPanel
-              key={activeResourceMenu.id}
-              api={api}
-              tenant={tenant}
-              menu={activeResourceMenu}
-              onChanged={menusState.refresh}
-              onError={onError}
+            )}
+            <button type="button" className="jx-remove-link" disabled={item.isMain || hasChildren}
+              title={item.isMain ? '平台核心菜单禁止删除' : hasChildren ? '请先删除下级子菜单' : undefined}
+              onClick={() => setDeleting(item)}>
+              <Trash2 size={12} aria-hidden />删除
+            </button>
+            <Menu
+              open={openMenuId === item.id}
+              portal
+              align="end"
+              anchor={
+                <button type="button" className="jx-table-link" aria-label={'更多菜单操作 ' + item.name}
+                  aria-haspopup="menu" aria-expanded={openMenuId === item.id}
+                  onClick={() => setOpenMenuId(cur => cur === item.id ? null : item.id)}>
+                  更多 <MoreHorizontal size={13} />
+                </button>
+              }
+              items={moreEntries}
+              onSelect={actionId => {
+                setOpenMenuId(null)
+                if (actionId === 'addChild') setEditor({ mode: 'create', parentId: item.id })
+                if (actionId === 'exportBm') void handleExportTemplate(item)
+              }}
+              onClose={() => setOpenMenuId(null)}
             />
-          ) : <EmptyBox label="请选择左侧菜单配置权限资源" />}
-        </section>
-      </div>
-    )}
+          </div>,
+        ],
+      }
+    })} />
 
     {editor && (
       <MenuFormModal
         api={api}
         tenant={tenant}
-        systemScope={systemScope}
-        category={category}
         allMenus={allItems}
         editing={editor.target}
         defaultParentId={editor.parentId ?? null}
@@ -301,8 +261,6 @@ function MenusWorkbench({ tenant, api, viewMode, onError }: {
       <MenuTemplateImportModal
         api={api}
         tenant={tenant}
-        systemScope={systemScope}
-        category={category}
         directories={allItems.filter(m => m.type === 1)}
         close={() => setImportOpen(false)}
         saved={() => menusState.refresh()}
@@ -315,7 +273,7 @@ function MenusWorkbench({ tenant, api, viewMode, onError }: {
         await required(api.deleteMenu)(tenant, deleting.id)
         menusState.refresh()
       }}>
-        <p>确认删除菜单「{deleting.name} ({deleting.code})」？（其子菜单及挂载的权限资源将一并移除）</p>
+        <p>确认删除菜单「{deleting.name} ({deleting.code})」？（挂载的权限资源将一并移除）</p>
       </WorkbenchForm>
     )}
   </>
@@ -331,13 +289,23 @@ function MenuResourceDrawer({ api, tenant, menu, close, onChanged, onError }: {
   </Drawer>
 }
 
+function toDirectoryTreeNodes(directories: MenuItem[], excludeRootId?: string): TreeOptionNode[] {
+  const excluded = excludeRootId ? collectSubtreeIds(directories, excludeRootId) : new Set<string>()
+  return [...directories]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .filter(m => !excluded.has(m.id))
+    .map(m => ({
+      id: m.id,
+      parentId: m.parentId,
+      name: m.name,
+    }))
+}
+
 function MenuFormModal({
-  api, tenant, systemScope, category, allMenus, editing, defaultParentId, close, saved, onError,
+  api, tenant, allMenus, editing, defaultParentId, close, saved, onError,
 }: {
   api: Partial<OperationsApi>
   tenant: string
-  systemScope: 'system' | 'app'
-  category: 'Web' | 'App'
   allMenus: MenuItem[]
   editing?: MenuItem
   defaultParentId: string | null
@@ -346,39 +314,34 @@ function MenuFormModal({
   onError(error: unknown): void
 }) {
   const [parentId, setParentId] = useState<string>(editing ? (editing.parentId ?? '') : (defaultParentId ?? ''))
-  const appMobileRootLocked = systemScope === 'app' && category === 'App' && !parentId
-  const allowedTypes: readonly number[] = systemScope === 'system'
-    ? SYSTEM_TYPES
-    : category === 'App'
-      ? (appMobileRootLocked ? [1] : APP_MOBILE_TYPES)
-      : APP_WEB_TYPES
-
   const [type, setType] = useState<number>(() => {
-    if (appMobileRootLocked) return 1
-    if (editing && allowedTypes.includes(editing.type)) return editing.type
-    return parentId ? (allowedTypes.find(t => t !== 1) ?? allowedTypes[0]!) : 1
+    if (editing) return editing.type
+    return parentId ? 2 : 1
   })
   const [linkTarget, setLinkTarget] = useState<'_self' | '_blank'>(editing?.linkTarget ?? '_self')
   const [enabled, setEnabled] = useState<boolean>(editing?.enabled ?? true)
   const [hidden, setHidden] = useState<boolean>(editing?.hidden ?? false)
 
-  const directories = allMenus.filter(m => m.type === 1 && m.id !== editing?.id)
+  const dirTreeNodes = toDirectoryTreeNodes(allMenus.filter(m => m.type === 1), editing?.id)
+  const typeOptions = CORE_MENU_TYPES.some(t => Number(t.id) === type)
+    ? CORE_MENU_TYPES
+    : [...CORE_MENU_TYPES, { id: String(type), name: MENU_TYPE_LABELS[type] ?? `类型${type}` }]
 
   return <WorkbenchForm title={editing ? '编辑菜单' : '新建菜单'} wide close={close} onError={onError} submit={async form => {
     await required(api.saveMenu)(tenant, {
       parentId: parentId || null,
-      systemScope,
-      appCode: editing?.appCode ?? (systemScope === 'app' ? 'default-app' : 'system'),
-      appName: editing?.appName ?? (systemScope === 'app' ? '工业业务应用' : '平台控制台'),
-      category,
+      systemScope: editing?.systemScope ?? 'system',
+      appCode: editing?.appCode ?? 'system',
+      appName: editing?.appName ?? '平台控制台',
+      category: editing?.category ?? 'Web',
       name: field(form, 'name'),
       code: field(form, 'code'),
-      icon: field(form, 'icon') || 'Folder',
-      type: appMobileRootLocked ? 1 : type,
-      urlAddress: field(form, 'urlAddress'),
-      pageAddress: field(form, 'pageAddress'),
+      icon: field(form, 'icon') || (type === 1 ? 'Folder' : 'FileCode2'),
+      type,
+      urlAddress: type === 1 ? '' : field(form, 'urlAddress'),
+      pageAddress: type === 1 ? '' : field(form, 'pageAddress'),
       linkTarget,
-      moduleRef: field(form, 'moduleRef') || null,
+      moduleRef: editing?.moduleRef ?? null,
       sortOrder: Number(field(form, 'sortOrder') || '0'),
       enabled,
       hidden,
@@ -386,51 +349,56 @@ function MenuFormModal({
     }, editing?.id)
     saved()
   }}>
-    <div className="jx-two-col-form">
-      <SelectField label="上级菜单" items={directories} value={parentId} empty="顶级节点" change={nextParent => {
-        setParentId(nextParent)
-        if (systemScope === 'app' && category === 'App' && !nextParent) setType(1)
-      }} />
+    <div className="jx-h-grid">
+      <TreeSelectField
+        label="上级菜单"
+        nodes={dirTreeNodes}
+        value={parentId}
+        rootOptionLabel="顶级节点"
+        change={setParentId}
+      />
       <SelectField
-        label={appMobileRootLocked ? '菜单类型（App 顶级节点固定为目录）' : '菜单类型 *'}
-        items={allowedTypes.map(id => ({ id: String(id), name: MENU_TYPE_LABELS[id] ?? String(id) }))}
-        value={String(appMobileRootLocked ? 1 : type)}
-        disabled={appMobileRootLocked}
+        label="菜单类型 *"
+        items={typeOptions}
+        value={String(type)}
         change={v => setType(Number(v))}
         required
       />
-      <label>菜单名称 *<input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入菜单显示名称" /></label>
-      <label>菜单编码 *<input name="code" defaultValue={editing?.code ?? ''} required placeholder="全局唯一编码，如 mes.workOrder" /></label>
-      <label>路由地址<input name="urlAddress" defaultValue={editing?.urlAddress ?? ''} placeholder={type === 7 ? 'https://...' : '/admin/?section=...'} /></label>
-      <label>组件路径 / 关联模块<input name="pageAddress" defaultValue={editing?.pageAddress ?? ''} placeholder="选填，前端视图路径或资源标识" /></label>
-      {type === 7 && (
-        <label>外链打开方式<select value={linkTarget} onChange={e => setLinkTarget(e.target.value as '_self' | '_blank')}>
-          <option value="_self">工作区内嵌打开 (_self)</option>
-          <option value="_blank">浏览器新标签页打开 (_blank)</option>
-        </select></label>
-      )}
-      {type !== 1 && type !== 2 && type !== 7 && (
-        <label>关联业务模型 ID<input name="moduleRef" defaultValue={editing?.moduleRef ?? ''} placeholder="关联表单 / 报表 / 门户标识" /></label>
-      )}
-      <label>菜单图标<input name="icon" defaultValue={editing?.icon ?? ''} placeholder="Lucide 图标名，如 ShieldCheck" /></label>
-      <label>排序<input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} /></label>
+      <label><span className="jx-h-label">菜单名称 <span className="jx-req-star">*</span></span><input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入" /></label>
+      <label><span className="jx-h-label">菜单编码 <span className="jx-req-star">*</span></span><input name="code" defaultValue={editing?.code ?? ''} required placeholder="如 system.users" /></label>
+      {type !== 1 && <>
+        <label><span className="jx-h-label">{type === 7 ? '外链地址' : '路由地址'}</span><input name="urlAddress" defaultValue={editing?.urlAddress ?? ''} placeholder={type === 7 ? 'https://...' : '/admin/?section=...'} /></label>
+        {type === 7 ? (
+          <SelectField
+            label="打开方式"
+            value={linkTarget}
+            change={v => setLinkTarget(v as '_self' | '_blank')}
+            items={[
+              { id: '_self', name: '内嵌工作区打开' },
+              { id: '_blank', name: '新窗口标签页打开' },
+            ]}
+          />
+        ) : (
+          <label><span className="jx-h-label">页面地址</span><input name="pageAddress" defaultValue={editing?.pageAddress ?? ''} placeholder="选填，前端视图路径" /></label>
+        )}
+      </>}
+      <label><span className="jx-h-label">菜单图标</span><input name="icon" defaultValue={editing?.icon ?? ''} placeholder="如 ShieldCheck" /></label>
+      <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} /></label>
+      <label className="jx-h-span-2"><span className="jx-h-label">说明</span><textarea name="description" defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
     </div>
 
     <div className="jx-tools">
       <Switch checked={enabled} onChange={setEnabled} label="启用菜单" />
       <Switch checked={hidden} onChange={setHidden} label="在导航栏中隐藏" />
     </div>
-    <label>说明<textarea name="description" defaultValue={editing?.description ?? ''} placeholder="选填，菜单用途与权限边界说明" /></label>
   </WorkbenchForm>
 }
 
 function MenuTemplateImportModal({
-  api, tenant, systemScope, category, directories, close, saved, onError,
+  api, tenant, directories, close, saved, onError,
 }: {
   api: Partial<OperationsApi>
   tenant: string
-  systemScope: 'system' | 'app'
-  category: 'Web' | 'App'
   directories: MenuItem[]
   close(): void
   saved(): void
@@ -446,6 +414,10 @@ function MenuTemplateImportModal({
 
   async function onFileChange(file: File | undefined) {
     if (!file) return
+    if (!file.name.endsWith('.bm') && !file.name.endsWith('.json')) {
+      setLocalError('请选择 .bm 类型的菜单模板文件。')
+      return
+    }
     const text = await file.text()
     setFileName(file.name)
     setTemplateJson(text)
@@ -470,8 +442,8 @@ function MenuTemplateImportModal({
     void action.run(async () => {
       await required(api.importMenuTemplate)(tenant, {
         parentId: parentId || null,
-        systemScope,
-        category,
+        systemScope: 'system',
+        category: 'Web',
         conflictMode: strategy === 0 ? 'skip' : 'append',
         template: menuPayload,
       })
@@ -481,32 +453,40 @@ function MenuTemplateImportModal({
   }
 
   return <Modal open={active} title="导入菜单模板 (.bm)" closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal jx-work-modal-wide">
-    <div className="jx-work-form">
-      <SelectField label="挂载上级目录" items={directories} value={parentId} change={setParentId} empty="顶级节点" />
-      <fieldset className="jx-check-list">
-        <legend>编码或名称重复时处理方式</legend>
-        <label><input type="radio" name="bmStrategy" checked={strategy === 0} onChange={() => setStrategy(0)} />跳过（保留现有菜单，忽略冲突项）</label>
-        <label><input type="radio" name="bmStrategy" checked={strategy === 1} onChange={() => setStrategy(1)} />追加（自动追加随机副本后缀导入）</label>
-      </fieldset>
+    <PortalContainerProvider>
+      <div className="jx-work-form">
+        <TreeSelectField
+          label="上级菜单"
+          nodes={toDirectoryTreeNodes(directories)}
+          value={parentId}
+          rootOptionLabel="顶级节点"
+          change={setParentId}
+        />
+        <fieldset className="jx-check-list">
+          <legend>识别重复</legend>
+          <label><input type="radio" name="bmStrategy" checked={strategy === 0} onChange={() => setStrategy(0)} />跳过（存在重复编码或名称时提示）</label>
+          <label><input type="radio" name="bmStrategy" checked={strategy === 1} onChange={() => setStrategy(1)} />追加（自动附加随机五位副本后缀导入）</label>
+        </fieldset>
 
-      <label>
-        选择 <code>.bm</code> / <code>.json</code> 菜单模板文件
-        <input type="file" aria-label="上传菜单模板文件" accept=".bm,.json,application/json" onChange={e => void onFileChange(e.target.files?.[0])} />
-      </label>
-      {fileName && <small className="jx-muted">已加载文件：{fileName}</small>}
+        <label>
+          选择 <code>.bm</code> 菜单模板文件
+          <input type="file" aria-label="上传菜单模板文件" accept=".bm,.json,application/json" onChange={e => void onFileChange(e.target.files?.[0])} />
+        </label>
+        {fileName && <small className="jx-muted">已加载文件：{fileName}</small>}
 
-      <label>
-        模板 JSON 内容预览 / 粘贴
-        <textarea rows={6} value={templateJson} onChange={e => setTemplateJson(e.target.value)} placeholder='{"name":"生产工单","code":"mes.order","type":3,"buttons":[]}' />
-      </label>
+        <label>
+          模板 JSON 内容预览 / 粘贴
+          <textarea rows={5} value={templateJson} onChange={e => setTemplateJson(e.target.value)} placeholder='{"name":"工单排产","code":"mes.order","type":2,"buttons":[]}' />
+        </label>
 
-      {(localError || action.error) && <p role="alert">{localError || action.error}</p>}
-      <div className="jx-form-actions">
-        <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
-        <Button type="button" variant="primary" disabled={action.busy} onClick={submit}>
-          {action.busy ? '正在导入…' : '开始导入'}
-        </Button>
+        {(localError || action.error) && <p role="alert">{localError || action.error}</p>}
+        <div className="jx-form-actions">
+          <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
+          <Button type="button" variant="primary" disabled={action.busy} onClick={submit}>
+            {action.busy ? '正在导入…' : '开始导入'}
+          </Button>
+        </div>
       </div>
-    </div>
+    </PortalContainerProvider>
   </Modal>
 }

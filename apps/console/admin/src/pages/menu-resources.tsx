@@ -6,8 +6,8 @@ import type {
   MenuField, MenuFieldInput, MenuItem, OperationsApi,
 } from '../api'
 import {
-  Badge, CheckList, EmptyBox, field, ReadStatus, required,
-  Segments, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
+  Badge, CheckList, EmptyBox, field, PortalContainerProvider, ReadStatus, required,
+  Segments, SelectBox, SelectField, Table, useAction, useRead, WorkbenchContext, WorkbenchForm,
 } from './workbench'
 
 export const SYSTEM_RUNTIME_VARS: readonly { id: string; label: string }[] = [
@@ -372,21 +372,31 @@ function MenuFieldModal({ api, tenant, menuId, kind, editing, close, saved, onEr
       <label>字段编码 *<input name="code" defaultValue={editing?.code ?? ''} required placeholder="如：workOrderNo" /></label>
       <label>字段名称 *<input name="name" defaultValue={editing?.name ?? ''} required placeholder="如：生产工单号" /></label>
       <label>绑定数据库表<input name="bindTable" defaultValue={editing?.bindTable ?? 'main_table'} placeholder="如：mes_work_order" /></label>
-      <label>字段规则<select value={String(fieldRule)} onChange={e => setFieldRule(Number(e.target.value) as 0 | 1 | 2)}>
-        <option value="0">主表规则（直接字段）</option>
-        <option value="1">副表规则（扩展表关联字段）</option>
-        <option value="2">子表规则（明细子表字段）</option>
-      </select></label>
+      <SelectField
+        label="字段规则"
+        value={String(fieldRule)}
+        change={v => setFieldRule(Number(v) as 0 | 1 | 2)}
+        items={[
+          { id: '0', name: '主表规则（直接字段）' },
+          { id: '1', name: '副表规则（扩展表关联字段）' },
+          { id: '2', name: '子表规则（明细子表字段）' },
+        ]}
+      />
       {fieldRule === 2 && (
         <label>关联子表标识 Key *<input name="childTableKey" defaultValue={editing?.childTableKey ?? ''} required placeholder="如：tableField_items" /></label>
       )}
-      <label>数据类型<select value={fieldType} onChange={e => setFieldType(e.target.value)}>
-        <option value="varchar">字符串 (varchar)</option>
-        <option value="int">整型 (int)</option>
-        <option value="decimal">高精度数值 (decimal)</option>
-        <option value="datetime">日期时间 (datetime)</option>
-        <option value="text">长文本 (text)</option>
-      </select></label>
+      <SelectField
+        label="数据类型"
+        value={fieldType}
+        change={setFieldType}
+        items={[
+          { id: 'varchar', name: '字符串 (varchar)' },
+          { id: 'int', name: '整型 (int)' },
+          { id: 'decimal', name: '高精度数值 (decimal)' },
+          { id: 'datetime', name: '日期时间 (datetime)' },
+          { id: 'text', name: '长文本 (text)' },
+        ]}
+      />
       <label>排序<input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} /></label>
     </div>
     <Switch checked={enabled} onChange={setEnabled} label="启用该字段权限控制" />
@@ -508,6 +518,7 @@ function DataSchemeConditionModal({ api, tenant, menu, editing, close, saved, on
   }
 
   return <Modal open={active} title={editing ? '编辑数据权限方案' : '新建数据权限方案'} closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal jx-work-modal-xl">
+    <PortalContainerProvider>
     <div className="jx-work-form">
       <div className="jx-two-col-form">
         <label>方案编码 *<input value={code} onChange={e => setCode(e.target.value)} required placeholder="如：dept_and_sub" /></label>
@@ -564,21 +575,22 @@ function DataSchemeConditionModal({ api, tenant, menu, editing, close, saved, on
                 const needsValue = row.symbol !== 'null' && row.symbol !== 'notNull'
                 return <div key={rIdx} className="jx-cond-row">
                   {knownFields.length > 0 ? (
-                    <select
-                      aria-label={`分组${gIdx + 1}条件${rIdx + 1}字段`}
+                    <SelectBox
+                      ariaLabel={`分组${gIdx + 1}条件${rIdx + 1}字段`}
                       value={row.field}
-                      onChange={e => {
-                        const found = knownFields.find(f => f.code === e.target.value)
+                      items={[
+                        ...(!knownFields.some(f => f.code === row.field) ? [{ id: row.field, name: `${row.fieldName} (${row.field})` }] : []),
+                        ...knownFields.map(f => ({ id: f.code, name: `${f.name} (${f.code})` })),
+                      ]}
+                      change={nextField => {
+                        const found = knownFields.find(f => f.code === nextField)
                         updateRow(gIdx, rIdx, {
-                          field: e.target.value,
-                          fieldName: found?.name ?? e.target.value,
+                          field: nextField,
+                          fieldName: found?.name ?? nextField,
                           fieldType: found?.fieldType ?? 'varchar',
                         })
                       }}
-                    >
-                      {!knownFields.some(f => f.code === row.field) && <option value={row.field}>{row.fieldName} ({row.field})</option>}
-                      {knownFields.map(f => <option key={f.code} value={f.code}>{f.name} ({f.code})</option>)}
-                    </select>
+                    />
                   ) : (
                     <input
                       aria-label={`分组${gIdx + 1}条件${rIdx + 1}字段`}
@@ -588,38 +600,37 @@ function DataSchemeConditionModal({ api, tenant, menu, editing, close, saved, on
                     />
                   )}
 
-                  <select
-                    aria-label={`分组${gIdx + 1}条件${rIdx + 1}运算符`}
+                  <SelectBox
+                    ariaLabel={`分组${gIdx + 1}条件${rIdx + 1}运算符`}
                     value={row.symbol}
-                    onChange={e => updateRow(gIdx, rIdx, { symbol: e.target.value })}
-                  >
-                    {ops.map(op => <option key={op.id} value={op.id}>{op.label}</option>)}
-                  </select>
+                    items={ops.map(op => ({ id: op.id, name: op.label }))}
+                    change={symbol => updateRow(gIdx, rIdx, { symbol })}
+                  />
 
                   {needsValue && <>
-                    <select
-                      aria-label={`分组${gIdx + 1}条件${rIdx + 1}值类型`}
+                    <SelectBox
+                      ariaLabel={`分组${gIdx + 1}条件${rIdx + 1}值类型`}
                       value={row.valueType}
-                      onChange={e => {
-                        const vt = e.target.value as 'custom' | 'systemVar'
+                      items={[
+                        { id: 'systemVar', name: '系统变量' },
+                        { id: 'custom', name: '自定义常量' },
+                      ]}
+                      change={val => {
+                        const vt = val as 'custom' | 'systemVar'
                         updateRow(gIdx, rIdx, {
                           valueType: vt,
                           value: vt === 'systemVar' ? '@userId' : '',
                         })
                       }}
-                    >
-                      <option value="systemVar">系统变量</option>
-                      <option value="custom">自定义常量</option>
-                    </select>
+                    />
 
                     {row.valueType === 'systemVar' ? (
-                      <select
-                        aria-label={`分组${gIdx + 1}条件${rIdx + 1}变量值`}
+                      <SelectBox
+                        ariaLabel={`分组${gIdx + 1}条件${rIdx + 1}变量值`}
                         value={row.value}
-                        onChange={e => updateRow(gIdx, rIdx, { value: e.target.value })}
-                      >
-                        {SYSTEM_RUNTIME_VARS.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
-                      </select>
+                        items={SYSTEM_RUNTIME_VARS.map(v => ({ id: v.id, name: v.label }))}
+                        change={val => updateRow(gIdx, rIdx, { value: val })}
+                      />
                     ) : (
                       <input
                         aria-label={`分组${gIdx + 1}条件${rIdx + 1}常量值`}
@@ -654,5 +665,6 @@ function DataSchemeConditionModal({ api, tenant, menu, editing, close, saved, on
         </Button>
       </div>
     </div>
+    </PortalContainerProvider>
   </Modal>
 }

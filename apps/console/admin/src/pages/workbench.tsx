@@ -1,6 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
+import {
+  collectSubtreeIds, DatePickerBox, PortalContainerProvider, SelectBox, TreeSelectBox,
+  type SelectOption, type TreeOptionNode,
+} from './form-controls'
+
+export { collectSubtreeIds, DatePickerBox, PortalContainerProvider, SelectBox, TreeSelectBox, type SelectOption, type TreeOptionNode }
 
 export interface InvitationTarget { tenantId: string; organizationId: string; positionId?: string }
 export const WorkbenchContext = createContext<{
@@ -101,14 +107,51 @@ export function Segments<K extends string>({ label, options, value, change, unde
   </div>
 }
 
-export type SelectItem = { id: string; name: string }
-export function SelectField({ label, items, value, change, empty, required: mandatory, disabled }: {
-  label: string; items: readonly SelectItem[]; value: string; change(value: string): void; empty?: string; required?: boolean; disabled?: boolean
+export function renderRequiredLabel(text: string) {
+  if (text.endsWith(' *')) {
+    return <>{text.slice(0, -2)} <span className="jx-req-star">*</span></>
+  }
+  return text
+}
+
+export type SelectItem = { id: string; name: string; disabled?: boolean }
+export function SelectField({ label, items, value, defaultValue, name, change, empty, placeholder, required: mandatory, disabled, clearable }: {
+  label: string; items: readonly SelectItem[]; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; empty?: string; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
 }) {
-  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required={mandatory} disabled={disabled}>
-    {empty !== undefined && <option value="">{empty}</option>}
-    {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-  </select></label>
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <SelectBox id={id} name={name} items={items} value={value} defaultValue={defaultValue} change={change}
+      empty={empty} placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
+}
+
+export function TreeSelectField({ label, nodes, value, defaultValue, name, change, rootOptionLabel, placeholder, required: mandatory, disabled, clearable }: {
+  label: string; nodes: readonly TreeOptionNode[]; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; rootOptionLabel?: string; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+}) {
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <TreeSelectBox id={id} name={name} nodes={nodes} value={value} defaultValue={defaultValue} change={change}
+      rootOptionLabel={rootOptionLabel} placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
+}
+
+export function DateField({ label, value, defaultValue, name, change, placeholder, required: mandatory, disabled, clearable }: {
+  label: string; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+}) {
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <DatePickerBox id={id} name={name} value={value} defaultValue={defaultValue} change={change}
+      placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
 }
 
 export function CheckList({ label, items, values, change, disabledIds }: {
@@ -150,12 +193,14 @@ export function WorkbenchForm({ title, close, submit, onError, children, submitL
     void run(async () => { await submit(data); close() })
   }
   return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal'}>
-    <form className="jx-work-form" onSubmit={onSubmit}>
-      {children}
-      {error && <p role="alert">{error}</p>}
-      <div className="jx-form-actions"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在提交…' : submitLabel}</Button></div>
-    </form>
+    <PortalContainerProvider>
+      <form className="jx-work-form" onSubmit={onSubmit}>
+        {children}
+        {error && <p role="alert">{error}</p>}
+        <div className="jx-form-actions"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在提交…' : submitLabel}</Button></div>
+      </form>
+    </PortalContainerProvider>
   </Modal>
 }
 
@@ -178,10 +223,17 @@ export function useSpace(api: Partial<OperationsApi>, onError: (error: unknown) 
 }
 
 export function SpacePicker({ items, tenant, change, disabled }: { items: EnterpriseSpace[]; tenant: string; change(id: string): void; disabled?: boolean }) {
-  return <label>企业空间<select value={tenant} onChange={event => change(event.target.value)} disabled={disabled}>
-    {!items.some(item => item.tenantId === tenant) && <option value={tenant}>{tenant ? '当前企业空间' : '暂无企业空间'}</option>}
-    {items.map(space => <option key={space.tenantId} value={space.tenantId}>{space.name}</option>)}
-  </select></label>
+  const id = useId()
+  const options: SelectOption[] = [
+    ...(!items.some(item => item.tenantId === tenant)
+      ? [{ id: tenant, name: tenant ? '当前企业空间' : '暂无企业空间' }]
+      : []),
+    ...items.map(space => ({ id: space.tenantId, name: space.name })),
+  ]
+  return <div className="jx-inline-select-field">
+    <label htmlFor={id}>企业空间</label>
+    <SelectBox id={id} compact items={options} value={tenant} change={change} disabled={disabled} />
+  </div>
 }
 
 export function PermissionSpaceBar({ items, tenant, locked, select, left, actions }: {
