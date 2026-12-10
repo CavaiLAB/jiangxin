@@ -1,13 +1,13 @@
 ---
 id: JX-ADM-034
 title: 管理端「算力与推理」一期：概览、监控、用量分析、计算资源、推理服务
-status: todo
+status: doing
 stage: MX
 area: ADM
 wave: 6
 priority: P1
 type: feature
-owner: ""
+owner: "cody"
 estimate: 8d
 depends: []
 refs:
@@ -45,3 +45,4 @@ updated: 2026-12-11
 ## 进度日志
 
 - 2026-12-11 antigravity：创建任务
+- 2026-12-11 cody：按 Kun 管理契约实现页面和假接口验收。
