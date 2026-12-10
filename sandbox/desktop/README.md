@@ -12,7 +12,7 @@
 JX_DESKTOP_TARGET=workstation LANG=zh_CN.UTF-8 ./run-local.sh
 ```
 
-打开脚本打印的地址。点「接管桌面」，从底部面板可启动正式的 Google Chrome 稳定版和其他应用。工作桌面使用 Docker 的普通网络，可以访问公网 HTTPS 网站。Chrome 首次启动会由操作者审阅 Google 服务条款。验证页仅发布到本机回环地址。从面板打开的文件管理器与终端默认进入 `/home/user/workspace`。终端里的 `python3` 使用包含文档和数据包的环境，Node.js 等开发工具也已加入 PATH。窗口宽度受限时可先点「全屏」。浏览器不允许全屏时，页面会展开并收去外边距。看细节时点击「原始大小」按桌面的实际像素显示，再次点击恢复自适应。
+打开脚本打印的地址。点「接管桌面」，从底部面板可启动正式的 Google Chrome 稳定版和其他应用。工作桌面使用 Docker 的普通网络，可以访问公网 HTTPS 网站。Chrome 首次启动会由操作者审阅 Google 服务条款。验证页仅发布到本机回环地址。从面板打开的文件管理器与终端默认进入 `/home/user/workspace`。终端里的 `python3` 使用包含文档和数据包的环境，Node.js 等开发工具也已加入 PATH。点「全屏」扩大桌面，点「退出全屏」或按 Esc 恢复。浏览器不允许原生全屏时，页面会展开至可用区域；接管状态下退出会把键盘焦点交回桌面。点「原始大小」按桌面的实际像素显示，再次点击恢复自适应。
 
 | 用途 | 随镜像安装 |
 | --- | --- |
@@ -31,6 +31,8 @@ docker run --rm --platform linux/amd64 --network none --user user \
   -v "$PWD/workstation/check.sh:/tmp/jx-check.sh:ro" \
   --entrypoint bash jx-sandbox-desktop:workstation-dev /tmp/jx-check.sh
 ```
+
+工作桌面默认用简体中文。镜像安装了 XFCE 和 LibreOffice 的中文翻译，Chrome 使用自带的中文资源。需要英文界面时，用 `JX_DESKTOP_LANG=en_US.UTF-8 JX_DESKTOP_TARGET=workstation ./run-local.sh` 启动。
 
 对应的图形流程沿用下文的本机验证。用 Compose 直接启动工作桌面时，叠加 `compose.workstation.yaml`。它使 Chrome 的用户命名空间沙箱可用。下面两条命令分别用于公网浏览与本机离线验证。
 

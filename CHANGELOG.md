@@ -104,6 +104,8 @@
 
 ### 沙箱
 
+- 工作桌面默认使用简体中文，退出全屏后会重新适配窗口并恢复远程键盘操作。（[#193](https://github.com/CavaiLAB/jiangxin/pull/193)）
+
 - 工作桌面改用银灰主题和紧凑任务栏，并提供可访问公网的 Google Chrome 稳定版。（[#191](https://github.com/CavaiLAB/jiangxin/pull/191)）
 
 - 新增带办公、媒体和开发工具的首版工作桌面，可从 XFCE 面板启动常用应用，网页工具栏支持接管、交还、原始大小与全屏。（[#189](https://github.com/CavaiLAB/jiangxin/pull/189)）

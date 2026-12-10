@@ -15,6 +15,16 @@ for entry in google-chrome thunar xfce4-terminal libreoffice-startcenter \
     test -r "/usr/share/applications/${entry}.desktop"
 done
 
+for language in zh_CN.utf8 en_US.utf8; do
+    locale -a | grep -Fxq "$language"
+done
+for domain in xfce4-panel xfce4-terminal thunar; do
+    test -r "/usr/share/locale/zh_CN/LC_MESSAGES/${domain}.mo" ||
+        test -r "/usr/share/locale-langpack/zh_CN/LC_MESSAGES/${domain}.mo"
+done
+test "$(dpkg-query -W -f='${db:Status-Status}' libreoffice-l10n-zh-cn)" = installed
+test -r /opt/google/chrome/locales/zh-CN.pak
+
 python3 - <<'PY'
 import importlib
 for package in (
