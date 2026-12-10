@@ -1,5 +1,5 @@
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  useEffect, useId, useMemo, useRef, useState,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,7 +9,7 @@ import {
   Cpu, Database, ExternalLink, FileClock, FileCode2, Folder, Globe2, House, IdCard,
   KeyRound, Layers3, LayoutDashboard, LayoutGrid, Lock, Network, Plug,
   RefreshCw, Search, Send, Server, Settings, ShieldCheck, SlidersHorizontal,
-  Sparkles, Terminal, UsersRound, Workflow, type LucideIcon,
+  Sparkles, Terminal, UsersRound, Workflow, X, type LucideIcon,
 } from 'lucide-react'
 
 interface IconifyDataset {
@@ -211,66 +211,9 @@ export function renderMenuIcon(iconName?: string | null, size = 15): ReactNode {
   return <MenuIconGraphic iconName={iconName} size={size} />
 }
 
-function useAnchorPopup(open: boolean, setOpen: (next: boolean) => void, preferredWidth = 420, preferredMaxHeight = 420) {
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const popupRef = useRef<HTMLDivElement | null>(null)
-  const [pos, setPos] = useState({ top: 0, left: 0, width: preferredWidth, maxHeight: preferredMaxHeight })
-
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return
-    function updatePosition() {
-      const el = triggerRef.current
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1280
-      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800
-      const width = Math.min(Math.max(rect.width, preferredWidth), vw - 16)
-      const spaceBelow = vh - rect.bottom - 12
-      const spaceAbove = rect.top - 12
-      const openUpward = spaceBelow < 260 && spaceAbove > spaceBelow
-      const maxHeight = Math.max(240, Math.min(preferredMaxHeight, openUpward ? spaceAbove : Math.max(spaceBelow, 280)))
-      const left = Math.max(8, Math.min(rect.left, vw - width - 8))
-      const top = openUpward ? Math.max(8, rect.top - maxHeight - 6) : rect.bottom + 5
-      setPos({ top, left, width, maxHeight })
-    }
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-    }
-  }, [open, preferredWidth, preferredMaxHeight])
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target as Node | null
-      if (!target) return
-      if (triggerRef.current?.contains(target) || popupRef.current?.contains(target)) return
-      setOpen(false)
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [open, setOpen])
-
-  return { triggerRef, popupRef, pos }
-}
-
 type IconSourceTab = 'bi' | 'simple-icons' | 'lucide'
 type BiStyleFilter = 'all' | 'fill' | 'outline'
-const PAGE_SIZE = 60
+const PAGE_SIZE = 40
 
 export function IconPickerBox({
   id,
@@ -286,7 +229,10 @@ export function IconPickerBox({
   const autoId = useId()
   const controlId = id ?? autoId
   const portalTarget = usePortalContainer() ?? (typeof document !== 'undefined' ? document.body : null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const popupRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
+  const [hoveredIcon, setHoveredIcon] = useState<string>('')
   const [tab, setTab] = useState<IconSourceTab>(() =>
     value.startsWith('simple-icons:') ? 'simple-icons' : (value && !value.startsWith('bi:') ? 'lucide' : 'bi'))
   const [biStyle, setBiStyle] = useState<BiStyleFilter>('all')
@@ -295,7 +241,18 @@ export function IconPickerBox({
   const [biData, setBiData] = useState<IconifyDataset | null>(() => biCache)
   const [siData, setSiData] = useState<IconifyDataset | null>(() => siCache)
 
-  const { triggerRef, popupRef, pos } = useAnchorPopup(open, setOpen, 440, 420)
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -362,7 +319,10 @@ export function IconPickerBox({
     change(nextId)
     setOpen(false)
     setQuery('')
+    setHoveredIcon('')
   }
+
+  const previewTarget = hoveredIcon || value
 
   return <div className="jx-icon-picker-row">
     <button
@@ -375,7 +335,7 @@ export function IconPickerBox({
       data-open={open || undefined}
       data-placeholder={!value || undefined}
       className="jx-select-trigger jx-icon-picker-trigger"
-      onClick={() => { setOpen(v => !v); setQuery(''); setPage(0) }}
+      onClick={() => { setOpen(v => !v); setQuery(''); setPage(0); setHoveredIcon('') }}
     >
       {value ? (
         <span className="jx-icon-selected-preview">
@@ -385,181 +345,239 @@ export function IconPickerBox({
       ) : (
         <span className="jx-select-value">{placeholder}</span>
       )}
-      <LayoutGrid size={14} className="jx-select-chevron" aria-hidden />
+      <span className="jx-icon-trigger-addon" aria-hidden>
+        <LayoutGrid size={13} />
+        <span>选择</span>
+      </span>
     </button>
 
     {open && portalTarget && createPortal(
       <div
-        ref={popupRef}
-        role="dialog"
-        aria-label="选择菜单图标"
-        className="jx-select-popover jx-icon-picker-popover"
-        style={{
-          top: `${pos.top}px`,
-          left: `${pos.left}px`,
-          width: `${pos.width}px`,
-          maxHeight: `${pos.maxHeight}px`,
+        className="jx-icon-modal-backdrop"
+        onMouseDown={e => {
+          if (e.target === e.currentTarget) setOpen(false)
         }}
       >
-        <div className="jx-icon-pack-tabs" role="tablist" aria-label="图标库分类">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'bi'}
-            data-active={tab === 'bi' || undefined}
-            onClick={() => { setTab('bi'); setPage(0) }}
-          >
-            Bootstrap 通用
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'simple-icons'}
-            data-active={tab === 'simple-icons' || undefined}
-            onClick={() => { setTab('simple-icons'); setPage(0) }}
-          >
-            Simple 品牌
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'lucide'}
-            data-active={tab === 'lucide' || undefined}
-            onClick={() => { setTab('lucide'); setPage(0) }}
-          >
-            系统精选
-          </button>
-        </div>
-
-        <div className="jx-icon-toolbar-row">
-          <div className="jx-select-search jx-icon-search-box">
-            <Search size={13} aria-hidden />
-            <input
-              type="search"
-              aria-label="搜索图标"
-              placeholder={tab === 'simple-icons' ? '搜索品牌（如 github / docker / openai / 微信）…' : '搜索图标（支持中英文，如 权限 / 设置 / grid）…'}
-              value={query}
-              onChange={e => { setQuery(e.target.value); setPage(0) }}
-              autoFocus
-            />
-          </div>
-          {tab === 'bi' && (
-            <div className="jx-icon-style-pills" role="group" aria-label="图标风格">
-              {([
-                { id: 'all', label: '全部' },
-                { id: 'fill', label: '实心' },
-                { id: 'outline', label: '描边' },
-              ] as const).map(s => (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={biStyle === s.id}
-                  onClick={() => { setBiStyle(s.id); setPage(0) }}
-                >
-                  {s.label}
-                </button>
-              ))}
+        <div
+          ref={popupRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="选择菜单图标"
+          className="jx-icon-modal-card"
+        >
+          <div className="jx-icon-modal-header">
+            <div className="jx-icon-modal-title-group">
+              <strong>选择图标</strong>
+              <div className="jx-icon-header-search">
+                <Search size={14} aria-hidden />
+                <input
+                  type="search"
+                  aria-label="搜索图标"
+                  placeholder={tab === 'simple-icons' ? '搜索品牌（如 github / openai / 微信）' : '搜索图标（支持中英文，如 权限 / grid）'}
+                  value={query}
+                  onChange={e => { setQuery(e.target.value); setPage(0) }}
+                  autoFocus
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="jx-icon-search-clear"
+                    aria-label="清空图标搜索"
+                    onClick={() => { setQuery(''); setPage(0) }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
             </div>
-          )}
-        </div>
+            <button
+              type="button"
+              className="jx-icon-modal-close"
+              aria-label="关闭图标选择"
+              onClick={() => setOpen(false)}
+            >
+              <X size={16} />
+            </button>
+          </div>
 
-        <div className="jx-icon-grid jx-icon-grid-6">
-          {tab === 'bi' && (
-            !biData ? (
-              <div className="jx-select-empty jx-grid-full">正在加载 Bootstrap Icons…</div>
-            ) : biList.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(slug => {
-              const fullId = `bi:${slug}`
-              const active = value === fullId
-              return (
-                <button
-                  key={fullId}
-                  type="button"
-                  data-selected={active || undefined}
-                  aria-label={fullId}
-                  title={slug}
-                  className="jx-icon-tile"
-                  onClick={() => selectIcon(fullId)}
-                >
-                  <IconifySvg dataset={biData} name={slug} size={18} />
-                  <span>{slug.replace(/-fill$/, '')}</span>
-                </button>
-              )
-            })
-          )}
-
-          {tab === 'simple-icons' && (
-            !siData ? (
-              <div className="jx-select-empty jx-grid-full">正在加载 Simple Icons…</div>
-            ) : siList.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(slug => {
-              const fullId = `simple-icons:${slug}`
-              const active = value === fullId
-              return (
-                <button
-                  key={fullId}
-                  type="button"
-                  data-selected={active || undefined}
-                  aria-label={fullId}
-                  title={slug}
-                  className="jx-icon-tile"
-                  onClick={() => selectIcon(fullId)}
-                >
-                  <IconifySvg dataset={siData} name={slug} size={18} />
-                  <span>{slug}</span>
-                </button>
-              )
-            })
-          )}
-
-          {tab === 'lucide' && lucideList.map(item => {
-            const active = item.id.toLowerCase() === value.toLowerCase()
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-selected={active || undefined}
-                aria-label={`${item.label} ${item.id}`}
-                title={`${item.label} (${item.id})`}
-                className="jx-icon-tile"
-                onClick={() => selectIcon(item.id)}
-              >
-                <item.Icon size={18} className="jx-theme-icon" aria-hidden />
-                <span>{item.label}</span>
-              </button>
-            )
-          })}
-
-          {((tab === 'bi' && biData && !biList.length) ||
-            (tab === 'simple-icons' && siData && !siList.length) ||
-            (tab === 'lucide' && !lucideList.length)) && (
-            <div className="jx-select-empty jx-grid-full">无匹配图标</div>
-          )}
-        </div>
-
-        {totalCount > PAGE_SIZE && (
-          <div className="jx-icon-pager">
-            <span>共 {totalCount} 个 · {safePage + 1}/{totalPages} 页</span>
-            <div className="jx-calendar-nav-pair">
+          <div className="jx-icon-subbar">
+            <div className="jx-icon-pack-tabs" role="tablist" aria-label="图标库分类">
               <button
                 type="button"
-                className="jx-calendar-nav-btn"
-                aria-label="图标上一页"
-                disabled={safePage === 0}
-                onClick={() => setPage(p => Math.max(0, p - 1))}
+                role="tab"
+                aria-selected={tab === 'bi'}
+                data-active={tab === 'bi' || undefined}
+                onClick={() => { setTab('bi'); setPage(0) }}
               >
-                <ChevronLeft size={15} />
+                Bootstrap 通用
               </button>
               <button
                 type="button"
-                className="jx-calendar-nav-btn"
-                aria-label="图标下一页"
-                disabled={safePage >= totalPages - 1}
-                onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                role="tab"
+                aria-selected={tab === 'simple-icons'}
+                data-active={tab === 'simple-icons' || undefined}
+                onClick={() => { setTab('simple-icons'); setPage(0) }}
               >
-                <ChevronRight size={15} />
+                Simple 品牌
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'lucide'}
+                data-active={tab === 'lucide' || undefined}
+                onClick={() => { setTab('lucide'); setPage(0) }}
+              >
+                系统精选
               </button>
             </div>
+
+            {tab === 'bi' && (
+              <div className="jx-icon-style-pills" role="group" aria-label="图标风格">
+                {([
+                  { id: 'all', label: '全部' },
+                  { id: 'fill', label: '实心' },
+                  { id: 'outline', label: '描边' },
+                ] as const).map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={biStyle === s.id}
+                    onClick={() => { setBiStyle(s.id); setPage(0) }}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+
+          <div
+            className="jx-icon-grid jx-icon-grid-8"
+            onMouseLeave={() => setHoveredIcon('')}
+          >
+            {tab === 'bi' && (
+              !biData ? (
+                <div className="jx-select-empty jx-grid-full">正在加载 Bootstrap Icons…</div>
+              ) : biList.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(slug => {
+                const fullId = `bi:${slug}`
+                const active = value === fullId
+                return (
+                  <button
+                    key={fullId}
+                    type="button"
+                    data-selected={active || undefined}
+                    aria-label={fullId}
+                    title={slug}
+                    className="jx-icon-box-btn"
+                    onMouseEnter={() => setHoveredIcon(fullId)}
+                    onFocus={() => setHoveredIcon(fullId)}
+                    onClick={() => selectIcon(fullId)}
+                  >
+                    <IconifySvg dataset={biData} name={slug} size={22} />
+                  </button>
+                )
+              })
+            )}
+
+            {tab === 'simple-icons' && (
+              !siData ? (
+                <div className="jx-select-empty jx-grid-full">正在加载 Simple Icons…</div>
+              ) : siList.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(slug => {
+                const fullId = `simple-icons:${slug}`
+                const active = value === fullId
+                return (
+                  <button
+                    key={fullId}
+                    type="button"
+                    data-selected={active || undefined}
+                    aria-label={fullId}
+                    title={slug}
+                    className="jx-icon-box-btn"
+                    onMouseEnter={() => setHoveredIcon(fullId)}
+                    onFocus={() => setHoveredIcon(fullId)}
+                    onClick={() => selectIcon(fullId)}
+                  >
+                    <IconifySvg dataset={siData} name={slug} size={21} />
+                  </button>
+                )
+              })
+            )}
+
+            {tab === 'lucide' && lucideList.map(item => {
+              const active = item.id.toLowerCase() === value.toLowerCase()
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-selected={active || undefined}
+                  aria-label={`${item.label} ${item.id}`}
+                  title={`${item.label} (${item.id})`}
+                  className="jx-icon-tile"
+                  onMouseEnter={() => setHoveredIcon(item.id)}
+                  onFocus={() => setHoveredIcon(item.id)}
+                  onClick={() => selectIcon(item.id)}
+                >
+                  <item.Icon size={20} className="jx-theme-icon" aria-hidden />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+
+            {((tab === 'bi' && biData && !biList.length) ||
+              (tab === 'simple-icons' && siData && !siList.length) ||
+              (tab === 'lucide' && !lucideList.length)) && (
+              <div className="jx-select-empty jx-grid-full">无匹配图标</div>
+            )}
+          </div>
+
+          <div className="jx-icon-modal-footer">
+            <div className="jx-icon-preview-chip">
+              {previewTarget ? (
+                <>
+                  <MenuIconGraphic iconName={previewTarget} size={15} />
+                  <code>{previewTarget}</code>
+                </>
+              ) : (
+                <span className="jx-muted">悬停预览，点击图标即可选中</span>
+              )}
+              {value && (
+                <button
+                  type="button"
+                  className="jx-clear-link"
+                  onClick={() => { change(''); setHoveredIcon('') }}
+                >
+                  清空
+                </button>
+              )}
+            </div>
+
+            <div className="jx-icon-pager-controls">
+              <span>共 {totalCount} 个{totalPages > 1 ? ` · ${safePage + 1}/${totalPages} 页` : ''}</span>
+              {totalPages > 1 && (
+                <div className="jx-calendar-nav-pair">
+                  <button
+                    type="button"
+                    className="jx-icon-page-btn"
+                    aria-label="图标上一页"
+                    disabled={safePage === 0}
+                    onClick={() => setPage(p => Math.max(0, p - 1))}
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="jx-icon-page-btn"
+                    aria-label="图标下一页"
+                    disabled={safePage >= totalPages - 1}
+                    onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                  >
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>,
       portalTarget,
     )}
