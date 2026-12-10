@@ -61,7 +61,8 @@ export interface RequestTrace {
 
 export interface InferenceApi {
   fileNodes(upstream: string, signal?: AbortSignal): Promise<Items<Node>>
-  files(upstream: string, signal?: AbortSignal): Promise<Items<FileRecord>>
+  files(upstream: string, signal?: AbortSignal): Promise<Items<Pick<FileRecord, 'model'>>>
+  file(upstream: string, modelId: number, signal?: AbortSignal): Promise<FileRecord>
   download(upstream: string, input: ModelDownload): Promise<{ modelId: number }>
   register(upstream: string, input: LocalModel): Promise<{ modelId: number }>
   cardScheduling(upstream: string, gpu: string, signal?: AbortSignal): Promise<CardScheduling>

@@ -64,6 +64,7 @@ export const gib = (bytes?: number) => bytes === undefined ? '—' : count(bytes
 export const dashboardState = (state: string) => ({
   online: '在线', offline: '离线', running: '运行中', stopped: '已停止', starting: '启动中',
   pending: '等待资源', pulling: '拉取中', failed: '失败', cordoned: '已停止调度', schedulable: '可调度', draining: '迁移中',
+  registered: '已登记',
 }[state] ?? state)
 
 export function Table({ title, columns, children, empty }: { title: string; columns: string[]; children: ReactNode; empty?: string }) {

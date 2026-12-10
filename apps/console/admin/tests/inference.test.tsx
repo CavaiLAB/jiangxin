@@ -43,8 +43,12 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
     )
     if (url === provider + '/model-files') return response({ items: [{
       model: { id: 5, name: '预置权重', source: 'huggingface', source_id: 'Qwen/test' },
-      nodes: [{ node_uuid: node, node_name: '测试节点', state: 'ready', size_bytes: 2147483648 }],
+      nodes: [],
     }] })
+    if (url === provider + '/model-files?modelId=5') return response({
+      model: { id: 5, name: '预置权重', source: 'huggingface', source_id: 'Qwen/test' },
+      nodes: [{ node_uuid: node, node_name: '测试节点', state: 'registered', size_bytes: 2147483648 }],
+    })
     if (url === provider + '/model-files/nodes' || url === provider + '/nodes') {
       return response({ items: [{ uuid: node, name: '测试节点', state: 'online', scheduling: 'schedulable' }] })
     }
@@ -198,7 +202,13 @@ test('模型文件用 Kun 管理面下载与登记，显示节点副本', async 
     const Page = host.pages.findByRoute('inference-files')!.Component
     render(<Page route="inference-files" navigate={vi.fn()} onAccessError={vi.fn()} />)
     expect(await screen.findByText('预置权重')).toBeTruthy()
-    expect(screen.getByText(/测试节点 · ready/)).toBeTruthy()
+    expect(screen.queryByText('暂无节点副本。')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '查看 预置权重 的副本' }))
+    const copies = within(await screen.findByRole('dialog', { name: '节点副本 · 预置权重' }))
+    expect(await copies.findByText('测试节点')).toBeTruthy()
+    expect(copies.getByText('已登记')).toBeTruthy()
+    expect(copies.getByText('2 GiB')).toBeTruthy()
+    await user.click(copies.getByRole('button', { name: '关闭' }))
     await user.click(screen.getByRole('button', { name: '下载模型' }))
     const download = within(await screen.findByRole('dialog', { name: '下载模型' }))
     await user.type(await download.findByLabelText('显示名称'), '新增权重')
