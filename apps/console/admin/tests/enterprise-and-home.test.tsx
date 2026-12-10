@@ -3,8 +3,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  emptyEnterpriseProfile, enterpriseError, EnterpriseInfoSettings,
-  type EnterpriseProfile, type Integrations, type LoginMethodSettings,
+  defaultSystemSettings, emptyEnterpriseProfile, enterpriseError, EnterpriseInfoSettings,
+  type EnterpriseProfile, type Integrations, type LoginMethodSettings, type SystemSettings,
 } from '@jx/integrations'
 import { App } from '../src/App'
 import { createApi, RequestError, type Catalog } from '../src/api'
@@ -27,6 +27,7 @@ const sampleLoginMethods: LoginMethodSettings = {
 
 function makeTestApi(initialEnterprise: EnterpriseProfile = emptyEnterpriseProfile) {
   let stored = initialEnterprise
+  let storedSys: SystemSettings = defaultSystemSettings
   return {
     ...createApi(),
     session: vi.fn(async () => ({ subject: 'operator', displayName: '张工' })),
@@ -40,6 +41,14 @@ function makeTestApi(initialEnterprise: EnterpriseProfile = emptyEnterpriseProfi
         revision: input.revision + 1,
         configured: true,
         updatedAt: '2026-12-08T06:00:00Z',
+      }
+    }),
+    systemSettings: vi.fn(async () => storedSys),
+    saveSystemSettings: vi.fn(async (input) => {
+      storedSys = {
+        ...input,
+        revision: input.revision + 1,
+        updatedAt: '2026-12-09T06:00:00Z',
       }
     }),
   }
@@ -63,9 +72,9 @@ describe('管理端概览首页、企业信息与独立门户与品牌页', () =
     expect(screen.getByText('待设置企业信息')).toBeTruthy()
     expect(screen.getByText('微信：支持已绑定一键快登')).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: '去设置企业信息' }))
-    await screen.findByRole('heading', { name: '企业信息', level: 1 })
-    expect(location.search).toBe('?section=enterprise')
+    await user.click(screen.getByRole('button', { name: '去设置基础参数' }))
+    await screen.findByRole('heading', { name: '系统参数', level: 1 })
+    expect(location.search).toBe('?section=system-params')
 
     await user.type(screen.getByLabelText('企业全称 *'), ' 华辰精密制造股份有限公司 ')
     await user.type(screen.getByLabelText('企业简称 *'), '华辰智造')
@@ -86,7 +95,7 @@ describe('管理端概览首页、企业信息与独立门户与品牌页', () =
     await user.type(screen.getByLabelText('联系电话 *'), '+86 13800138000')
     await user.type(screen.getByLabelText('企业通知邮箱 *'), 'Admin@HuaChen.com')
 
-    await user.click(screen.getByRole('button', { name: '保存企业信息' }))
+    await user.click(screen.getByRole('button', { name: '保存基础参数' }))
     expect(api.saveEnterprise).toHaveBeenCalledWith({
       revision: 0,
       name: '华辰精密制造股份有限公司',
@@ -100,16 +109,15 @@ describe('管理端概览首页、企业信息与独立门户与品牌页', () =
       portalTitle: '华辰智造 · 匠心工作区',
       welcomeMessage: null,
     })
-    expect(await screen.findByText('企业信息已保存。')).toBeTruthy()
+    expect(await screen.findByText('基础参数与企业信息已保存。')).toBeTruthy()
 
-    // 侧栏左上角立即同步为企业简称
-    const sidebar = screen.getByRole('complementary', { name: '管理端侧栏' })
-    await waitFor(() => expect(within(sidebar).getByText('华辰智造')).toBeTruthy())
+    // 混合垂直布局的顶栏品牌同步为企业简称
+    const toolbar = screen.getByRole('banner', { name: '管理端顶栏' })
+    await waitFor(() => expect(within(toolbar).getByText('华辰智造')).toBeTruthy())
 
-    // 2. 进入独立的「门户与品牌」功能页：左侧修改门户标题与欢迎语，右侧切换查看三张真实页面效果图
-    await user.click(within(sidebar).getByRole('link', { name: '门户与品牌' }))
-    await screen.findByRole('heading', { name: '门户与品牌', level: 1 })
-    expect(location.search).toBe('?section=portal-branding')
+    // 2. 在「系统参数」内切换到「门户与品牌」页签：左侧修改门户标题与欢迎语，右侧切换查看三张真实页面效果图
+    await user.click(screen.getByRole('tab', { name: '门户与品牌' }))
+    expect(location.search).toBe('?section=system-params&tab=branding')
 
     const stage = screen.getByRole('complementary', { name: '客户端与管理端页面效果图' })
     expect(within(stage).getByTestId('mockup-desktop-login')).toBeTruthy()
@@ -143,7 +151,7 @@ describe('管理端概览首页、企业信息与独立门户与品牌页', () =
     expect(await screen.findByText(/门户与品牌展示已保存/)).toBeTruthy()
 
     // 回到概览不再显示首次引导卡片，改为已配置状态
-    await user.click(within(sidebar).getByRole('link', { name: '概览' }))
+    await user.click(screen.getByRole('tab', { name: '概览' }))
     await screen.findByRole('heading', { name: '你好，张工' })
     expect(await screen.findByText('华辰精密制造股份有限公司')).toBeTruthy()
     expect(screen.queryByLabelText('企业初始化引导')).toBeNull()

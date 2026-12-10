@@ -1,0 +1,567 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { App } from '../src/App'
+import {
+  createApi, type AuditOverview, type ConsoleNotification, type EnterpriseSpace, type IdentityBundle,
+  type Invitation, type JoinApplication, type LoginEvent, type Member, type NotificationRule,
+  type OperationEvent, type OperationsApi, type OrganizationDirectory, type Position, type Role,
+} from '../src/api'
+import { createConsoleHost } from '../src/host'
+
+const now = '2026-12-10T05:00:00Z'
+const space: EnterpriseSpace = {
+  tenantId: 'tenant-cov',
+  code: 'cov',
+  name: '覆盖验证空间',
+  status: 'active',
+  memberCount: 2,
+  pendingApprovalCount: 1,
+  createdAt: now,
+}
+
+const baseDirectory: OrganizationDirectory = {
+  organizations: [
+    { id: 'org-co', parentId: null, code: 'co', orgType: 'company', name: '匠心总部', status: 'active', sortOrder: 0, depth: 0, leaderMembershipId: null, leaderName: null },
+    { id: 'org-dept', parentId: 'org-co', code: 'dept', orgType: 'dept', name: '制造部', status: 'active', sortOrder: 1, depth: 1, leaderMembershipId: null, leaderName: null },
+  ],
+  positions: [
+    { id: 'pos-eng', organizationId: 'org-dept', parentPositionId: null, code: 'eng', name: '工艺工程师', isDefault: true, isResponsible: false, status: 'active', maxHolders: null, mutexPositionIds: [], prerequisitePositionIds: [] },
+  ],
+  groups: [
+    { id: 'grp-1', name: '白班巡检组', memberCount: 1 },
+  ],
+}
+
+const sampleMember: Member = {
+  membershipId: 'mem-1',
+  personId: 'per-1',
+  account: 'zhangsan',
+  email: 'zhangsan@example.test',
+  phone: null,
+  displayName: '张三',
+  status: 'active',
+  isLeader: false,
+  primaryOrgId: 'org-dept',
+  primaryOrgName: '制造部',
+  primaryPositionId: 'pos-eng',
+  primaryPositionName: '工艺工程师',
+  secondaryOrgNames: ['总装车间'],
+  groupIds: ['grp-1'],
+  roleNames: ['班组长'],
+  createdAt: now,
+}
+
+const disposeHosts: (() => void)[] = []
+
+beforeEach(() => {
+  history.replaceState(null, '', '/admin/')
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('EventSource', undefined)
+})
+
+afterEach(() => {
+  cleanup()
+  for (const dispose of disposeHosts.splice(0)) dispose()
+  localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+async function mount(route: string, operations: Partial<OperationsApi>) {
+  history.replaceState(null, '', '/admin/' + route)
+  const api = {
+    ...createApi(),
+    session: async () => ({ subject: 'admin-cov', displayName: '测试管理员' }),
+    enterprise: async () => ({
+      configured: false,
+      revision: 0,
+      name: '',
+      shortName: '',
+      code: null,
+      industry: null,
+      portalTitle: '匠心平台',
+      welcomeMessage: null,
+      logoDataUrl: null,
+      contactName: '',
+      contactEmail: '',
+      contactPhone: '',
+      updatedAt: null,
+    }),
+    loginMethods: async () => ({
+      revision: 1,
+      methods: [
+        { id: 'password' as const, web: true, desktop: true, available: true, reason: null },
+        { id: 'email' as const, web: true, desktop: true, available: true, reason: null },
+      ],
+      sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false, defaultDomainStatus: 'none' as const },
+      terms: { serviceUrl: null, privacyUrl: null },
+      email: { enterpriseOnly: true, allowedDomains: ['example.test'] },
+      wechat: { enabled: true, quickLoginEnabled: true, appId: null, hasAppSecret: false, environmentVersion: 'release' as const, fromDeployment: false },
+    }),
+    catalog: async () => ({ models: [], upstreams: [] }),
+    integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    operations: {
+      spaces: async () => ({ items: [space] }),
+      ...operations,
+    },
+  } as ReturnType<typeof createApi>
+  const host = await createConsoleHost(api)
+  disposeHosts.push(() => host.dispose())
+  render(<App host={host} api={api} />)
+  await screen.findByRole('tablist', { name: '工作区页签' })
+  return { host, api }
+}
+
+it('角色与身份权限工作台支持角色增删改、用户绑定与解绑以及标准化身份管理', async () => {
+  const user = userEvent.setup()
+  let roles: Role[] = [
+    {
+      id: 'role-1',
+      code: 'role.leader',
+      name: '班组长',
+      description: '车间班组日常调度',
+      category: 'user',
+      isSystem: false,
+      dataScope: 'dept',
+      menuIds: ['home'],
+      actionCodes: [],
+      bindings: [],
+    },
+  ]
+  let identities: IdentityBundle[] = []
+
+  const saveRole = vi.fn<OperationsApi['saveRole']>(async (_t, input, id) => {
+    if (id) {
+      const updated = { ...roles.find(r => r.id === id)!, ...input }
+      roles = roles.map(r => r.id === id ? updated : r)
+      return updated
+    }
+    const created: Role = { ...input, id: 'role-2', isSystem: false, bindings: [] }
+    roles = [...roles, created]
+    return created
+  })
+  const deleteRole = vi.fn<OperationsApi['deleteRole']>(async (_t, id) => {
+    roles = roles.filter(r => r.id !== id)
+  })
+  const createRoleBinding = vi.fn<OperationsApi['createRoleBinding']>(async (_t, roleId, input) => {
+    const binding = { id: 'bind-1', ...input }
+    roles = roles.map(r => r.id === roleId ? { ...r, bindings: [...r.bindings, binding] } : r)
+    return binding
+  })
+  const deleteRoleBinding = vi.fn<OperationsApi['deleteRoleBinding']>(async (_t, roleId, bindId) => {
+    roles = roles.map(r => r.id === roleId ? { ...r, bindings: r.bindings.filter(b => b.id !== bindId) } : r)
+  })
+  const saveIdentity = vi.fn<OperationsApi['saveIdentity']>(async (_t, input, id) => {
+    const saved: IdentityBundle = { ...input, id: id ?? 'ident-1' }
+    identities = [...identities.filter(i => i.id !== saved.id), saved]
+    return saved
+  })
+  const deleteIdentity = vi.fn<OperationsApi['deleteIdentity']>(async (_t, id) => {
+    identities = identities.filter(i => i.id !== id)
+  })
+
+  await mount('?section=roles-permissions', {
+    organizationDirectory: async () => baseDirectory,
+    members: async () => ({ items: [sampleMember], total: 1 }),
+    rbac: async () => ({ roles, identities }),
+    saveRole,
+    deleteRole,
+    createRoleBinding,
+    deleteRoleBinding,
+    saveIdentity,
+    deleteIdentity,
+  })
+
+  await screen.findByRole('heading', { name: '班组长' })
+
+  // 添加绑定并移除绑定
+  await user.click(screen.getByRole('button', { name: '添加绑定' }))
+  const bindDialog = within(await screen.findByRole('dialog', { name: '添加角色绑定' }))
+  await user.type(bindDialog.getByLabelText('搜索用户'), '张')
+  await waitFor(() => expect(within(bindDialog.getByLabelText('用户')).getAllByRole('option').length).toBeGreaterThan(1))
+  await user.selectOptions(bindDialog.getByLabelText('用户'), 'mem-1')
+  await user.click(bindDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(createRoleBinding).toHaveBeenCalledWith(space.tenantId, 'role-1', {
+    targetType: 'member',
+    targetId: 'mem-1',
+    targetName: '张三',
+  }))
+
+  await user.click(await screen.findByRole('button', { name: '移除绑定' }))
+  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await waitFor(() => expect(deleteRoleBinding).toHaveBeenCalledWith(space.tenantId, 'role-1', 'bind-1'))
+
+  // 新建、编辑、删除角色
+  await user.click(screen.getByRole('button', { name: '新建角色' }))
+  const createDialog = within(screen.getByRole('dialog', { name: '新建角色' }))
+  await user.type(createDialog.getByLabelText('角色名称'), '质检员')
+  await user.type(createDialog.getByLabelText('角色编码'), 'role.qa')
+  await user.type(createDialog.getByLabelText('角色说明'), '负责来料质检')
+  await user.click(createDialog.getByRole('button', { name: '保存' }))
+  await screen.findByRole('heading', { name: '质检员' })
+
+  await user.click(screen.getByRole('button', { name: '编辑角色' }))
+  const editDialog = within(screen.getByRole('dialog', { name: '编辑角色' }))
+  await user.clear(editDialog.getByLabelText('角色说明'))
+  await user.type(editDialog.getByLabelText('角色说明'), '负责来料与出货质检')
+  await user.click(editDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveRole).toHaveBeenCalledTimes(2))
+
+  await user.click(screen.getByRole('button', { name: '删除角色' }))
+  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await waitFor(() => expect(deleteRole).toHaveBeenCalledWith(space.tenantId, 'role-2'))
+
+  // 身份管理：新建、编辑、删除
+  await user.click(screen.getByRole('button', { name: '身份管理' }))
+  await user.click(await screen.findByRole('button', { name: '新建身份' }))
+  const idCreate = within(screen.getByRole('dialog', { name: '新建身份' }))
+  await user.type(idCreate.getByLabelText('身份名称'), '制造班组标准身份')
+  await user.type(idCreate.getByLabelText('身份编码'), 'id.mfg.lead')
+  await user.type(idCreate.getByLabelText('身份描述'), '含班组长角色与工艺岗位')
+  await user.click(idCreate.getByLabelText('班组长'))
+  await user.click(idCreate.getByLabelText('工艺工程师'))
+  await user.click(idCreate.getByRole('button', { name: '保存' }))
+  await screen.findByText('制造班组标准身份')
+
+  await user.click(screen.getByRole('button', { name: '编辑身份' }))
+  const idEdit = within(screen.getByRole('dialog', { name: '编辑身份' }))
+  await user.click(idEdit.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveIdentity).toHaveBeenCalledTimes(2))
+
+  await user.click(screen.getByRole('button', { name: '删除身份' }))
+  await user.click(within(screen.getByRole('dialog', { name: '确认移除' })).getByRole('button', { name: '移除' }))
+  await waitFor(() => expect(deleteIdentity).toHaveBeenCalledWith(space.tenantId, 'ident-1'))
+})
+
+it('用户管理与邀请支持用户组增删、成员批量调岗、部门链接邀请、撤销邀请与驳回申请', async () => {
+  const user = userEvent.setup()
+  let directory = baseDirectory
+  let invitations: Invitation[] = [
+    {
+      id: 'inv-link-1',
+      kind: 'link',
+      targetEmail: null,
+      organizationId: 'org-dept',
+      organizationName: '制造部',
+      positionId: 'pos-eng',
+      positionName: '工艺工程师',
+      roleId: null,
+      inviteUrl: 'https://example.test/login/invite?token=dept-link',
+      status: 'active',
+      emailDelivered: false,
+      emailError: null,
+      expiresAt: now,
+      createdAt: now,
+    },
+  ]
+  let applications: JoinApplication[] = [
+    {
+      id: 'app-reject-1',
+      invitationId: 'inv-link-1',
+      tenantId: space.tenantId,
+      tenantName: space.name,
+      email: 'visitor@example.test',
+      displayName: '外部访客',
+      organizationId: 'org-dept',
+      organizationName: '制造部',
+      positionId: null,
+      positionName: null,
+      roleId: null,
+      remark: '申请加入制造部',
+      status: 'pending_approval',
+      submittedAt: now,
+      reviewedAt: null,
+      reviewedBy: null,
+      reviewNote: null,
+    },
+  ]
+
+  const createGroup = vi.fn<OperationsApi['createGroup']>(async (_t, input) => {
+    const created = { id: 'grp-2', name: input.name, memberCount: 0 }
+    directory = { ...directory, groups: [...directory.groups, created] }
+    return created
+  })
+  const deleteGroup = vi.fn<OperationsApi['deleteGroup']>(async (_t, id) => {
+    directory = { ...directory, groups: directory.groups.filter(g => g.id !== id) }
+  })
+  const batchMembers = vi.fn<OperationsApi['batchMembers']>(async () => ({ affected: 1 }))
+  const createInvitations = vi.fn<OperationsApi['createInvitations']>(async () => ({ items: invitations }))
+  const revokeInvitation = vi.fn<OperationsApi['revokeInvitation']>(async (_t, id) => {
+    invitations = invitations.map(i => i.id === id ? { ...i, status: 'revoked' } : i)
+  })
+  const rejectApplication = vi.fn<OperationsApi['rejectApplication']>(async (_t, id, input) => {
+    applications = applications.map(a => a.id === id ? { ...a, status: 'rejected', reviewNote: input.reviewNote ?? null } : a)
+    return { status: 'rejected' as const }
+  })
+
+  await mount('?section=invitations', {
+    organizationDirectory: async () => directory,
+    rbac: async () => ({ roles: [], identities: [] }),
+    members: async () => ({ items: [sampleMember], total: 1 }),
+    invitations: async () => ({ invitations, applications }),
+    createGroup,
+    deleteGroup,
+    batchMembers,
+    createInvitations,
+    revokeInvitation,
+    rejectApplication,
+  })
+
+  await screen.findByText('张三')
+
+  // 搜索与重置、全选与批量调整岗位
+  await user.type(screen.getByLabelText('关键词'), '张三')
+  await user.selectOptions(screen.getByLabelText('状态'), 'active')
+  await user.click(screen.getByRole('button', { name: '查询' }))
+  await user.click(screen.getByRole('button', { name: '重置' }))
+
+  await user.click(screen.getByRole('checkbox', { name: '全选本页用户' }))
+  await user.click(screen.getAllByRole('button', { name: '调整岗位' })[0]!)
+  const assignDialog = within(screen.getByRole('dialog', { name: '调整岗位用户' }))
+  await user.selectOptions(assignDialog.getByLabelText('归属组织'), 'org-dept')
+  await user.selectOptions(assignDialog.getByLabelText('主岗位'), 'pos-eng')
+  await user.type(assignDialog.getByLabelText('原因'), '调入工艺组')
+  await user.click(assignDialog.getByRole('button', { name: '调整岗位' }))
+  await waitFor(() => expect(batchMembers).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({
+    action: 'assign_position',
+    membershipIds: ['mem-1'],
+    organizationId: 'org-dept',
+    positionId: 'pos-eng',
+    reason: '调入工艺组',
+  })))
+
+  // 用户组新建与删除
+  await user.click(screen.getByRole('button', { name: '新建用户组' }))
+  const grpDialog = within(screen.getByRole('dialog', { name: '新建用户组' }))
+  await user.type(grpDialog.getByLabelText('用户组名称'), '夜班巡检组')
+  await user.click(grpDialog.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(createGroup).toHaveBeenCalledWith(space.tenantId, { name: '夜班巡检组' }))
+
+  await user.click(await screen.findByRole('button', { name: '删除用户组 夜班巡检组' }))
+  await user.click(within(screen.getByRole('dialog', { name: '删除用户组' })).getByRole('button', { name: '删除' }))
+  await waitFor(() => expect(deleteGroup).toHaveBeenCalledWith(space.tenantId, 'grp-2'))
+
+  // 生成部门邀请链接 & 邮件格式校验
+  await user.click(screen.getByRole('button', { name: '发送邮件邀请' }))
+  const mailDrawer = within(screen.getByRole('dialog', { name: '发送邮件邀请' }))
+  await user.type(mailDrawer.getByLabelText('受邀人邮箱'), 'not-an-email')
+  await user.click(mailDrawer.getByRole('button', { name: '发送邮件邀请' }))
+  await mailDrawer.findByText('请输入有效的邮箱地址。')
+  await user.click(mailDrawer.getByRole('button', { name: '取消' }))
+
+  await user.click(screen.getByRole('button', { name: '生成部门邀请链接' }))
+  const linkDrawer = within(screen.getByRole('dialog', { name: '生成部门邀请链接' }))
+  await user.selectOptions(linkDrawer.getByLabelText('有效期'), '72')
+  await user.type(linkDrawer.getByLabelText('邀请附言'), '请尽快加入制造部')
+  await user.click(linkDrawer.getByRole('button', { name: '生成部门邀请链接' }))
+  await linkDrawer.findByText(/已创建 1 条邀请/)
+  await user.click(linkDrawer.getByRole('button', { name: '完成' }))
+
+  // 已发邀请撤销
+  await user.click(screen.getByRole('button', { name: /已发邮件与邀请链接/ }))
+  await user.click(await screen.findByRole('button', { name: '撤销' }))
+  await user.click(within(screen.getByRole('dialog', { name: '撤销邀请' })).getByRole('button', { name: '撤销' }))
+  await waitFor(() => expect(revokeInvitation).toHaveBeenCalledWith(space.tenantId, 'inv-link-1'))
+
+  // 入组申请驳回并查看已处理申请
+  await user.click(screen.getByRole('button', { name: /待审批入组申请/ }))
+  await user.click(await screen.findByRole('button', { name: '驳回' }))
+  const rejectDialog = within(screen.getByRole('dialog', { name: '驳回入组申请' }))
+  await user.type(rejectDialog.getByLabelText('驳回原因'), '非本部门编制')
+  await user.click(rejectDialog.getByRole('button', { name: '确认驳回' }))
+  await waitFor(() => expect(rejectApplication).toHaveBeenCalledWith(space.tenantId, 'app-reject-1', { reviewNote: '非本部门编制' }))
+  await user.click(screen.getByLabelText('包含已处理申请'))
+  await screen.findByText('非本部门编制')
+})
+
+it('日志审计与消息支持空间筛选、操作审计详情抽屉、模拟消息推送与订阅规则保存', async () => {
+  const user = userEvent.setup()
+  const overview: AuditOverview = {
+    chainValid: true,
+    latestBlock: 12,
+    todayLogins: 8,
+    todayFailedLogins: 1,
+    activePushSubscribers: 3,
+    todayNotifications: 5,
+  }
+  const loginEvents: LoginEvent[] = [
+    {
+      id: 'lg-1',
+      occurredAt: now,
+      account: 'zhangsan',
+      displayName: '张三',
+      tenantId: space.tenantId,
+      clientId: 'jx-console',
+      channel: 'password',
+      ipAddress: '10.0.0.8',
+      userAgent: 'Mozilla/5.0',
+      outcome: 'succeeded',
+      reason: null,
+    },
+  ]
+  const opEvents: OperationEvent[] = [
+    {
+      id: 'op-1',
+      sequence: 12,
+      occurredAt: now,
+      actor: '测试管理员',
+      tenantId: space.tenantId,
+      category: 'org',
+      action: 'org.create',
+      summary: '创建制造部',
+      status: 'succeeded',
+      previousHash: 'sha256:0000111122223333',
+      entryHash: 'sha256:444455556666777788889999',
+      payloadJson: '{"orgName":"制造部"}',
+    },
+  ]
+  let rules: NotificationRule[] = [
+    { category: 'approval', label: '入组审批通知', sseEnabled: true, emailEnabled: false },
+  ]
+  const saveNotificationRules = vi.fn<OperationsApi['saveNotificationRules']>(async next => { rules = next })
+  const simulateNotification = vi.fn<OperationsApi['simulateNotification']>(async (): Promise<ConsoleNotification> => ({
+    id: 'sim-1',
+    category: 'approval',
+    title: '模拟入组通知',
+    body: '张三提交了入组申请',
+    linkRoute: 'invitations',
+    auditRef: 'op-1',
+    isRead: false,
+    emailStatus: 'sent',
+    createdAt: now,
+  }))
+
+  await mount('?section=audit-notify', {
+    auditOverview: async () => overview,
+    auditLogins: async () => ({ items: loginEvents, total: 1 }),
+    auditOperations: async () => ({ items: opEvents, total: 1 }),
+    notifications: async () => ({ unreadCount: 0, items: [], rules }),
+    saveNotificationRules,
+    simulateNotification,
+  })
+
+  await screen.findByText('校验通过')
+  await user.selectOptions(screen.getByLabelText('审计范围'), 'tenant')
+
+  // 切换到操作与审批哈希链审计并查看详情
+  await user.click(screen.getByRole('button', { name: '操作与审批哈希链审计' }))
+  await user.selectOptions(screen.getByLabelText('类别'), 'org')
+  await user.click(screen.getByRole('button', { name: '查询' }))
+  await user.click(await screen.findByRole('button', { name: '查看详情' }))
+  const detailDrawer = within(screen.getByRole('dialog', { name: '审计链详情' }))
+  expect(detailDrawer.getByText(/"orgName": "制造部"/)).toBeTruthy()
+  await user.click(detailDrawer.getByRole('button', { name: '关闭审计链详情' }))
+
+  // 切换到消息通知与前端推送
+  await user.click(screen.getByRole('button', { name: '消息通知与前端推送' }))
+  await user.click(await screen.findByRole('button', { name: '模拟推送一条新入组消息到前端' }))
+  await waitFor(() => expect(simulateNotification).toHaveBeenCalled())
+
+  const smtpCheck = await screen.findByLabelText('SMTP 邮件通知')
+  await user.click(smtpCheck)
+  await user.click(screen.getByRole('button', { name: '保存订阅规则' }))
+  await waitFor(() => expect(saveNotificationRules).toHaveBeenCalledWith([
+    expect.objectContaining({ category: 'approval', emailEnabled: true }),
+  ]))
+})
+
+it('组织管理支持新建空间、帮助说明、岗位增改、设置责任人与组织角色快速创建绑定，以及顶栏搜索与锁屏', async () => {
+  const user = userEvent.setup()
+  let directory = baseDirectory
+  let roles: Role[] = []
+  const createSpace = vi.fn<OperationsApi['createSpace']>(async input => ({
+    tenantId: 'tenant-new',
+    code: input.code,
+    name: input.name,
+    status: 'active',
+    memberCount: 0,
+    pendingApprovalCount: 0,
+    createdAt: now,
+  }))
+  const savePosition = vi.fn<OperationsApi['savePosition']>(async (_t, input, id): Promise<Position> => {
+    const saved: Position = { ...input, id: id ?? 'pos-lead', status: 'active' }
+    directory = { ...directory, positions: [...directory.positions.filter(p => p.id !== saved.id), saved] }
+    return saved
+  })
+  const assignMember = vi.fn<OperationsApi['assignMember']>(async () => {})
+  const saveRole = vi.fn<OperationsApi['saveRole']>(async (_t, input) => {
+    const created: Role = { ...input, id: 'org-role-1', isSystem: false, bindings: [] }
+    roles = [...roles, created]
+    return created
+  })
+  const createRoleBinding = vi.fn<OperationsApi['createRoleBinding']>(async (_t, roleId, input) => {
+    const binding = { id: 'org-bind-1', ...input }
+    roles = roles.map(r => r.id === roleId ? { ...r, bindings: [...r.bindings, binding] } : r)
+    return binding
+  })
+
+  await mount('?section=org-directory', {
+    createSpace,
+    organizationDirectory: async () => directory,
+    members: async () => ({ items: [sampleMember], total: 1 }),
+    rbac: async () => ({ roles, identities: [] }),
+    savePosition,
+    assignMember,
+    saveRole,
+    createRoleBinding,
+  })
+
+  // 使用帮助弹窗
+  await user.click(await screen.findByRole('button', { name: '点击查看' }))
+  const helpModal = within(screen.getByRole('dialog', { name: '组织与权限配置说明' }))
+  await user.click(helpModal.getByRole('button', { name: '我知道了' }))
+
+  // 选中部门并设置责任人、新建岗位
+  const orgTree = within(screen.getByRole('region', { name: '组织树' }))
+  await user.click(orgTree.getByRole('button', { name: /制造部/ }))
+  await user.click(await screen.findByRole('button', { name: '设为责任人' }))
+  await user.click(within(screen.getByRole('dialog', { name: '设为责任人' })).getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(assignMember).toHaveBeenCalledWith(space.tenantId, 'mem-1', expect.objectContaining({ isLeader: true })))
+
+  const posTree = within(screen.getByRole('region', { name: '岗位树' }))
+  await user.click(posTree.getByRole('button', { name: '新建岗位' }))
+  const posForm = within(screen.getByRole('dialog', { name: '新建岗位' }))
+  await user.type(posForm.getByLabelText('岗位名称'), '车间主任')
+  await user.type(posForm.getByLabelText('岗位编码'), 'director')
+  await user.click(posForm.getByLabelText('责任岗位'))
+  await user.click(posForm.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePosition).toHaveBeenCalled())
+
+  // 岗位角色页签与快速新建角色绑定
+  await user.click(screen.getByRole('button', { name: '岗位角色' }))
+  await user.click(await screen.findByRole('button', { name: '添加岗位角色' }))
+  const roleModal = within(screen.getByRole('dialog', { name: '选择岗位角色' }))
+  await user.click(roleModal.getByRole('button', { name: '新建岗位角色' }))
+  await user.type(roleModal.getByLabelText('新角色名称'), '主任排产角色')
+  await user.type(roleModal.getByLabelText('新角色编码'), 'role.pos.plan')
+  await user.click(roleModal.getByRole('button', { name: '创建并选中' }))
+  await waitFor(() => expect(saveRole).toHaveBeenCalled())
+  await user.click(roleModal.getByRole('button', { name: '确定' }))
+  await waitFor(() => expect(createRoleBinding).toHaveBeenCalled())
+
+  // 全局搜索、顶栏工具与工作区锁屏解锁
+  await user.click(screen.getByRole('button', { name: '全局搜索' }))
+  const searchDialog = within(await screen.findByRole('dialog', { name: '全局搜索' }))
+  await user.type(searchDialog.getByLabelText('搜索管理端页面'), '概览')
+  await user.click(searchDialog.getByRole('button', { name: /概览/ }))
+  await screen.findByText('快速开始：完成当前公司的初始化配置')
+
+  await user.click(screen.getByRole('button', { name: '刷新当前页' }))
+  await user.click(screen.getByRole('button', { name: '折叠侧栏菜单' }))
+  await user.click(screen.getByRole('button', { name: '展开侧栏菜单' }))
+
+  await user.click(screen.getByRole('button', { name: '锁屏' }))
+  const lockSet = within(await screen.findByRole('dialog', { name: '设置本次锁屏口令' }))
+  await user.type(lockSet.getByLabelText('锁屏口令'), '1234')
+  await user.click(lockSet.getByRole('button', { name: '锁定工作区' }))
+
+  const lockedModal = within(await screen.findByRole('dialog', { name: '工作区已锁定' }))
+  await user.type(lockedModal.getByLabelText('锁屏口令'), '0000')
+  await user.click(lockedModal.getByRole('button', { name: '解锁返回工作区' }))
+  await lockedModal.findByText('口令不正确，请重试。')
+  await user.clear(lockedModal.getByLabelText('锁屏口令'))
+  await user.type(lockedModal.getByLabelText('锁屏口令'), '1234')
+  await user.click(lockedModal.getByRole('button', { name: '解锁返回工作区' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '工作区已锁定' })).toBeNull())
+})

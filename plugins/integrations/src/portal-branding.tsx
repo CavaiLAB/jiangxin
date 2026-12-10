@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import {
   ArrowRight, Boxes, Building2, CheckCircle2, CircleAlert, ImagePlus, KeyRound,
-  Laptop, LayoutDashboard, Mail, Monitor, QrCode, RefreshCw, ShieldCheck, Smartphone, Trash2,
+  Laptop, LayoutDashboard, Mail, Monitor, QrCode, RefreshCw, Smartphone, Trash2,
 } from 'lucide-react'
 import { Button, Input, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
@@ -36,6 +36,7 @@ export function PortalBrandingSettings({
   api,
   data,
   loginMethods = null,
+  embedded = false,
   onChange,
   onAccessError,
   onNavigateEnterprise,
@@ -44,6 +45,7 @@ export function PortalBrandingSettings({
   api: IntegrationsApi
   data: EnterpriseProfile
   loginMethods?: LoginMethodSettings | null
+  embedded?: boolean
   onChange(next: EnterpriseProfile): void
   onAccessError(e: unknown): void
   onNavigateEnterprise?(): void
@@ -177,30 +179,32 @@ export function PortalBrandingSettings({
   const primaryDesktop = desktopMethods[0] ?? 'wechat'
   const otherDesktop = desktopMethods.slice(1)
 
-  return (
-    <section className="model-page integration-page portal-branding-page">
-      <header className="model-heading">
-        <div>
-          <div className="heading-with-tag">
-            <h1>门户与品牌</h1>
-            <Tag tone={data.configured ? 'success' : 'warning'}>{data.configured ? '已生效' : '预览模式'}</Tag>
+  const content = (
+    <>
+      {!embedded && (
+        <header className="model-heading">
+          <div>
+            <div className="heading-with-tag">
+              <h1>门户与品牌</h1>
+              <Tag tone={data.configured ? 'success' : 'warning'}>{data.configured ? '已生效' : '预览模式'}</Tag>
+            </div>
+            <p>左侧设置企业标志、门户标题与欢迎语，右侧实时查看客户端登录窗、管理端双栏登录页及管理后台侧栏的真实效果图。</p>
           </div>
-          <p>左侧设置企业标志、门户标题与欢迎语，右侧实时查看客户端登录窗、管理端双栏登录页及管理后台侧栏的真实效果图。</p>
-        </div>
-        <div className="row-actions">
-          {onNavigateEnterprise && (
-            <Button variant="outline" disabled={busy} onClick={onNavigateEnterprise} icon={<Building2 size={14} />}>
-              企业基础信息
-            </Button>
-          )}
-          {onNavigateLoginMethods && (
-            <Button variant="outline" disabled={busy} onClick={onNavigateLoginMethods} icon={<ArrowRight size={14} />}>
-              配置登录方式
-            </Button>
-          )}
-          <Button variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button>
-        </div>
-      </header>
+          <div className="row-actions">
+            {onNavigateEnterprise && (
+              <Button variant="outline" disabled={busy} onClick={onNavigateEnterprise} icon={<Building2 size={14} />}>
+                基础参数
+              </Button>
+            )}
+            {onNavigateLoginMethods && (
+              <Button variant="outline" disabled={busy} onClick={onNavigateLoginMethods} icon={<ArrowRight size={14} />}>
+                配置登录方式
+              </Button>
+            )}
+            <Button variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button>
+          </div>
+        </header>
+      )}
 
       {!baseProfileReady && (
         <Notice tone="neutral" role="status">
@@ -533,17 +537,13 @@ export function PortalBrandingSettings({
                       <div className="mockup-sidebar-nav" aria-hidden="true">
                         <small>工作台</small>
                         <span className="is-active">概览</span>
-                        <small>企业与身份</small>
-                        <span>企业信息</span>
-                        <span>门户与品牌</span>
-                        <span>登录方式</span>
+                        <small>系统设置</small>
+                        <span>系统参数</span>
+                        <span>系统策略</span>
+                        <span>应用接入</span>
                         <span>消息与验证码</span>
                         <small>服务管理</small>
                         <span>模型服务</span>
-                      </div>
-                      <div className="mockup-sidebar-user" aria-hidden="true">
-                        <ShieldCheck size={13} />
-                        <span>超级管理员 · 平台管理</span>
                       </div>
                     </div>
                     <div className="mockup-console-main">
@@ -590,6 +590,12 @@ export function PortalBrandingSettings({
           {busy ? '正在保存…' : '保存品牌展示'}
         </Button>
       </footer>
+    </>
+  )
+
+  return embedded ? content : (
+    <section className="model-page integration-page portal-branding-page">
+      {content}
     </section>
   )
 }

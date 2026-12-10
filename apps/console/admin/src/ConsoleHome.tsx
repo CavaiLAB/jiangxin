@@ -9,6 +9,7 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Spinner } from '@jx/ui-kit'
 import type { Catalog, ConsoleApi, Session } from './api'
+import { WorkbenchContext } from './pages/workbench'
 
 interface HomeSnapshot {
   enterprise: EnterpriseProfile
@@ -19,6 +20,7 @@ interface HomeSnapshot {
 export function createConsoleHomeRoute(api: ConsoleApi) {
   return function ConsoleHomeRoute({ navigate, onAccessError }: JxPageProps) {
     const session = useContext(ConnectorWorkspace)
+    const active = useContext(WorkbenchContext)?.active ?? true
     const [loading, setLoading] = useState(true)
     const [snapshot, setSnapshot] = useState<HomeSnapshot>({
       enterprise: emptyEnterpriseProfile,
@@ -28,6 +30,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
     const [attempt, retry] = useState(0)
 
     useEffect(() => {
+      if (!active) return
       const abort = new AbortController()
       setLoading(true)
       const isPlatformOperator = !session?.tenantId
@@ -51,7 +54,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
         setLoading(false)
       })
       return () => abort.abort()
-    }, [attempt, onAccessError, session?.tenantId])
+    }, [active, attempt, onAccessError, session?.tenantId])
 
     const currentSession = session as Session | null
     const displayName = currentSession?.displayName || currentSession?.subject || '管理员'
@@ -112,24 +115,24 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                   <div className="home-step-card" data-highlight="true">
                     <div className="home-step-head">
                       <span className="home-step-num">1</span>
-                      <strong>设置企业信息</strong>
+                      <strong>完善基础参数与企业信息</strong>
                       <Tag tone="warning">待设置</Tag>
                     </div>
-                    <p>配置企业全称、简称、标志 Logo、运维联系人及客户端登录欢迎语。</p>
-                    <Button variant="primary" size="sm" onClick={() => navigate('enterprise')} icon={<Building2 size={14} />}>
-                      去设置企业信息
+                    <p>配置系统名称、企业全称、简称、标志 Logo、组织身份层级与运维联系人。</p>
+                    <Button variant="primary" size="sm" onClick={() => navigate('system-params')} icon={<Building2 size={14} />}>
+                      去设置基础参数
                     </Button>
                   </div>
 
                   <div className="home-step-card">
                     <div className="home-step-head">
                       <span className="home-step-num">2</span>
-                      <strong>配置管理端与客户端登录方式</strong>
+                      <strong>配置系统登录与密码策略</strong>
                       <Tag tone="info">可定制</Tag>
                     </div>
-                    <p>区分管理端与员工客户端，按需开启企业邮箱限制、微信小程序快速登录、手机号与企业 SSO。</p>
-                    <Button variant="outline" size="sm" onClick={() => navigate('login-methods')} icon={<LogIn size={14} />}>
-                      配置登录方式
+                    <p>设置会话并发、错误锁定、密码强度规则，并区分管理端与客户端开放的登录渠道。</p>
+                    <Button variant="outline" size="sm" onClick={() => navigate('system-strategy')} icon={<LogIn size={14} />}>
+                      配置系统策略
                     </Button>
                   </div>
 
@@ -153,11 +156,11 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                 <section className="integration-panel home-card">
                   <div className="section-heading">
                     <div>
-                      <h2 className="panel-title-inline"><KeyRound size={18} aria-hidden="true" />企业与身份认证</h2>
-                      <p>当前公司品牌展示与管理端、客户端双入口登录策略概览。</p>
+                      <h2 className="panel-title-inline"><KeyRound size={18} aria-hidden="true" />系统设置与身份安全</h2>
+                      <p>当前公司基础参数、品牌门户、登录与密码安全策略概览。</p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => navigate('enterprise')}>
-                      {enterprise.configured ? '编辑企业信息' : '设置企业信息'}
+                    <Button variant="outline" size="sm" onClick={() => navigate('system-params')}>
+                      {enterprise.configured ? '管理基础参数' : '设置基础参数'}
                     </Button>
                   </div>
 
@@ -214,10 +217,16 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                     )}
 
                     <div className="home-card-actions">
+                      <Button variant="primary" size="sm" onClick={() => navigate('auth-apps')} icon={<ArrowRight size={14} />}>
+                        快速接入其他应用
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => navigate('system-strategy')}>
+                        登录与密码策略
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => navigate('portal-branding')}>
                         门户与品牌展示
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => navigate('login-methods')} icon={<ArrowRight size={14} />}>
+                      <Button variant="outline" size="sm" onClick={() => navigate('login-methods')}>
                         管理登录方式
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => navigate('providers')} icon={<CloudCog size={14} />}>

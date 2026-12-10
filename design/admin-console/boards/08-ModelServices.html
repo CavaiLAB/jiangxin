@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>08 · 服务管理：模型服务（本地模型推理接入）</title>
+<title>08 · 服务管理：模型服务（多元供应商接入与密钥托管）</title>
 <link rel="stylesheet" href="../shared.css">
 <style>
 .model-hero {
-  position: relative; overflow: hidden; min-height: 142px; padding: 22px 26px;
+  flex: none; position: relative; overflow: hidden; min-height: 142px; padding: 22px 26px;
   display: flex; align-items: center; justify-content: space-between;
 }
-.model-hero-copy { max-width: 55%; position: relative; z-index: 1; }
+.model-hero-copy { max-width: 56%; position: relative; z-index: 1; }
 .model-hero-copy h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
 .model-hero-copy p { margin: 5px 0 0; font-size: 13.5px; color: var(--ink-3); line-height: 1.58; }
 .catalog-summary { display: flex; gap: 22px; margin: 12px 0 0; }
@@ -21,7 +21,7 @@
   object-fit: contain; pointer-events: none; opacity: 0.9;
 }
 .workbench {
-  display: grid; grid-template-columns: 224px minmax(0, 1fr); overflow: hidden;
+  flex: none; display: grid; grid-template-columns: 224px minmax(0, 1fr); overflow: hidden;
 }
 .supplier-rail {
   padding: 16px 10px; border-right: 1px solid var(--border-l2); background: var(--bg-base);
@@ -34,7 +34,7 @@
 .supplier-rail h2 span { padding: 0 6px; border-radius: 5px; background: var(--border-l2); font-variant-numeric: tabular-nums; }
 .sup-btn {
   height: 46px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
-  display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+  display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; cursor: pointer;
 }
 .sup-btn:hover { background: var(--bg-elevated); }
 .sup-btn.active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
@@ -48,7 +48,7 @@
 .sup-head { padding: 20px 22px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sup-stats {
   padding: 0 22px 15px; border-bottom: 1px solid var(--border-l2);
-  display: flex; align-items: center; gap: 18px; font-size: 12px; color: var(--ink-3);
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3);
 }
 .model-toolbar { padding: 12px 22px 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .chips { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -58,10 +58,42 @@
   display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3);
 }
 .manual-bar input {
-  width: 280px; height: 32px; padding: 0 10px; border-radius: 7px;
+  width: 290px; height: 32px; padding: 0 10px; border-radius: 7px;
   border: 1px solid var(--border-l3); background: var(--bg-elevated);
   font-family: var(--mono); font-size: 12.5px; color: var(--ink-1);
 }
+.drawer-preview {
+  flex: none; margin-top: 18px; padding: 20px 24px;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px;
+}
+.drawer-card {
+  border: 1px solid var(--border-l2); border-radius: 12px; background: var(--bg-elevated);
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
+}
+.drawer-card h3 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field-box { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.field-box .mock-input {
+  min-height: 32px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border-l3);
+  background: var(--bg-base); display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 12.5px; color: var(--ink-1);
+}
+.key-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
+.tag-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 5px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2); font-size: 11.5px; color: var(--ink-1);
+}
+.switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.switch-cell {
+  padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border-l2); background: var(--bg-base);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+}
+.sw-dot { width: 28px; height: 16px; border-radius: 999px; background: var(--brand); position: relative; }
+.sw-dot::after { content: ''; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.rate-mini { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rate-mini th, .rate-mini td { padding: 6px 8px; border: 1px solid var(--border-l2); text-align: left; }
+.rate-mini th { background: var(--bg-base); color: var(--ink-3); font-weight: 500; }
+@media (max-width: 1100px) { .drawer-preview { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -81,62 +113,67 @@
       <header class="card model-hero">
         <div class="model-hero-copy">
           <h1>模型服务</h1>
-          <p>接入企业本地模型推理服务（Jiangxin-匠心模型服务 / GPUStack、vLLM、Ollama 等 OpenAI 兼容节点）或外部兼容接口，探测通过后向 DSH 工作空间开放。</p>
+          <p>统一接入云端模型供应商与企业内网自托管推理节点，在线加密托管多组 API Key、配置多模态能力与三位小数 Credit 倍率，保存即生效并向工作空间开放。</p>
           <dl class="catalog-summary">
-            <div><dt>已接入节点</dt><dd>3</dd></div>
-            <div><dt>已配置模型</dt><dd>5</dd></div>
-            <div><dt>已向工作区开放</dt><dd>4</dd></div>
+            <div><dt>已接入供应商</dt><dd>3</dd></div>
+            <div><dt>已配置模型</dt><dd>6</dd></div>
+            <div><dt>已开放</dt><dd>5</dd></div>
           </dl>
         </div>
         <img class="workshop-art" src="../../../plugins/model-services/src/assets/model-workshop.webp" alt="">
-        <button type="button" class="btn-primary"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>添加本地 / 兼容服务</button>
+        <button type="button" class="btn-primary"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>添加供应商</button>
       </header>
 
       <section class="card workbench">
         <aside class="supplier-rail">
-          <h2>已接入服务 <span>3</span></h2>
+          <h2>已接入供应商 <span>3</span></h2>
           <button type="button" class="sup-btn active">
-            <span class="sup-ico" style="background:var(--brand-tint);color:var(--brand);border-color:transparent">JX</span>
-            <span class="sup-text"><b>内网 GPUStack 集群</b><small>自托管本地推理</small></span>
+            <span class="sup-ico" style="background:var(--brand-tint);color:var(--brand);border-color:transparent">DS</span>
+            <span class="sup-text"><b>DeepSeek</b><small>公网直连 · 2 组密钥</small></span>
           </button>
           <button type="button" class="sup-btn">
-            <span class="sup-ico">OL</span>
-            <span class="sup-text"><b>本地 Ollama 节点</b><small>自托管 · 10.16.12.9</small></span>
+            <span class="sup-ico">JX</span>
+            <span class="sup-text"><b>Jiangxin-匠心模型服务</b><small>自托管 · 1 组密钥</small></span>
           </button>
           <button type="button" class="sup-btn">
-            <span class="sup-ico">VL</span>
-            <span class="sup-text"><b>机房 vLLM 推理服务</b><small>自定义兼容接口</small></span>
+            <span class="sup-ico">OA</span>
+            <span class="sup-text"><b>OpenAI</b><small>公网直连 · 1 组密钥</small></span>
           </button>
         </aside>
 
         <div>
           <div class="sup-head">
             <div style="display:flex;align-items:center;gap:12px">
-              <span class="sup-ico" style="width:40px;height:40px;border-radius:10px;font-size:14px;background:var(--brand-tint);color:var(--brand)">JX</span>
+              <span class="sup-ico" style="width:40px;height:40px;border-radius:10px;font-size:14px;background:var(--brand-tint);color:var(--brand)">DS</span>
               <div>
-                <strong style="font-size:18px;display:flex;align-items:center;gap:8px">内网 GPUStack 集群 <span class="pill teal">本地自托管</span></strong>
-                <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">http://10.16.8.20:8000/v1</code>
+                <strong style="font-size:18px;display:flex;align-items:center;gap:8px">
+                  DeepSeek
+                  <span class="pill blue">公网直连</span>
+                  <span class="pill teal">已托管 2 组密钥</span>
+                </strong>
+                <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">https://api.deepseek.com</code>
               </div>
             </div>
             <div style="display:flex;gap:8px">
-              <button type="button" class="btn-outline btn-sm"><svg class="ic" style="width:13.5px;height:13.5px"><use href="#i-refresh"/></svg>同步节点模型</button>
+              <button type="button" class="btn-outline btn-sm"><svg class="ic" style="width:13.5px;height:13.5px"><use href="#i-refresh"/></svg>同步账号模型</button>
               <button type="button" class="btn-outline btn-sm">编辑连接</button>
             </div>
           </div>
 
           <div class="sup-stats">
-            <span class="dot-status ok">部署连接已生效</span>
-            <span>已配置 <b>4</b></span>
-            <span>已开放 <b>3</b></span>
-            <span>最近同步 12/08 12:55</span>
+            <span class="dot-status ok">连接已生效</span>
+            <span>已配置 <b>2</b></span>
+            <span>已开放 <b>2</b></span>
+            <span>密钥摘要 <code style="font-family:var(--mono)">主密钥(sk-••••8f2a)、备用密钥(sk-••••3c91)</code></span>
+            <span>最近测试 deepseek-chat · 回复「43」 · 0.42 秒</span>
           </div>
 
           <div class="model-toolbar">
             <div class="seg-bar">
-              <button type="button" class="seg-btn active">全部模型</button>
+              <button type="button" class="seg-btn">全部模型</button>
               <button type="button" class="seg-btn">已选模型</button>
-              <button type="button" class="seg-btn">节点可用</button>
-              <button type="button" class="seg-btn">已配置</button>
+              <button type="button" class="seg-btn">账号可用</button>
+              <button type="button" class="seg-btn active">已配置</button>
             </div>
             <div style="display:flex;gap:8px;align-items:center">
               <div class="tb-search" style="width:196px"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg><span>搜索模型名称或 ID</span></div>
@@ -147,8 +184,9 @@
           <table class="console-table">
             <thead>
               <tr>
-                <th>本地模型（显示名 / 远端 ID）</th>
-                <th>能力与模态</th>
+                <th>模型（显示名 / 远端 ID）</th>
+                <th>模态与规格</th>
+                <th>Credit 倍率</th>
                 <th>开放状态</th>
                 <th>操作</th>
               </tr>
@@ -156,47 +194,107 @@
             <tbody>
               <tr>
                 <td>
-                  <strong style="display:block;font-weight:550">Qwen2.5-72B 企业主力对话</strong>
-                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">qwen2.5-72b-instruct-awq</code>
+                  <strong style="display:block;font-weight:550">DeepSeek Chat</strong>
+                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">deepseek-chat</code>
                 </td>
-                <td><div class="chips"><small>文本</small><small>工具调用</small><small>32K</small></div></td>
-                <td><span class="dot-status ok">已开放</span> <span class="pill blue" style="margin-left:6px">DSH 默认</span></td>
-                <td><button type="button" class="btn-outline btn-sm">测试调用</button> <button type="button" class="btn-outline btn-sm">配置</button></td>
-              </tr>
-              <tr>
-                <td>
-                  <strong style="display:block;font-weight:550">Qwen2.5-Coder 代码与脚本辅助</strong>
-                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">qwen2.5-coder-32b-instruct</code>
-                </td>
-                <td><div class="chips"><small>文本</small><small>代码</small><small>64K</small></div></td>
+                <td><div class="chips"><small>文本</small><small>图片</small><small>128K</small><small>工具</small></div></td>
+                <td><span style="font-size:12px;color:var(--ink-2)">统一倍率：2 / 8 / 0.04</span></td>
                 <td><span class="dot-status ok">已开放</span></td>
                 <td><button type="button" class="btn-outline btn-sm">测试调用</button> <button type="button" class="btn-outline btn-sm">配置</button></td>
               </tr>
               <tr>
                 <td>
-                  <strong style="display:block;font-weight:550">Qwen2.5-VL 图纸与多模态解析</strong>
-                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">qwen2.5-vl-7b-instruct</code>
+                  <strong style="display:block;font-weight:550">DeepSeek Reasoner</strong>
+                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">deepseek-reasoner</code>
                 </td>
-                <td><div class="chips"><small>文本</small><small>图像</small></div></td>
+                <td><div class="chips"><small>文本</small><small>128K</small><small>思考</small><small>工具</small></div></td>
+                <td><span style="font-size:12px;color:var(--ink-2)">统一倍率：4 / 16 / 0.14</span></td>
                 <td><span class="dot-status ok">已开放</span></td>
                 <td><button type="button" class="btn-outline btn-sm">测试调用</button> <button type="button" class="btn-outline btn-sm">配置</button></td>
-              </tr>
-              <tr>
-                <td>
-                  <strong style="display:block;font-weight:550">BGE-M3 向量检索模型</strong>
-                  <code style="font-family:var(--mono);font-size:12px;color:var(--ink-3)">bge-m3</code>
-                </td>
-                <td><div class="chips"><small>向量 Embedding</small></div></td>
-                <td><span class="dot-status">节点可用（未开放）</span></td>
-                <td><button type="button" class="btn-outline btn-sm">配置并开放</button></td>
               </tr>
             </tbody>
           </table>
 
           <div class="manual-bar">
-            <span>手动添加本地模型 ID：</span>
-            <input type="text" placeholder="例如 qwen2.5-14b-instruct">
-            <button type="button" class="btn-outline btn-sm">添加并配置</button>
+            <span>手动输入供应商模型 ID：</span>
+            <input type="text" placeholder="例如 deepseek-chat、qwen2.5-72b-instruct">
+            <button type="button" class="btn-outline btn-sm">配置此模型</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card drawer-preview" aria-label="抽屉交互示意">
+        <div class="drawer-card">
+          <h3><span>抽屉一：添加供应商（多密钥托管 + 勾选即上线）</span><span class="pill blue">保存即生效</span></h3>
+          <div class="field-row">
+            <div class="field-box"><span>* 供应商</span><div class="mock-input"><span>DeepSeek · 国内</span><span>▾</span></div></div>
+            <div class="field-box"><span>* 供应商名称</span><div class="mock-input"><span>DeepSeek</span></div></div>
+          </div>
+          <div class="field-row">
+            <div class="field-box"><span>* 供应商名称</span><div class="mock-input"><span>DeepSeek</span></div></div>
+            <div class="field-box"><span>* 连接编号</span><div class="mock-input"><code style="font-family:var(--mono);font-size:11.5px">deepseek</code></div></div>
+          </div>
+          <div class="field-box">
+            <span>* Base URL（API 基础地址）</span>
+            <div class="mock-input"><code style="font-family:var(--mono);font-size:11.5px">https://api.deepseek.com</code></div>
+          </div>
+          <div class="field-box">
+            <span>* API Key（支持多组命名密钥轮询与故障自动切换）</span>
+            <div class="key-row">
+              <div class="mock-input"><span>主密钥</span></div>
+              <div class="mock-input"><span>sk-••••••••••••••••8f2a</span><span>👁</span></div>
+            </div>
+            <div class="key-row">
+              <div class="mock-input"><span>备用密钥</span></div>
+              <div class="mock-input"><span>sk-••••••••••••••••3c91</span><span>👁</span></div>
+            </div>
+          </div>
+          <div class="field-box">
+            <span>* 具体模型配置（启用 2/2 · 勾选模型随供应商同事务自动登记并上线）</span>
+            <table class="rate-mini">
+              <thead><tr><th>启用</th><th>模型</th><th>能力</th><th>Credit 倍率</th></tr></thead>
+              <tbody>
+                <tr><td>☑</td><td><code>deepseek-chat</code></td><td>文本 · 图片 · 128K</td><td>2 / 8 / 0.04</td></tr>
+                <tr><td>☑</td><td><code>deepseek-reasoner</code></td><td>文本 · 128K · 思考 3 档</td><td>4 / 16 / 0.14</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="drawer-card">
+          <h3><span>抽屉二：配置模型（多选模态标签 + 核心能力开关 + 三位小数倍率）</span><span class="pill teal">参考配置可用</span></h3>
+          <div class="field-row">
+            <div class="field-box">
+              <span>输入模态（Input Modality）</span>
+              <div class="mock-input">
+                <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag-pill">文本 (Text) ×</span><span class="tag-pill">图片 (Image) ×</span></div>
+                <span>▾</span>
+              </div>
+            </div>
+            <div class="field-box">
+              <span>输出模态（Output Modality）</span>
+              <div class="mock-input"><span class="tag-pill">文本 (Text) ×</span><span>▾</span></div>
+            </div>
+          </div>
+          <div class="switch-grid">
+            <div class="switch-cell"><span>流式输出 (Streaming)</span><span class="sw-dot"></span></div>
+            <div class="switch-cell"><span>工具调用 (Tool Calling)</span><span class="sw-dot"></span></div>
+            <div class="switch-cell"><span>深度思考 (Reasoning)</span><span class="sw-dot"></span></div>
+            <div class="switch-cell"><span>结构化输出 (Structured)</span><span class="sw-dot"></span></div>
+          </div>
+          <div class="field-box">
+            <span>支持的思考档位（Reasoning Effort）</span>
+            <div class="mock-input">
+              <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag-pill">none ×</span><span class="tag-pill">low ×</span><span class="tag-pill">high ×</span><span class="tag-pill">max ×</span></div>
+              <span>▾</span>
+            </div>
+          </div>
+          <div class="field-box">
+            <span>Credit 倍率（0–5000，最多 3 位小数 · 统一倍率 / 峰谷倍率）</span>
+            <table class="rate-mini">
+              <thead><tr><th>倍率区间</th><th>输入 Token</th><th>输出 Token</th><th>缓存命中</th></tr></thead>
+              <tbody><tr><td>统一倍率</td><td>2.000</td><td>8.000</td><td>0.040</td></tr></tbody>
+            </table>
           </div>
         </div>
       </section>

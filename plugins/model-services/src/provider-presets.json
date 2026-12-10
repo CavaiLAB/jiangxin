@@ -202,7 +202,7 @@
     "id": "custom",
     "label": "自定义兼容服务",
     "icon": null,
-    "group": "自托管",
+    "group": "自定义",
     "url": ""
   }
 ]

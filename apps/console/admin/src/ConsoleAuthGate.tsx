@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Check, KeyRound } from 'lucide-react'
-import { Button, Input, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AuthChannelApi, AuthChannelDescriptor, AuthChannelViewProps, AuthSignInOutcome } from '@jx/platform/contracts'
 import type { StandaloneHost } from '@jx/platform/standalone'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
@@ -509,6 +509,34 @@ function ConsoleSplitLoginForm({
     return () => controller.abort()
   }, [api, clientId, lookup])
 
+  useEffect(() => {
+    let activeController: AbortController | null = null
+    const revalidate = () => {
+      if (document.visibilityState === 'hidden') return
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
+      void api.loginDirectory(clientId, controller.signal).then(
+        value => {
+          if (!controller.signal.aborted) {
+            setDiscoveryFailed(false)
+            setDirectory(value)
+          }
+        },
+        () => {
+          // 切回自动刷新失败时保留现有目录状态。
+        },
+      )
+    }
+    window.addEventListener('focus', revalidate)
+    document.addEventListener('visibilitychange', revalidate)
+    return () => {
+      activeController?.abort()
+      window.removeEventListener('focus', revalidate)
+      document.removeEventListener('visibilitychange', revalidate)
+    }
+  }, [api, clientId])
+
   const channelApi = useMemo<AuthChannelApi>(() => ({
     loginWithPassword: ({ identifier, password }, signal) =>
       api.login({ clientId, identifier, password }, signal),
@@ -627,7 +655,7 @@ function ConsoleSplitLoginForm({
     label: ch.label(translate),
     id: `auth-tab-${ch.id}`,
     panelId: `auth-panel-${ch.id}`,
-  })) as [SegmentedTab<string>, ...SegmentedTab<string>[]]
+  }))
 
   const activeTabReady = activeTab ? (discoveryFailed ? activeTab.method === 'password' : isChannelReady(activeTab, directory)) : false
   const ActiveTabView = activeTab?.View
@@ -665,13 +693,41 @@ function ConsoleSplitLoginForm({
               <div className="jx-tabs-wrap">
                 {tabItems.length > 1 ? (
                   <>
-                    <SegmentedTabs
-                      label={t('method.label')}
-                      items={tabItems}
-                      value={activeTab.id}
-                      onChange={change}
-                      className="jx-tabs"
-                    />
+                    <div
+                      role="tablist"
+                      aria-label={t('method.label')}
+                      className="jx-line-tabs"
+                      onKeyDown={event => {
+                        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+                        event.preventDefault()
+                        const idx = tabItems.findIndex(item => item.value === activeTab.id)
+                        const nextIdx = (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabItems.length) % tabItems.length
+                        const nextTab = tabItems[nextIdx]
+                        if (nextTab) {
+                          change(nextTab.value)
+                          document.getElementById(nextTab.id)?.focus()
+                        }
+                      }}
+                    >
+                      {tabItems.map(item => {
+                        const selected = item.value === activeTab.id
+                        return (
+                          <button
+                            key={item.value}
+                            id={item.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            aria-controls={item.panelId}
+                            tabIndex={selected ? 0 : -1}
+                            className={'jx-line-tab' + (selected ? ' is-active' : '')}
+                            onClick={() => change(item.value)}
+                          >
+                            {item.label}
+                          </button>
+                        )
+                      })}
+                    </div>
                     <div
                       role="tabpanel"
                       id={`auth-panel-${activeTab.id}`}
@@ -693,7 +749,7 @@ function ConsoleSplitLoginForm({
             {secondaryChannels.length > 0 && (
               <>
                 <FieldSeparator>{t('login.otherMethods')}</FieldSeparator>
-                <div className="jx-social">
+                <div className="jx-social" data-single={secondaryChannels.length === 1 || undefined}>
                   {secondaryChannels.map(channel => (
                     <Button
                       key={channel.id}

@@ -1,0 +1,197 @@
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { CircleAlert } from 'lucide-react'
+import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
+
+export interface InvitationTarget { tenantId: string; organizationId: string; positionId?: string }
+export const WorkbenchContext = createContext<{
+  session: Session; active: boolean; tenantId: string; spaceVersion: number
+  selectTenant(id: string): void; refreshSpaces(): void
+  invitationTarget: InvitationTarget | null; setInvitationTarget(target: InvitationTarget | null): void
+} | null>(null)
+
+export function required<T>(method: T | undefined): T {
+  if (!method) throw new RequestError(404)
+  return method
+}
+
+export function errorMessage(error: unknown) {
+  if (error instanceof RequestError) {
+    if (error.status === 403) return '当前身份无权执行此操作。'
+    if (error.status === 404) return '当前服务未提供此接口，或该记录已不存在。'
+    if (error.status === 409) return '记录仍被引用或已被更新，请刷新后重试。'
+    if (error.status === 400 || error.status === 422) return '提交内容不符合要求，请检查后重试。'
+  }
+  return '暂时无法完成操作，请重试。'
+}
+
+export function useRead<T>(key: string, load: (signal: AbortSignal) => Promise<T> | undefined, onError: (error: unknown) => void) {
+  const active = useContext(WorkbenchContext)?.active ?? true
+  const latest = useRef({ load, onError })
+  latest.current = { load, onError }
+  const [version, refresh] = useState(0)
+  const [result, setResult] = useState<{ key: string; data?: T; error?: string; pending?: boolean }>({ key, pending: true })
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    const callbacks = latest.current
+    setResult(previous => previous.key === key ? { ...previous, pending: true, error: undefined } : { key, pending: true })
+    void Promise.resolve().then(() => key && !controller.signal.aborted ? callbacks.load(controller.signal) : undefined).then(data => {
+      if (!controller.signal.aborted) setResult({ key, data })
+    }, error => {
+      if (controller.signal.aborted) return
+      callbacks.onError(error)
+      setResult({ key, error: errorMessage(error) })
+    })
+    return () => controller.abort()
+  }, [active, key, version])
+  const current = result.key === key ? result : { pending: true, data: undefined, error: undefined }
+  return { ...current, refresh: () => refresh(value => value + 1) }
+}
+
+export function ReadStatus({ state }: { state: { error?: string; pending?: boolean; refresh(): void } }) {
+  if (state.error) return <div className="jx-work-status" role="alert">{state.error} <Button size="sm" variant="outline" onClick={state.refresh}>重试</Button></div>
+  if (state.pending) return <div className="jx-work-status" role="status">正在加载…</div>
+  return null
+}
+
+export function Warning({ children, extra, compact }: { children: ReactNode; extra?: ReactNode; compact?: boolean }) {
+  return <div className={compact ? 'jx-content-alert jx-content-alert-compact' : 'jx-content-alert'}>
+    <div className="jx-alert-warn">
+      <CircleAlert size={16} aria-hidden />
+      <div className="jx-alert-body">{children}</div>
+      {extra && <div className="jx-alert-extra">{extra}</div>}
+    </div>
+  </div>
+}
+
+export function Badge({ children, tone = 'blue' }: { children: ReactNode; tone?: 'blue' | 'green' | 'amber' | 'red' | 'neutral' }) {
+  return <span className="jx-work-badge" data-tone={tone}>{children}</span>
+}
+
+export function Workspace({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="jx-content-wrapper vertical" aria-label={title}>
+    <h1 className="jx-visually-hidden">{title}</h1>{children}
+  </section>
+}
+
+export function EmptyBox({ label = '暂无数据' }: { label?: string }) {
+  return <div className="jx-empty-state">
+    <svg width="56" height="44" viewBox="0 0 64 48" fill="none" aria-hidden="true">
+      <ellipse cx="32" cy="43" rx="26" ry="4" fill="currentColor" opacity="0.07" />
+      <path d="M12 22L19 10H45L52 22V36C52 37.6569 50.6569 39 49 39H15C13.3431 39 12 37.6569 12 36V22Z" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.6" fill="currentColor" fillOpacity="0.03" />
+      <path d="M12 23H23.5C24.3 23 24.9 23.5 25.2 24.3C26.1 26.8 28.8 28.5 32 28.5C35.2 28.5 37.9 26.8 38.8 24.3C39.1 23.5 39.7 23 40.5 23H52" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.6" />
+    </svg>
+    <span>{label}</span>
+  </div>
+}
+
+export function Table({ label, columns, rows, empty = '暂无数据' }: { label: string; columns: ReactNode[]; rows: { id: string; cells: ReactNode[] }[]; empty?: string }) {
+  return <div className="console-table-wrap jx-work-table"><table className="console-table" aria-label={label}>
+    <thead><tr>{columns.map((col, i) => <th scope="col" key={i}>{col}</th>)}</tr></thead>
+    <tbody>{rows.map(({ id, cells }) => <tr key={id}>{cells.map((cell, i) => <td key={i}>{cell}</td>)}</tr>)}
+      {!rows.length && <tr><td colSpan={columns.length} className="jx-empty-cell"><EmptyBox label={empty} /></td></tr>}
+    </tbody>
+  </table></div>
+}
+
+export function PagingBar({ total, offset, limit, change }: { total: number; offset: number; limit: number; change(value: number): void }) {
+  return <div className="jx-paging">
+    <span>共 {total} 条</span>
+    <Button size="sm" variant="outline" disabled={!offset} onClick={() => change(Math.max(0, offset - limit))}>上一页</Button>
+    <span>第 {Math.floor(offset / limit) + 1} 页</span>
+    <Button size="sm" variant="outline" disabled={offset + limit >= total} onClick={() => change(offset + limit)}>下一页</Button>
+  </div>
+}
+
+export function Segments<K extends string>({ label, options, value, change, underline }: {
+  label: string; options: readonly { id: K; label: string }[]; value: K; change(id: NoInfer<K>): void; underline?: boolean
+}) {
+  return <div role="group" aria-label={label} className={underline ? 'jx-segments underline' : 'jx-segments'}>
+    {options.map(option => <button type="button" aria-pressed={value === option.id} key={option.id} onClick={() => change(option.id)}>{option.label}</button>)}
+  </div>
+}
+
+export type SelectItem = { id: string; name: string }
+export function SelectField({ label, items, value, change, empty, required: mandatory }: {
+  label: string; items: readonly SelectItem[]; value: string; change(value: string): void; empty?: string; required?: boolean
+}) {
+  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required={mandatory}>
+    {empty !== undefined && <option value="">{empty}</option>}
+    {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+  </select></label>
+}
+
+export function CheckList({ label, items, values, change }: { label: string; items: readonly SelectItem[]; values: string[]; change(values: string[]): void }) {
+  return <fieldset className="jx-check-list"><legend>{label}</legend>
+    {items.map(item => <label key={item.id}><input type="checkbox" checked={values.includes(item.id)}
+      onChange={event => change(event.target.checked ? [...values, item.id] : values.filter(id => id !== item.id))} />{item.name}</label>)}
+  </fieldset>
+}
+
+export function useAction(onError: (error: unknown) => void) {
+  const running = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function run(action: () => Promise<void>) {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
+    setError('')
+    try { await action() }
+    catch (cause) { setError(errorMessage(cause)); onError(cause) }
+    finally { running.current = false; setBusy(false) }
+  }
+  return { busy, error, run }
+}
+
+export function WorkbenchForm({ title, close, submit, onError, children, submitLabel = '保存', wide }: {
+  title: string; close(): void; submit(data: FormData): Promise<void>; onError(error: unknown): void; children: ReactNode; submitLabel?: string; wide?: boolean
+}) {
+  const { busy, error, run } = useAction(onError)
+  const active = useContext(WorkbenchContext)?.active ?? true
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    void run(async () => { await submit(data); close() })
+  }
+  return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal'}>
+    <form className="jx-work-form" onSubmit={onSubmit}>
+      {children}
+      {error && <p role="alert">{error}</p>}
+      <div className="jx-form-actions"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在提交…' : submitLabel}</Button></div>
+    </form>
+  </Modal>
+}
+
+export function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim() }
+export function formatDate(value: string | null) {
+  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+}
+
+export function useSpace(api: Partial<OperationsApi>, onError: (error: unknown) => void) {
+  const workspace = useContext(WorkbenchContext)
+  const spaces = useRead('spaces:' + (workspace?.spaceVersion ?? 0), signal => api.spaces?.(signal), onError)
+  const locked = workspace?.session.tenantId
+  const items = spaces.data?.items ?? []
+  const tenant = locked || workspace?.tenantId || items[0]?.tenantId || ''
+  return {
+    spaces, tenant, locked: !!locked, items,
+    select: (id: string) => workspace?.selectTenant(id),
+    refresh: workspace?.refreshSpaces ?? spaces.refresh,
+  }
+}
+
+export function SpacePicker({ items, tenant, change, disabled }: { items: EnterpriseSpace[]; tenant: string; change(id: string): void; disabled?: boolean }) {
+  return <label>企业空间<select value={tenant} onChange={event => change(event.target.value)} disabled={disabled}>
+    {!items.some(item => item.tenantId === tenant) && <option value={tenant}>{tenant ? '当前企业空间' : '暂无企业空间'}</option>}
+    {items.map(space => <option key={space.tenantId} value={space.tenantId}>{space.name}</option>)}
+  </select></label>
+}
+
+export const statusLabels: Record<string, string> = {
+  active: '正常', disabled: '已禁用', locked: '已锁定', pending_approval: '待审批', approved: '已通过', rejected: '已驳回',
+  accepted: '已接受', revoked: '已撤销', expired: '已过期', succeeded: '成功', failed: '失败', blocked: '已拦截',
+  sent: '已发送', skipped: '已跳过',
+}

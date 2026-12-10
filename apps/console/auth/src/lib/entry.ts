@@ -15,6 +15,7 @@
 
 export const AUTHORIZE_PATH = '/connect/authorize'
 export const LOGIN_PATH = '/login'
+export const INVITE_PATH = '/login/invite'
 export const SELECT_TENANT_PATH = '/login/select-tenant'
 export const ACCOUNT_CONNECTIONS_PATH = '/login/account/connections'
 export const CONSENT_PATH = '/login/consent'
@@ -167,6 +168,7 @@ export type Route =
   | { page: 'account-connections' }
   | { page: 'setup' }
   | { page: 'login' }
+  | { page: 'invite' }
   | { page: 'select-tenant' }
   | { page: 'consent' }
   | { page: 'connector'; connectorId: string }
@@ -179,6 +181,7 @@ export function matchRoute(pathname: string): Route {
   if (path === ACCOUNT_CONNECTIONS_PATH) return { page: 'account-connections' }
   if (path === LOGIN_PATH + '/setup') return { page: 'setup' }
   if (path === LOGIN_PATH) return { page: 'login' }
+  if (path === INVITE_PATH) return { page: 'invite' }
   if (path === SELECT_TENANT_PATH) return { page: 'select-tenant' }
   if (path === CONSENT_PATH) return { page: 'consent' }
   if (path.startsWith(CONNECTOR_PATH_PREFIX)) {
@@ -195,6 +198,12 @@ export function matchRoute(pathname: string): Route {
 }
 
 const FLOW_ID = /^[A-Za-z0-9_-]{1,100}$/
+
+/** 邀请令牌只从邀请页的唯一 token 参数取得，并用作一个路径段。 */
+export function parseInvitationToken(search: string): string | null {
+  const [token, duplicate] = new URLSearchParams(search).getAll('token')
+  return token && duplicate === undefined && /^[A-Za-z0-9_-]{1,512}$/.test(token) ? token : null
+}
 
 /** 连接器落点与确认页的 flow 参数：只能有一个、只含安全字符。 */
 export function parseFlowId(search: string): string | null {

@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 · 组织与权限：用户管理、邮件邀请与入组审批</title>
+<link rel="stylesheet" href="../shared.css">
+<style>
+.page-head {
+  padding: 10px 14px; border-radius: calc(var(--radius) - 2px); background: var(--warn-bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
+}
+.page-head h1 { margin: 0; font-size: 13.5px; font-weight: 600; color: #92400E; display: flex; align-items: center; gap: 8px; }
+.page-head p { display: none; }
+
+/* 左栏「用户分组 + 入组审批队列」树 + 右侧「用户列表（支持勾选批量操作）/ 审批台 / 邮件邀请抽屉」 */
+.user-workbench {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 0;
+  border: 1px solid var(--border-l2); border-radius: var(--radius); overflow: hidden;
+}
+.left-group-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 0; border-radius: 0; border-right: 1px solid var(--border-l2); }
+.lg-head {
+  height: 44px; padding: 0 14px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.lg-head strong { font-size: 14px; font-weight: 650; }
+.lg-search { padding: 8px 10px; border-bottom: 1px solid var(--border-l1); }
+.lg-search input {
+  width: 100%; height: 30px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid var(--border-l2); background: var(--bg-base); font-size: 12px; outline: none;
+}
+.lg-body { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+.lg-section-lbl { font-size: 11px; font-weight: 600; color: var(--ink-4); padding: 8px 8px 3px; }
+.lg-item {
+  width: 100%; min-height: 35px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ink-1); font-size: 12.5px;
+  display: flex; align-items: center; justify-content: space-between; text-align: left;
+}
+.lg-item:hover { background: var(--bg-base); }
+.lg-item.active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+
+.right-main-col { display: flex; flex-direction: column; gap: 0; min-width: 0; min-height: 0; background: var(--bg-elevated); }
+.search-bar-card {
+  padding: 10px 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; flex: none;
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--border-l2);
+}
+.s-item { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+.s-item input, .s-item select {
+  height: 31px; padding: 0 10px; border-radius: calc(var(--radius) - 2px); border: 1px solid var(--border-l2);
+  background: var(--bg-elevated); font-size: 12.5px; outline: none;
+}
+
+.table-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: 0; }
+.action-toolbar {
+  height: 50px; padding: 0 18px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
+}
+.batch-bar {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 7px;
+  background: var(--brand-tint); color: var(--brand); font-size: 12.5px; font-weight: 550;
+}
+.batch-link {
+  border: 0; background: none; padding: 3px 8px; border-radius: 5px;
+  color: var(--ink-1); font-size: 12.5px; font-weight: 550;
+}
+.batch-link:hover { background: rgba(22, 100, 255, 0.12); color: var(--brand); }
+.batch-link.danger { color: var(--danger); }
+.table-scroll { flex: 1; overflow-y: auto; }
+
+.row-acts { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.row-link {
+  border: 0; background: none; padding: 2px 6px; border-radius: 5px;
+  color: var(--brand); font-size: 12.5px; font-weight: 500;
+}
+.row-link:hover { background: var(--brand-tint); }
+.row-link.danger { color: var(--danger); }
+.more-pop {
+  position: absolute; right: 0; top: 26px; width: 126px; padding: 5px; border-radius: 8px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2); box-shadow: var(--shadow-pop);
+  z-index: 30; display: none; flex-direction: column; gap: 2px; text-align: left;
+}
+.more-pop.open { display: flex; }
+.more-pop button {
+  height: 29px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent;
+  font-size: 12px; text-align: left; color: var(--ink-1);
+}
+.more-pop button:hover { background: var(--bg-base); color: var(--brand); }
+
+.dept-select-inline {
+  height: 28px; padding: 0 7px; border-radius: 6px;
+  border: 1px solid var(--border-l3); background: var(--bg-elevated); font-size: 12px;
+}
+.btn-approve {
+  height: 28px; padding: 0 11px; border-radius: 6px; border: 0;
+  background: var(--brand); color: #FFF; font-size: 12px; font-weight: 550;
+}
+.btn-reject {
+  height: 28px; padding: 0 10px; border-radius: 6px;
+  border: 1px solid var(--border-l2); background: var(--bg-elevated); color: var(--danger); font-size: 12px;
+}
+
+/* 右侧滑出式「发送邮件邀请 & 生成部门链接」抽屉 */
+.drawer-mask {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.34); z-index: 70;
+  display: none; justify-content: flex-end;
+}
+.drawer-mask.open { display: flex; }
+.invite-drawer {
+  width: 440px; height: 100%; background: var(--bg-elevated); border-left: 1px solid var(--border-l2);
+  box-shadow: var(--shadow-pop); display: flex; flex-direction: column;
+}
+.id-head {
+  padding: 16px 20px; border-bottom: 1px solid var(--border-l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.id-head h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.id-body { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 13px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fld label { font-size: 12px; font-weight: 550; color: var(--ink-2); }
+.fld label i { color: var(--danger); font-style: normal; }
+.fld input, .fld select, .fld textarea {
+  height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border-l3);
+  background: var(--bg-elevated); font-size: 12.5px; outline: none;
+}
+.fld textarea { height: 58px; padding: 7px 10px; resize: none; font-family: var(--mono); font-size: 12px; }
+.mail-card-preview {
+  padding: 13px; border-radius: 10px; background: var(--wash); border: 1px solid var(--brand-card-border);
+  display: flex; flex-direction: column; gap: 8px; font-size: 12px;
+}
+.mail-inner {
+  padding: 12px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.id-foot {
+  padding: 13px 20px; border-top: 1px solid var(--border-l2); background: var(--bg-base);
+  display: flex; justify-content: flex-end; gap: 9px;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="console-shell" data-console-page="invitations" data-ent-configured="true">
+  <div class="console-frame">
+    <header class="console-toolbar">
+      <button type="button" class="tb-icon-btn" data-collapse-btn><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="tb-divider"></span>
+      <div class="breadcrumb"><span>组织与权限</span><span>›</span><strong>用户与邀请审批</strong></div>
+      <div class="tb-right">
+        <span class="pill ok">SMTP 邮件与实时推送均在线</span>
+        <span class="console-avatar">林</span>
+      </div>
+    </header>
+
+    <main class="console-main" style="padding:12px;gap:10px;overflow:hidden">
+      <div class="page-head">
+        <div>
+          <h1>● 定向邮件邀请与部门邀请链接统一采用「邮箱核验 + 管理员入组审批」；审批通过后自动写入审计并向客户端实时推送。</h1>
+          <p></p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-outline" id="btn-open-invite-2">
+            <svg class="ic"><use href="#i-copy"/></svg>生成部门邀请链接
+          </button>
+          <button type="button" class="btn-primary" id="btn-open-invite">
+            <svg class="ic"><use href="#i-mail"/></svg>发送邮件邀请
+          </button>
+        </div>
+      </div>
+
+      <div class="user-workbench">
+        <!-- 左栏：用户视图与用户分组树 -->
+        <aside class="card left-group-card" aria-label="用户与入组队列">
+          <div class="lg-head">
+            <strong>用户目录与分组</strong>
+            <button type="button" class="tb-icon-btn" title="新建用户分组"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="lg-search">
+            <input type="text" placeholder="搜索用户分组…">
+          </div>
+          <div class="lg-body">
+            <button type="button" class="lg-item active" data-left-mode="users">
+              <span>全部用户</span>
+              <span class="pill gray">46</span>
+            </button>
+            <button type="button" class="lg-item" data-left-mode="approvals">
+              <span>待审批入组申请</span>
+              <span class="pill warn" id="left-pending-pill">3 待审</span>
+            </button>
+            <button type="button" class="lg-item" data-left-mode="links">
+              <span>已发邮件与邀请链接</span>
+              <span class="pill blue">7</span>
+            </button>
+
+            <div class="lg-section-lbl">自定义用户组（Group）</div>
+            <button type="button" class="lg-item" data-left-mode="users">
+              <span>产线智能体专项组</span>
+              <span class="pill gray">12</span>
+            </button>
+            <button type="button" class="lg-item" data-left-mode="users">
+              <span>设备工艺专家组</span>
+              <span class="pill gray">8</span>
+            </button>
+            <button type="button" class="lg-item" data-left-mode="users">
+              <span>外部供应商联调组</span>
+              <span class="pill gray">5</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- 右侧主工作区 -->
+        <div class="right-main-col">
+          <section class="card search-bar-card">
+            <div class="s-item">
+              <span>关键词</span>
+              <input type="text" placeholder="账号 / 姓名 / 手机号 / 邮箱" style="width:200px">
+            </div>
+            <div class="s-item">
+              <span>状态</span>
+              <select>
+                <option value="">全部</option>
+                <option>启用</option>
+                <option>禁用</option>
+                <option>锁定</option>
+              </select>
+            </div>
+            <button type="button" class="btn-primary btn-sm" style="height:31px;padding:0 13px">查询</button>
+            <button type="button" class="btn-outline btn-sm" style="height:31px;padding:0 12px">重置</button>
+          </section>
+
+          <!-- 模式 A：正式用户表格（支持勾选多行自动切换为批量操作栏！） -->
+          <section class="card table-panel" id="mode-users">
+            <div class="action-toolbar">
+              <!-- 未勾选行时的常规按钮栏 -->
+              <div id="normal-user-actions" style="display:flex;align-items:center;gap:8px">
+                <button type="button" class="btn-primary btn-sm" style="height:32px;padding:0 12px">+ 新建用户</button>
+                <button type="button" class="btn-outline btn-sm" style="height:32px;padding:0 12px" id="btn-toolbar-invite">
+                  <svg class="ic" style="width:13px;height:13px"><use href="#i-mail"/></svg>邮件邀请入组
+                </button>
+                <button type="button" class="btn-outline btn-sm" style="height:32px">第三方同步 ▾</button>
+                <button type="button" class="row-link">↓ 导出</button>
+                <button type="button" class="row-link">↑ 导入</button>
+              </div>
+
+              <!-- 勾选多行复选框后自动切换的批量操作栏 -->
+              <div id="batch-user-actions" class="batch-bar hidden">
+                <span>已选 <b id="sel-count">0</b> 名用户：</span>
+                <button type="button" class="batch-link">调整岗位</button>
+                <button type="button" class="batch-link">启用</button>
+                <button type="button" class="batch-link">禁用</button>
+                <button type="button" class="batch-link">锁定</button>
+                <button type="button" class="batch-link danger">删除</button>
+              </div>
+
+              <button type="button" class="btn-outline btn-sm" id="btn-jump-approvals" style="color:var(--warn);border-color:rgba(180,83,9,0.28);background:var(--warn-bg)">
+                有 3 条邮件受邀入组申请待审批 →
+              </button>
+            </div>
+
+            <div class="table-scroll">
+              <table class="console-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px"><input type="checkbox" id="chk-all-users" style="accent-color:var(--brand)"></th>
+                    <th>账号</th>
+                    <th>姓名</th>
+                    <th>手机 / 邮箱</th>
+                    <th>所属组织 / 岗位</th>
+                    <th>创建时间</th>
+                    <th>排序</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><input type="checkbox" class="user-row-chk" style="accent-color:var(--brand)"></td>
+                    <td><code>linxiaozhou</code></td>
+                    <td><strong>林晓舟</strong></td>
+                    <td>138 0013 8000<div style="font-size:11.5px;color:var(--ink-3)">linxiaozhou@huachen.example</div></td>
+                    <td>工业智能体工程部 · 智能体架构负责人</td>
+                    <td>2026-11-18 09:30</td>
+                    <td>1</td>
+                    <td><span class="pill ok">启用</span></td>
+                    <td><span style="font-size:12px;color:var(--ink-4)">企业超管</span></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="user-row-chk" style="accent-color:var(--brand)"></td>
+                    <td><code>shenshuyao</code></td>
+                    <td><strong>沈书瑶</strong></td>
+                    <td>139 1024 6612<div style="font-size:11.5px;color:var(--ink-3)">shenshuyao@huachen.example</div></td>
+                    <td>工业智能体工程部 · 高级智能体研发工程师</td>
+                    <td>2026-11-22 14:15</td>
+                    <td>10</td>
+                    <td><span class="pill ok">启用</span></td>
+                    <td>
+                      <div class="row-acts">
+                        <button type="button" class="row-link">编辑</button>
+                        <button type="button" class="row-link danger">删除</button>
+                        <button type="button" class="row-link" data-more-btn>更多 ▾</button>
+                        <div class="more-pop">
+                          <button type="button">重置密码</button>
+                          <button type="button">调整岗位</button>
+                          <button type="button">查看权限</button>
+                          <button type="button">社交账号绑定</button>
+                          <button type="button">工作交接</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="user-row-chk" style="accent-color:var(--brand)"></td>
+                    <td><code>zhouhaoran</code></td>
+                    <td><strong>周浩然</strong></td>
+                    <td>135 7712 9081<div style="font-size:11.5px;color:var(--ink-3)">zhouhaoran@huachen.example</div></td>
+                    <td>工业智能体工程部 · 工艺知识库工程师</td>
+                    <td>2026-12-01 11:02</td>
+                    <td>20</td>
+                    <td><span class="pill warn">锁定</span></td>
+                    <td>
+                      <div class="row-acts">
+                        <button type="button" class="row-link">编辑</button>
+                        <button type="button" class="row-link" style="color:var(--ok)">解除锁定</button>
+                        <button type="button" class="row-link" data-more-btn>更多 ▾</button>
+                        <div class="more-pop">
+                          <button type="button">重置密码</button>
+                          <button type="button">解除锁定</button>
+                          <button type="button">调整岗位</button>
+                          <button type="button">查看权限</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="user-row-chk" style="accent-color:var(--brand)"></td>
+                    <td><code>wangzhiyuan</code></td>
+                    <td><strong>王致远</strong></td>
+                    <td>137 5501 3319<div style="font-size:11.5px;color:var(--ink-3)">wangzhiyuan@huachen.example</div></td>
+                    <td>数字化交付与运维部 · 实施交付顾问</td>
+                    <td>2026-12-03 16:40</td>
+                    <td>30</td>
+                    <td><span class="pill gray" style="color:var(--danger);background:var(--danger-bg);border:0">禁用</span></td>
+                    <td>
+                      <div class="row-acts">
+                        <button type="button" class="row-link">编辑</button>
+                        <button type="button" class="row-link">工作交接</button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 模式 B：待审批入组申请队列 -->
+          <section class="card table-panel hidden" id="mode-approvals">
+            <div class="action-toolbar">
+              <strong>待审批入组申请（受邀人已完成邮箱验证码核验，审批通过即开通客户端登录并实时推送通知）</strong>
+              <button type="button" class="btn-primary btn-sm" id="btn-approval-invite">+ 继续发送邮件邀请</button>
+            </div>
+            <div class="table-scroll">
+              <table class="console-table">
+                <thead>
+                  <tr>
+                    <th>申请人 / 已验证邮箱</th>
+                    <th>邀请来源</th>
+                    <th>审批归属部门与岗位（可调整）</th>
+                    <th>提交时间 / 备注</th>
+                    <th>审批操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>陈宇</strong> <span class="pill ok">邮箱已核验</span><div style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">chenyu@huachen.example</div></td>
+                    <td><span class="pill blue">邮件定向邀请</span><div style="font-size:11.5px;color:var(--ink-3)">林晓舟 发起</div></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <select class="dept-select-inline"><option selected>工业智能体工程部</option><option>运动控制与算法部</option></select>
+                        <select class="dept-select-inline"><option selected>工艺知识库工程师</option><option>高级智能体研发工程师</option></select>
+                      </div>
+                    </td>
+                    <td>10 分钟前<div style="font-size:11.5px;color:var(--ink-3)">工号 HC-1082</div></td>
+                    <td>
+                      <button type="button" class="btn-reject" data-reject="陈宇">驳回</button>
+                      <button type="button" class="btn-approve" data-approve="陈宇">审批通过</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>唐知微</strong> <span class="pill ok">邮箱已核验</span><div style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">tangzhiwei@huachen.example</div></td>
+                    <td><span class="pill teal">部门邀请链接</span><div style="font-size:11.5px;color:var(--ink-3)">产线联调实验室</div></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <select class="dept-select-inline"><option selected>苏州研究院 / 产线联调实验室</option></select>
+                        <select class="dept-select-inline"><option selected>视觉联调工程师</option></select>
+                      </div>
+                    </td>
+                    <td>35 分钟前<div style="font-size:11.5px;color:var(--ink-3)">二期视觉工位组</div></td>
+                    <td>
+                      <button type="button" class="btn-reject" data-reject="唐知微">驳回</button>
+                      <button type="button" class="btn-approve" data-approve="唐知微">审批通过</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><strong>贺嘉树</strong> <span class="pill ok">邮箱已核验</span> <span class="pill gray">既有账号</span><div style="font-size:12px;color:var(--ink-3);font-family:var(--mono)">hejiashu@huachen.example</div></td>
+                    <td><span class="pill blue">跨空间邀请</span><div style="font-size:11.5px;color:var(--ink-3)">兼入华辰精工</div></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <select class="dept-select-inline"><option selected>数字化交付与运维部</option></select>
+                        <select class="dept-select-inline"><option selected>实施交付顾问</option></select>
+                      </div>
+                    </td>
+                    <td>1 小时前<div style="font-size:11.5px;color:var(--ink-3)">原属新材料空间</div></td>
+                    <td>
+                      <button type="button" class="btn-reject" data-reject="贺嘉树">驳回</button>
+                      <button type="button" class="btn-approve" data-approve="贺嘉树">审批通过</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 模式 C：已发邮件与部门邀请链接 -->
+          <section class="card table-panel hidden" id="mode-links">
+            <div class="action-toolbar">
+              <strong>生效中的邮件邀请与部门邀请链接（所有经链接提交者统一进入待审批）</strong>
+              <button type="button" class="btn-primary btn-sm" id="btn-links-invite">+ 发送新邀请</button>
+            </div>
+            <div class="table-scroll">
+              <table class="console-table">
+                <thead>
+                  <tr>
+                    <th>类型 / 目标</th>
+                    <th>预设归属组织与岗位</th>
+                    <th>域名限制与有效期</th>
+                    <th>当前进度</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="pill blue">定向邮件</span> <code>wuyifan.ext@huachen.example</code></td>
+                    <td>工业智能体工程部 · 算法实习生</td>
+                    <td>剩余 6 天</td>
+                    <td><span class="pill gray">邮件已送达 · 待点击</span></td>
+                    <td><button type="button" class="row-link">复制链接</button><button type="button" class="row-link">重发</button><button type="button" class="row-link danger">撤销</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="pill teal">部门链接</span> <code>.../login/invite?dept=agent</code></td>
+                    <td>工业智能体工程部 · 工艺知识库工程师</td>
+                    <td>仅限 <code>@huachen.example</code> · 剩余 7 天</td>
+                    <td>已提交 4 人（1 待审）</td>
+                    <td><button type="button" class="row-link">复制链接</button><button type="button" class="row-link danger">停用链接</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 右侧滑出式：发送邮件邀请抽屉 -->
+<div class="drawer-mask" id="invite-drawer-mask">
+  <aside class="invite-drawer" role="dialog" aria-labelledby="id-title">
+    <div class="id-head">
+      <h3 id="id-title">发送邮件邀请 / 生成邀请链接</h3>
+      <button type="button" class="tb-icon-btn" id="btn-close-invite">✕</button>
+    </div>
+    <div class="id-body">
+      <div class="fld">
+        <label>目标企业空间 <i>*</i></label>
+        <select><option selected>华辰精工科技有限公司 (huachen)</option><option>华辰新材料联合创新中心 (hc-mat)</option></select>
+      </div>
+      <div class="fld">
+        <label>预设归属组织（部门） <i>*</i></label>
+        <select><option selected>华辰精工 / 智能制造研发院 / 工业智能体工程部</option><option>华辰精工 / 数字化交付与运维部</option></select>
+      </div>
+      <div class="fld">
+        <label>预设主岗位与角色 <i>*</i></label>
+        <select><option selected>工艺知识库工程师 · 正式成员</option><option>高级智能体研发工程师 · 正式成员</option></select>
+      </div>
+      <div class="fld">
+        <label>受邀人邮箱（多个邮箱用逗号或换行分隔） <i>*</i></label>
+        <textarea>fangzhou@huachen.example, xuning@huachen.example</textarea>
+      </div>
+      <div class="fld">
+        <label>有效期与通知策略</label>
+        <select><option selected>7 天内有效 · 受邀人提交后实时推送给管理员审批</option><option>24 小时内有效 · 受邀人提交后实时推送给管理员审批</option></select>
+      </div>
+
+      <div class="mail-card-preview">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>SMTP 邀请信预览</strong>
+          <span class="pill warn">提交后需审批</span>
+        </div>
+        <div class="mail-inner">
+          <b>林晓舟 邀请你加入「华辰精工 · 工业智能体工程部」</b>
+          <span style="color:var(--ink-3)">点击专属链接验证邮箱并设置账号资料，管理员审批通过后即可登录匠心客户端。</span>
+          <div style="height:29px;border-radius:6px;background:var(--brand);color:#FFF;display:grid;place-items:center;font-weight:600">接受邀请并提交加入申请 →</div>
+        </div>
+      </div>
+    </div>
+    <div class="id-foot">
+      <button type="button" class="btn-outline" id="btn-cancel-invite">取消</button>
+      <button type="button" class="btn-primary" id="btn-confirm-send">发送邀请邮件并复制链接</button>
+    </div>
+  </aside>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+// 1. 左栏切换：全部用户 / 待审批入组 / 邀请链接
+function switchMode(mode) {
+  document.querySelectorAll('[data-left-mode]').forEach((b, i) => {
+    const match = b.dataset.leftMode === mode && (mode !== 'users' || i === 0);
+    b.classList.toggle('active', match);
+  });
+  ['users', 'approvals', 'links'].forEach((m) => {
+    document.getElementById('mode-' + m).classList.toggle('hidden', m !== mode);
+  });
+}
+document.querySelectorAll('[data-left-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-left-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+    ['users', 'approvals', 'links'].forEach((m) => {
+      document.getElementById('mode-' + m).classList.toggle('hidden', m !== btn.dataset.leftMode);
+    });
+  });
+});
+document.getElementById('btn-jump-approvals').addEventListener('click', () => switchMode('approvals'));
+
+// 2. 勾选用户复选框自动切换为批量操作栏（调整岗位 / 启用 / 禁用 / 锁定 / 删除）
+const rowChks = [...document.querySelectorAll('.user-row-chk')];
+const allChk = document.getElementById('chk-all-users');
+function syncBatchToolbar() {
+  const n = rowChks.filter((c) => c.checked).length;
+  document.getElementById('sel-count').textContent = String(n);
+  document.getElementById('normal-user-actions').classList.toggle('hidden', n > 0);
+  document.getElementById('batch-user-actions').classList.toggle('hidden', n === 0);
+}
+rowChks.forEach((c) => c.addEventListener('change', syncBatchToolbar));
+allChk.addEventListener('change', () => { rowChks.forEach((c) => { c.checked = allChk.checked; }); syncBatchToolbar(); });
+
+// 3. 行内「更多 ▾」操作菜单
+document.querySelectorAll('[data-more-btn]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = btn.nextElementSibling;
+    document.querySelectorAll('.more-pop').forEach((p) => { if (p !== pop) p.classList.remove('open'); });
+    pop.classList.toggle('open');
+  });
+});
+document.addEventListener('click', () => document.querySelectorAll('.more-pop').forEach((p) => p.classList.remove('open')));
+
+// 4. 审批通过 -> 联动写入审计并向受邀人客户端 & 管理员推送实时通知
+document.querySelectorAll('[data-approve]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const who = btn.dataset.approve;
+    btn.parentElement.innerHTML = `<span class="pill ok">✓ 已批准入组（已发邮件 + 前端推送）</span>`;
+    const left = document.querySelectorAll('[data-approve]').length;
+    document.getElementById('left-pending-pill').textContent = left + ' 待审';
+    if (window.__triggerLivePush) {
+      window.__triggerLivePush('入组审批已完成并推送给受邀人', '已批准 ' + who + ' 加入「工业智能体工程部」，审计链已落库', './14-AuditAndNotifications.html');
+    }
+  });
+});
+document.querySelectorAll('[data-reject]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    btn.parentElement.innerHTML = `<span class="pill gray">已驳回并通知</span>`;
+  });
+});
+
+// 5. 邮件邀请抽屉开关
+const invMask = document.getElementById('invite-drawer-mask');
+['btn-open-invite', 'btn-open-invite-2', 'btn-toolbar-invite', 'btn-approval-invite', 'btn-links-invite'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', () => invMask.classList.add('open'));
+});
+['btn-close-invite', 'btn-cancel-invite'].forEach((id) => {
+  document.getElementById(id).addEventListener('click', () => invMask.classList.remove('open'));
+});
+document.getElementById('btn-confirm-send').addEventListener('click', () => {
+  invMask.classList.remove('open');
+  if (window.__triggerLivePush) {
+    window.__triggerLivePush('邮件邀请已投递并记入消息中心', '已向 fangzhou 等 2 人发出专属邀请链接', './14-AuditAndNotifications.html');
+  }
+});
+</script>
+</body>
+</html>

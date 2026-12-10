@@ -100,6 +100,7 @@ function indexHtml() {
 </div>
 <script>
 const EXTRAS = [
+  { id:'extra:invite', title:'客户端登录：组织机构与邮件邀请审批全流程', url:'/desktop-login/invite-and-org-flow.html' },
   { id:'extra:login', title:'桌面欢迎页与浏览器登录样张', url:'/desktop-login/specimen.html' },
   { id:'extra:color', title:'界面用色与对比度样张', url:'/color-spec/jiangxin-color-specimen.html' },
 ];

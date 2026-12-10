@@ -1,14 +1,58 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 
 export type IntegrationTab = 'providers' | 'sms' | 'email'
-export type ConsoleRoute = 'home' | 'enterprise' | 'portal-branding' | 'login-methods' | 'models' | 'connectors' | IntegrationTab
+export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
+export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
+export const workbenchRoutes = ['agent-services', 'mcp-services', 'plugins', 'org-directory', 'invitations', 'roles-permissions', 'audit-notify'] as const
+export type WorkbenchRoute = typeof workbenchRoutes[number]
+function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
+  return (workbenchRoutes as readonly (string | null)[]).includes(section)
+}
+
+export type ConsoleRoute =
+  | WorkbenchRoute
+  | 'join-approvals'
+  | 'invitation-history'
+  | 'send-invitation'
+  | 'home'
+  | 'enterprise'
+  | SystemParamTab
+  | SystemStrategyTab
+  | 'auth-apps'
+  | 'models'
+  | 'connectors'
+  | IntegrationTab
 
 export function currentRoute(): ConsoleRoute {
   const query = new URLSearchParams(location.search)
   const section = query.get('section')
-  if (section === 'enterprise') return 'enterprise'
+  if (section === 'invitations') {
+    const view = query.get('view')
+    if (view === 'history') return 'invitation-history'
+    if (view === 'approvals') return 'join-approvals'
+    if (view === 'send') return 'send-invitation'
+  }
+  if (isWorkbenchRoute(section)) return section
+  if (section === 'system-params') {
+    const tab = query.get('tab')
+    if (tab === 'branding') return 'portal-branding'
+    if (tab === 'schedule') return 'schedule-settings'
+    if (tab === 'log') return 'log-settings'
+    return 'system-params'
+  }
+  if (section === 'enterprise') return 'system-params'
   if (section === 'portal-branding') return 'portal-branding'
+  if (section === 'schedule-settings') return 'schedule-settings'
+  if (section === 'log-settings') return 'log-settings'
+  if (section === 'system-strategy') {
+    const tab = query.get('tab')
+    if (tab === 'password') return 'password-policy'
+    if (tab === 'methods') return 'login-methods'
+    return 'system-strategy'
+  }
+  if (section === 'password-policy') return 'password-policy'
   if (section === 'login-methods') return 'login-methods'
+  if (section === 'auth-apps') return 'auth-apps'
   if (section === 'models') return 'models'
   if (section === 'connectors') return 'connectors'
   if (section === 'integrations') {
@@ -20,10 +64,19 @@ export function currentRoute(): ConsoleRoute {
 }
 
 export function routePath(route: ConsoleRoute) {
+  if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
+  if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
+  if (route === 'send-invitation') return '/admin/?section=invitations&view=send'
+  if (isWorkbenchRoute(route)) return '/admin/?section=' + route
   if (route === 'home') return '/admin/'
-  if (route === 'enterprise') return '/admin/?section=enterprise'
-  if (route === 'portal-branding') return '/admin/?section=portal-branding'
-  if (route === 'login-methods') return '/admin/?section=login-methods'
+  if (route === 'system-params' || route === 'enterprise') return '/admin/?section=system-params'
+  if (route === 'portal-branding') return '/admin/?section=system-params&tab=branding'
+  if (route === 'schedule-settings') return '/admin/?section=system-params&tab=schedule'
+  if (route === 'log-settings') return '/admin/?section=system-params&tab=log'
+  if (route === 'system-strategy') return '/admin/?section=system-strategy'
+  if (route === 'password-policy') return '/admin/?section=system-strategy&tab=password'
+  if (route === 'login-methods') return '/admin/?section=system-strategy&tab=methods'
+  if (route === 'auth-apps') return '/admin/?section=auth-apps'
   if (route === 'models') return '/admin/?section=models'
   if (route === 'connectors') return '/admin/?section=connectors'
   return '/admin/?section=integrations' + (route === 'providers' ? '' : '&tab=' + route)
@@ -45,13 +98,13 @@ export function useConsoleRoute() {
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
   }, [])
-  function navigate(next: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>) {
+  const navigate = useCallback((next: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>) => {
     if (event && (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return
     event?.preventDefault()
     const path = routePath(next)
     if (location.pathname + location.search + location.hash === path) return
     history.pushState(null, '', path)
     setRoute(next)
-  }
+  }, [])
   return { route, navigate }
 }

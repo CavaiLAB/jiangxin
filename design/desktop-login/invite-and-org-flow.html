@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户端登录与邮件邀请入组审批全流程设计样张</title>
+<style>
+:root {
+  --bg: #FFFFFF;
+  --page: #E7EAF0;
+  --field: #F3F5F8;
+  --l1: #0F1115;
+  --l2: #43454A;
+  --l3: #61666B;
+  --l4: #8A9099;
+  --line: rgba(0, 0, 0, 0.10);
+  --line2: rgba(0, 0, 0, 0.06);
+  --accent: #1664FF;
+  --accent2: #1358E0;
+  --tint: #F0F5FF;
+  --cyan: #12B8D0;
+  --cyan2: #2FD4C8;
+  --ok: #15803D;
+  --ok-bg: #E6F6EC;
+  --warn: #B45309;
+  --warn-bg: #FEF3C7;
+  --danger: #D92D20;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--l1); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+/* 顶部流程快速导览栏 */
+.flow-topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 36px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.flow-topbar h1 { margin: 0; font-size: 16px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+.flow-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.flow-steps a {
+  text-decoration: none; font-size: 12.5px; font-weight: 550; color: var(--l2);
+  padding: 5px 11px; border-radius: 999px; background: var(--field); border: 1px solid var(--line2);
+}
+.flow-steps a:hover { background: var(--tint); color: var(--accent); border-color: rgba(22, 100, 255, 0.25); }
+
+.sheet { padding: 32px 36px 44px; display: flex; flex-direction: column; gap: 36px; max-width: 1580px; margin: 0 auto; }
+.sec-block { display: flex; flex-direction: column; gap: 14px; }
+.sec-head h2 { margin: 0; font-size: 19px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+.sec-head p { margin: 4px 0 0; font-size: 13px; color: var(--l3); }
+.row-tiles { display: grid; grid-template-columns: repeat(3, minmax(460px, 1fr)); gap: 22px; align-items: start; }
+
+/* 浏览器窗口外壳（与 desktop-login/specimen.html 同源） */
+.browser-win {
+  position: relative; height: 676px; border-radius: 14px; overflow: hidden;
+  background: #FFFFFF; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 18px 44px rgba(15, 23, 42, 0.13);
+  display: flex; flex-direction: column;
+}
+.browser-bar {
+  height: 38px; flex: none; padding: 0 14px; background: #F4F6F9; border-bottom: 1px solid var(--line2);
+  display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--l3);
+}
+.dots { display: flex; gap: 6px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.dots i:nth-child(1) { background: #FF5F57; }
+.dots i:nth-child(2) { background: #FEBC2E; }
+.dots i:nth-child(3) { background: #28C840; }
+.addr {
+  flex: 1; height: 24px; padding: 0 10px; border-radius: 6px; background: #FFFFFF; border: 1px solid var(--line2);
+  display: flex; align-items: center; font-family: var(--mono); font-size: 11.5px; color: var(--l3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stage-tag {
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  background: var(--tint); color: var(--accent);
+}
+
+/* 浅蓝科技网格底与顶部蓝青渐变线圆角白卡片 */
+.tech-canvas {
+  position: relative; flex: 1; display: grid; place-items: center; padding: 20px; overflow: hidden;
+  background:
+    radial-gradient(480px 300px at 90% 105%, rgba(47, 212, 200, 0.20), transparent 70%),
+    radial-gradient(420px 280px at 6% -6%, rgba(22, 100, 255, 0.13), transparent 70%),
+    linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 58%, #EDF6FF 100%);
+}
+.tech-canvas::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(22, 100, 255, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(22, 100, 255, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.jx-card {
+  position: relative; z-index: 2; width: 400px;
+  background: rgba(255, 255, 255, 0.98); border-radius: 20px; padding: 24px 32px 20px;
+  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.06), 0 24px 56px rgba(16, 40, 90, 0.14);
+  display: flex; flex-direction: column;
+}
+.jx-card::before {
+  content: ""; position: absolute; left: 28px; right: 28px; top: 0; height: 2.5px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--cyan2) 70%, transparent);
+}
+.brand-row {
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--l2);
+}
+.brand-row img { width: 32px; height: 32px; }
+.brand-orb {
+  width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #FFF;
+  font-size: 14px; font-weight: 700; display: grid; place-items: center;
+}
+.ctx-sub { margin: 4px 0 0; text-align: center; font-size: 12.5px; color: var(--l3); }
+.jx-card h3 { margin: 14px 0 0; text-align: center; font-size: 19px; font-weight: 650; }
+.hint { margin: 4px 0 0; text-align: center; font-size: 12.5px; color: var(--l3); line-height: 1.5; }
+
+/* 邀请摘要胸牌 */
+.invite-badge-card {
+  margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+  background: var(--tint); border: 1px solid rgba(22, 100, 255, 0.16);
+  display: flex; flex-direction: column; gap: 5px; font-size: 12.5px;
+}
+.invite-badge-card .row { display: flex; justify-content: space-between; gap: 8px; }
+.invite-badge-card .lbl { color: var(--l3); }
+.invite-badge-card .val { font-weight: 600; color: var(--l1); }
+
+/* 填充式输入框与按钮（对齐客户端卡片样式） */
+.field {
+  display: flex; align-items: center; height: 44px; border-radius: 11px;
+  background: var(--field); padding: 0 13px; gap: 8px; font-size: 13.5px; margin-top: 10px;
+  border: 1px solid transparent;
+}
+.field input {
+  border: 0; background: transparent; outline: none; width: 100%; font-size: 13.5px; color: var(--l1);
+}
+.field.locked { background: #EEF2F7; color: var(--l2); font-family: var(--mono); font-size: 12.5px; }
+.field .act { margin-left: auto; color: var(--accent); font-size: 12.5px; font-weight: 600; white-space: nowrap; border: 0; background: none; padding: 0; }
+.primary-btn {
+  width: 100%; height: 44px; border: 0; border-radius: 11px;
+  background: var(--accent); color: #FFFFFF; font-size: 14.5px; font-weight: 600;
+  margin-top: 16px; box-shadow: 0 8px 18px rgba(22, 100, 255, 0.22);
+}
+.primary-btn:hover { background: var(--accent2); }
+.ghost-btn {
+  width: 100%; height: 38px; border: 1px solid var(--line); border-radius: 10px;
+  background: #FFFFFF; color: var(--l2); font-size: 13px; font-weight: 550; margin-top: 9px;
+}
+
+/* 状态药丸与审批时间轴 */
+.pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px;
+  border-radius: 5px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.blue { background: var(--tint); color: var(--accent); }
+
+.timeline {
+  margin-top: 16px; padding: 14px 15px; border-radius: 12px;
+  background: var(--field); display: flex; flex-direction: column; gap: 12px;
+}
+.tl-step { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
+.tl-dot {
+  width: 20px; height: 20px; border-radius: 50%; flex: none; margin-top: 1px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700;
+}
+.tl-dot.done { background: var(--ok-bg); color: var(--ok); }
+.tl-dot.curr { background: var(--warn-bg); color: var(--warn); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16); }
+.tl-dot.next { background: #E5E7EB; color: var(--l3); }
+.tl-step b { display: block; color: var(--l1); font-size: 13px; }
+.tl-step small { color: var(--l3); display: block; margin-top: 1px; }
+
+/* 多组织工作空间选择列表（含已激活 + 审批中对比） */
+.org-pick-list { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.org-pick-item {
+  width: 100%; text-align: left; padding: 12px 14px; border-radius: 11px;
+  border: 1px solid var(--line); background: #FFFFFF;
+  display: flex; align-items: flex-start; gap: 11px; transition: border-color 140ms ease;
+}
+.org-pick-item.selected { border: 1.5px solid var(--accent); background: #F8FBFF; box-shadow: 0 2px 10px rgba(22, 100, 255, 0.08); }
+.org-pick-item.pending { background: #FAFAFB; border-style: dashed; opacity: 0.88; cursor: not-allowed; }
+.org-av {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--tint); color: var(--accent);
+  font-weight: 700; font-size: 14px; display: grid; place-items: center; flex: none;
+}
+.org-pick-body { flex: 1; min-width: 0; }
+.org-pick-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 650; font-size: 13.5px; }
+.org-pick-dept { font-size: 12px; color: var(--l3); margin-top: 2px; }
+.org-pick-tags { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+
+.return-foot {
+  margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line2);
+  text-align: center; font-size: 11.5px; color: var(--l4);
+}
+
+/* 邮件信件模拟卡片 */
+.mail-window {
+  position: relative; z-index: 2; width: 416px; border-radius: 16px; background: #FFFFFF;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.13), 0 0 0 1px rgba(15, 17, 21, 0.06); overflow: hidden;
+}
+.mail-meta { padding: 14px 20px; background: #F8FAFC; border-bottom: 1px solid var(--line2); font-size: 12px; color: var(--l3); display: flex; flex-direction: column; gap: 4px; }
+.mail-meta b { color: var(--l1); font-size: 13.5px; }
+.mail-body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--l2); }
+.caption { font-size: 12.5px; color: var(--l3); line-height: 1.55; padding: 0 2px; }
+.caption b { color: var(--l1); }
+
+/* 实时推送连接标识 */
+.sse-live-bar {
+  margin-top: 12px; padding: 7px 11px; border-radius: 9px;
+  background: #F0FDF4; border: 1px solid rgba(21, 128, 61, 0.18);
+  display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #166534;
+}
+.sse-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #16A34A; flex: none;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.20);
+}
+
+/* 第三阶段：客户端工作区实时推送外壳 */
+.row-tiles-2 { display: grid; grid-template-columns: repeat(2, minmax(560px, 1fr)); gap: 22px; align-items: start; }
+.client-app-shell {
+  position: relative; flex: 1; display: grid; grid-template-columns: 224px 1fr; overflow: hidden;
+  background: #F7F8FA;
+}
+.client-side {
+  background: #F1F3F7; border-right: 1px solid var(--line2); padding: 14px 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.client-org-switcher {
+  padding: 9px 10px; border-radius: 10px; background: #FFFFFF; border: 1px solid var(--line2);
+  display: flex; align-items: center; gap: 9px;
+}
+.client-nav-item {
+  padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--l2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.client-nav-item.active { background: #E6EEFF; color: var(--accent); font-weight: 600; }
+.client-user-foot {
+  margin-top: auto; padding: 10px; border-radius: 10px; background: #FFFFFF; border: 1px solid var(--line2);
+  display: flex; flex-direction: column; gap: 4px; font-size: 12px;
+}
+.client-main {
+  position: relative; display: flex; flex-direction: column; background: #FFFFFF; overflow: hidden;
+}
+.client-main-top {
+  height: 48px; padding: 0 18px; border-bottom: 1px solid var(--line2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.client-bell-btn {
+  position: relative; height: 32px; padding: 0 11px; border-radius: 8px;
+  border: 1px solid var(--line); background: #FFFFFF; font-size: 12.5px; font-weight: 550;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.client-bell-badge {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--danger); color: #FFFFFF; font-size: 11px; font-weight: 700;
+  display: inline-grid; place-items: center;
+}
+.push-toast-stack {
+  position: absolute; top: 58px; right: 18px; width: 344px; z-index: 10;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.push-toast-card {
+  background: #FFFFFF; border-radius: 13px; padding: 13px 15px;
+  border: 1px solid rgba(22, 100, 255, 0.22);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.push-toast-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.client-drawer {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 376px; background: #FFFFFF;
+  border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(15, 23, 42, 0.09);
+  display: flex; flex-direction: column;
+}
+.drawer-tabs {
+  display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line2); background: #FAFBFD;
+}
+.drawer-tab {
+  padding: 4px 9px; border-radius: 6px; font-size: 12px; border: 0; background: transparent; color: var(--l3);
+}
+.drawer-tab.active { background: var(--tint); color: var(--accent); font-weight: 600; }
+.msg-list { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; flex: 1; }
+.msg-card {
+  padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line2); background: #FAFBFD;
+  display: flex; flex-direction: column; gap: 4px; font-size: 12.5px;
+}
+.msg-card.unread { background: #F5F9FF; border-color: rgba(22, 100, 255, 0.20); }
+.msg-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+</style>
+</head>
+<body>
+
+<header class="flow-topbar">
+  <h1>
+    <img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="" width="26" height="26">
+    客户端登录 · 组织机构与邮件邀请审批全流程样张
+  </h1>
+  <nav class="flow-steps" aria-label="流程快速跳转">
+    <a href="#part-invite">第一阶段：收邀请邮件 → 核验提交待审批</a>
+    <a href="#part-client">第二阶段：客户端登录（待审批 / 多组织 / 入组确认）</a>
+    <a href="#part-push">第三阶段：前端实时消息推送与审计联动</a>
+  </nav>
+</header>
+
+<div class="sheet">
+  <!-- ==================== 第一阶段：受邀人邮件链接申请入组流程 ==================== -->
+  <section class="sec-block" id="part-invite">
+    <div class="sec-head">
+      <h2>第一阶段：邮件邀请链接 → 受邀人核验邮箱并提交申请 → 进入「待管理员审批」</h2>
+      <p>无论是管理员点对点发出的邀请邮件，还是分享的部门邀请链接，受邀人完成邮箱验证码核验与基础账号设置后均进入待审批队列，不直接放行客户端权限。</p>
+    </div>
+
+    <div class="row-tiles">
+      <!-- 画面 1：收到邀请邮件 -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">企业邮箱收件箱 · 来自 华辰精工智能体平台</span>
+            <span class="stage-tag">① 邀请邮件</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="mail-window">
+              <div class="mail-meta">
+                <b>林晓舟 邀请你加入「华辰精工 · 智能体工作区」</b>
+                <span>发件人：匠心企业通知 &lt;iclaw@emergen.cn&gt;</span>
+                <span>收件人：chenyu@huachen.example</span>
+              </div>
+              <div class="mail-body">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="brand-orb">华</span>
+                  <strong style="color:var(--l1)">华辰精工科技有限公司</strong>
+                </div>
+                <p style="margin:0">你好，<b>林晓舟</b> 邀请你加入企业组织架构：</p>
+                <div class="invite-badge-card" style="margin-top:2px">
+                  <div class="row"><span class="lbl">企业空间</span><span class="val">华辰精工科技有限公司 (huachen)</span></div>
+                  <div class="row"><span class="lbl">拟归属部门</span><span class="val">智能制造研发院 / 工业智能体工程部</span></div>
+                  <div class="row"><span class="lbl">拟任岗位</span><span class="val">工艺知识库工程师</span></div>
+                </div>
+                <p style="margin:0;font-size:12.5px;color:var(--l3)">点击下方专属链接验证邮箱并完善资料；提交后经企业管理员审批通过，即可使用匠心客户端登录工作空间。</p>
+                <button type="button" class="primary-btn" style="margin-top:6px" onclick="document.getElementById('inp-name').focus()">
+                  接受邀请并填写加入资料 →
+                </button>
+                <div style="font-size:11px;color:var(--l4);font-family:var(--mono);word-break:break-all">
+                  专属链接（7 天内有效）：http://127.0.0.1:54562/login/invite?token=inv_9f3a8c2e71b0
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>① 收到带专属链接的邀请邮件：</b>展示目标企业空间、预设部门与岗位，明确告知“提交后经管理员审批即可登录客户端”。</p>
+      </div>
+
+      <!-- 画面 2：点击邀请链接填写信息并核验邮箱 -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">http://127.0.0.1:54562/login/invite?token=inv_9f3a8c2e71b0</span>
+            <span class="stage-tag">② 验证邮箱并提交</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="jx-card">
+              <div class="brand-row">
+                <span class="brand-orb">华</span>
+                <span>华辰精工 · 智能体工作区</span>
+              </div>
+              <p class="ctx-sub">受邀加入企业组织空间</p>
+              <h3>验证邮箱并提交入组申请</h3>
+              <div class="invite-badge-card">
+                <div class="row"><span class="lbl">拟入部门</span><span class="val">工业智能体工程部</span></div>
+                <div class="row"><span class="lbl">拟任岗位</span><span class="val">工艺知识库工程师</span></div>
+              </div>
+
+              <div class="field locked" title="定向邮件邀请自动锁定受邀邮箱">
+                <span>chenyu@huachen.example</span>
+                <span class="pill blue" style="margin-left:auto">受邀邮箱</span>
+              </div>
+              <div class="field">
+                <input type="text" value="582914" aria-label="六位邮箱验证码">
+                <button type="button" class="act" id="btn-send-code">已验证 ✓</button>
+              </div>
+              <div class="field">
+                <input type="text" id="inp-name" value="陈宇" placeholder="请输入真实姓名（用于组织架构展示）">
+              </div>
+              <div class="field">
+                <input type="password" value="••••••••••••" placeholder="设置登录密码（至少 8 位）">
+              </div>
+              <div class="field">
+                <input type="text" value="工号 HC-1082，申请加入工艺知识库组" placeholder="申请备注（选填，供管理员审批核对）">
+              </div>
+
+              <button type="button" class="primary-btn" id="btn-submit-apply">提交加入申请（需管理员审批）</button>
+              <p class="return-foot" style="margin-top:14px">已有匠心账号？ <a href="#part-client" style="color:var(--accent);text-decoration:none;font-weight:600">直接登录现有账号绑定申请</a></p>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>② 受邀人点击链接页（`/login/invite`）：</b>新成员一次完成邮箱验证码核验、真实姓名与登录密码设置；既有账号可直接登录并提交跨组织加入申请。</p>
+      </div>
+
+      <!-- 画面 3：提交成功 · 等待管理员审批 -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">http://127.0.0.1:54562/login/invite?token=inv_9f3a8c2e71b0</span>
+            <span class="stage-tag">③ 已提交待审批</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="jx-card">
+              <div class="brand-row">
+                <span class="brand-orb">华</span>
+                <span>华辰精工 · 智能体工作区</span>
+              </div>
+              <p class="ctx-sub">申请编号：REQ-20261209-082</p>
+              <h3>加入申请已提交，等待审批</h3>
+              <p class="hint">企业管理员审批通过后，我们将发送邮件通知至 <b>chenyu@huachen.example</b>。</p>
+
+              <div class="timeline">
+                <div class="tl-step">
+                  <span class="tl-dot done">✓</span>
+                  <div>
+                    <b>邮箱核验与个人账号已就绪</b>
+                    <small>陈宇 · chenyu@huachen.example</small>
+                  </div>
+                </div>
+                <div class="tl-step">
+                  <span class="tl-dot curr">●</span>
+                  <div>
+                    <b>等待企业管理员审批入组</b>
+                    <small>目标：华辰精工 › 工业智能体工程部（工艺知识库工程师）</small>
+                  </div>
+                </div>
+                <div class="tl-step">
+                  <span class="tl-dot next">3</span>
+                  <div>
+                    <b>审批通过后登录匠心客户端</b>
+                    <small>自动开通该组织工作空间、模型与部门协同权限</small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sse-live-bar">
+                <span class="sse-dot"></span>
+                <span>实时推送已连接：管理员审批通过后页面将自动解锁</span>
+              </div>
+
+              <button type="button" class="ghost-btn" style="margin-top:12px" id="btn-poll-state">⚡ 模拟收到「审批已通过」实时推送</button>
+              <p class="return-foot">在管理员批准前，该组织空间暂不可进入。</p>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>③ 提交后清晰的「待审批」三步进度卡：</b>受邀人明确知道账号已建好、正在等管理员审批哪个部门，审批通过即会收到邮件通知。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 第二阶段：客户端登录的审批态与多组织空间体验 ==================== -->
+  <section class="sec-block" id="part-client">
+    <div class="sec-head">
+      <h2>第二阶段：匠心客户端发起登录（待审批友好提示 / 多组织空间选择 / 单组织审批通过直入）</h2>
+      <p>沿用客户端顶部渐变圆角卡片布局：单组织待审批时给出清晰进度而非报错；多组织账号支持先进入已激活组织、标注审批中组织；仅 1 个已激活组织时免选直入。</p>
+    </div>
+
+    <div class="row-tiles">
+      <!-- 画面 4：审批未通过前在客户端尝试登录（仅 1 个待审批组织） -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">http://127.0.0.1:54562/login?ReturnUrl=%2Fconnect%2Fauthorize%3Fclient_id%3Djiangxin-desktop...</span>
+            <span class="stage-tag">④ 客户端登录 · 待审批态</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="jx-card">
+              <div class="brand-row">
+                <img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="">
+                <span>匠心工业智能体平台</span>
+              </div>
+              <p class="ctx-sub">登录匠心客户端</p>
+              <h3>加入组织的申请正在审批中</h3>
+              <p class="hint">你的账号已验证通过，待企业管理员批准入组后即可进入客户端工作空间。</p>
+
+              <div class="org-pick-list">
+                <div class="org-pick-item pending">
+                  <span class="org-av">华</span>
+                  <div class="org-pick-body">
+                    <div class="org-pick-title">
+                      <span>华辰精工科技有限公司</span>
+                      <span class="pill warn">待管理员审批</span>
+                    </div>
+                    <div class="org-pick-dept">拟归属：智能制造研发院 / 工业智能体工程部</div>
+                    <div class="org-pick-dept">拟任岗位：工艺知识库工程师 · 提交于 10 分钟前</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sse-live-bar">
+                <span class="sse-dot"></span>
+                <span>正在实时监听审批结果推送（SSE / WebSocket）</span>
+              </div>
+
+              <button type="button" class="primary-btn" style="margin-top:12px" id="btn-client-recheck">我已收到通过通知，立即进入工作区</button>
+              <button type="button" class="ghost-btn">切换其他账号登录</button>
+              <p class="return-foot">在浏览器完成登录后，请返回匠心继续使用。</p>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>④ 客户端登录（单组织尚在审批中）：</b>若员工在审批前提前打开客户端登录，不再弹“账号无可用租户”生硬报错，而是展示待审批的企业/部门详情与一键刷新进入按钮。</p>
+      </div>
+
+      <!-- 画面 5：多组织空间选择卡片（含已加入组织 + 另一个跨空间待审批组织） -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">http://127.0.0.1:54562/login?ReturnUrl=%2Fconnect%2Fauthorize%3Fclient_id%3Djiangxin-desktop...</span>
+            <span class="stage-tag">⑤ 多组织选择（含部门岗位）</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="jx-card">
+              <div class="brand-row">
+                <img src="../../plugins/brand-theme/src/client/assets/mark-192.png" alt="">
+                <span>匠心工业智能体平台</span>
+              </div>
+              <p class="ctx-sub">登录匠心客户端</p>
+              <h3>选择要进入的组织空间</h3>
+              <p class="hint">当前账号关联 <b>2</b> 个已激活组织、<b>1</b> 个审批中组织</p>
+
+              <div class="org-pick-list" id="multi-org-list">
+                <button type="button" class="org-pick-item selected" data-selectable>
+                  <span class="org-av">华</span>
+                  <div class="org-pick-body">
+                    <div class="org-pick-title">
+                      <span>华辰精工科技有限公司</span>
+                      <span class="pill ok">最近登录</span>
+                    </div>
+                    <div class="org-pick-dept">工业智能体工程部 · 工艺知识库工程师</div>
+                  </div>
+                </button>
+
+                <button type="button" class="org-pick-item" data-selectable>
+                  <span class="org-av" style="background:#E6F6EC;color:#15803D">新</span>
+                  <div class="org-pick-body">
+                    <div class="org-pick-title">
+                      <span>华辰新材料联合创新中心</span>
+                      <span class="pill blue">正式成员</span>
+                    </div>
+                    <div class="org-pick-dept">配方数据协同组 · 数据工程师</div>
+                  </div>
+                </button>
+
+                <div class="org-pick-item pending" title="待该组织管理员审批通过后即可选择进入">
+                  <span class="org-av" style="background:#F3F4F6;color:#6B7280">苏</span>
+                  <div class="org-pick-body">
+                    <div class="org-pick-title">
+                      <span>华辰智能装备研究院（苏州）</span>
+                      <span class="pill warn">入组审批中</span>
+                    </div>
+                    <div class="org-pick-dept">申请部门：产线联调实验室（待审批解锁）</div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="primary-btn">进入所选组织空间</button>
+              <p class="return-foot">注：当账号仅关联 1 个已激活组织时，自动跳过此步直达确认页。</p>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>⑤ 多组织空间选择（带部门与岗位身份）：</b>存在多个已激活企业空间时展示组织卡片（含所属部门与主岗位），跨组织申请未批完的空间清晰置灰标「入组审批中」。</p>
+      </div>
+
+      <!-- 画面 6：审批通过后授权确认并唤起桌面客户端（展示组织/部门/岗位） -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">http://127.0.0.1:54562/login/consent?flow=q3J5cHRv...</span>
+            <span class="stage-tag">⑥ 授权客户端 · 入组完成</span>
+          </div>
+          <div class="tech-canvas">
+            <div class="jx-card">
+              <div class="brand-row">
+                <span class="brand-orb">华</span>
+                <span>华辰精工 · 智能体工作区</span>
+              </div>
+              <p class="ctx-sub">登录匠心客户端</p>
+              <h3>确认登录匠心客户端</h3>
+              <p class="hint">管理员已批准你加入组织，确认后即将身份授予本机客户端</p>
+
+              <div class="invite-badge-card" style="background:var(--field);border-color:var(--line2);gap:8px;padding:14px 16px">
+                <div class="row"><span class="lbl">登录成员</span><span class="val">陈宇 (chenyu@huachen.example)</span></div>
+                <div class="row"><span class="lbl">所属企业空间</span><span class="val">华辰精工科技有限公司</span></div>
+                <div class="row"><span class="lbl">归属部门</span><span class="val">智能制造研发院 / 工业智能体工程部</span></div>
+                <div class="row"><span class="lbl">主岗位 / 角色</span><span class="val">工艺知识库工程师 · 正式成员</span></div>
+                <div class="row"><span class="lbl">回调目标</span><span class="val">本机匠心客户端 (127.0.0.1)</span></div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px">
+                <button type="button" class="ghost-btn" style="margin-top:0;height:44px">取消</button>
+                <button type="button" class="primary-btn" style="margin-top:0">允许并打开匠心</button>
+              </div>
+              <p class="return-foot">进入客户端后，左下角账号栏将同步展示所属企业与部门岗位。</p>
+            </div>
+          </div>
+        </div>
+        <p class="caption"><b>⑥ 审批通过 → 授权确认并唤起客户端：</b>仅 1 个已激活组织时登录后直达此确认卡片，核对姓名、企业空间、部门与岗位后一键唤起桌面客户端。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 第三阶段：桌面客户端与前端实时消息通知推送 ==================== -->
+  <section class="sec-block" id="part-push">
+    <div class="sec-head">
+      <h2>第三阶段：前端实时消息推送与站内信中心（桌面客户端 &amp; 管理端双端 SSE / WebSocket 推送）</h2>
+      <p>所有入组申请、审批结果、组织/岗位调整与异常登录审计事件均写入持久化通知表并通过实时长连接推送到前端：顶部铃铛未读角标秒级更新、右上角弹出实时卡片，并与后台审计流水号一键互跳溯源。</p>
+    </div>
+
+    <div class="row-tiles-2">
+      <!-- 画面 7：客户端工作区收到实时消息推送 Toast -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">匠心桌面客户端 · 华辰精工工作空间（长连接 GET /api/notifications/stream 在线）</span>
+            <span class="stage-tag">⑦ 客户端实时推送弹窗</span>
+          </div>
+          <div class="client-app-shell">
+            <aside class="client-side">
+              <div class="client-org-switcher">
+                <span class="org-av" style="width:28px;height:28px;font-size:12px">华</span>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">华辰精工科技有限公司</div>
+                  <div style="font-size:11px;color:var(--l3)">工业智能体工程部</div>
+                </div>
+              </div>
+              <div class="client-nav-item active"><span>智能体对话工作台</span><span class="pill blue">在线</span></div>
+              <div class="client-nav-item"><span>部门工艺知识库</span></div>
+              <div class="client-nav-item"><span>连接器与技能插件</span></div>
+              <div class="client-user-foot">
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <strong style="color:var(--l1)">陈宇</strong>
+                  <span class="pill ok">正式成员</span>
+                </div>
+                <span style="color:var(--l3);font-size:11.5px">主岗位：工艺知识库工程师</span>
+                <span style="color:var(--l4);font-size:11px">兼职：产线数据协同组</span>
+              </div>
+            </aside>
+
+            <main class="client-main">
+              <div class="client-main-top">
+                <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+                  <span>当前空间：华辰精工 › 智能制造研发院 › 工业智能体工程部</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button type="button" class="client-bell-btn" id="btn-sim-client-push" style="border-color:rgba(22,100,255,0.3);color:var(--accent);background:var(--tint)">
+                    ⚡ 模拟后端实时推送
+                  </button>
+                  <button type="button" class="client-bell-btn">
+                    🔔 消息通知
+                    <span class="client-bell-badge" id="client-unread-count">3</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style="padding:28px;color:var(--l3);font-size:13px;max-width:440px">
+                <h3 style="margin:0 0 8px;color:var(--l1);font-size:17px">你好，陈宇</h3>
+                <p style="margin:0;line-height:1.6">已按你在组织架构中的归属部门「工业智能体工程部」与岗位「工艺知识库工程师」，自动挂载部门共享智能体与知识库权限。</p>
+                <div class="sse-live-bar" style="margin-top:16px">
+                  <span class="sse-dot"></span>
+                  <span>前端消息总线已订阅：组织变更、审批通知、安全提醒秒级触达</span>
+                </div>
+              </div>
+
+              <!-- 右上角实时推送悬浮队列 -->
+              <div class="push-toast-stack" id="client-toast-stack">
+                <div class="push-toast-card">
+                  <div class="push-toast-head">
+                    <span class="pill ok">实时推送 · 刚刚</span>
+                    <span style="font-family:var(--mono);font-size:11px;color:var(--l4)">#NTF-20418</span>
+                  </div>
+                  <strong style="font-size:13.5px;color:var(--l1)">入组审批已通过，岗位权限已生效</strong>
+                  <span style="font-size:12px;color:var(--l3)">管理员 林晓舟 已批准你加入「工业智能体工程部」，并授予「工艺知识库工程师」岗位权限。</span>
+                </div>
+
+                <div class="push-toast-card" style="border-color:var(--line)">
+                  <div class="push-toast-head">
+                    <span class="pill blue">组织与角色变更 · 1 分钟前</span>
+                    <span style="font-family:var(--mono);font-size:11px;color:var(--l4)">#NTF-20419</span>
+                  </div>
+                  <strong style="font-size:13.5px;color:var(--l1)">新增用户组与知识库访问授权</strong>
+                  <span style="font-size:12px;color:var(--l3)">你已被加入「华东产线攻关组」，客户端工具栏权限已自动热刷新，无需重新登录。</span>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+        <p class="caption"><b>⑦ 客户端实时推送触达：</b>后端事件总线经 Redis Pub/Sub + SSE 实时下发到客户端前端；权限或岗位调整后前端自动静默刷新会话上下文，并弹出轻量通知卡片。</p>
+      </div>
+
+      <!-- 画面 8：客户端站内信通知抽屉（含分类筛选、已读同步、审计流水关联） -->
+      <div>
+        <div class="browser-win">
+          <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="addr">匠心桌面客户端 · 站内消息通知抽屉（支持未读过滤、分类订阅与审计溯源）</span>
+            <span class="stage-tag">⑧ 客户端消息通知中心</span>
+          </div>
+          <div class="client-app-shell">
+            <aside class="client-side">
+              <div class="client-org-switcher">
+                <span class="org-av" style="width:28px;height:28px;font-size:12px">华</span>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:12.5px;font-weight:650">华辰精工科技有限公司</div>
+                  <div style="font-size:11px;color:var(--l3)">部门主管视角（林晓舟）</div>
+                </div>
+              </div>
+              <div class="client-nav-item active"><span>智能体对话工作台</span></div>
+              <div class="client-nav-item"><span>部门成员协同</span><span class="pill warn">2 待办</span></div>
+              <div class="client-user-foot">
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <strong style="color:var(--l1)">林晓舟</strong>
+                  <span class="pill blue">部门负责人</span>
+                </div>
+                <span style="color:var(--l3);font-size:11.5px">责任岗：工程部负责人</span>
+              </div>
+            </aside>
+
+            <main class="client-main" style="background:#F4F6F9">
+              <div class="client-drawer">
+                <div style="padding:14px 16px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <strong style="font-size:14.5px">站内消息通知</strong>
+                    <span class="pill ok">● 实时在线</span>
+                  </div>
+                  <button type="button" id="btn-mark-all-read" style="border:0;background:none;color:var(--accent);font-size:12px;font-weight:600">全部标为已读</button>
+                </div>
+
+                <div class="drawer-tabs" id="client-drawer-tabs">
+                  <button type="button" class="drawer-tab active" data-cat="all">全部 (4)</button>
+                  <button type="button" class="drawer-tab" data-cat="approval">入组审批 (2)</button>
+                  <button type="button" class="drawer-tab" data-cat="org">组织权限 (1)</button>
+                  <button type="button" class="drawer-tab" data-cat="security">安全审计 (1)</button>
+                </div>
+
+                <div class="msg-list" id="client-msg-list">
+                  <div class="msg-card unread" data-cat="approval">
+                    <div class="msg-card-top">
+                      <span class="pill warn">待你审批</span>
+                      <span style="font-size:11px;color:var(--l4)">2 分钟前</span>
+                    </div>
+                    <strong style="color:var(--l1)">周明 提交了加入「工业智能体工程部」申请</strong>
+                    <span style="color:var(--l3);font-size:12px">通过邮件邀请链接核验邮箱 zhouming@huachen.example，拟任岗位：算法部署工程师。</span>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px">
+                      <span style="font-family:var(--mono);font-size:11px;color:var(--l4)">审计单号 REQ-20261209-085</span>
+                      <span style="color:var(--accent);font-size:12px;font-weight:600">前往管理端审批 →</span>
+                    </div>
+                  </div>
+
+                  <div class="msg-card unread" data-cat="approval">
+                    <div class="msg-card-top">
+                      <span class="pill ok">入组完成</span>
+                      <span style="font-size:11px;color:var(--l4)">8 分钟前</span>
+                    </div>
+                    <strong style="color:var(--l1)">陈宇 已完成客户端首次授权登录</strong>
+                    <span style="color:var(--l3);font-size:12px">邮件通知与站内实时推送均已送达，主部门与默认角色已自动绑定。</span>
+                  </div>
+
+                  <div class="msg-card" data-cat="org">
+                    <div class="msg-card-top">
+                      <span class="pill blue">岗位与角色同步</span>
+                      <span style="font-size:11px;color:var(--l4)">今天 14:20</span>
+                    </div>
+                    <strong style="color:var(--l1)">组织角色「工程部知识库管理员」权限集已更新</strong>
+                    <span style="color:var(--l3);font-size:12px">新增「批量导入工艺文档」动作权限，关联 6 名在岗成员已实时生效。</span>
+                  </div>
+
+                  <div class="msg-card" data-cat="security">
+                    <div class="msg-card-top">
+                      <span class="pill blue">登录安全审计</span>
+                      <span style="font-size:11px;color:var(--l4)">今天 09:05</span>
+                    </div>
+                    <strong style="color:var(--l1)">新桌面设备完成 OIDC PKCE 授权登录</strong>
+                    <span style="color:var(--l3);font-size:12px">macOS 客户端 · IP 10.24.8.16 · 哈希链审计流水 #AUD-88310</span>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+        <p class="caption"><b>⑧ 客户端站内消息抽屉（与管理端同一套实时通知引擎）：</b>支持按「入组审批 / 组织权限 / 安全审计」分类查看、一键全部已读，并保留可追溯的审计流水号。</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('#multi-org-list [data-selectable]').forEach((item) => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('#multi-org-list [data-selectable]').forEach((el) => el.classList.toggle('selected', el === item));
+  });
+});
+document.getElementById('btn-submit-apply').addEventListener('click', function () {
+  this.textContent = '✓ 已提交加入申请，请查看右侧第 ③ 步待审批状态';
+});
+document.getElementById('btn-poll-state').addEventListener('click', function () {
+  this.textContent = '🎉 收到实时推送：管理员已批准入组！即将自动跳转客户端确认页…';
+  this.style.borderColor = '#16A34A';
+  this.style.color = '#15803D';
+  this.style.background = '#F0FDF4';
+});
+document.getElementById('btn-client-recheck').addEventListener('click', function () {
+  this.textContent = '✓ 已收到审批通过推送！正在进入华辰精工…';
+});
+document.getElementById('btn-sim-client-push').addEventListener('click', function () {
+  const stack = document.getElementById('client-toast-stack');
+  const badge = document.getElementById('client-unread-count');
+  const nextCount = Number(badge.textContent || '0') + 1;
+  badge.textContent = String(nextCount);
+  const card = document.createElement('div');
+  card.className = 'push-toast-card';
+  card.innerHTML =
+    '<div class="push-toast-head"><span class="pill warn">实时推送 · 刚刚</span><span style="font-family:var(--mono);font-size:11px;color:var(--l4)">#NTF-' + (20420 + nextCount) + '</span></div>' +
+    '<strong style="font-size:13.5px;color:var(--l1)">新的入组申请待审批：苏晴（质量工程部）</strong>' +
+    '<span style="font-size:12px;color:var(--l3)">已通过邮件链接完成邮箱验证码核验，同时已记入操作审计链。</span>';
+  stack.prepend(card);
+  while (stack.children.length > 2) stack.lastElementChild.remove();
+});
+document.querySelectorAll('#client-drawer-tabs .drawer-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('#client-drawer-tabs .drawer-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    const cat = tab.getAttribute('data-cat');
+    document.querySelectorAll('#client-msg-list .msg-card').forEach((card) => {
+      card.style.display = (cat === 'all' || card.getAttribute('data-cat') === cat) ? '' : 'none';
+    });
+  });
+});
+document.getElementById('btn-mark-all-read').addEventListener('click', function () {
+  document.querySelectorAll('#client-msg-list .msg-card.unread').forEach((c) => c.classList.remove('unread'));
+  this.textContent = '✓ 已全部标为已读';
+});
+</script>
+</body>
+</html>

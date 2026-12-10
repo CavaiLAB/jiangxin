@@ -116,4 +116,31 @@ describe('网页登录页照登录方式目录', () => {
     expect(screen.getByRole('link', { name: '隐私政策' }).getAttribute('href')).toBe(TERMS.privacyUrl)
     expect(screen.queryByRole('link', { name: '服务条款' })).toBeNull()
   })
+
+  it('接入应用在卡片头部自然展示登录到该应用的副标题，保留纯粹卡片与底部其他登录方式圆图标布局', async () => {
+    const { user } = await openWith(directory({
+      methods: ['password', 'sms', 'email'],
+      flags: ALL_ON,
+      application: { clientId: 'app_order', name: '订单协同系统', appKind: 'web', audienceMode: 'b2b' },
+      enterprise: { name: '奥特曼大本营', shortName: '奥特曼', code: 'atm', logoDataUrl: null, portalTitle: '奥特曼工作台', welcomeMessage: null },
+    }))
+    expect(screen.getByText('登录到 订单协同系统')).toBeTruthy()
+    expect(others()).toEqual(['手机号', '邮箱'])
+    await user.click(screen.getByRole('button', { name: '手机号' }))
+    expect(await screen.findByRole('heading', { name: '手机号登录' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '注册账号' })).toBeTruthy()
+  })
+
+  it('后台保存新配置后切回已打开的登录页标签时，自动静默刷新登录方式目录', async () => {
+    let current = directory({ methods: ['password', 'email'], flags: { email: true, sms: false, wechat: false, registration: false } })
+    const api = fakeApi({ loginDirectory: async () => current })
+    renderAt(WEB_LOGIN, api)
+    expect(await screen.findByRole('heading', { name: '账号密码登录' })).toBeTruthy()
+    expect(others()).toEqual(['邮箱'])
+
+    current = directory({ methods: ['email'], flags: { email: true, sms: false, wechat: false, registration: false } })
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByRole('heading', { name: '邮箱登录' })).toBeTruthy()
+    expect(others()).toEqual([])
+  })
 })

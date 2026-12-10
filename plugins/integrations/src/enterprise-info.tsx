@@ -220,7 +220,7 @@ function TextInputField({
   )
 }
 
-function IndustryComboboxField({
+export function IndustryComboboxField({
   value,
   onChange,
   disabled,

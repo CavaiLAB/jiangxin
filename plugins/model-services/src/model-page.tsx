@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
-  ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
+  ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
 } from 'lucide-react'
 import {
-  Button, Input, Menu, Modal, SegmentedTabs, type MenuEntry, type SegmentedTab,
+  Button, Input, Menu, Modal, SegmentedTabs, Tag, type MenuEntry, type SegmentedTab,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import {
@@ -14,10 +14,10 @@ import {
   message, RequestError, type Catalog, type Directory, type Model, type ModelGatewayApi, type Probe, type Upstream,
 } from './api.ts'
 import { ModelForm, ProviderForm } from './Forms.tsx'
-import { BatchForm, batchBody } from './model-config.tsx'
+import { BatchForm, batchBody, creditSummary } from './model-config.tsx'
 import { useProviderDirectory } from './use-provider-directory.ts'
 import workshop from './assets/model-workshop.webp'
-import { Brand, kindFor, modalities, presetFor, rowsFor, type ModelRow, type Preset } from './providers.tsx'
+import { Brand, kindFor, modalities, presetFor, providers, rowsFor, type ModelRow, type Preset } from './providers.tsx'
 
 export interface PageProps {
   api: ModelGatewayApi
@@ -34,6 +34,7 @@ type Editor =
 
 const emptyModels: Directory['models'] = []
 const chunk = 15
+const defaultAddPreset = providers.find(p => p.id === 'deepseek') ?? providers[0]
 
 function Feedback({ error, text }: { error?: boolean; text: string }) {
   return (
@@ -95,7 +96,8 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   const [selected, setSelected] = useState('')
   const supplier = catalog.upstreams.find(s => s.id === selected) ?? catalog.upstreams[0]
   const preset = supplier && presetFor(supplier)
-  const [editor, setEditor] = useState<Editor | undefined>(() => location.hash === '#add-provider' ? { type: 'provider' } : undefined)
+  const [editor, setEditor] = useState<Editor | undefined>(() =>
+    location.hash === '#add-provider' ? { type: 'provider', preset: defaultAddPreset } : undefined)
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState(supplier?.candidateModels?.length ? 'picked' : 'all')
   const [page, setPage] = useState(0)
@@ -106,7 +108,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const add = useRef<HTMLButtonElement>(null)
-  const dirId = preset?.group === '自托管' ? undefined : preset?.id
+  const dirId = !preset || preset.id === 'gpustack' || preset.id === 'custom' ? undefined : preset.id
   const currentDirectory = useProviderDirectory(api.directory, dirId)
   const references = currentDirectory?.data?.models ?? emptyModels
   const rows = useMemo(() => supplier ? rowsFor(supplier, catalog.models, references) : [], [supplier, catalog.models, references])
@@ -122,7 +124,9 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
     setSelected(id)
     setQuery('')
     setManual('')
-    setTab(catalog.upstreams.find(s => s.id === id)?.candidateModels?.length ? 'picked' : 'all')
+    const target = catalog.upstreams.find(s => s.id === id)
+    const hasRegistered = catalog.models.some(m => m.upstreamId === id)
+    setTab(hasRegistered ? 'configured' : target?.candidateModels?.length ? 'picked' : 'all')
     setPage(0)
     setPicked([])
     setNotice('')
@@ -162,7 +166,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
 
   const hasConfig = rows.filter(x => x.registered).length
   const editingPreset = editor?.type === 'provider' ? (editor.item ? presetFor(editor.item) : editor.preset) : undefined
-  const isSheet = editor?.type === 'model' || editor?.type === 'batch' || !!editingPreset
+  const isSheet = editor?.type === 'model' || editor?.type === 'batch' || (editor?.type === 'provider' && !!editingPreset)
   const batchTargets = rows.flatMap(row => row.registered && picked.includes(row.registered.name)
     ? [{ name: row.registered.name, revision: row.registered.revision }] : [])
 
@@ -174,267 +178,391 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   ]
 
   const editorTitle = !editor ? '' : editor.type === 'provider'
-    ? (modelTitle ?? (editor.item ? '编辑供应商连接' : editingPreset ? '配置供应商 · ' + editingPreset.label : '添加供应商'))
+    ? (modelTitle ?? (editor.item ? '编辑供应商连接' : '添加供应商'))
     : editor.type === 'model' ? '配置模型 · ' + editor.row.remote
       : editor.type === 'batch' ? '批量配置' : '确认移除'
 
-  const editorBody = !editor ? null : <>
-    {error && <div className="editor-error"><Feedback error text={error} /></div>}
-    {editor.type === 'provider' && (
-      <ProviderForm
-        item={editor.item}
-        connections={catalog.upstreams}
-        models={catalog.models}
-        preset={editingPreset}
-        onTitle={setModelTitle}
-        choose={next => { setModelTitle(null); setEditor({ ...editor, preset: next }) }}
-        readDirectory={api.directory}
-        busy={busy}
-        close={close}
-        save={input => void update(
-          () => api.saveUpstream(input),
-          input.configuredModels?.length ? '供应商和模型配置已保存。' : '供应商配置已保存。',
-          next => {
-            select(input.id)
-            if (!input.candidateModels?.length) return
-            const saved = next.upstreams.find(s => s.id === input.id)
-            if (!saved?.candidateModels) setError('连接已保存。当前 Kun 版本未保存候选模型，请升级后编辑连接并重新选择。')
-            else setTab('picked')
-          },
-        )}
-      />
-    )}
-    {editor.type === 'model' && (
-      <ModelForm
-        row={editor.row}
-        supplier={editor.supplier}
-        busy={busy}
-        close={close}
-        save={input => void update(() => api.saveModel(input), '模型配置已保存。')}
-      />
-    )}
-    {editor.type === 'batch' && (
-      <BatchForm
-        count={batchTargets.length}
-        allowAccess
-        busy={busy}
-        close={close}
-        submit={patch => void update(() => api.batchModels(batchBody(batchTargets, patch)), '已批量更新 ' + batchTargets.length + ' 个模型。')}
-      />
-    )}
-    {editor.type === 'remove' && (
-      <p className="confirm-copy">确定移除「{editor.item.label}」？</p>
-    )}
-  </>
+  const editorBody = !editor ? null : (
+    <>
+      {error && <div className="editor-error"><Feedback error text={error} /></div>}
+      {editor.type === 'provider' && (
+        <ProviderForm
+          item={editor.item}
+          connections={catalog.upstreams}
+          models={catalog.models}
+          preset={editingPreset}
+          onTitle={setModelTitle}
+          choose={next => { setModelTitle(null); setEditor({ ...editor, preset: next }) }}
+          readDirectory={api.directory}
+          busy={busy}
+          close={close}
+          save={input => void update(
+            () => api.saveUpstream(input),
+            input.configuredModels?.length
+              ? `供应商已生效，${input.configuredModels.length} 个模型已登记并上线。`
+              : '供应商连接已保存并生效。',
+            next => {
+              select(input.id)
+              if (input.configuredModels?.length) {
+                setTab('configured')
+                return
+              }
+              if (!input.candidateModels?.length) return
+              const saved = next.upstreams.find(s => s.id === input.id)
+              if (!saved?.candidateModels) setError('连接已保存。当前 Kun 版本未保存候选模型，请升级后编辑连接并重新选择。')
+              else setTab('picked')
+            },
+          )}
+        />
+      )}
+      {editor.type === 'model' && (
+        <ModelForm
+          row={editor.row}
+          supplier={editor.supplier}
+          availableModels={catalog.models}
+          busy={busy}
+          close={close}
+          save={input => void update(() => api.saveModel(input), '模型配置已保存。')}
+        />
+      )}
+      {editor.type === 'batch' && (
+        <BatchForm
+          count={batchTargets.length}
+          allowAccess
+          busy={busy}
+          close={close}
+          submit={patch => void update(() => api.batchModels(batchBody(batchTargets, patch)), '已批量更新 ' + batchTargets.length + ' 个模型。')}
+        />
+      )}
+      {editor.type === 'remove' && (
+        <p className="confirm-copy">确定移除「{editor.item.label}」？</p>
+      )}
+    </>
+  )
 
   const visibleRows = filtered.slice(currentPage * chunk, (currentPage + 1) * chunk)
+  const keyCount = supplier?.apiKeys?.length ?? 0
 
-  return <section className="model-page">
-    <header className="model-heading model-hero">
-      <div>
-        <h1>模型服务</h1>
-        <p>连接模型供应商，为模型配置能力、积分倍率和 TPM，并向租户工作区开放。</p>
-        <dl className="catalog-summary">
-          <div><dt>已配置模型</dt><dd>{catalog.models.length}</dd></div>
-          <div><dt>已开放</dt><dd>{catalog.models.filter(model => model.enabled).length}</dd></div>
-        </dl>
-      </div>
-      <img className="workshop-art" src={workshop} alt="" />
-      <Button ref={add} variant="primary" onClick={() => open({ type: 'provider' })} disabled={busy} icon={<Plus size={16} />}>添加供应商</Button>
-    </header>
-    {!editor && (error || notice) && <Feedback error={!!error} text={error || notice} />}
-    <div className="provider-workbench">
-      {catalog.upstreams.length > 0 && (
-        <aside className="supplier-rail" aria-label="已接入供应商">
-          <h2>已接入供应商 <span>{catalog.upstreams.length}</span></h2>
-          {catalog.upstreams.map(s => (
-            <Button key={s.id} variant="ghost" aria-pressed={s.id === supplier?.id} className="supplier-item" onClick={() => select(s.id)}>
-              <Brand preset={presetFor(s)} /><span>{s.label}</span>
-            </Button>
-          ))}
-        </aside>
-      )}
-      {supplier && preset ? (
-        <div className="supplier-surface" id="model-panel">
-          <div className="supplier-overview">
-            <div className="supplier-identity">
-              <Brand preset={preset} size={44} />
-              <div><h2>{supplier.label}</h2><code>{supplier.baseUrl}</code></div>
+  return (
+    <section className="model-page">
+      <header className="model-heading model-hero">
+        <div>
+          <h1>模型服务</h1>
+          <p>统一接入云端与本地自托管模型供应商，在线托管多组 API Key、配置模态能力与 Credit 倍率，并向工作区即时开放。</p>
+          <dl className="catalog-summary">
+            <div><dt>已接入供应商</dt><dd>{catalog.upstreams.length}</dd></div>
+            <div><dt>已配置模型</dt><dd>{catalog.models.length}</dd></div>
+            <div><dt>已开放</dt><dd>{catalog.models.filter(model => model.enabled).length}</dd></div>
+          </dl>
+        </div>
+        <img className="workshop-art" src={workshop} alt="" />
+        <Button
+          ref={add}
+          variant="primary"
+          onClick={() => open({ type: 'provider', preset: defaultAddPreset })}
+          disabled={busy}
+          icon={<Plus size={16} />}
+        >
+          添加供应商
+        </Button>
+      </header>
+      {!editor && (error || notice) && <Feedback error={!!error} text={error || notice} />}
+      <div className="provider-workbench">
+        {catalog.upstreams.length > 0 && (
+          <aside className="supplier-rail" aria-label="已接入供应商">
+            <h2>已接入供应商 <span>{catalog.upstreams.length}</span></h2>
+            {catalog.upstreams.map(s => (
+              <Button key={s.id} variant="ghost" aria-pressed={s.id === supplier?.id} className="supplier-item" onClick={() => select(s.id)}>
+                <Brand preset={presetFor(s)} />
+                <span>{s.label}</span>
+              </Button>
+            ))}
+          </aside>
+        )}
+        {supplier && preset ? (
+          <div className="supplier-surface" id="model-panel">
+            <div className="supplier-overview">
+              <div className="supplier-identity">
+                <Brand preset={preset} size={44} />
+                <div>
+                  <div className="supplier-title-line">
+                    <h2>{supplier.label}</h2>
+                    <Tag tone="info">{supplier.provider === 'gpustack' ? '自托管' : '公网直连'}</Tag>
+                    {keyCount > 0 ? (
+                      <Tag tone="success"><KeyRound size={12} aria-hidden="true" /> 已托管 {keyCount} 组密钥</Tag>
+                    ) : supplier.credentialRef ? (
+                      <Tag tone="info">部署挂载凭据</Tag>
+                    ) : (
+                      <Tag tone="neutral">免密直连</Tag>
+                    )}
+                  </div>
+                  <code>{supplier.baseUrl}</code>
+                </div>
+              </div>
+              <div className="row-actions">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || !supplier.reviewed}
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void update(() => api.discover(supplier), '', next => {
+                    const refreshed = next.upstreams.find(s => s.id === supplier.id)
+                    if (refreshed?.health !== 'healthy') setError('读取账号模型失败，请检查供应商地址、API Key 和网络，或手动输入模型 ID 配置。')
+                    else setNotice(`已同步 ${refreshed.discovered.length} 个可用模型。`)
+                  })}
+                >
+                  同步账号模型
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  icon={<Settings2 size={14} />}
+                  onClick={() => open({ type: 'provider', item: supplier })}
+                >
+                  编辑连接
+                </Button>
+                <ActionMenu
+                  label="供应商操作"
+                  variant="outline"
+                  items={[
+                    { id: 'edit', label: '编辑连接与密钥', icon: <Settings2 size={15} /> },
+                    { id: 'remove', label: '移除供应商', icon: <Trash2 size={15} />, danger: true },
+                  ]}
+                  onSelect={(id) => {
+                    if (id === 'edit') open({ type: 'provider', item: supplier })
+                    if (id === 'remove') open({ type: 'remove', item: supplier })
+                  }}
+                />
+              </div>
             </div>
-            <div className="row-actions">
-              <Button variant="outline" size="sm" disabled={busy || !supplier.reviewed} icon={<RefreshCw size={14} />} onClick={() => void update(() => api.discover(supplier), '', next => {
-                const refreshed = next.upstreams.find(s => s.id === supplier.id)
-                if (refreshed?.health !== 'healthy') setError('读取账号模型失败，请检查供应商地址、凭据和网络，或手动配置模型 ID。')
-              })}>同步账号模型</Button>
-              <ActionMenu
-                label="供应商操作"
-                variant="outline"
-                items={[
-                  { id: 'edit', label: '编辑连接', icon: <Settings2 size={15} /> },
-                  { id: 'remove', label: '移除供应商', icon: <Trash2 size={15} />, danger: true },
-                ]}
-                onSelect={(id) => {
-                  if (id === 'edit') open({ type: 'provider', item: supplier })
-                  if (id === 'remove') open({ type: 'remove', item: supplier })
-                }}
-              />
+            <div className="supplier-stats">
+              <span className={'dot-status ' + (supplier.reviewed ? 'ok' : '')}>
+                {supplier.reviewed ? '连接已生效' : '等待部署连接生效'}
+              </span>
+              <span>已配置 <b>{hasConfig}</b></span>
+              <span>已开放 <b>{rows.filter(x => x.registered?.enabled).length}</b></span>
+              {keyCount > 0 && supplier.apiKeys && (
+                <span>密钥摘要 <code>{supplier.apiKeys.map(k => `${k.name}(${k.maskedKey})`).join('、')}</code></span>
+              )}
+              {supplier.checkedAt && (
+                <span>
+                  账号同步 <time>{new Date(supplier.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                </span>
+              )}
             </div>
-          </div>
-          <div className="supplier-stats">
-            <span className={'dot-status ' + (supplier.reviewed ? 'ok' : '')}>{supplier.reviewed ? '部署连接已生效' : '等待部署连接生效'}</span>
-            <span>已配置 <b>{hasConfig}</b></span>
-            <span>已开放 <b>{rows.filter(x => x.registered?.enabled).length}</b></span>
-            {supplier.checkedAt && <span>账号同步 <time>{new Date(supplier.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></span>}
-          </div>
-          <div className="model-toolbar">
-            <SegmentedTabs size="sm" label="模型筛选" items={filterTabs} value={tab} onChange={v => { setTab(v); setPage(0) }} />
-            <div className="model-search">
-              <Input type="search" icon={<Search size={15} />} aria-label="搜索模型" placeholder="搜索模型名称或 ID" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }} />
+            {supplier.probe && (
+              <div className="probe-result">
+                <Feedback error={supplier.probe.outcome !== 'ok'} text={'最近一次真实测试 · ' + probeSummary(supplier.probe)} />
+              </div>
+            )}
+            <div className="model-toolbar">
+              <SegmentedTabs size="sm" label="模型筛选" items={filterTabs} value={tab} onChange={v => { setTab(v); setPage(0) }} />
+              <div className="model-search">
+                <Input
+                  type="search"
+                  icon={<Search size={15} />}
+                  aria-label="搜索模型"
+                  placeholder="搜索模型名称或 ID"
+                  value={query}
+                  onChange={e => { setQuery(e.target.value); setPage(0) }}
+                />
+              </div>
+              <Button size="sm" variant="outline" disabled={busy || !batchTargets.length} onClick={() => open({ type: 'batch' })}>批量配置</Button>
             </div>
-            <Button size="sm" variant="outline" disabled={busy || !batchTargets.length} onClick={() => open({ type: 'batch' })}>批量配置</Button>
-          </div>
-          {dirId && (
-            <div className="directory-caption">
-              {currentDirectory?.error ? '公开目录暂不可用，可同步账号或手动配置。' : !currentDirectory?.data ? '正在读取 Models.dev 参考目录…' : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步结果为准。'}
-            </div>
-          )}
-          <div className="console-table-wrap">
-            <table className="console-table">
-              <thead>
-                <tr>
-                  <th className="check-col">
-                    <input
-                      type="checkbox"
-                      aria-label="选中本页已配置模型"
-                      disabled={!visibleRows.some(r => r.registered)}
-                      checked={visibleRows.some(r => r.registered) && visibleRows.filter(r => r.registered).every(r => picked.includes(r.registered!.name))}
-                      onChange={e => {
-                        const names = visibleRows.flatMap(r => r.registered ? [r.registered.name] : [])
-                        setPicked(e.target.checked ? [...new Set([...picked, ...names])] : picked.filter(name => !names.includes(name)))
-                      }}
-                    />
-                  </th>
-                  <th>模型</th>
-                  <th>输入模态</th>
-                  <th>开放状态</th>
-                  <th className="align-end">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map(r => (
-                  <tr key={r.registered ? 'configured:' + r.registered.name : 'catalog:' + r.remote}>
-                    <td>
-                      {r.registered && (
-                        <input
-                          type="checkbox"
-                          aria-label={'选择 ' + r.remote}
-                          checked={picked.includes(r.registered.name)}
-                          onChange={e => setPicked(e.target.checked ? [...picked, r.registered!.name] : picked.filter(name => name !== r.registered!.name))}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      <div className="table-model">
-                        <Brand preset={preset} modelId={r.remote} size={21} />
-                        <div><strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong><code>{r.remote}</code></div>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="mode-list">
-                        {(r.registered?.capabilities?.input ?? r.reference?.modalities?.input ?? []).map(v => <small key={v}>{modalities[v] ?? v}</small>)}
-                      </div>
-                    </td>
-                    <td>
-                      <span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>
-                        {r.registered ? (r.registered.enabled ? '已开放' : '未开放') : r.discovered ? '账号可用' : r.candidate ? '已选候选' : '参考目录'}
-                      </span>
-                      {!!r.registered?.capabilities?.tpm && <small className="policy-note">TPM {r.registered.capabilities.tpm}</small>}
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => open({ type: 'model', row: r, supplier })}>配置</Button>
-                        <ActionMenu
-                          label={r.remote + ' 操作'}
-                          items={[
-                            { id: 'probe', label: '测试调用', icon: <Radio size={15} />, disabled: busy || !supplier.reviewed },
-                            ...(r.registered ? [
-                              { id: 'publish', label: r.registered.enabled ? '下线模型' : '开放模型', disabled: busy || (!supplier.reviewed && !r.registered.enabled) },
-                              { id: 'remove', label: '移除模型', danger: true, disabled: busy || r.registered.enabled },
-                            ] : []),
-                          ]}
-                          onSelect={(id) => {
-                            if (id === 'probe') void update(() => api.probe(supplier, r.remote, kindFor(r)), '')
-                            if (id === 'publish' && r.registered) {
-                              const reg = r.registered
-                              void update(() => api.publish(reg), reg.enabled ? '模型已下线。' : '模型已向所选租户开放。')
-                            }
-                            if (id === 'remove' && r.registered) open({ type: 'remove', item: r.registered })
-                          }}
-                        />
-                      </div>
-                    </td>
+            {dirId && (
+              <div className="directory-caption">
+                {currentDirectory?.error
+                  ? '公开目录暂不可用，可同步账号或手动配置。'
+                  : !currentDirectory?.data
+                    ? '正在读取 Models.dev 参考目录…'
+                    : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步或测试调用结果为准。'}
+              </div>
+            )}
+            <div className="console-table-wrap">
+              <table className="console-table">
+                <thead>
+                  <tr>
+                    <th className="check-col">
+                      <input
+                        type="checkbox"
+                        aria-label="选中本页已配置模型"
+                        disabled={!visibleRows.some(r => r.registered)}
+                        checked={visibleRows.some(r => r.registered) && visibleRows.filter(r => r.registered).every(r => picked.includes(r.registered!.name))}
+                        onChange={e => {
+                          const names = visibleRows.flatMap(r => r.registered ? [r.registered.name] : [])
+                          setPicked(e.target.checked ? [...new Set([...picked, ...names])] : picked.filter(name => !names.includes(name)))
+                        }}
+                      />
+                    </th>
+                    <th>模型</th>
+                    <th>模态与规格</th>
+                    <th>Credit 倍率</th>
+                    <th>开放状态</th>
+                    <th className="align-end">操作</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!filtered.length && <div className="models-empty">{needle ? '没有匹配的模型。' : '此视图下暂无模型。可同步供应商账号，或输入模型 ID 进行配置。'}</div>}
-          <div className="model-paging">
-            <span>共 {filtered.length} 个模型</span>
-            <div>
-              <Button size="sm" variant="outline" aria-label="上一页" disabled={!currentPage} onClick={() => setPage(currentPage - 1)} icon={<ArrowLeft size={14} />} />
-              <span>{currentPage + 1} / {pages}</span>
-              <Button size="sm" variant="outline" aria-label="下一页" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)} icon={<ArrowRight size={14} />} />
+                </thead>
+                <tbody>
+                  {visibleRows.map(r => {
+                    const contextVal = r.registered?.capabilities?.contextTokens ?? r.reference?.limit?.context
+                    const creditsVal = r.registered?.capabilities?.credits
+                    return (
+                      <tr key={r.registered ? 'configured:' + r.registered.name : 'catalog:' + r.remote}>
+                        <td>
+                          {r.registered && (
+                            <input
+                              type="checkbox"
+                              aria-label={'选择 ' + r.remote}
+                              checked={picked.includes(r.registered.name)}
+                              onChange={e => setPicked(e.target.checked ? [...picked, r.registered!.name] : picked.filter(name => name !== r.registered!.name))}
+                            />
+                          )}
+                        </td>
+                        <td>
+                          <div className="table-model">
+                            <Brand preset={preset} modelId={r.remote} size={21} />
+                            <div>
+                              <strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong>
+                              <code>{r.remote}{r.registered && r.registered.name !== r.remote ? ` → ${r.registered.name}` : ''}</code>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="mode-list">
+                            {(r.registered?.capabilities?.input ?? r.reference?.modalities?.input ?? []).map(v => <small key={v}>{modalities[v] ?? v}</small>)}
+                            {!!contextVal && <small>{contextVal >= 1048576 ? `${Math.round(contextVal / 1048576)}M` : `${Math.round(contextVal / 1024)}K`}</small>}
+                            {(r.registered?.capabilities?.toolCalling ?? r.reference?.toolCalling) && <small>工具</small>}
+                            {(r.registered?.capabilities?.reasoning ?? r.reference?.reasoning) && <small>思考</small>}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="muted-copy">{creditsVal ? creditSummary(creditsVal) : '未配置'}</span>
+                        </td>
+                        <td>
+                          <span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>
+                            {r.registered ? (r.registered.enabled ? '已开放' : '未开放') : r.discovered ? '账号可用' : r.candidate ? '已选候选' : '参考目录'}
+                          </span>
+                          {!!r.registered?.capabilities?.tpm && <small className="policy-note">TPM {r.registered.capabilities.tpm}M</small>}
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy || !supplier.reviewed}
+                              onClick={() => void update(() => api.probe(supplier, r.remote, kindFor(r)), '')}
+                            >
+                              测试调用
+                            </Button>
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => open({ type: 'model', row: r, supplier })}>配置</Button>
+                            <ActionMenu
+                              label={r.remote + ' 操作'}
+                              items={[
+                                { id: 'probe', label: '测试调用', icon: <Radio size={15} />, disabled: busy || !supplier.reviewed },
+                                ...(r.registered ? [
+                                  { id: 'publish', label: r.registered.enabled ? '下线模型' : '开放模型', disabled: busy || (!supplier.reviewed && !r.registered.enabled) },
+                                  { id: 'remove', label: '移除模型', danger: true, disabled: busy || r.registered.enabled },
+                                ] : []),
+                              ]}
+                              onSelect={(id) => {
+                                if (id === 'probe') void update(() => api.probe(supplier, r.remote, kindFor(r)), '')
+                                if (id === 'publish' && r.registered) {
+                                  const reg = r.registered
+                                  void update(() => api.publish(reg), reg.enabled ? '模型已下线。' : '模型已向所选租户开放。')
+                                }
+                                if (id === 'remove' && r.registered) open({ type: 'remove', item: r.registered })
+                              }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
+            {!filtered.length && (
+              <div className="models-empty">
+                {needle ? '没有匹配的模型。' : '此视图下暂无模型。可同步供应商账号，或在下方输入模型 ID 直接配置并上线。'}
+              </div>
+            )}
+            <div className="model-paging">
+              <span>共 {filtered.length} 个模型</span>
+              <div>
+                <Button size="sm" variant="outline" aria-label="上一页" disabled={!currentPage} onClick={() => setPage(currentPage - 1)} icon={<ArrowLeft size={14} />} />
+                <span>{currentPage + 1} / {pages}</span>
+                <Button size="sm" variant="outline" aria-label="下一页" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)} icon={<ArrowRight size={14} />} />
+              </div>
+            </div>
+            <form
+              className="manual-model"
+              onSubmit={e => {
+                e.preventDefault()
+                const id = manual.trim()
+                if (id) open({ type: 'model', supplier, row: rows.find(r => r.remote === id) ?? { remote: id } })
+              }}
+            >
+              <Input
+                aria-label="手动输入供应商模型 ID"
+                placeholder="手动输入供应商模型 ID（例如 deepseek-chat、qwen2.5-72b-instruct）"
+                value={manual}
+                onChange={e => setManual(e.target.value)}
+                maxLength={200}
+                required
+              />
+              <Button size="sm" variant="outline" type="submit" disabled={!manual.trim() || busy}>配置此模型</Button>
+            </form>
           </div>
-          <form className="manual-model" onSubmit={e => { e.preventDefault(); const id = manual.trim(); if (id) open({ type: 'model', supplier, row: rows.find(r => r.remote === id) ?? { remote: id } }) }}>
-            <Input aria-label="手动输入供应商模型 ID" placeholder="手动输入供应商模型 ID" value={manual} onChange={e => setManual(e.target.value)} maxLength={200} required />
-            <Button size="sm" variant="outline" type="submit" disabled={!manual.trim() || busy}>配置此模型</Button>
-          </form>
-          {supplier.probe && <div className="probe-result"><Feedback error={supplier.probe.outcome !== 'ok'} text={'最近一次真实测试 · ' + probeSummary(supplier.probe)} /></div>}
-        </div>
+        ) : (
+          <div className="first-supplier">
+            <Server size={32} />
+            <h2>接入第一家模型供应商</h2>
+            <p>点右上角「添加供应商」，在线填写 API Key 并勾选模型即可一键开放给工作区。</p>
+          </div>
+        )}
+      </div>
+      {isSheet ? (
+        <Drawer
+          open={!!editor}
+          onClose={close}
+          title={editorTitle}
+          closeLabel="关闭"
+          width="min(920px, 96vw)"
+          className="model-sheet"
+        >
+          {editor?.type === 'model' && <p className="sheet-subtitle">{editor.supplier.label}</p>}
+          {editorBody}
+        </Drawer>
       ) : (
-        <div className="first-supplier">
-          <Server size={32} />
-          <h2>接入第一家模型供应商</h2>
-          <p>从右上角添加供应商，然后选择要开放的模型。</p>
-        </div>
+        <Modal
+          open={!!editor}
+          onClose={close}
+          title={editorTitle}
+          closeLabel="关闭"
+          className={editor?.type === 'provider' ? 'provider-dialog' : undefined}
+          contentClassName={editor?.type === 'provider' ? 'provider-dialog-content' : undefined}
+          footer={editor?.type === 'remove' ? (
+            <div className="editor-footer">
+              <Button variant="outline" disabled={busy} onClick={close}>取消</Button>
+              <Button
+                variant="primary"
+                className="jx-btn-danger"
+                disabled={busy}
+                onClick={() => {
+                  const i = editor.item
+                  void update(() => 'remoteName' in i ? api.remove('models', i.name, i.revision) : api.remove('upstreams', i.id, i.revision), '记录已移除。')
+                }}
+              >
+                确认移除
+              </Button>
+            </div>
+          ) : undefined}
+        >
+          <PortalContainerProvider>{editorBody}</PortalContainerProvider>
+        </Modal>
       )}
-    </div>
-    {isSheet ? (
-      <Drawer
-        open={!!editor}
-        onClose={close}
-        title={editorTitle}
-        closeLabel="关闭"
-        width="min(880px, 96vw)"
-        className="model-sheet"
-      >
-        {editor?.type === 'model' && <p className="sheet-subtitle">{editor.supplier.label}</p>}
-        {editorBody}
-      </Drawer>
-    ) : (
-      <Modal
-        open={!!editor}
-        onClose={close}
-        title={editorTitle}
-        closeLabel="关闭"
-        className={editor?.type === 'provider' ? 'provider-dialog' : undefined}
-        contentClassName={editor?.type === 'provider' ? 'provider-dialog-content' : undefined}
-        footer={editor?.type === 'remove' ? (
-          <div className="editor-footer">
-            <Button variant="outline" disabled={busy} onClick={close}>取消</Button>
-            <Button variant="primary" className="jx-btn-danger" disabled={busy} onClick={() => {
-              const i = editor.item
-              void update(() => 'remoteName' in i ? api.remove('models', i.name, i.revision) : api.remove('upstreams', i.id, i.revision), '记录已移除。')
-            }}>确认移除</Button>
-          </div>
-        ) : undefined}
-      >
-        <PortalContainerProvider>{editorBody}</PortalContainerProvider>
-      </Modal>
-    )}
-  </section>
+    </section>
+  )
 }
 
 type LoadState =

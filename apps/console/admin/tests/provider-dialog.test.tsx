@@ -8,12 +8,10 @@ import { IntegrationCenter, type Integrations } from '@jx/integrations'
 import { ModelServicesPage } from '@jx/model-services'
 import { createApi, type Catalog } from '../src/api'
 
-// jsdom 不排版，量不出弹窗落在哪里。这里把管理端真的样式表放进页面，核对从弹窗卡片到滚动区这一串元素各自命中的规则：
-// 卡片以弹窗层为界（max-height: 100%），DSH 的内容区和其中最后的正文能缩（min-height: 0），列表或表单在里面滚。
-// 谁去掉了 Modal 的 contentClassName、改了这几条规则，或者 DSH 升级后正文不再是内容区的最后一个元素，这里都会失败。
+// jsdom 不排版，量不出弹窗落在哪里。这里把管理端真的样式表放进页面，核对从弹窗/抽屉卡片到滚动区这一串元素各自命中的规则：
+// 弹窗卡片以弹窗层为界（max-height: 100%），DSH 的内容区和其中最后的正文能缩（min-height: 0），列表或表单在里面滚。
 beforeAll(() => {
   const style = document.createElement('style')
-  // jsdom 环境下 import.meta.url 不是 file: 地址，按测试文件自己的路径找样式表。
   style.textContent = readFileSync(resolve(dirname(expect.getState().testPath ?? ''), '../src/styles.css'), 'utf8')
   document.head.append(style)
 })
@@ -27,17 +25,26 @@ function bodyOf(dialog: HTMLElement): HTMLElement {
   expect(getComputedStyle(content!).minHeight).toBe('0px')
   const body = content!.lastElementChild as HTMLElement
   expect(getComputedStyle(body).minHeight).toBe('0px')
-  // 标题在内容区开头的标题栏里，不在会缩的正文里。
   expect(body.contains(within(dialog).getByRole('heading'))).toBe(false)
   return body
 }
 
-test('添加供应商的弹窗以视口为界：标题和搜索框留在上面，供应商列表在弹窗里滚', async () => {
+test('添加供应商默认直接打开侧边配置抽屉，点重新选择进入供应商列表弹窗且列表在视口内独立滚动', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const user = userEvent.setup()
   const catalog: Catalog = { upstreams: [], models: [] }
   render(<ModelServicesPage api={createApi()} catalog={catalog} onCatalog={vi.fn()} onAccessError={vi.fn()} />)
   await user.click(screen.getByRole('button', { name: '添加供应商' }))
+  const drawer = await screen.findByRole('dialog', { name: '添加供应商' })
+  const drawerForm = drawer.querySelector<HTMLElement>('form.editor-form')
+  expect(drawerForm).not.toBeNull()
+  expect(getComputedStyle(drawerForm!).minHeight).toBe('0px')
+  const drawerScroll = drawerForm!.querySelector<HTMLElement>(':scope > .editor-scroll')
+  expect(drawerScroll).not.toBeNull()
+  expect(getComputedStyle(drawerScroll!).overflow).toBe('auto')
+  expect(drawerScroll!.contains(within(drawerForm!).getByRole('button', { name: '保存供应商' }))).toBe(false)
+
+  await user.click(within(drawer).getByRole('button', { name: '重新选择' }))
   const dialog = await screen.findByRole('dialog', { name: '添加供应商' })
   const picker = bodyOf(dialog).querySelector<HTMLElement>(':scope > .supplier-picker')
   expect(picker).not.toBeNull()
@@ -47,9 +54,7 @@ test('添加供应商的弹窗以视口为界：标题和搜索框留在上面�
   expect(list).not.toBeNull()
   expect(getComputedStyle(list!).minHeight).toBe('0px')
   expect(getComputedStyle(list!).overflowY).toBe('auto')
-  // 列表被压矮时行高仍按内容算，换行的名字不溢出按钮。
   expect(getComputedStyle(list!).gridAutoRows).toBe('max-content')
-  // 搜索框在列表外面，不跟着滚；供应商按钮都在列表里。
   expect(list!.contains(within(dialog).getByRole('searchbox', { name: '搜索供应商' }))).toBe(false)
   const picks = dialog.querySelectorAll('.supplier-pick')
   expect(picks.length).toBeGreaterThan(20)

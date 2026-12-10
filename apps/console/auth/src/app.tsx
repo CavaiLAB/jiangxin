@@ -4,6 +4,7 @@ import { ConnectorPage } from './pages/connector-page.tsx'
 import { ConsentPage } from './pages/consent-page.tsx'
 import { InvalidEntry } from './pages/invalid-entry.tsx'
 import { FirstRunPage } from './pages/first-run-page.tsx'
+import { InvitePage } from './pages/invite-page.tsx'
 import { LoginPage } from './pages/login-page.tsx'
 import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 
@@ -17,6 +18,8 @@ export function App({ pathname = window.location.pathname }: { pathname?: string
       return <FirstRunPage />
     case 'login':
       return <LoginPage />
+    case 'invite':
+      return <InvitePage />
     case 'select-tenant':
       return <SelectTenantPage />
     case 'consent':

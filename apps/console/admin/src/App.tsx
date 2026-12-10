@@ -4,6 +4,7 @@ import { ConnectionSessionChanged } from '@jx/connections/types'
 import { ENTERPRISE_UPDATED_EVENT, type EnterpriseProfile } from '@jx/integrations'
 import { Boxes, CircleAlert, RefreshCw } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { JxPageDescriptor } from '@jx/platform/contracts'
 import type { StandaloneHost } from '@jx/platform/standalone'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import type { IdentityApi } from '../../auth/src/lib/api'
@@ -11,7 +12,14 @@ import { createApi, RequestError, type ConsoleApi, type Session } from './api'
 import { ConsoleAuthGate, defaultConsoleIdentityApi } from './ConsoleAuthGate'
 import { ConsoleShell } from './ConsoleShell'
 import { ConsoleWorkspaceSwitchGate } from './ConsoleWorkspacePicker'
-import { useConsoleRoute, type ConsoleRoute } from './console-route'
+import { useConsoleRoute, workbenchRoutes, type ConsoleRoute } from './console-route'
+import { useAppearance } from './appearance'
+import { useWorkspaceTabs } from './workspace-tabs'
+import { NotificationProvider } from './notifications'
+import { WorkbenchContext, type InvitationTarget } from './pages/workbench'
+import type { OperationsApi } from './api'
+
+const noOperations: Partial<OperationsApi> = {}
 
 const defaultApi = createApi()
 type AccessState = 'loading' | 'failed' | 'forbidden'
@@ -96,12 +104,6 @@ export function App({
   }, [navigate])
 
   useEffect(() => {
-    if (auth.mode === 'ready') {
-      document.title = (activePage?.label ?? '管理端') + ' · 匠心管理端'
-    }
-  }, [activePage?.label, auth.mode])
-
-  useEffect(() => {
     const abort = new AbortController()
     if (new URLSearchParams(location.search).has('signed-out')) {
       setAuth({ mode: 'unauthenticated' })
@@ -160,18 +162,47 @@ export function App({
       />
     )
   }
-  const PageComponent = activePage?.Component
-  return <ConsoleShell
-    pages={visiblePages}
-    activePage={activePage}
-    navigate={navigate}
-    session={auth.session}
-    enterprise={enterprise}
-    loggingOut={loggingOut}
-    logout={() => void logout()}
-    switchWorkspace={() => setSwitchingWorkspace(true)}
-  >
+  const storageKey = JSON.stringify([auth.session.subject, auth.session.tenantId ?? '', auth.session.membershipId ?? ''])
+  return <NotificationProvider key={storageKey} api={api.operations ?? noOperations} onError={handleAccessError}>
+    <AdminWorkspace storageKey={storageKey} pages={visiblePages} activePage={activePage} route={route} navigate={navigate}
+      navigatePage={handlePageNavigate} session={auth.session} enterprise={enterprise} onAccessError={handleAccessError}
+      logoutError={logoutError} loggingOut={loggingOut} logout={() => void logout()} switchWorkspace={() => setSwitchingWorkspace(true)} />
+  </NotificationProvider>
+}
+
+function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, enterprise, onAccessError,
+  logoutError, loggingOut, logout, switchWorkspace }: {
+  storageKey: string; pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor
+  route: ConsoleRoute; navigate: ReturnType<typeof useConsoleRoute>['navigate']; navigatePage(route: string): void
+  session: Session; enterprise: EnterpriseProfile | null; onAccessError(error: unknown): void
+  logoutError: string; loggingOut: boolean; logout(): void; switchWorkspace(): void
+}) {
+  const { appearance, change } = useAppearance()
+  const [tenantId, selectTenant] = useState('')
+  const [spaceVersion, setSpaceVersion] = useState(0)
+  const [invitationTarget, setInvitationTarget] = useState<InvitationTarget | null>(null)
+  const refreshSpaces = useCallback(() => setSpaceVersion(value => value + 1), [])
+  const tabs = useWorkspaceTabs({ storageKey, pages, active: activePage, route, preferences: appearance, navigate })
+  return <ConsoleShell pages={pages} activePage={activePage} activeRoute={route} navigate={navigate}
+    session={session} enterprise={enterprise} loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
+    appearance={appearance} change={change} tabs={tabs} onAccessError={onAccessError}>
     {logoutError && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{logoutError}</NoticeDescription></Notice>}
-    {PageComponent && <ConnectorWorkspace.Provider value={auth.session}><PageComponent key={activePage.id} route={route} navigate={handlePageNavigate} onAccessError={handleAccessError} /></ConnectorWorkspace.Provider>}
+    <ConnectorWorkspace.Provider value={session}>
+      {pages.map(page => {
+        const active = page.id === activePage?.id
+        const tab = tabs.tabs.find(item => item.id === page.id)
+        if (!active && (!appearance.keepAlive || !tab || !tabs.mounted.includes(page.id))) return null
+        const saved = tab?.route ?? page.routes[0]
+        const pageRoute = active && page.routes.includes(route) ? route : saved
+        const workbench = workbenchRoutes.some(id => id === page.id)
+        return <div id={'workspace-panel-' + page.id} key={page.id} role={appearance.tabsVisible ? 'tabpanel' : undefined}
+          aria-labelledby={appearance.tabsVisible ? 'workspace-tab-' + page.id : undefined} hidden={!active}
+          className={workbench ? 'jx-workspace-view jx-workbench-view' : 'jx-workspace-view'}>
+          <WorkbenchContext.Provider value={{ session, active, tenantId, selectTenant, spaceVersion, refreshSpaces, invitationTarget, setInvitationTarget }}>
+            <page.Component key={tabs.generation[page.id] ?? 0} route={pageRoute} navigate={navigatePage} onAccessError={onAccessError} />
+          </WorkbenchContext.Provider>
+        </div>
+      })}
+    </ConnectorWorkspace.Provider>
   </ConsoleShell>
 }

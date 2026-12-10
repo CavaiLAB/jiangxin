@@ -79,7 +79,17 @@ export const smtpPresets: readonly SmtpPreset[] = [
     security: 'SslOnConnect',
     usernamePlaceholder: 'name@163.com',
     senderPlaceholder: '通知服务 <name@163.com>',
-    secretHint: '需在 163 邮箱网页端「设置 → POP3/SMTP/IMAP」开启 SMTP 服务，并填入生成的授权码（非登录密码）。',
+    secretHint: '仅适用于 @163.com 个人邮箱；需在网页端「设置 → POP3/SMTP/IMAP」开启 SMTP 服务并填入授权码。自定义企业域名邮箱请选「网易企业邮」。',
+  },
+  {
+    id: 'netease-qiye',
+    label: '网易企业邮',
+    defaultName: '网易企业邮',
+    host: 'smtp.qiye.163.com',
+    port: 465,
+    security: 'SslOnConnect',
+    usernamePlaceholder: 'notice@company.com',
+    secretHint: '适用于网易企业邮箱（自定义域名）；若账号开启了客户端安全登录或二次验证，请在企业邮网页端「设置 → 客户端设置」生成客户端授权密码。',
   },
   {
     id: 'qq',
@@ -90,7 +100,7 @@ export const smtpPresets: readonly SmtpPreset[] = [
     security: 'SslOnConnect',
     usernamePlaceholder: '123456@qq.com',
     senderPlaceholder: '通知服务 <123456@qq.com>',
-    secretHint: '需在 QQ 邮箱网页端「设置 → 账户」中开启 POP3/SMTP 服务，并填入生成的 16 位授权码。',
+    secretHint: '仅适用于 @qq.com / @foxmail.com 个人邮箱；需开启 POP3/SMTP 服务并填入 16 位授权码。自定义企业域名请选「腾讯企业邮」。',
   },
   {
     id: 'exmail',
@@ -111,6 +121,16 @@ export const smtpPresets: readonly SmtpPreset[] = [
     security: 'SslOnConnect',
     usernamePlaceholder: 'notice@company.com',
     secretHint: '请填写阿里企业邮箱账号密码或三方客户端安全密码。',
+  },
+  {
+    id: 'feishu-mail',
+    label: '飞书企业邮',
+    defaultName: '飞书企业邮',
+    host: 'smtp.feishu.cn',
+    port: 465,
+    security: 'SslOnConnect',
+    usernamePlaceholder: 'notice@company.com',
+    secretHint: '需在飞书邮箱「设置 → 第三方邮件客户端登录」生成专用密码填入此处。',
   },
 ]
 
@@ -190,6 +210,32 @@ export function buildEmailTemplatePresets(enterpriseShortName?: string, enterpri
   ]
 }
 
+export function normalizeSmtpSender(rawSender: string, rawUsername: string): string {
+  const sender = rawSender.trim()
+  const username = rawUsername.trim()
+  if (!sender) return username.includes('@') ? username : ''
+  if (!sender.includes('@') && username.includes('@')) {
+    return `${sender} <${username}>`
+  }
+  return sender
+}
+
+function detectEnterprisePresetSuggestion(host: string, username: string): SmtpPreset | undefined {
+  const cleanHost = host.trim().toLowerCase()
+  const atIndex = username.trim().lastIndexOf('@')
+  if (atIndex <= 0) return undefined
+  const domain = username.trim().slice(atIndex + 1).toLowerCase()
+  if (!domain) return undefined
+  if ((cleanHost === 'smtp.163.com' || cleanHost === 'smtp.126.com' || cleanHost === 'smtp.yeah.net') &&
+      domain !== '163.com' && domain !== '126.com' && domain !== 'yeah.net') {
+    return smtpPresets.find(p => p.id === 'netease-qiye')
+  }
+  if (cleanHost === 'smtp.qq.com' && domain !== 'qq.com' && domain !== 'foxmail.com' && domain !== 'vip.qq.com') {
+    return smtpPresets.find(p => p.id === 'exmail')
+  }
+  return undefined
+}
+
 export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, enterpriseShortName, enterpriseContactEmail }: Actions & {
   item?: Connection; channel: Channel; save(c: Connection, accessId?: string, secret?: string): void
   onTestEmail?(input: TestEmailInput): Promise<TestEmailResult>
@@ -202,10 +248,22 @@ export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, 
   const [host, setHost] = useState(item?.host ?? '')
   const [port, setPort] = useState(String(item?.port ?? 465))
   const [security, setSecurity] = useState(item?.security ?? 'SslOnConnect')
+  const [senderInput, setSenderInput] = useState(item?.sender ?? '')
+  const [usernameInput, setUsernameInput] = useState(item?.username ?? '')
   const [testRecipient, setTestRecipient] = useState(enterpriseContactEmail ?? '')
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<TestEmailResult | null>(null)
   const matchedPreset = smtpPresets.find(p => p.host.toLowerCase() === host.trim().toLowerCase())
+  const suggestedEnterprisePreset = kind === 'smtp' ? detectEnterprisePresetSuggestion(host, usernameInput) : undefined
+  const smtpEndpointChanged = Boolean(
+    item && kind === 'smtp' && (
+      host.trim() !== (item.host ?? '') ||
+      Number(port) !== item.port ||
+      security !== (item.security ?? '') ||
+      usernameInput.trim() !== (item.username ?? '')
+    ),
+  )
+  const requiresSecret = !item || item.kind !== kind || smtpEndpointChanged
   const emailDomain = enterpriseContactEmail?.includes('@') ? enterpriseContactEmail.split('@')[1] : undefined
   const senderPlaceholder = matchedPreset?.senderPlaceholder
     ? (enterpriseShortName ? `${enterpriseShortName} <${matchedPreset.usernamePlaceholder}>` : matchedPreset.senderPlaceholder)
@@ -237,15 +295,15 @@ export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, 
     const f = new FormData(formRef.current)
     const smtpHost = field(f, 'host')
     const smtpPort = Number(f.get('port'))
-    const sender = field(f, 'sender')
     const username = field(f, 'username')
-    const secret = String(f.get('secret') ?? '')
+    const sender = normalizeSmtpSender(field(f, 'sender'), username)
+    const secret = String(f.get('secret') ?? '').trim()
     if (!smtpHost || !sender || !username || !Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
       setTestResult({ ok: false, error: '请先填写完整的 SMTP 主机、端口、发件人和用户名。' })
       return
     }
-    if (!item && !secret) {
-      setTestResult({ ok: false, error: '请先填写 SMTP 密码或授权码后再测试。' })
+    if (requiresSecret && !secret) {
+      setTestResult({ ok: false, error: item ? '更改了 SMTP 主机、端口或用户名，请重新填写密码或授权码后再测试。' : '请先填写 SMTP 密码或授权码后再测试。' })
       return
     }
     setTesting(true)
@@ -281,12 +339,20 @@ export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, 
     event.preventDefault()
     const f = new FormData(event.currentTarget)
     const data: Connection = { id: item?.id ?? crypto.randomUUID(), name: field(f, 'name'), kind, usage, purpose: field(f, 'purpose'), port: 587 }
-    if (kind === 'smtp') Object.assign(data, { host: field(f, 'host'), port: Number(f.get('port')), security, sender: field(f, 'sender'), username: field(f, 'username') })
-    save(data, field(f, 'accessId') || undefined, String(f.get('secret') ?? '') || undefined)
+    if (kind === 'smtp') {
+      const username = field(f, 'username')
+      const sender = normalizeSmtpSender(field(f, 'sender'), username)
+      Object.assign(data, { host: field(f, 'host'), port: Number(f.get('port')), security, sender, username })
+    }
+    save(data, field(f, 'accessId') || undefined, String(f.get('secret') ?? '').trim() || undefined)
   }
-  const secretHint = item
+  const secretHint = item && !smtpEndpointChanged
     ? '留空保留已保存的凭据。更换账户或连接地址时需要重新填写。'
-    : kind === 'smtp' ? matchedPreset?.secretHint : undefined
+    : kind === 'smtp'
+      ? (smtpEndpointChanged
+        ? `已更改 SMTP 连接参数，请重新填写密码或授权码。${matchedPreset?.secretHint ?? ''}`.trim()
+        : matchedPreset?.secretHint)
+      : undefined
   return <form ref={formRef} className="editor-form" onSubmit={submit}><div className="editor-scroll">
     {channel === 'email' && (
       <Field>
@@ -322,12 +388,26 @@ export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, 
         <TextField label="端口" name="port" type="number" min={1} max={65535} required value={port} onChange={e => setPort(e.target.value)} />
       </div>
       <Choice label="传输加密" current={security} choices={choices({ SslOnConnect: 'TLS', StartTls: 'STARTTLS' })} change={setSecurity} />
-      <TextField label="发件人" name="sender" required defaultValue={item?.sender ?? ''} placeholder={senderPlaceholder} />
-      <TextField label="SMTP 用户名" name="username" required defaultValue={item?.username ?? ''}
+      <TextField label="发件人" name="sender" required value={senderInput} onChange={e => setSenderInput(e.target.value)} placeholder={senderPlaceholder}
+        hint={senderInput.trim() && !senderInput.includes('@') && usernameInput.includes('@')
+          ? `仅填写名称时将自动补全发件地址为：${normalizeSmtpSender(senderInput, usernameInput)}`
+          : '可填写「显示名称 <邮箱地址>」或仅填写显示名称（自动关联下方登录邮箱）。'} />
+      <TextField label="SMTP 用户名" name="username" required value={usernameInput} onChange={e => setUsernameInput(e.target.value)}
         placeholder={matchedPreset?.usernamePlaceholder ?? 'notice@example.com'} autoComplete="off" />
+      {suggestedEnterprisePreset && (
+        <Notice tone="warning" role="status">
+          <CircleAlert aria-hidden="true" />
+          <NoticeDescription>
+            检测到企业域名邮箱 <strong>{usernameInput.trim()}</strong> 当前配置了个人邮箱服务器 <code>{host.trim()}</code>，这会导致 SMTP 认证失败。{' '}
+            <Button type="button" size="sm" variant="outline" onClick={() => applySmtpPreset(suggestedEnterprisePreset)}>
+              切换为{suggestedEnterprisePreset.label} ({suggestedEnterprisePreset.host})
+            </Button>
+          </NoticeDescription>
+        </Notice>
+      )}
     </>}
     <TextField label={kind === 'smtp' ? 'SMTP 密码或授权码' : kind === 'aliyun' ? 'AccessKey Secret' : 'SecretKey'} name="secret" type="password"
-      autoComplete="new-password" required={!item || item.kind !== kind} hint={secretHint} />
+      autoComplete="new-password" required={requiresSecret} hint={secretHint} />
     {channel === 'email' && onTestEmail && (
       <div className="test-send-box">
         <div className="test-send-head">

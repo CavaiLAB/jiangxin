@@ -1,12 +1,13 @@
 import { vi, type Mock } from 'vitest'
-import type { ConnectorFlow, ConsentRequest, IdentityApi, LoginDirectory, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
+import type { ConnectorFlow, ConsentRequest, IdentityApi, InvitationSummary, LoginDirectory, LoginTicket, SignInOutcome, WorkspaceChoice } from '../src/lib/api.ts'
 import { IdentityApiError, LoginTicket as Ticket } from '../src/lib/api.ts'
 import type { LinkUrl, UpstreamUrl } from '../src/lib/entry.ts'
 
-type FakeApi = { [K in keyof IdentityApi]: Mock<IdentityApi[K]> }
+type FakeApi = { [K in keyof IdentityApi]-?: Mock<NonNullable<IdentityApi[K]>> }
 
 /** 单测用的接口替身：每个方法都是 vi.fn（传进来的实现也包成 vi.fn），用例按需改返回值。 */
 export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
+  const invitations = new Map<string, InvitationSummary>()
   const defaults: IdentityApi = {
     openAccountView: async signal => ({ signal, verify: async () => {} }),
     myConnections: async () => ({ items: [] }),
@@ -19,6 +20,20 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
     loginDirectory: async () => directory(),
     searchEnterprises: async () => [],
     requestCode: async () => ({ id:'challenge', expiresIn:300, retryAfter:60 }),
+    getInvitation: async token => invitations.get(token) ?? invitation(),
+    sendInvitationCode: async () => ({ id: 'invite-challenge', expiresIn: 300, retryAfter: 60 }),
+    submitInvitationApplication: async (token, { email, displayName }) => {
+      const summary = invitations.get(token) ?? invitation()
+      const result = {
+        status: 'pending_approval' as const,
+        tenantName: summary.tenantName,
+        organizationName: summary.organizationName,
+        positionName: summary.positionName,
+        application: { id: 'application-1', email, displayName },
+      }
+      invitations.set(token, { ...summary, ...result })
+      return result
+    },
     loginWithCode: async () => ({ kind:'authenticated' }),
     register: async () => {},
     startWechat: async () => { throw new Error('未设置') },
@@ -51,6 +66,21 @@ export const CHOICES: readonly WorkspaceChoice[] = [
 
 export function selection(choices: readonly WorkspaceChoice[] = CHOICES): SignInOutcome {
   return { kind: 'select', ticket: ticket(), choices }
+}
+
+export function pendingWorkspace(overrides: Partial<WorkspaceChoice> = {}): WorkspaceChoice {
+  return {
+    key: 'application:application-1', membershipId: null, tenantId: 't-research', tenantCode: 'research', tenantName: '装备研究院',
+    displayName: '演示用户', platform: false, tenantAdmin: false, pending: true, applicationId: 'application-1',
+    organizationName: '产线联调实验室', positionName: '联调工程师', submittedAt: '2026-12-10T00:05:00Z', ...overrides,
+  }
+}
+
+export function invitation(overrides: Partial<InvitationSummary> = {}): InvitationSummary {
+  return {
+    status: 'ready', tenantName: '甲方科技', organizationName: '工业智能体工程部', positionName: '工艺知识库工程师',
+    lockedEmail: 'invitee@example.test', application: null, ...overrides,
+  }
 }
 
 export function apiError(status: number, code: string | null, extra: ConstructorParameters<typeof IdentityApiError>[2] = {}): IdentityApiError {
@@ -97,5 +127,6 @@ export function directory(overrides: Partial<Omit<LoginDirectory, 'flags' | 'sso
     },
     emailPolicy: overrides.emailPolicy ?? null,
     enterprise: overrides.enterprise ?? null,
+    application: overrides.application ?? null,
   }
 }
