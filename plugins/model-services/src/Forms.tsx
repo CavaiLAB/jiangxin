@@ -633,7 +633,7 @@ export function ModelForm({
       kind,
       capacity: kind === 'embedding' ? Number(dimension) : Number(caps.contextTokens),
       enabled: item ? item.enabled : supplier.reviewed,
-      capabilities: { ...caps, credits: priced, tpm: limit, fallback: spare || null },
+      capabilities: { ...caps, credits: priced, tpm: limit, fallback: spare || null, quotaGroup: value(form, 'quotaGroup') || null },
     })
   }
 
@@ -653,6 +653,10 @@ export function ModelForm({
           })) : undefined}
         />
         <CreditFields draft={credits} set={setCredits} cost={row.reference?.cost} />
+        <section className="form-section">
+          <label>积分模型组<input name="quotaGroup" defaultValue={item?.capabilities?.quotaGroup ?? ''}
+            maxLength={96} pattern="[a-z0-9][a-z0-9._-]{0,95}" placeholder="默认使用模型 ID" /></label>
+        </section>
         <section className="form-section">
           <h3>每分钟 Token 上限 (TPM)</h3>
           <TpmInput value={tpm} change={setTpm} />

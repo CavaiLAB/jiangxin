@@ -59,7 +59,9 @@ export function ReadPanel<T>({ state, permission, children, onAccessError }: {
 }
 
 const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+const creditNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 12 })
 export const count = (value: number | null | undefined) => value == null ? '—' : number.format(value)
+export const formatCredits = (value: number) => creditNumber.format(value)
 export const gib = (bytes?: number) => bytes === undefined ? '—' : count(bytes / 1024 ** 3) + ' GiB'
 export const dashboardState = (state: string) => ({
   online: '在线', offline: '离线', running: '运行中', stopped: '已停止', starting: '启动中',

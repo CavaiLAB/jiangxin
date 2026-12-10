@@ -7,7 +7,7 @@ import { createConsoleHost } from '../src/host'
 import { createApi } from '../src/api'
 import { App } from '../src/App'
 
-const all = ['compute:read', 'compute:manage', 'deployment:read', 'deployment:write', 'deployment:retire', 'deployment:logs', 'usage:read', 'model:write', 'model-file:read', 'model-file:write', 'trace:read']
+const all = ['compute:read', 'compute:manage', 'deployment:read', 'deployment:write', 'deployment:retire', 'deployment:logs', 'usage:read', 'model:write', 'model-file:read', 'model-file:write', 'trace:read', 'limit:read', 'limit:write']
 const upstream = { id: 'factory-gpu', label: '匠心模型服务' }
 const node = '0906d17d2e0d42fc89481b5a7dfbb450'
 const deployment = { id: 42, name: '回归部署', servedName: 'fixture-model', desiredReplicas: 1, readyReplicas: 1, state: 'running', health: 'healthy' }
@@ -18,24 +18,41 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), overviewStatus = 200) {
+function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), overviewStatus = 200, denyChat = false) {
   let current: Deployment | undefined
   let starting = false
   const actions: string[] = []
+  let quotaReads = 0
+  let rules: { scope: string }[] = []
   const provider = '/api/model-gateway/upstreams/factory-gpu'
   const response = (body: unknown, status = 200) => Response.json(body, { status })
   const send: typeof fetch = async (path, init) => {
     const url = String(path)
     if (url === '/auth/session') return response({ subject: 'test-admin', tenantId: null })
     if (url === '/api/models/v1/models') return response({ data: [{ id: 'fixture-model' }] })
+    if (url === '/api/models/me/quota') return response({
+      enabled: true, period: 'week', resetAt: '2026-12-14T00:00:00+08:00',
+      items: [{ group: 'chat', models: ['fixture-model'], usedCredits: ++quotaReads === 1 ? .034 : .05, remainingCredits: .004, low: true }],
+    })
     if (url === '/api/models/v1/chat/completions' && init?.method === 'POST') {
       const input = JSON.parse(String(init.body))
       expect(input.model).toBe('fixture-model')
       actions.push('chat:' + input.messages.map((row: { role: string }) => row.role).join(','))
+      if (denyChat) return Response.json({ error: { code: 'insufficient_quota' } }, {
+        status: 429, headers: { 'X-Quota-Reset': '2026-12-14T00:00:00+08:00' },
+      })
       return response({ choices: [{ message: { content: '这是模型回复。' } }] })
     }
     if (url === '/auth/csrf') return response({ headerName: 'X-CSRF-Token', token: 'fixture' })
     if (url === '/api/model-gateway/inference/access') return response({ permissions, upstreams: [upstream] })
+    if (url === '/api/model-gateway/limits') return response({ items: rules })
+    if (url === '/api/model-gateway/limits/platform' && init?.method === 'PUT') {
+      const headers = new Headers(init.headers)
+      expect(headers.get('X-CSRF-Token')).toBe('fixture')
+      expect(headers.get('Idempotency-Key')).toMatch(/^[a-f0-9-]{36}$/i)
+      rules = [{ scope: 'platform', ...JSON.parse(String(init.body)) }]
+      return new Response(null, { status: 204 })
+    }
     if (url === provider + '/overview') return response(
       overviewStatus === 403 ? { pointer: '#/permissions/qian.model-gateway:compute:read' }
         : { nodes: { items: [] }, accelerators: { items: [] }, deployments: [] },
@@ -57,7 +74,9 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
       occupants: [{ instance_uuid: node, deployment_id: 42, deployment_name: '调度中的模型', state: 'running' }],
       externalProcesses: [{ pid: 11, name: '外部推理进程', memory_bytes: 2147483648 }],
     })
-    if (url.startsWith('/api/model-gateway/inference/usage?')) return response({ items: [] })
+    if (url.startsWith('/api/model-gateway/inference/usage?')) return response({
+      items: [{ id: 'fixture-model', requests: 1, inputTokens: 7, outputTokens: 4, credits: .000125 }],
+    })
     if (url.startsWith('/api/model-gateway/inference/usage/requests?')) return response({
       items: [{ id: 'trace-fixture', at: '2026-12-11T01:00:00Z', servedName: 'fixture-model', upstreamId: upstream.id, requestId: 'r-test', inputTokens: 7, outputTokens: 4 }],
     })
@@ -178,7 +197,8 @@ test('导航描述符携带权限点，缺少权限不展示菜单，直接访�
   const host = await createConsoleHost(api)
   try {
     const pages = host.pages.list().filter(page => page.group === '算力与推理')
-    expect(pages).toHaveLength(6)
+    expect(pages).toHaveLength(7)
+    expect(pages.find(page => page.id === 'inference-limits')?.permission).toBe(permissionName('limit:read'))
     expect(pages.find(page => page.id === 'inference-deployments')?.permission).toBe(permissionName('deployment:read'))
     history.replaceState(null, '', '/admin/?section=inference-deployments')
     render(<App host={host} api={api} />)
@@ -270,5 +290,43 @@ test('试验场的第二条消息通过工作区推理入口发送前一轮对�
     await user.click(screen.getByRole('button', { name: '发送' }))
     await screen.findByText('第二问')
     expect(actions).toEqual(['chat:user', 'chat:user,assistant,user'])
+  } finally { await host.dispose() }
+})
+
+test('用量准确显示小数积分，额度配置提交真实字段', async () => {
+  const { api } = fixture()
+  const host = await createConsoleHost(api)
+  const user = userEvent.setup()
+  try {
+    const Usage = host.pages.findByRoute('inference-usage')!.Component
+    const Limits = host.pages.findByRoute('inference-limits')!.Component
+    const props = { navigate: vi.fn(), onAccessError: vi.fn() }
+    const view = render(<Usage {...props} route="inference-usage" />)
+    expect(await screen.findByText('0.000125')).toBeTruthy()
+    view.rerender(<Limits {...props} route="inference-limits" />)
+    await user.click(await screen.findByRole('button', { name: '配置额度' }))
+    await user.selectOptions(screen.getByLabelText('积分拦截'), 'on')
+    await user.selectOptions(screen.getByLabelText('重置周期'), 'month')
+    await user.type(screen.getByLabelText('成员默认积分'), '8.25')
+    await user.click(screen.getByRole('button', { name: '保存额度' }))
+    expect(await screen.findByText('8.25')).toBeTruthy()
+    expect(screen.getByText('每月一日')).toBeTruthy()
+  } finally { await host.dispose() }
+})
+
+test('试验场显示额度低提醒，额度用尽后显示重置时间并重新读取余额', async () => {
+  const { api } = fixture(undefined, 200, true)
+  const host = await createConsoleHost(api)
+  const user = userEvent.setup()
+  try {
+    const Playground = host.pages.findByRoute('models-playground')!.Component
+    render(<Playground route="models-playground" navigate={vi.fn()} onAccessError={vi.fn()} />)
+    expect(await screen.findByText(/已用积分 0.034/)).toBeTruthy()
+    expect(screen.getByText(/积分余额已不足一成/)).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: '消息' }), '再试一次')
+    await user.click(screen.getByRole('button', { name: '发送' }))
+    const notice = await screen.findByRole('alert')
+    expect(notice.textContent).toMatch(/积分额度已用尽.*12[月/]14.*重置/)
+    expect(await screen.findByText(/已用积分 0.05/)).toBeTruthy()
   } finally { await host.dispose() }
 })

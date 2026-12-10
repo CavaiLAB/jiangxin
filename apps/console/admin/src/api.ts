@@ -67,7 +67,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     const response = await send(path, { credentials: 'same-origin', cache: 'no-store', redirect: 'error', ...init })
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}))
-      throw new RequestError(response.status, typeof detail?.pointer === 'string' ? detail.pointer : '')
+      throw new RequestError(response.status, typeof detail?.pointer === 'string' ? detail.pointer : '',
+        typeof detail?.error?.code === 'string' ? detail.error.code : undefined, response.headers.get('X-Quota-Reset') ?? undefined)
     }
     return response.status === 204 ? undefined as T : await response.json() as T
   }
@@ -125,6 +126,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     overview: (id, signal) => request(forUpstream(id, '/overview'), { signal }),
     metrics: (id, range, signal) => request(query(forUpstream(id, '/metrics'), { range }), { signal }),
     usage: (groupBy, day, signal) => request(query(prefix + '/inference/usage', { groupBy, day }), { signal }),
+    limits: signal => request(prefix + '/limits', { signal }),
+    saveLimit: (scope, input) => write(prefix + '/limits' + segment(scope), 'PUT', input),
     reconciledUsage: (id, day, signal) => request(query(forUpstream(id, '/usage'), { day }), { signal }),
     nodes: (id, signal) => request(forUpstream(id, '/nodes'), { signal }),
     accelerators: (id, signal) => request(forUpstream(id, '/accelerators'), { signal }),
@@ -202,6 +205,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     operations,
     inference,
     playgroundModels: signal => request('/api/models/v1/models', { signal }),
+    playgroundQuota: signal => request('/api/models/me/quota', { signal }),
     playgroundChat: (model, messages) => write('/api/models/v1/chat/completions', 'POST', { model, messages, stream: false }),
     session,
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
