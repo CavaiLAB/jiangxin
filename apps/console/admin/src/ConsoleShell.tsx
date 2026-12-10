@@ -23,7 +23,7 @@ type Module = typeof modules[number]['id']
 function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
   if (isInferenceRoute(page.id)) return 'intelligence'
-  if (['agent-services', 'models', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
+  if (['agent-services', 'models', 'models-playground', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }

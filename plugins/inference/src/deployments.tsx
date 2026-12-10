@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Button, Input, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ArrowLeft, Plus, RefreshCw } from 'lucide-react'
+import { PlacementDetails } from './analysis'
 import type { DeployInput, Deployment, Estimate, Permission } from './api'
-import { dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './views'
+import { dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
 
 type Confirm = { deployment: Deployment; operation: 'stop' | 'delete' }
 
@@ -101,9 +102,10 @@ export function DeploymentsView(props: ViewProps) {
               <Button variant="outline" disabled={pending} onClick={() => { fail(undefined); ask({ deployment: row, operation: 'delete' }) }}>删除</Button>
             </>}
           </div>
-          <SegmentedTabs label="部署详情" items={[segmentedTab('instances', '实例'), ...(allowed('deployment:logs') ? [segmentedTab('logs', '事件与日志')] : [])]}
+          <SegmentedTabs label="部署详情" items={[segmentedTab('instances', '实例'), segmentedTab('scheduling', '调度分析'), ...(allowed('deployment:logs') ? [segmentedTab('logs', '事件与日志')] : [])]}
             value={details} onChange={tab} />
-          <DeploymentDetails {...props} deploymentId={row.id} logs={details === 'logs'} revision={revision} />
+          {details === 'scheduling' ? <PlacementDetails {...props} deployment={row.id} />
+            : <DeploymentDetails {...props} deploymentId={row.id} logs={details === 'logs'} revision={revision} />}
         </section>}
       </>
     }}</ReadPanel>

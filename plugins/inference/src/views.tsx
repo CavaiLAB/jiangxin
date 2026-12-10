@@ -1,80 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useState } from 'react'
 import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
-import { RequestError } from '@jx/platform/contracts'
-import { permissionName, type InferenceApi, type Metrics, type Permission, type Series, type UsageGroup } from './api'
-
-export interface ViewProps {
-  api: InferenceApi
-  upstream: string
-  allowed(permission: Permission): boolean
-  onAccessError(error: unknown): void
-}
-
-type Load<T> = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready'; data: T }
-export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, version = 0) {
-  const [state, set] = useState<Load<T>>({ kind: 'loading' })
-  useEffect(() => {
-    const abort = new AbortController()
-    set({ kind: 'loading' })
-    void read(abort.signal).then(
-      data => { if (!abort.signal.aborted) set({ kind: 'ready', data }) },
-      error => { if (!abort.signal.aborted) set({ kind: 'error', error }) },
-    )
-    return () => abort.abort()
-  }, [read, version])
-  return state
-}
-
-export function errorText(error: unknown, permission: Permission) {
-  if (error instanceof RequestError) {
-    if (error.status === 403) {
-      const required = error.pointer.startsWith('#/permissions/') ? error.pointer.slice('#/permissions/'.length) : permissionName(permission)
-      return '缺少权限 ' + required
-    }
-    if (error.status === 401) return '会话已过期，请重新登录。'
-    if (error.status === 409 && error.pointer === '#/deploying') return '推理服务尚无就绪副本。'
-    if (error.status === 409 && error.pointer === '#/managementBinding') return '请在 Kun 的部署配置中登记 GPUWorks 管理连接。'
-    if (error.status === 409) return '当前状态不接受此操作，请刷新后重试。'
-    if (error.status === 400) return '请检查参数或选择另一组计算资源。'
-    if (error.status === 404) return '推理服务或资源已移除。'
-  }
-  return '推理服务暂时无法连接，请重试。'
-}
-
-export function Feedback({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
-  return <Notice tone={danger ? 'danger' : 'neutral'} role={danger ? 'alert' : 'status'}>
-    <NoticeDescription>{children}</NoticeDescription>
-  </Notice>
-}
-
-export function ReadPanel<T>({ state, permission, children, onAccessError }: {
-  state: Load<T>; permission: Permission; children(data: T): ReactNode; onAccessError(error: unknown): void
-}) {
-  useEffect(() => {
-    if (state.kind === 'error' && state.error instanceof RequestError && state.error.status === 401) onAccessError(state.error)
-  }, [state, onAccessError])
-  if (state.kind === 'loading') return <div className="inference-loading" role="status"><Spinner /> 正在加载</div>
-  if (state.kind === 'error') return <Feedback danger>{errorText(state.error, permission)}</Feedback>
-  return <>{children(state.data)}</>
-}
-
-const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
-export const count = (value: number | null | undefined) => value == null ? '—' : number.format(value)
-export const gib = (bytes?: number) => bytes === undefined ? '—' : count(bytes / 1024 ** 3) + ' GiB'
-export const dashboardState = (state: string) => ({
-  online: '在线', offline: '离线', running: '运行中', stopped: '已停止', starting: '启动中',
-  pending: '等待资源', pulling: '拉取中', failed: '失败', cordoned: '已停止调度', schedulable: '可调度', draining: '迁移中',
-}[state] ?? state)
-
-export function Table({ title, columns, children, empty }: { title: string; columns: string[]; children: ReactNode; empty?: string }) {
-  return <div className="console-table-wrap">
-    <table className="console-table" aria-label={title}>
-      <thead><tr>{columns.map(column => <th key={column}>{column}</th>)}</tr></thead>
-      <tbody>{children}{empty && <tr><td colSpan={columns.length}>{empty}</td></tr>}</tbody>
-    </table>
-  </div>
-}
+import { GpuDetails, RequestReceipts } from './analysis'
+import type { Metrics, Series, UsageGroup } from './api'
+import { count, dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
 
 export function OverviewView({ api, upstream, onAccessError }: ViewProps) {
   const load = useCallback((signal: AbortSignal) => api.overview(upstream, signal), [api, upstream])
@@ -94,8 +22,6 @@ export function OverviewView({ api, upstream, onAccessError }: ViewProps) {
     </>
   }}</ReadPanel>
 }
-
-export const segmentedTab = (value: string, label: string) => ({ id: value + '-tab', value, panelId: value + '-panel', label })
 
 const ranges = [
   segmentedTab('15m', '15 分钟'), segmentedTab('1h', '1 小时'), segmentedTab('6h', '6 小时'),
@@ -147,7 +73,8 @@ export function MonitoringView({ api, upstream, onAccessError }: ViewProps) {
 }
 
 const usageTabs = [segmentedTab('model', '按模型'), segmentedTab('workspace', '按工作空间'), segmentedTab('member', '按成员'), segmentedTab('deployment', '按部署对账')] as const
-export function UsageView({ api, upstream, onAccessError }: ViewProps) {
+export function UsageView(props: ViewProps) {
+  const { api, upstream, onAccessError } = props
   const [tab, setTab] = useState('model')
   const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10))
   const local = useCallback((signal: AbortSignal) => tab === 'deployment'
@@ -175,10 +102,13 @@ export function UsageView({ api, upstream, onAccessError }: ViewProps) {
           {value.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{count(row.requests)}</td><td>{count(row.inputTokens)}</td><td>{count(row.outputTokens)}</td><td>{row.credits == null ? '未计量' : count(row.credits)}</td></tr>)}
         </Table>
       }</ReadPanel>}
+    <RequestReceipts {...props} day={day} />
   </>
 }
 
-export function ComputeView({ api, upstream, allowed, onAccessError }: ViewProps) {
+export function ComputeView(props: ViewProps) {
+  const { api, upstream, allowed, onAccessError } = props
+  const [gpu, selectGpu] = useState<string>()
   const [tab, setTab] = useState('nodes')
   const [revision, refresh] = useState(0)
   const [pending, busy] = useState('')
@@ -209,14 +139,15 @@ export function ComputeView({ api, upstream, allowed, onAccessError }: ViewProps
         </tr>)}
       </Table>
     }</ReadPanel> : <ReadPanel state={cards} permission="compute:read" onAccessError={onAccessError}>{data =>
-      <Table title="加速卡" columns={['加速卡', '节点', '调度', '利用率', '显存', '外部占用']} empty={data.items.length ? undefined : '暂无加速卡。'}>
+      <Table title="加速卡" columns={['加速卡', '节点', '调度', '利用率', '显存', '外部占用', '详情']} empty={data.items.length ? undefined : '暂无加速卡。'}>
         {data.items.map(row => <tr key={row.node_uuid + ':' + row.uuid}>
           <td>{row.name} · {row.index}</td><td>{row.node_name}</td><td>{row.schedulable ? '可调度' : '停止调度'}</td>
           <td>{row.load?.utilization_pct === undefined ? '—' : count(row.load.utilization_pct) + '%'}</td>
           <td title={'可分配 ' + gib(row.available_bytes)}>{gib(row.load?.memory_used_bytes ?? row.allocated_bytes)} / {gib(row.memory_total_bytes)}</td>
-          <td>{gib(row.foreign_bytes)}</td>
+          <td>{gib(row.foreign_bytes)}</td><td><Button variant="ghost" size="sm" onClick={() => selectGpu(row.uuid)}>详情</Button></td>
         </tr>)}
       </Table>
     }</ReadPanel>}
+    {tab === 'cards' && gpu && <GpuDetails key={gpu} {...props} gpu={gpu} close={() => selectGpu(undefined)} />}
   </>
 }
