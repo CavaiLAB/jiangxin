@@ -1,3 +1,4 @@
+import { isInferenceRoute, type InferenceRoute } from '@jx/inference'
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 
 export type IntegrationTab = 'providers' | 'sms' | 'email'
@@ -10,6 +11,7 @@ function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
 }
 
 export type ConsoleRoute =
+  | InferenceRoute
   | WorkbenchRoute
   | 'join-approvals'
   | 'invitation-history'
@@ -32,6 +34,7 @@ export function currentRoute(): ConsoleRoute {
     if (view === 'approvals') return 'join-approvals'
     if (view === 'send') return 'send-invitation'
   }
+  if (isInferenceRoute(section)) return section
   if (isWorkbenchRoute(section)) return section
   if (section === 'system-params') {
     const tab = query.get('tab')
@@ -67,6 +70,7 @@ export function routePath(route: ConsoleRoute) {
   if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
   if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
   if (route === 'send-invitation') return '/admin/?section=invitations&view=send'
+  if (isInferenceRoute(route)) return '/admin/?section=' + route
   if (isWorkbenchRoute(route)) return '/admin/?section=' + route
   if (route === 'home') return '/admin/'
   if (route === 'system-params' || route === 'enterprise') return '/admin/?section=system-params'
@@ -88,7 +92,10 @@ export function signInPath(switchAccount = false) {
   const legacyAddProvider = route === 'models' && !query.get('section') && location.hash === '#add-provider'
   const base = legacyAddProvider ? '/admin/' : routePath(route)
   const target = base + (route === 'models' && location.hash === '#add-provider' ? location.hash : '')
-  return '/auth/login?returnTo=' + encodeURIComponent(target) + (switchAccount ? '&prompt=select_account' : '')
+  const deepLink = route === 'inference-deployments'
+    ? new URLSearchParams(Array.from(query).filter(([key]) => key === 'upstream' || key === 'deployment')).toString()
+    : ''
+  return '/auth/login?returnTo=' + encodeURIComponent(target + (deepLink ? '&' + deepLink : '')) + (switchAccount ? '&prompt=select_account' : '')
 }
 
 export function useConsoleRoute() {

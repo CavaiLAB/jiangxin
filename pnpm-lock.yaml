@@ -152,6 +152,9 @@ importers:
       '@jx/connections':
         specifier: workspace:*
         version: link:../../plugins/connections
+      '@jx/inference':
+        specifier: workspace:*
+        version: link:../../plugins/inference
       '@jx/integrations':
         specifier: workspace:*
         version: link:../../plugins/integrations
@@ -852,6 +855,37 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+
+  plugins/inference:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
 
   plugins/integrations:
     dependencies:

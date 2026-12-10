@@ -8,6 +8,7 @@ import {
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
+import type { InferenceApi } from '@jx/inference'
 import { RequestError } from '@jx/platform/contracts'
 
 import type { OperationsApi } from './operations-types'
@@ -56,6 +57,7 @@ const prefix = '/api/model-gateway'
 
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
+  inference?: InferenceApi
   session(signal?: AbortSignal): Promise<Session>
   logout(): Promise<string>
 }
@@ -106,6 +108,29 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   }
   const save = <T>(path: string, input: unknown, id?: string) =>
     write<T>(id ? path + segment(id) : path, id ? 'PUT' : 'POST', input)
+  const forUpstream = (id: string, resource: string) => prefix + '/upstreams' + segment(id) + resource
+  const forDeployment = (id: string, deployment: number, resource: string) =>
+    forUpstream(id, '/deployments/' + String(deployment) + resource)
+  const inference: InferenceApi = {
+    access: signal => request(prefix + '/inference/access', { signal }),
+    overview: (id, signal) => request(forUpstream(id, '/overview'), { signal }),
+    metrics: (id, range, signal) => request(query(forUpstream(id, '/metrics'), { range }), { signal }),
+    usage: (groupBy, day, signal) => request(query(prefix + '/inference/usage', { groupBy, day }), { signal }),
+    reconciledUsage: (id, day, signal) => request(query(forUpstream(id, '/usage'), { day }), { signal }),
+    nodes: (id, signal) => request(forUpstream(id, '/nodes'), { signal }),
+    accelerators: (id, signal) => request(forUpstream(id, '/accelerators'), { signal }),
+    setScheduling: (id, node, cordon) => write(forUpstream(id, '/nodes' + segment(node) + (cordon ? ':cordon' : ':uncordon')), 'POST', {}),
+    deployments: (id, signal) => request(forUpstream(id, '/deployments'), { signal }),
+    instances: (id, deployment, signal) => request(forDeployment(id, deployment, '/instances'), { signal }),
+    logs: (id, deployment, signal) => request(forDeployment(id, deployment, '/logs'), { signal }),
+    models: (id, signal) => request(forUpstream(id, '/deployment-models'), { signal }),
+    templates: (id, page, q, signal) => request(query(forUpstream(id, '/templates'), { page, q }), { signal }),
+    evaluate: (id, input) => write(forUpstream(id, '/deployments:evaluate'), 'POST', input),
+    deploy: (id, input) => write(forUpstream(id, '/deployments'), 'POST', input),
+    scale: (id, deployment, replicas) => write(forDeployment(id, deployment, ':scale'), 'POST', { replicas }),
+    retire: (id, deployment, operation) => write(forDeployment(id, deployment, ':retire'), 'POST', { operation }),
+    publish: (id, deployment) => write(forDeployment(id, deployment, ':publish'), 'POST', {}),
+  }
   const operations: OperationsApi = {
     spaces: signal => read(spaces, { items: [] }, signal),
     createSpace: input => write(spaces, 'POST', input),
@@ -164,6 +189,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   let fallbackSystemSettings: SystemSettings = defaultSystemSettings
   return {
     operations,
+    inference,
     session,
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
