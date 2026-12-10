@@ -47,7 +47,10 @@ export interface FileRecord {
 }
 export interface ModelDownload { provider: 'huggingface' | 'modelscope'; repository: string; name: string; nodeId: string }
 export interface LocalModel { name: string; sourceId: string; nodeId: string; path: string }
-export interface Scheduling { status: { placement_status?: { reason?: string; code?: string }; node_names?: string[] }; candidates: { uuid?: string; name?: string; node_name?: string; status?: string; reason_code?: string }[] }
+export interface Scheduling {
+  status: { placement_status?: { reason?: string; code?: string }; node_names?: string[] }
+  candidates: { uuid?: string; name?: string; node_name?: string; status?: string; detail?: string; reason?: string; reason_code?: string }[]
+}
 export interface CardScheduling {
   accelerator: Accelerator
   occupants: { instance_uuid: string; deployment_id: number; deployment_name: string; state: string }[]
@@ -61,7 +64,8 @@ export interface RequestTrace {
 
 export interface InferenceApi {
   fileNodes(upstream: string, signal?: AbortSignal): Promise<Items<Node>>
-  files(upstream: string, signal?: AbortSignal): Promise<Items<FileRecord>>
+  files(upstream: string, signal?: AbortSignal): Promise<Items<Pick<FileRecord, 'model'>>>
+  file(upstream: string, modelId: number, signal?: AbortSignal): Promise<FileRecord>
   download(upstream: string, input: ModelDownload): Promise<{ modelId: number }>
   register(upstream: string, input: LocalModel): Promise<{ modelId: number }>
   cardScheduling(upstream: string, gpu: string, signal?: AbortSignal): Promise<CardScheduling>

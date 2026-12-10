@@ -115,6 +115,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     access: signal => request(prefix + '/inference/access', { signal }),
     fileNodes: (id, signal) => request(forUpstream(id, '/model-files/nodes'), { signal }),
     files: (id, signal) => request(forUpstream(id, '/model-files'), { signal }),
+    file: (id, modelId, signal) => request(query(forUpstream(id, '/model-files'), { modelId }), { signal }),
     download: (id, input) => write(forUpstream(id, '/model-files:download'), 'POST', input),
     register: (id, input) => write(forUpstream(id, '/model-files:register'), 'POST', input),
     cardScheduling: (id, gpu, signal) => request(forUpstream(id, '/accelerators' + segment(gpu) + '/scheduling'), { signal }),

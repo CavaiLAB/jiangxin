@@ -1,11 +1,12 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { Button, Input, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ModelDownload, UsageReceipt } from './api'
+import type { FileRecord, ModelDownload, UsageReceipt } from './api'
 import { count, dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
 
 export function FilesView({ api, upstream, allowed, onAccessError }: ViewProps) {
   const [revision, refresh] = useState(0)
   const [action, selectAction] = useState<'download' | 'register'>()
+  const [selected, selectFile] = useState<FileRecord['model']>()
   const load = useCallback((signal: AbortSignal) => api.files(upstream, signal), [api, upstream])
   const state = useRead(load, revision)
   return <>
@@ -18,18 +19,32 @@ export function FilesView({ api, upstream, allowed, onAccessError }: ViewProps) 
     </div>
     <ReadPanel state={state} permission="model-file:read" onAccessError={onAccessError}>{data =>
       <Table title="模型文件" columns={['模型', '来源', '大小', '节点副本']} empty={data.items.length ? undefined : '暂无模型文件。'}>
-        {data.items.map(({ model, nodes }) => <tr key={model.id}>
+        {data.items.map(({ model }) => <tr key={model.id}>
           <td>{model.name}</td><td>{model.source_id ?? model.source ?? '—'}</td>
           <td>{model.weight_gib == null ? '—' : count(model.weight_gib) + ' GiB'}</td>
-          <td>{nodes.length ? <ul>{nodes.map((node, index) => <li key={node.node_uuid + ':' + index}>
-            {node.node_name} · {dashboardState(node.state)} · {gib(node.size_bytes)}
-          </li>)}</ul> : '暂无节点副本'}</td>
+          <td><Button size="sm" variant="ghost" aria-label={`查看 ${model.name} 的副本`} onClick={() => selectFile(model)}>查看副本</Button></td>
         </tr>)}
       </Table>
     }</ReadPanel>
     {action && <FileForm api={api} upstream={upstream} allowed={allowed} onAccessError={onAccessError} action={action}
       close={() => selectAction(undefined)} saved={() => { selectAction(undefined); refresh(value => value + 1) }} />}
+    {selected && <FileCopies api={api} upstream={upstream} onAccessError={onAccessError} model={selected} close={() => selectFile(undefined)} />}
   </>
+}
+
+function FileCopies({ api, upstream, onAccessError, model, close }: Omit<ViewProps, 'allowed'> & {
+  model: FileRecord['model']; close(): void
+}) {
+  const state = useRead(useCallback((signal: AbortSignal) => api.file(upstream, model.id, signal), [api, upstream, model.id]))
+  return <Modal open title={'节点副本 · ' + model.name} closeLabel="关闭" onClose={close} className="jx-work-modal">
+    <ReadPanel state={state} permission="model-file:read" onAccessError={onAccessError}>{({ nodes }) =>
+      <Table title="节点副本" columns={['计算节点', '状态', '大小']} empty={nodes.length ? undefined : '暂无节点副本。'}>
+        {nodes.map(node => <tr key={node.node_uuid}>
+          <td>{node.node_name}</td><td>{dashboardState(node.state)}</td><td>{gib(node.size_bytes)}</td>
+        </tr>)}
+      </Table>
+    }</ReadPanel>
+  </Modal>
 }
 
 function FileForm({ api, upstream, action, close, saved, onAccessError }: ViewProps & {
@@ -103,7 +118,7 @@ export function PlacementDetails({ api, upstream, onAccessError, deployment }: V
     {!!data.status.placement_status?.reason && <p>{data.status.placement_status.reason}</p>}
     <Table title="候选计算节点" columns={['节点', '调度状态', '原因']} empty={data.candidates.length ? undefined : '暂无候选节点。'}>
       {data.candidates.map((row, index) => <tr key={row.uuid ?? index}><td>{row.name ?? row.node_name ?? row.uuid ?? '—'}</td>
-        <td>{row.status ?? '—'}</td><td>{row.reason_code ?? '—'}</td></tr>)}
+        <td>{row.status ? dashboardState(row.status) : '—'}</td><td>{row.detail ?? row.reason ?? row.reason_code ?? '—'}</td></tr>)}
     </Table>
   </>}</ReadPanel>
 }
