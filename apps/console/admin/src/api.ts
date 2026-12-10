@@ -8,6 +8,7 @@ import {
 import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
+import type { InferenceApi } from '@jx/inference'
 import { RequestError } from '@jx/platform/contracts'
 
 import type { OperationsApi } from './operations-types'
@@ -56,6 +57,7 @@ const prefix = '/api/model-gateway'
 
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
+  inference?: InferenceApi
   session(signal?: AbortSignal): Promise<Session>
   logout(): Promise<string>
 }
@@ -65,7 +67,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     const response = await send(path, { credentials: 'same-origin', cache: 'no-store', redirect: 'error', ...init })
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}))
-      throw new RequestError(response.status, typeof detail?.pointer === 'string' ? detail.pointer : '')
+      throw new RequestError(response.status, typeof detail?.pointer === 'string' ? detail.pointer : '',
+        typeof detail?.error?.code === 'string' ? detail.error.code : undefined, response.headers.get('X-Quota-Reset') ?? undefined)
     }
     return response.status === 204 ? undefined as T : await response.json() as T
   }
@@ -106,7 +109,43 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   }
   const save = <T>(path: string, input: unknown, id?: string) =>
     write<T>(id ? path + segment(id) : path, id ? 'PUT' : 'POST', input)
+  const forUpstream = (id: string, resource: string) => prefix + '/upstreams' + segment(id) + resource
+  const forDeployment = (id: string, deployment: number, resource: string) =>
+    forUpstream(id, '/deployments/' + String(deployment) + resource)
+  const inference: InferenceApi = {
+    access: signal => request(prefix + '/inference/access', { signal }),
+    fileNodes: (id, signal) => request(forUpstream(id, '/model-files/nodes'), { signal }),
+    files: (id, signal) => request(forUpstream(id, '/model-files'), { signal }),
+    file: (id, modelId, signal) => request(query(forUpstream(id, '/model-files'), { modelId }), { signal }),
+    download: (id, input) => write(forUpstream(id, '/model-files:download'), 'POST', input),
+    register: (id, input) => write(forUpstream(id, '/model-files:register'), 'POST', input),
+    cardScheduling: (id, gpu, signal) => request(forUpstream(id, '/accelerators' + segment(gpu) + '/scheduling'), { signal }),
+    deploymentScheduling: (id, deployment, signal) => request(forDeployment(id, deployment, '/scheduling'), { signal }),
+    receipts: (upstream, day, signal) => request(query(prefix + '/inference/usage/requests', { upstream, day }), { signal }),
+    trace: (receipt, signal) => request(prefix + '/inference/usage/requests' + segment(receipt) + '/trace', { signal }),
+    overview: (id, signal) => request(forUpstream(id, '/overview'), { signal }),
+    metrics: (id, range, signal) => request(query(forUpstream(id, '/metrics'), { range }), { signal }),
+    usage: (groupBy, day, signal) => request(query(prefix + '/inference/usage', { groupBy, day }), { signal }),
+    limits: signal => request(prefix + '/limits', { signal }),
+    saveLimit: (scope, input) => write(prefix + '/limits' + segment(scope), 'PUT', input),
+    reconciledUsage: (id, day, signal) => request(query(forUpstream(id, '/usage'), { day }), { signal }),
+    nodes: (id, signal) => request(forUpstream(id, '/nodes'), { signal }),
+    accelerators: (id, signal) => request(forUpstream(id, '/accelerators'), { signal }),
+    setScheduling: (id, node, cordon) => write(forUpstream(id, '/nodes' + segment(node) + (cordon ? ':cordon' : ':uncordon')), 'POST', {}),
+    deployments: (id, signal) => request(forUpstream(id, '/deployments'), { signal }),
+    instances: (id, deployment, signal) => request(forDeployment(id, deployment, '/instances'), { signal }),
+    logs: (id, deployment, signal) => request(forDeployment(id, deployment, '/logs'), { signal }),
+    models: (id, signal) => request(forUpstream(id, '/deployment-models'), { signal }),
+    templates: (id, page, q, signal) => request(query(forUpstream(id, '/templates'), { page, q }), { signal }),
+    evaluate: (id, input) => write(forUpstream(id, '/deployments:evaluate'), 'POST', input),
+    deploy: (id, input) => write(forUpstream(id, '/deployments'), 'POST', input),
+    scale: (id, deployment, replicas) => write(forDeployment(id, deployment, ':scale'), 'POST', { replicas }),
+    retire: (id, deployment, operation) => write(forDeployment(id, deployment, ':retire'), 'POST', { operation }),
+    publish: (id, deployment) => write(forDeployment(id, deployment, ':publish'), 'POST', {}),
+  }
   const operations: OperationsApi = {
+    platformModelRoles: signal => request(prefix + '/platform-roles', { signal }),
+    savePlatformModelRole: role => write(prefix + '/platform-roles' + segment(role.code), 'PUT', role),
     spaces: signal => read(spaces, { items: [] }, signal),
     createSpace: input => write(spaces, 'POST', input),
     organizationDirectory: (tenant, signal) => read(org(tenant, '/directory'), { organizations: [], positions: [], groups: [] }, signal),
@@ -190,6 +229,10 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   let fallbackSystemSettings: SystemSettings = defaultSystemSettings
   return {
     operations,
+    inference,
+    playgroundModels: signal => request('/api/models/v1/models', { signal }),
+    playgroundQuota: signal => request('/api/models/me/quota', { signal }),
+    playgroundChat: (model, messages) => write('/api/models/v1/chat/completions', 'POST', { model, messages, stream: false }),
     session,
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),

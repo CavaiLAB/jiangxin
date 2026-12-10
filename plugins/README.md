@@ -14,6 +14,7 @@
 | [`mcp-apps/`](mcp-apps/README.md) | `@jx/mcp-apps` | DSH 宿主 + 浏览器插件 | 在对话里显示 MCP 服务带的界面（MCP Apps）：替配置里的服务向 DSH 登记，界面放进不透明源里的沙箱代理页、由代理页的内框承载，宿主一半把关界面能调的工具（声明成只给界面的、或者点名放行的才行，调用有成功的结果以前一律不行，放开了子框地址的界面只能显示），只给界面调用的工具不让模型碰；DSH 的右栏在时另有一个「界面」页签，显示这个会话最近一次带界面的调用（试做）。不进发行目录，本机挂载试用见它的 README |
 | [`dev-tasks/`](dev-tasks/README.md) | `@jx/dev-tasks` | DSH 宿主 + 浏览器插件，另带连接器与技能 | 侧栏入口「开发任务」加整页看板：读写工作区仓库里 `pm/tasks/` 下的任务文件（认领、改状态、写进度、勾验收、新建），「交给 Agent」开一个带好提示词的新会话；同目录带一个本机连接器（stdio 的 MCP 服务）和技能 `dev-task`，按社区通行布局写，用插件导入器导入。不进发行目录，本机试用见它的 README |
 | [`model-services/`](model-services/README.md) | `@jx/model-services` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「模型服务」页面：供应商接入、目录同步、模型能力与积分倍率配置、测试调用、开放与下线 |
+| [`inference/`](inference/README.md) | `@jx/inference` | 管理端页面插件 | 算力概览、监控、用量、计算资源和推理服务 |
 | [`connections/`](connections/README.md) | `@jx/connections` | 账号与管理页面插件（纯浏览器） | 成员连接、重新授权与断开，工作空间管理员开放、收回与查询合计 |
 | [`integrations/`](integrations/README.md) | `@jx/integrations` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「集成中心」页面：云供应商账号、短信与邮件模板、投递场景绑定 |
 | [`auth-password/`](auth-password/README.md) | `@jx/auth-password` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册账号密码登录页签，同时导出 `PasswordForm` 供单点登录绑定核验复用 |

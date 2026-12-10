@@ -113,6 +113,28 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
   return { host, api }
 }
 
+it('平台推理角色可绑定菜单读权限和操作权限，并提交指定成员', async () => {
+  const user = userEvent.setup()
+  const view = 'qian.model-gateway:compute:read'
+  const manage = 'qian.model-gateway:deployment:write'
+  const savePlatformModelRole = vi.fn<OperationsApi['savePlatformModelRole']>(async () => {})
+  await mount('?section=roles-permissions', {
+    platformModelRoles: async () => ({ roles: [], permissions: [view, manage] }),
+    savePlatformModelRole,
+  })
+  await user.click(await screen.findByRole('button', { name: '平台推理角色' }))
+  await user.click(await screen.findByRole('button', { name: '新建平台推理角色' }))
+  const form = within(await screen.findByRole('dialog', { name: '新建平台推理角色' }))
+  await user.type(form.getByLabelText('角色编码'), 'platform.inference')
+  await user.type(form.getByLabelText('平台用户标识'), 'observer{enter}operator')
+  await user.click(form.getByRole('checkbox', { name: '查看概览、监控与计算资源' }))
+  await user.click(form.getByRole('checkbox', { name: '创建部署与调整副本' }))
+  await user.click(form.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(savePlatformModelRole).toHaveBeenCalledWith({
+    code: 'platform.inference', permissions: [view, manage], members: ['observer', 'operator'],
+  }))
+})
+
 it('角色与身份权限工作台支持角色增删改、用户绑定与解绑以及标准化身份管理', async () => {
   const user = userEvent.setup()
   let roles: Role[] = [
