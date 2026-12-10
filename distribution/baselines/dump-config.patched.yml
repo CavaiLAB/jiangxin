@@ -1368,8 +1368,8 @@
 - id: jx-context-insights
   name: file://<发行目录>/node_modules/@jx/context-insights/lib/index.js
   config:
-    defaultPlacement: all
-    showOverviewPanel: true
+    defaultPlacement: tab
+    showOverviewPanel: false
     showFleetTab: true
     defaultRangeDays: 30
 # == <发行目录>/patches/80-sample-jx-enterprise-workbench.yml

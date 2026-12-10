@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import clsx from 'clsx'
 import type {
-  ProfileDayPoint, ProfilePreferencesPatch, ProfileSummaryResponse,
+  ProfileContextComposition,
+  ProfileContextOverviewResponse,
+  ProfileDayPoint,
+  ProfilePreferencesPatch,
+  ProfileSessionContextResponse,
+  ProfileSummaryResponse,
+  ProfileTallyItem,
 } from '../shared/protocol.ts'
 import {
   EditPenIcon, GlobeTinyIcon, LockTinyIcon, PluginBrandIcon,
@@ -13,6 +19,69 @@ import styles from './ProfilePage.module.css'
 export interface ProfileClientInjected {
   fetchSummary(year: number | undefined, signal: AbortSignal): Promise<ProfileSummaryResponse>
   savePreferences(patch: ProfilePreferencesPatch): Promise<ProfileSummaryResponse>
+  fetchContextOverview?(days: number, signal: AbortSignal): Promise<ProfileContextOverviewResponse>
+  fetchContextSession?(sessionId: string, signal: AbortSignal): Promise<ProfileSessionContextResponse>
+}
+
+const COMP_SEGMENTS: { key: keyof Omit<ProfileContextComposition, 'total' | 'windowLimit'>; label: string; color: string }[] = [
+  { key: 'system', label: '系统提示词', color: '#6366f1' },
+  { key: 'tools', label: '工具定义', color: '#0ea5e9' },
+  { key: 'user', label: '用户消息', color: '#10b981' },
+  { key: 'inject', label: '注入上下文', color: '#f59e0b' },
+  { key: 'skill', label: '技能注入', color: '#a855f7' },
+  { key: 'assistant', label: '助手回复', color: '#2563eb' },
+  { key: 'toolResult', label: '工具结果', color: '#64748b' },
+]
+
+function ContextCompositionBar({ comp, showLegend = true }: { comp: ProfileContextComposition; showLegend?: boolean }) {
+  const denom = Math.max(1, comp.total)
+  return (
+    <>
+      <div className={styles.ctxStackedTrack}>
+        {COMP_SEGMENTS.map(seg => {
+          const val = comp[seg.key]
+          if (val <= 0) return null
+          return (
+            <div
+              key={seg.key}
+              title={`${seg.label}：${formatTokensCn(val)} Token`}
+              style={{ width: `${(val / denom) * 100}%`, backgroundColor: seg.color }}
+            />
+          )
+        })}
+      </div>
+      {showLegend && (
+        <div className={styles.ctxLegendGrid}>
+          {COMP_SEGMENTS.map(seg => (
+            <span key={seg.key} className={styles.ctxLegendItem}>
+              <span className={styles.ctxSwatch} style={{ backgroundColor: seg.color }} />
+              <span>{seg.label} {formatTokensCn(comp[seg.key])}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function MiniTallyCard({ title, items, emptyText }: { title: string; items: ProfileTallyItem[]; emptyText: string }) {
+  return (
+    <div className={styles.ctxCard}>
+      <h3 className={styles.ctxCardTitle}>{title}</h3>
+      {items.length === 0 ? (
+        <span className={styles.ctxMuted}>{emptyText}</span>
+      ) : (
+        <div className={styles.ctxTallyList}>
+          {items.map(it => (
+            <div key={it.name} className={styles.ctxTallyRow}>
+              <code>{it.name}</code>
+              <strong>{it.count} 次</strong>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 const AVATAR_COLORS = ['#E5951A', '#1677FF', '#0F766E', '#7C3AED', '#E11D48', '#334155']
@@ -94,9 +163,38 @@ export function ProfilePage({ injected }: { injected?: ProfileClientInjected }) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [activityMode, setActivityMode] = useState<'daily' | 'weekly' | 'cumulative'>('daily')
+  const [ctxRangeDays, setCtxRangeDays] = useState<1 | 7 | 30 | 90>(30)
+  const [ctxOverview, setCtxOverview] = useState<ProfileContextOverviewResponse | null>(null)
+  const [drillSessionId, setDrillSessionId] = useState<string | null>(null)
+  const [drillSession, setDrillSession] = useState<ProfileSessionContextResponse | null>(null)
+  const [selectedStepIdx, setSelectedStepIdx] = useState<number | null>(null)
   const [editingProfile, setEditingProfile] = useState(false)
   const [managingWorks, setManagingWorks] = useState(false)
   const [toast, setToast] = useState('')
+
+  useEffect(() => {
+    if (!injected?.fetchContextOverview) return
+    const abort = new AbortController()
+    void injected.fetchContextOverview(ctxRangeDays, abort.signal).then(res => {
+      if (!abort.signal.aborted) setCtxOverview(res)
+    }).catch(() => {})
+    return () => abort.abort()
+  }, [injected, ctxRangeDays])
+
+  useEffect(() => {
+    if (!drillSessionId || !injected?.fetchContextSession) {
+      setDrillSession(null)
+      return
+    }
+    const abort = new AbortController()
+    void injected.fetchContextSession(drillSessionId, abort.signal).then(res => {
+      if (!abort.signal.aborted) {
+        setDrillSession(res)
+        setSelectedStepIdx(res.timeline.length > 0 ? res.timeline.length - 1 : null)
+      }
+    }).catch(() => {})
+    return () => abort.abort()
+  }, [injected, drillSessionId])
 
   useEffect(() => {
     if (!injected) return
@@ -373,6 +471,104 @@ export function ProfilePage({ injected }: { injected?: ProfileClientInjected }) 
             </div>
           </div>
         </section>
+
+        {injected?.fetchContextOverview && (
+          <section className={styles.section} aria-label="上下文洞察">
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>上下文洞察</h2>
+              {!drillSessionId && (
+                <div className={styles.modeTabs} role="tablist" aria-label="上下文洞察统计周期">
+                  {([
+                    [1, '今天'],
+                    [7, '近 7 天'],
+                    [30, '近 30 天'],
+                    [90, '近 90 天'],
+                  ] as const).map(([d, label]) => (
+                    <button
+                      key={d}
+                      type="button"
+                      role="tab"
+                      aria-selected={ctxRangeDays === d}
+                      className={clsx(styles.modeTab, ctxRangeDays === d && styles.modeTabActive)}
+                      onClick={() => setCtxRangeDays(d)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {drillSessionId ? (
+              <SessionDrilldownCard
+                detail={drillSession}
+                selectedStepIdx={selectedStepIdx}
+                onSelectStep={setSelectedStepIdx}
+                onBack={() => setDrillSessionId(null)}
+              />
+            ) : (
+              <>
+                <div className={styles.ctxSubBar}>
+                  <div className={styles.heroCell}>
+                    <span className={styles.heroValue}>{formatTokensCn(ctxOverview?.kpis.billedTokens ?? 0)}</span>
+                    <span className={styles.heroLabel}>本机计费 Token</span>
+                  </div>
+                  <div className={styles.heroCell}>
+                    <span className={styles.heroValue}>{ctxOverview?.kpis.cacheHitPercent ?? 0}%</span>
+                    <span className={styles.heroLabel}>缓存命中率</span>
+                  </div>
+                  <div className={styles.heroCell}>
+                    <span className={styles.heroValue}>
+                      {ctxOverview?.kpis.turns ?? 0} / {ctxOverview?.kpis.sessionsCount ?? 0}
+                    </span>
+                    <span className={styles.heroLabel}>对话轮次 / 会话</span>
+                  </div>
+                  <div className={styles.heroCell}>
+                    <span className={styles.heroValue}>{(ctxOverview?.kpis.toolCalls ?? 0).toLocaleString('zh-CN')}</span>
+                    <span className={styles.heroLabel}>工具执行次数</span>
+                  </div>
+                </div>
+
+                {ctxOverview && (
+                  <div className={styles.ctxCard}>
+                    <h3 className={styles.ctxCardTitle}>汇总上下文组成</h3>
+                    <ContextCompositionBar comp={ctxOverview.composition} />
+                  </div>
+                )}
+
+                <div className={styles.ctxThreeCols}>
+                  <MiniTallyCard title="技能加载" items={ctxOverview?.skills ?? []} emptyText="所选范围内暂无技能加载" />
+                  <MiniTallyCard title="工具调用" items={ctxOverview?.tools ?? []} emptyText="所选范围内暂无工具调用" />
+                  <MiniTallyCard title="命令执行" items={ctxOverview?.commands ?? []} emptyText="所选范围内暂无命令执行" />
+                </div>
+
+                <div className={styles.ctxCard}>
+                  <h3 className={styles.ctxCardTitle}>最近会话上下文透视（点击查看水位时间线、文件读写与编队）</h3>
+                  {(ctxOverview?.sessions.length ?? 0) === 0 ? (
+                    <span className={styles.ctxMuted}>所选范围内暂无本机会话记录</span>
+                  ) : (
+                    <div className={styles.ctxSessionGrid}>
+                      {(ctxOverview?.sessions ?? []).map(s => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={styles.ctxSessionBtn}
+                          onClick={() => setDrillSessionId(s.id)}
+                        >
+                          <span className={styles.ctxSessionTitle}>{s.title}</span>
+                          <span className={styles.ctxMuted}>
+                            {formatTokensCn(s.totalTokens)} Token · {s.turns} 轮 · 缓存 {s.cacheHitPercent}%
+                          </span>
+                          <ContextCompositionBar comp={s.composition} showLegend={false} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        )}
       </div>
 
       {toast && <div className={styles.toast} role="status">{toast}</div>}
@@ -497,5 +693,120 @@ function ManageWorksModal({
         </div>
       </div>
     </Modal>
+  )
+}
+
+function SessionDrilldownCard({
+  detail,
+  selectedStepIdx,
+  onSelectStep,
+  onBack,
+}: {
+  detail: ProfileSessionContextResponse | null
+  selectedStepIdx: number | null
+  onSelectStep(idx: number): void
+  onBack(): void
+}) {
+  if (!detail) {
+    return (
+      <div className={styles.ctxCard}>
+        <button type="button" className={styles.ctxBackBtn} onClick={onBack}>← 返回全局洞察</button>
+        <span className={styles.ctxMuted}>正在加载会话上下文明细…</span>
+      </div>
+    )
+  }
+
+  const maxStepTokens = Math.max(1, ...detail.timeline.map(t => t.totalTokens))
+  const currentStep = selectedStepIdx !== null ? detail.timeline[selectedStepIdx] : detail.timeline[detail.timeline.length - 1]
+
+  return (
+    <>
+      <button type="button" className={styles.ctxBackBtn} onClick={onBack}>← 返回全局洞察</button>
+
+      <div className={styles.ctxCard}>
+        <h3 className={styles.ctxCardTitle}>
+          {detail.title} · 计费 {formatTokensCn(detail.billedTokens)} Token（{detail.turns} 轮 / {detail.steps} 步 · 缓存命中 {detail.cacheHitPercent}%）
+        </h3>
+        <ContextCompositionBar comp={detail.current} />
+      </div>
+
+      {detail.timeline.length > 0 && (
+        <div className={styles.ctxCard}>
+          <h3 className={styles.ctxCardTitle}>上下文水位时间线（{formatTokensCn(detail.current.total)} / {formatTokensCn(detail.current.windowLimit)}）</h3>
+          <div className={styles.ctxTimelineBars}>
+            {detail.timeline.map((pt, idx) => (
+              <button
+                key={pt.step}
+                type="button"
+                title={`步骤 #${pt.step}：${formatTokensCn(pt.totalTokens)} Token`}
+                className={clsx(
+                  styles.ctxStepBar,
+                  (selectedStepIdx ?? detail.timeline.length - 1) === idx && styles.ctxStepBarActive,
+                )}
+                style={{ height: `${Math.max(10, Math.round((pt.totalTokens / maxStepTokens) * 100))}%` }}
+                onClick={() => onSelectStep(idx)}
+              />
+            ))}
+          </div>
+          {currentStep && (
+            <div className={styles.ctxStepDigest}>
+              <strong>
+                步骤 #{currentStep.step}（第 {currentStep.turn} 轮）· 变化 {currentStep.deltaTokens >= 0 ? '+' : ''}{formatTokensCn(currentStep.deltaTokens)}
+              </strong>
+              <span className={styles.ctxMuted}>输入摘要：{currentStep.userSummary}</span>
+              <span className={styles.ctxMuted}>响应摘要：{currentStep.responseSummary}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className={styles.ctxTwoCols}>
+        <div className={styles.ctxCard}>
+          <h3 className={styles.ctxCardTitle}>文件活动</h3>
+          {detail.files.length === 0 ? (
+            <span className={styles.ctxMuted}>暂无文件读写记录</span>
+          ) : (
+            <div className={styles.ctxTallyList}>
+              {detail.files.map(f => (
+                <div key={f.path} className={styles.ctxTallyRow}>
+                  <code>{f.path}</code>
+                  <span>读 {f.reads} · 写 {f.writes} (+{f.addedLines}/-{f.removedLines})</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className={styles.ctxCard}>
+          <h3 className={styles.ctxCardTitle}>命令执行</h3>
+          {detail.commands.length === 0 ? (
+            <span className={styles.ctxMuted}>暂无命令执行记录</span>
+          ) : (
+            <div className={styles.ctxTallyList}>
+              {detail.commands.map(c => (
+                <div key={c.seq} className={styles.ctxTallyRow}>
+                  <code>{c.command}</code>
+                  <span>{c.durationMs}ms</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {detail.fleet.length > 1 && (
+        <div className={styles.ctxCard}>
+          <h3 className={styles.ctxCardTitle}>子代理编队树</h3>
+          <div className={styles.ctxTallyList}>
+            {detail.fleet.map(node => (
+              <div key={node.id} className={styles.ctxTallyRow} style={{ marginLeft: `${node.depth * 14}px` }}>
+                <strong>{node.title}</strong>
+                <span>{formatTokensCn(node.billedTokens)} Token · {node.turns} 轮</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   )
 }

@@ -1,6 +1,8 @@
 export const PROFILE_API = {
   summary: '/api/jx-user-profile/summary',
   preferences: '/api/jx-user-profile/preferences',
+  contextOverview: '/api/jx-user-profile/context-overview',
+  contextSession: '/api/jx-user-profile/context-session',
 } as const
 
 export type ProfileVisibility = 'private' | 'workspace'
@@ -93,4 +95,98 @@ export interface ProfilePreferencesPatch {
     urlOrPath: string
     subtitle?: string
   }
+}
+
+export interface ProfileContextComposition {
+  system: number
+  tools: number
+  user: number
+  inject: number
+  skill: number
+  assistant: number
+  toolResult: number
+  total: number
+  windowLimit: number
+}
+
+export interface ProfileTallyItem {
+  name: string
+  count: number
+}
+
+export interface ProfileSessionCardItem {
+  id: string
+  title: string
+  updatedAt: number
+  turns: number
+  totalTokens: number
+  cacheHitPercent: number
+  composition: ProfileContextComposition
+}
+
+export interface ProfileContextOverviewResponse {
+  rangeDays: number
+  kpis: {
+    billedTokens: number
+    cachedTokens: number
+    cacheHitPercent: number
+    sessionsCount: number
+    turns: number
+    toolCalls: number
+  }
+  composition: ProfileContextComposition
+  skills: ProfileTallyItem[]
+  tools: ProfileTallyItem[]
+  commands: ProfileTallyItem[]
+  sessions: ProfileSessionCardItem[]
+}
+
+export interface ProfileTimelineStep {
+  step: number
+  turn: number
+  totalTokens: number
+  deltaTokens: number
+  userSummary: string
+  responseSummary: string
+}
+
+export interface ProfileFileActivity {
+  path: string
+  reads: number
+  writes: number
+  searches: number
+  addedLines: number
+  removedLines: number
+}
+
+export interface ProfileCommandActivity {
+  seq: number
+  command: string
+  program: string
+  durationMs: number
+  ok: boolean
+}
+
+export interface ProfileFleetNode {
+  id: string
+  title: string
+  role: 'root' | 'current' | 'subagent'
+  depth: number
+  live: boolean
+  billedTokens: number
+  turns: number
+}
+
+export interface ProfileSessionContextResponse {
+  sessionId: string
+  title: string
+  turns: number
+  steps: number
+  billedTokens: number
+  cacheHitPercent: number
+  current: ProfileContextComposition
+  timeline: ProfileTimelineStep[]
+  files: ProfileFileActivity[]
+  commands: ProfileCommandActivity[]
+  fleet: ProfileFleetNode[]
 }

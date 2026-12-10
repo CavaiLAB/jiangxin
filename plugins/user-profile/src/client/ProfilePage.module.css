@@ -419,12 +419,188 @@
   font-size: 13px;
 }
 
+.ctxSubBar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-color-border-secondary, #eceef2);
+  background: var(--dsw-color-bg-primary, #ffffff);
+}
+
+.ctxCard {
+  padding: 15px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-color-border-secondary, #eceef2);
+  background: var(--dsw-color-bg-primary, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ctxCardTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-color-text-primary, #181c25);
+}
+
+.ctxStackedTrack {
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: var(--dsw-color-bg-secondary, #eef1f6);
+}
+
+.ctxLegendGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--dsw-color-text-secondary, #525866);
+}
+
+.ctxLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ctxSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ctxThreeCols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ctxTwoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ctxTallyList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ctxTallyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--dsw-color-bg-secondary, #f7f8fa);
+  color: var(--dsw-color-text-primary, #181c25);
+}
+
+.ctxMuted {
+  font-size: 12px;
+  color: var(--dsw-color-text-tertiary, #8a909e);
+}
+
+.ctxSessionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ctxSessionBtn {
+  text-align: left;
+  cursor: pointer;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-color-border-secondary, #eceef2);
+  background: var(--dsw-color-bg-primary, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ctxSessionBtn:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);
+}
+
+.ctxSessionTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-color-text-primary, #181c25);
+}
+
+.ctxBackBtn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--dsw-color-border-secondary, #e2e6ee);
+  background: var(--dsw-color-bg-primary, #ffffff);
+  color: var(--dsw-color-text-secondary, #4b5563);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ctxBackBtn:hover {
+  color: var(--dsw-color-text-primary, #14171f);
+  background: var(--dsw-color-bg-secondary, #f5f6f8);
+}
+
+.ctxTimelineBars {
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 4px 2px;
+}
+
+.ctxStepBar {
+  flex: 1;
+  max-width: 28px;
+  min-width: 10px;
+  border: 0;
+  border-radius: 4px 4px 2px 2px;
+  background: #3b82f6;
+  cursor: pointer;
+  opacity: 0.78;
+}
+
+.ctxStepBarActive {
+  opacity: 1;
+  background: #1d4ed8;
+}
+
+.ctxStepDigest {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--dsw-color-bg-secondary, #f7f8fa);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media (max-width: 680px) {
-  .heroBar {
+  .heroBar,
+  .ctxSubBar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 12px;
   }
-  .worksGrid {
+  .worksGrid,
+  .ctxThreeCols,
+  .ctxTwoCols,
+  .ctxSessionGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

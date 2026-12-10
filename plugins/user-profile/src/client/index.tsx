@@ -3,7 +3,13 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import { PROFILE_API, type ProfilePreferencesPatch, type ProfileSummaryResponse } from '../shared/protocol.ts'
+import {
+  PROFILE_API,
+  type ProfileContextOverviewResponse,
+  type ProfilePreferencesPatch,
+  type ProfileSessionContextResponse,
+  type ProfileSummaryResponse,
+} from '../shared/protocol.ts'
 import { SidebarProfileIcon } from './ProfileIcons.tsx'
 import { ProfilePage, type ProfileClientInjected } from './ProfilePage.tsx'
 
@@ -51,7 +57,32 @@ export function apply(ctx: ClientContext): void {
     return (await resp.json()) as ProfileSummaryResponse
   }
 
-  const injected: ProfileClientInjected = { fetchSummary, savePreferences }
+  const fetchContextOverview = async (days: number, signal: AbortSignal): Promise<ProfileContextOverviewResponse> => {
+    const resp = await fetch(`${apiUrl(PROFILE_API.contextOverview)}?days=${String(days)}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal,
+    })
+    if (!resp.ok) throw new Error(`读取上下文洞察失败（HTTP ${String(resp.status)}）`)
+    return (await resp.json()) as ProfileContextOverviewResponse
+  }
+
+  const fetchContextSession = async (sessionId: string, signal: AbortSignal): Promise<ProfileSessionContextResponse> => {
+    const resp = await fetch(`${apiUrl(PROFILE_API.contextSession)}?sessionId=${encodeURIComponent(sessionId)}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal,
+    })
+    if (!resp.ok) throw new Error(`读取会话上下文失败（HTTP ${String(resp.status)}）`)
+    return (await resp.json()) as ProfileSessionContextResponse
+  }
+
+  const injected: ProfileClientInjected = {
+    fetchSummary,
+    savePreferences,
+    fetchContextOverview,
+    fetchContextSession,
+  }
 
   ctx.slots.inject('main', () => ctx.slots.inject('sidebar.panellist', function* () {
     yield ctx.slots.register({

@@ -118,8 +118,8 @@ export function apply(ctx: ClientContext): void {
     .catch(() => null)
     .then(cfg => {
       mountWithConfig(cfg ?? {
-        defaultPlacement: 'all',
-        showOverviewPanel: true,
+        defaultPlacement: 'tab',
+        showOverviewPanel: false,
         showFleetTab: true,
         defaultRangeDays: 30,
       })

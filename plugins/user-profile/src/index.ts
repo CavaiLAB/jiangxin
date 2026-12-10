@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import { UserProfileAggregator, type SessionQueryLike } from './host/aggregator.ts'
+import { IntegratedContextInsights, type ExtendedSessionQueryLike } from './host/contextInsights.ts'
 import { PROFILE_API, type ProfilePreferencesPatch, type ProfileVisibility } from './shared/protocol.ts'
 
 export const name = 'jx-user-profile'
@@ -29,6 +30,7 @@ function json(body: unknown, status = 200): Response {
 
 export function apply(ctx: Context, config: Config): void {
   const aggregator = new UserProfileAggregator({ config })
+  const contextInsights = new IntegratedContextInsights()
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: PROFILE_API.summary,
@@ -62,4 +64,30 @@ export function apply(ctx: Context, config: Config): void {
       return json(summary)
     },
   }), 'jx-user-profile: preferences route')
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: PROFILE_API.contextOverview,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      const url = new URL(request.url, 'http://localhost')
+      const days = Number(url.searchParams.get('days') || '30') || 30
+      const sessionQuery = (ctx as unknown as { get(key: string): unknown }).get('sessionQuery') as ExtendedSessionQueryLike | undefined
+      const overview = await contextInsights.buildOverview(sessionQuery, days, request.signal)
+      return json(overview)
+    },
+  }), 'jx-user-profile: context overview route')
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: PROFILE_API.contextSession,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      const url = new URL(request.url, 'http://localhost')
+      const sessionId = url.searchParams.get('sessionId') || ''
+      const sessionQuery = (ctx as unknown as { get(key: string): unknown }).get('sessionQuery') as ExtendedSessionQueryLike | undefined
+      const detail = await contextInsights.buildSession(sessionQuery, sessionId, request.signal)
+      return json(detail)
+    },
+  }), 'jx-user-profile: context session route')
 }

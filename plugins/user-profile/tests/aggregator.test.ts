@@ -8,6 +8,7 @@ import {
   computeInitials, computeStreaks, estimateTextTokens, foldSessionSnapshot,
   toBusinessDay, UserProfileAggregator, type SessionQueryLike,
 } from '../src/host/aggregator.ts'
+import { foldContextSession, IntegratedContextInsights } from '../src/host/contextInsights.ts'
 import { PROFILE_API } from '../src/shared/protocol.ts'
 
 test('会话折叠准确提取 Token、任务最长耗时、连续天数、技能与热门插件及推理强度', () => {
@@ -157,6 +158,22 @@ test('UserProfileAggregator 支持工作区网站发现、偏好持久化、平�
     }))
     assert.equal(okPost.status, 200)
 
+    const ctxOvResp = await routes.get(PROFILE_API.contextOverview)!(
+      new Request('http://localhost' + PROFILE_API.contextOverview + '?days=30'),
+    )
+    assert.equal(ctxOvResp.status, 200)
+    const ctxOvJson = await ctxOvResp.json() as { kpis: { sessionsCount: number }; sessions: { id: string }[] }
+    assert.equal(ctxOvJson.kpis.sessionsCount, 1)
+    assert.equal(ctxOvJson.sessions.length, 1)
+
+    const ctxSessResp = await routes.get(PROFILE_API.contextSession)!(
+      new Request('http://localhost' + PROFILE_API.contextSession + '?sessionId=' + encodeURIComponent(ctxOvJson.sessions[0]!.id)),
+    )
+    assert.equal(ctxSessResp.status, 200)
+    const ctxSessJson = await ctxSessResp.json() as { timeline: unknown[]; fleet: unknown[] }
+    assert.ok(ctxSessJson.timeline.length >= 1)
+    assert.ok(ctxSessJson.fleet.length >= 1)
+
     if (prevBase === undefined) delete process.env.JX_MODEL_BASE_URL
     else process.env.JX_MODEL_BASE_URL = prevBase
     if (prevHome === undefined) delete process.env.DSH_HOME
@@ -165,4 +182,57 @@ test('UserProfileAggregator 支持工作区网站发现、偏好持久化、平�
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('IntegratedContextInsights 完整解析 DSH V4 分块消息、字符串入参、命令与父子编队树', async () => {
+  const now = Date.now()
+  const v4Snap = {
+    session: { id: 'v4-main-session', cwd: '/workspace/app', createdAt: now - 30_000 },
+    events: [
+      { seq: 1, type: 'session/title', time: now - 29_000, data: { title: '排程检查', source: { kind: 'provider' } } },
+      { seq: 2, type: 'request/context', time: now - 28_500, data: { contextWindow: 128_000 } },
+      { seq: 3, type: 'request/header', time: now - 28_000, data: { header: { tools: [{ name: 'read' }, { name: 'edit' }] } } },
+      { seq: 4, type: 'system/message', time: now - 27_500, data: { message: { role: 'system', content: [{ type: 'text', text: 'System rules' }] } } },
+      { seq: 5, type: 'turn/start', time: now - 27_000 },
+      { seq: 6, type: 'user/message', time: now - 26_500, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '检查并更新配置' }] } },
+      { seq: 7, type: 'user/message', time: now - 26_000, data: { source: { kind: 'system' }, content: [{ type: 'text', text: '<system-reminder>runtime</system-reminder>' }] } },
+      { seq: 8, type: 'tool/call', time: now - 25_000, data: { name: 'skill', arguments: '{"name":"k3s-ops"}' } },
+      { seq: 9, type: 'tool/call', time: now - 24_500, data: { name: 'read', arguments: '{"file_path":"src/a.ts"}' } },
+      { seq: 10, type: 'tool/call', time: now - 24_000, data: { name: 'edit', arguments: '{"file_path":"src/a.ts","target":"1","replacement":"2\\n3"}' } },
+      { seq: 11, type: 'tool/call', time: now - 23_500, data: { name: 'grep', arguments: '{"path":"src/a.ts"}' } },
+      { seq: 12, type: 'tool/call', time: now - 23_000, data: { name: 'bash', arguments: '{"command":"git status"}' } },
+      { seq: 13, type: 'command/run', time: now - 22_500, data: { command: 'pnpm test' } },
+      { seq: 14, type: 'command/done', time: now - 21_500, data: { exitCode: 0 } },
+      { seq: 15, type: 'tool/result', time: now - 21_000, data: { message: { content: [{ type: 'text', text: 'ok result' }] } } },
+      { seq: 16, type: 'assistant/message', time: now - 20_500, data: { message: { content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: '已完成修改' }] }, usage: { inputTokens: 6000, outputTokens: 300, cacheReadTokens: 2000 } } },
+      { seq: 17, type: 'compaction/end', time: now - 20_200, data: {} },
+      { seq: 18, type: 'step/end', time: now - 20_000, data: {} },
+      { seq: 19, type: 'turn/end', time: now - 19_000 },
+    ],
+  }
+
+  const folded = foldContextSession(v4Snap)
+  assert.equal(folded.title, '排程检查')
+  assert.equal(folded.billedTokens, 6300)
+  assert.equal(folded.files.length, 1)
+  assert.equal(folded.files[0]?.reads, 1)
+  assert.equal(folded.files[0]?.writes, 1)
+  assert.equal(folded.files[0]?.searches, 1)
+  assert.equal(folded.commandRows.length, 2)
+
+  const engine = new IntegratedContextInsights()
+  const detail = await engine.buildSession({
+    listSessions: async () => [{ header: { id: 'v4-main-session' }, live: true }],
+    readSession: async () => v4Snap,
+    readTitle: async () => ({ title: '排程检查' }),
+    traceSession: async () => ({
+      target: { header: { id: 'v4-main-session' }, live: true },
+      ancestors: [{ header: { id: 'v4-root-parent' }, live: false }],
+      descendants: [{ session: { header: { id: 'v4-child-sub' }, live: false }, descendants: [] }],
+    }),
+  }, 'v4-main-session')
+  assert.equal(detail.fleet.length, 3)
+  assert.equal(detail.fleet[0]?.role, 'root')
+  assert.equal(detail.fleet[1]?.role, 'current')
+  assert.equal(detail.fleet[2]?.role, 'subagent')
 })

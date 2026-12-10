@@ -104,4 +104,26 @@ test('上下文洞察引擎准确折叠单会话组成、逐请求时间线、�
   assert.equal(ovResp.status, 200)
   const sResp = await routes.get(INSIGHTS_API.session)!(new Request('http://localhost' + INSIGHTS_API.session))
   assert.equal(sResp.status, 200)
+
+  // 验证真实 DSH V4 字符串化入参与分块消息数组
+  const v4Folded = foldSessionDetail({
+    session: { id: 'v4-real-1234', cwd: '/workspace/app', createdAt: now - 20_000 },
+    events: [
+      { seq: 1, type: 'request/context', time: now - 19_000, data: { contextWindow: 128000 } },
+      { seq: 2, type: 'request/header', time: now - 18_500, data: { header: { tools: [{ name: 'read' }] } } },
+      { seq: 3, type: 'system/message', time: now - 18_000, data: { message: { role: 'system', content: [{ type: 'text', text: 'rules' }] } } },
+      { seq: 4, type: 'turn/start', time: now - 17_500 },
+      { seq: 5, type: 'user/message', time: now - 17_000, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '读文件' }] } },
+      { seq: 6, type: 'user/message', time: now - 16_800, data: { source: { kind: 'system' }, content: [{ type: 'text', text: '<system-reminder>ctx</system-reminder>' }] } },
+      { seq: 7, type: 'tool/call', time: now - 16_000, data: { name: 'read', arguments: '{"file_path":"a.ts"}' } },
+      { seq: 8, type: 'tool/call', time: now - 15_500, data: { name: 'grep', arguments: '{"Path":"a.ts"}' } },
+      { seq: 9, type: 'tool/call', time: now - 15_000, data: { name: 'bash', arguments: '{"command":"git status"}' } },
+      { seq: 10, type: 'tool/result', time: now - 14_500, data: { message: { content: [{ type: 'text', text: 'done' }] } } },
+      { seq: 11, type: 'assistant/message', time: now - 14_000, data: { message: { content: [{ type: 'thinking', thinking: 'think' }, { type: 'text', text: '好' }] }, usage: { inputTokens: 3000, outputTokens: 100, cacheReadTokens: 500 } } },
+      { seq: 12, type: 'step/end', time: now - 13_500, data: {} },
+    ],
+  })
+  assert.equal(v4Folded.billedTokens, 3100)
+  assert.equal(v4Folded.files[0]?.reads, 1)
+  assert.equal(v4Folded.files[0]?.searches, 1)
 })

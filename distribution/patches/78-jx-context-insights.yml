@@ -4,12 +4,12 @@
 # 和包里原件的唯一区别：插件行的 name 从包名 '@jx/context-insights' 改成了相对本文件的入口路径，
 # 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
 #
-# @jx/context-insights 的默认装配补丁：免用户配置默认启用，可由平台后端策略覆盖各视图位置与开关。
+# @jx/context-insights 的默认装配补丁：全局大盘已整合进「个人资料」，此处默认仅在会话顶栏启用「上下文 / 编队」页签。
 - insert:
     - id: jx-context-insights
       name: '../node_modules/@jx/context-insights/lib/index.js'
       config:
-        defaultPlacement: 'all'
-        showOverviewPanel: true
+        defaultPlacement: 'tab'
+        showOverviewPanel: false
         showFleetTab: true
         defaultRangeDays: 30

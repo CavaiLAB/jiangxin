@@ -16,8 +16,8 @@ export const Config: z<Config> = z.object({
     z.const('tab'),
     z.const('sidebar'),
     z.const('hidden'),
-  ]).default('all' as ContextPlacement),
-  showOverviewPanel: z.boolean().default(true),
+  ]).default('tab' as ContextPlacement),
+  showOverviewPanel: z.boolean().default(false),
   showFleetTab: z.boolean().default(true),
   defaultRangeDays: z.number().step(1).min(1).max(365).default(30),
 })
