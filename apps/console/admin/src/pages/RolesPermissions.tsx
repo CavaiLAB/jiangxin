@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Plus } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { BindingInput, DataScope, IdentityBundle, OperationsApi, Role, RoleCategory } from '../api'
+import type { BindingInput, DataScope, IdentityBundle, OperationsApi, PlatformModelRole, Role, RoleCategory } from '../api'
 import { Badge, CheckList, field, ReadStatus, required, Segments, SelectField, SpacePicker, Table, useAction, useRead, useSpace, Warning, WorkbenchForm, Workspace } from './workbench'
 
 const views = [{ id: 'roles', label: '角色管理' }, { id: 'identities', label: '身份管理' }, { id: 'permissions', label: '权限集合与动作菜单' }] as const
@@ -24,12 +24,64 @@ const actions = [
 
 export function RolesPermissions({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
+  const [section, setSection] = useState<'workspace' | 'platform'>('workspace')
   return <Workspace title="角色与身份权限">
-    <Warning>在企业空间内维护用户、组织及岗位角色，并将常用角色与岗位组合为身份。</Warning>
-    <div className="jx-work-toolbar"><SpacePicker items={items} tenant={tenant} change={select} disabled={locked} /></div>
-    <ReadStatus state={spaces} />
-    {tenant ? <RbacView key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <p className="jx-empty">暂无企业空间</p>}
+    {api.platformModelRoles && <Segments label="角色范围" options={[
+      { id: 'workspace', label: '企业空间角色' }, { id: 'platform', label: '平台推理角色' },
+    ] as const} value={section} change={setSection} />}
+    {section === 'platform' ? <PlatformInferenceRoles api={api} onError={onAccessError} /> : <>
+      <Warning>在企业空间内维护用户、组织及岗位角色，并将常用角色与岗位组合为身份。</Warning>
+      <div className="jx-work-toolbar"><SpacePicker items={items} tenant={tenant} change={select} disabled={locked} /></div>
+      <ReadStatus state={spaces} />
+      {tenant ? <RbacView key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <p className="jx-empty">暂无企业空间</p>}
+    </>}
   </Workspace>
+}
+
+const platformPermissionLabels: Record<string, string> = {
+  'compute:read': '查看概览、监控与计算资源', 'compute:manage': '暂停与恢复节点调度',
+  'deployment:read': '查看推理服务、实例与调度', 'deployment:write': '创建部署与调整副本',
+  'deployment:retire': '停止与删除部署', 'deployment:logs': '查看部署日志',
+  'model-file:read': '查看模型文件', 'model-file:write': '下载模型与登记目录',
+  'usage:read': '查看用量分析', 'trace:read': '查看请求追踪',
+  'limit:read': '查看积分额度', 'limit:write': '配置积分额度',
+  'model:read': '查看模型目录', 'model:write': '配置模型与登记候选', 'model:publish': '开放与停用模型',
+  'upstream:read': '查看模型供应商', 'upstream:write': '配置模型供应商', 'upstream:test': '检查模型供应商',
+}
+
+function PlatformInferenceRoles({ api, onError }: { api: Partial<OperationsApi>; onError(error: unknown): void }) {
+  const result = useRead('platform-model-roles', signal => api.platformModelRoles?.(signal), onError)
+  const [edit, setEdit] = useState<PlatformModelRole | 'new'>()
+  const roles = result.data?.roles ?? []
+  return <>
+    <ReadStatus state={result} />
+    {result.data && <>
+      <div className="jx-work-toolbar"><Button variant="primary" size="sm" onClick={() => setEdit('new')}>新建平台推理角色</Button></div>
+      <Table label="平台推理角色" columns={['角色编码', '权限点数', '成员数', '操作']} rows={roles.map(role => ({
+        id: role.code,
+        cells: [role.code, role.permissions.length, role.members.length, <Button size="sm" variant="ghost" onClick={() => setEdit(role)}>编辑授权</Button>],
+      }))} />
+      {edit && <WorkbenchForm title={edit === 'new' ? '新建平台推理角色' : '编辑平台推理角色'} close={() => setEdit(undefined)}
+        onError={onError} submit={async data => {
+          await required(api.savePlatformModelRole)({
+            code: field(data, 'code'),
+            permissions: data.getAll('permission').map(String),
+            members: field(data, 'members').split(/\s+/).filter(Boolean),
+          })
+          result.refresh()
+        }}>
+        <label>角色编码<input name="code" defaultValue={edit === 'new' ? '' : edit.code} placeholder="platform.inference" readOnly={edit !== 'new'} required /></label>
+        <label>平台用户标识<textarea name="members" defaultValue={edit === 'new' ? '' : edit.members.join('\n')} placeholder="一行一个用户标识" /></label>
+        <fieldset>
+          <legend>算力与推理权限</legend>
+          {result.data.permissions.map(code => <label key={code}>
+            <input type="checkbox" name="permission" value={code} defaultChecked={edit !== 'new' && edit.permissions.includes(code)} />
+            {platformPermissionLabels[code.replace(/^qian\.model-gateway:/, '')] ?? code}
+          </label>)}
+        </fieldset>
+      </WorkbenchForm>}
+    </>}
+  </>
 }
 
 function RbacView({ tenant, api, onError }: { tenant: string; api: Partial<OperationsApi>; onError(error: unknown): void }) {
