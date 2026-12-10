@@ -5,15 +5,16 @@ import { Brand, presetFor, providers } from '@jx/model-services'
 import jiangxinMark from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { Upstream } from '../src/api'
 
-test('匠心模型服务排在首位，识别已有 GPUStack 连接并保留模型发布者图标', () => {
+test('匠心模型服务排在首位，识别旧连接与 GPUWorks并保留模型发布者图标', () => {
   const preset = providers[0]!
-  expect(preset).toMatchObject({ id: 'gpustack', label: 'Jiangxin-匠心模型服务', group: '自托管', url: '' })
+  expect(preset).toMatchObject({ id: 'gpuworks', label: 'Jiangxin-匠心模型服务', group: '自托管', url: '' })
   const legacy: Upstream = {
     id: 'factory-gpu', label: '车间推理服务', provider: 'gpustack', baseUrl: 'https://models.example.test/v1',
     credentialRef: null, revision: 3, active: null, reviewed: true, health: 'healthy', checkedAt: null, discovered: [],
   }
   expect(presetFor(legacy)).toBe(preset)
   expect(presetFor({ ...legacy, catalogId: 'gpustack' })).toBe(preset)
+  expect(presetFor({ ...legacy, provider: 'gpuworks' })).toBe(preset)
 
   const view = render(<Brand preset={preset} />)
   expect(view.container.querySelector('img')?.getAttribute('src')).toBe(jiangxinMark)

@@ -137,7 +137,7 @@ export function ProviderForm({
   const [batchOpen, setBatchOpen] = useState(false)
   const [formError, setFormError] = useState('')
   const [drafts, setDrafts] = useState<Record<string, ProviderDraft>>({})
-  const noPublicDirectory = !preset || preset.id === 'gpustack' || preset.id === 'custom'
+  const noPublicDirectory = !preset || preset.id === 'gpuworks' || preset.id === 'custom'
   const directory = useProviderDirectory(readDirectory, noPublicDirectory ? undefined : preset.id)
   const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -174,7 +174,7 @@ export function ProviderForm({
     [preset.id]: { ...previous[preset.id], ...change },
   }))
 
-  const deployments = !item && preset.id === 'gpustack' ? connections.filter(s => s.provider === 'gpustack' && s.reviewed) : []
+  const deployments = !item && preset.id === 'gpuworks' ? connections.filter(s => s.provider === 'gpuworks' && s.reviewed) : []
   const deployment = draft.sourceId !== undefined
     ? deployments.find(s => s.id === draft.sourceId)
     : deployments.length === 1 ? deployments[0] : undefined
@@ -182,7 +182,7 @@ export function ProviderForm({
   let suggestedId = preset.id
   for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
 
-  const isSelfHosted = preset.id === 'gpustack'
+  const isSelfHosted = preset.id === 'gpuworks'
   const selected = draft.selected ?? item?.candidateModels ?? []
   const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
   const upstreamId = item?.id ?? draft.id ?? suggestedId
@@ -194,7 +194,7 @@ export function ProviderForm({
   const supplier: Upstream = item ?? {
     id: upstreamId,
     label: draft.label ?? preset.label,
-    provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
+    provider: isSelfHosted ? 'gpuworks' : 'openai-compatible',
     baseUrl,
     credentialRef: credentialMode === 'secretRef' ? (draft.credential ?? null) : null,
     connectionMode,
@@ -352,7 +352,7 @@ export function ProviderForm({
       baseUrl: value(form, 'url'),
       credentialRef: secretRefValue,
       catalogId: preset.id,
-      provider: preset.id === 'gpustack' ? 'gpustack' : 'openai-compatible',
+      provider: item?.provider ?? (isSelfHosted ? 'gpuworks' : 'openai-compatible'),
       connectionMode,
       ...(apiKeysPayload !== undefined ? { apiKeys: apiKeysPayload } : {}),
       revision: item?.revision ?? 0,
