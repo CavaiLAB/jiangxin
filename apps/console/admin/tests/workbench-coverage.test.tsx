@@ -552,15 +552,16 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
   await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ code: 'plant2', name: '新分厂空间' }))
 
   // 全局搜索、顶栏工具与工作区锁屏解锁
+  await user.click(screen.getByRole('button', { name: '折叠侧栏菜单' }))
+  await user.click(screen.getByRole('button', { name: '展开侧栏菜单' }))
   await user.click(screen.getByRole('button', { name: '全局搜索' }))
   const searchDialog = within(await screen.findByRole('dialog', { name: '全局搜索' }))
   await user.type(searchDialog.getByLabelText('搜索管理端页面'), '概览')
   await user.click(searchDialog.getByRole('button', { name: /概览/ }))
   await screen.findByText('快速开始：完成当前公司的初始化配置')
+  expect(screen.queryByRole('button', { name: '折叠侧栏菜单' })).toBeNull()
 
   await user.click(screen.getByRole('button', { name: '刷新当前页' }))
-  await user.click(screen.getByRole('button', { name: '折叠侧栏菜单' }))
-  await user.click(screen.getByRole('button', { name: '展开侧栏菜单' }))
 
   await user.click(screen.getByRole('button', { name: '锁屏' }))
   const lockSet = within(await screen.findByRole('dialog', { name: '设置本次锁屏口令' }))

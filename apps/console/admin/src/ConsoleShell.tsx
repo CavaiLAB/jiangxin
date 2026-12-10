@@ -76,18 +76,21 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   const workspace = session.tenantId ? '租户 ' + session.tenantId : '平台管理'
   const initial = Array.from(name)[0]?.toUpperCase()
   const full = tabs.maximized || appearance.layout === 'full-content'
-  const hasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav'
   const hasHeader = !full && appearance.headerVisible
   const horizontal = appearance.layout === 'mixed-nav' || appearance.layout === 'header-nav'
   const contextual = appearance.layout === 'mixed-nav' || appearance.layout === 'sidebar-mixed-nav'
   const activeModule = moduleFor(activePage)
   const selectedModule = moduleChoice?.page === activePage?.id ? moduleChoice?.id ?? activeModule : activeModule
   const modulePages = useMemo(() => modules.map(module => ({ ...module, pages: pages.filter(page => moduleFor(page) === module.id) })), [pages])
+  const panelPages = contextual ? modulePages.find(module => module.id === selectedModule)?.pages ?? [] : pages
+  const singleContextualPage = contextual && panelPages.length <= 1
+  const hasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav'
+    && !(appearance.layout === 'mixed-nav' && singleContextualPage)
+  const canCollapseSidebar = hasSidebar && !singleContextualPage
   useEffect(() => setModule(null), [activePage?.id])
   useEffect(() => {
     if (appearance.layout !== 'full-content') lastLayout.current = appearance.layout
   }, [appearance.layout])
-  const panelPages = contextual ? modulePages.find(module => module.id === selectedModule)?.pages ?? [] : pages
 
   useLayoutEffect(() => {
     if (!content.current || !activePage) return
@@ -166,12 +169,20 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     return <a aria-label={pageLabel(page)} title={pageLabel(page)} href={routePath(target)} aria-current={page.id === activePage?.id ? 'page' : undefined}
       onClick={e => { navigate(target, e); setHeaderModule(null) }}>{page.icon()}<span>{pageLabel(page)}</span></a>
   }
-  const sidebarToggle = hasSidebar && appearance.widgetSidebar
+  function selectModule(module: { id: Module; pages: readonly JxPageDescriptor[] }) {
+    setModule({ id: module.id, page: activePage?.id })
+    const targetHasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav' && module.pages.length > 1
+    if (!targetHasSidebar && module.pages[0]) {
+      navigate((tabs.tabs.find(tab => tab.id === module.pages[0]!.id)?.route ?? module.pages[0]!.routes[0]) as ConsoleRoute)
+    }
+  }
+
+  const sidebarToggle = canCollapseSidebar && appearance.widgetSidebar
     ? <Button variant="ghost" size="sm" aria-label={appearance.collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!appearance.collapsed}
       title={appearance.collapsed ? '展开侧栏' : '收起侧栏'} onClick={() => change({ collapsed: !appearance.collapsed })} icon={<PanelLeft size={16} />} /> : null
 
   return <div className="console-shell"
-    data-layout={appearance.layout} data-full={full} data-sidebar={hasSidebar} data-header={hasHeader}
+    data-layout={appearance.layout} data-full={full} data-sidebar={hasSidebar} data-single-page={singleContextualPage || undefined} data-header={hasHeader}
     data-collapsed={appearance.collapsed} data-hover-expand={appearance.hoverExpand} data-collapsed-title={appearance.collapsedTitle}
     data-semi-sidebar={appearance.semiDarkSidebar} data-semi-header={appearance.semiDarkHeader}
     data-nav-style={appearance.navStyle} data-compact={appearance.contentWidth === 'compact'}
@@ -183,7 +194,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       {horizontal && brandLink}
       {sidebarToggle}
       {horizontal && <nav aria-label={appearance.layout === 'header-nav' ? '管理端导航' : '一级模块'} className="jx-top-modules" data-align={appearance.headerAlign}>
-        {modulePages.map(module => appearance.layout === 'header-nav'
+        {modulePages.map(module => appearance.layout === 'header-nav' && module.pages.length > 1
           ? <Menu key={module.id} open={headerModule === module.id} portal autoFocus
             anchor={<button type="button" className="jx-module-button" data-active={activeModule === module.id} aria-haspopup="menu" aria-expanded={headerModule === module.id}
               onClick={() => setHeaderModule(current => current === module.id ? null : module.id)}><module.Icon size={16} />{isEnglish ? module.en : module.label}<ChevronDown size={13} /></button>}
@@ -193,10 +204,12 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
               if (page) navigate((tabs.tabs.find(tab => tab.id === page.id)?.route ?? page.routes[0]) as ConsoleRoute)
               setHeaderModule(null)
             }} onClose={() => setHeaderModule(null)} />
-          : <button type="button" key={module.id} className="jx-module-button" aria-pressed={selectedModule === module.id}
+          : <button type="button" key={module.id} className="jx-module-button"
+            data-active={appearance.layout === 'header-nav' ? activeModule === module.id : undefined}
+            aria-pressed={appearance.layout !== 'header-nav' ? selectedModule === module.id : undefined}
             onClick={() => {
-              setModule({ id: module.id, page: activePage?.id })
-              if (!hasSidebar && module.pages[0]) navigate(module.pages[0].routes[0] as ConsoleRoute)
+              setHeaderModule(null)
+              selectModule(module)
             }}><module.Icon size={16} />{isEnglish ? module.en : module.label}</button>)}
       </nav>}
       <div className="toolbar-actions">
@@ -234,11 +247,11 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       {!horizontal && brandLink}
       {appearance.layout === 'sidebar-mixed-nav' && <div className="jx-nav-rail" role="group" aria-label="一级模块">
         {modulePages.map(module => <button type="button" key={module.id} className="jx-module-button" aria-pressed={selectedModule === module.id}
-          onClick={() => setModule({ id: module.id, page: activePage?.id })}><module.Icon size={18} />{isEnglish ? module.en : module.label}</button>)}
+          onClick={() => selectModule(module)}><module.Icon size={18} />{isEnglish ? module.en : module.label}</button>)}
       </div>}
-      <SidebarNav pages={panelPages} activePage={activePage} contextual={contextual} accordion={appearance.accordion}
+      {!singleContextualPage && <SidebarNav pages={panelPages} activePage={activePage} contextual={contextual} accordion={appearance.accordion}
         collapsed={appearance.collapsed} hoverExpand={appearance.hoverExpand} collapsedTitle={appearance.collapsedTitle}
-        navLink={navLink} favorites={tabs.favorites} />
+        navLink={navLink} favorites={tabs.favorites} />}
       {appearance.widgetSidebar && appearance.layout !== 'sidebar-mixed-nav' && <div className="jx-sidebar-footer">
         <button type="button" className="jx-sidebar-collapse-btn" aria-label={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'}
           title={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'} onClick={() => change({ collapsed: !appearance.collapsed })}>
