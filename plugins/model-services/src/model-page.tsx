@@ -15,6 +15,7 @@ import {
 } from './api.ts'
 import { ModelForm, ProviderForm } from './Forms.tsx'
 import { BatchForm, batchBody, creditSummary } from './model-config.tsx'
+import { createPlayground } from './playground'
 import { useProviderDirectory } from './use-provider-directory.ts'
 import workshop from './assets/model-workshop.webp'
 import { Brand, isSelfHostedProvider, kindFor, modalities, presetFor, providers, rowsFor, type ModelRow, type Preset } from './providers.tsx'
@@ -644,5 +645,12 @@ export const modelServicesPlugin = {
       icon: () => <Blocks aria-hidden="true" />,
       Component,
     }), 'jx.model-services: page')
+    const api = ctx['jx.modelGatewayApi']
+    if (api.playgroundModels && api.playgroundChat) {
+      ctx.effect(() => ctx['jx.pages'].register({
+        id: 'models-playground', routes: ['models-playground'], group: '服务管理', label: '试验场',
+        audience: 'workspace', order: 11, icon: () => <Radio aria-hidden="true" />, Component: createPlayground(api),
+      }), 'jx.model-services: playground')
+    }
   },
 }

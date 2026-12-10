@@ -106,7 +106,7 @@ export function App({
     return () => abort.abort()
   }, [auth, api.inference])
 
-  const visiblePages = pages.filter(page => (member || page.id !== 'connectors') &&
+  const visiblePages = pages.filter(page => (member || (page.id !== 'connectors' && page.audience !== 'workspace')) &&
     (!page.permission || inferencePermissions.includes(page.permission)))
   const directInferencePage = isInferenceRoute(route) ? pages.find(page => page.routes.includes(route)) : undefined
   const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directInferencePage ?? visiblePages[0]

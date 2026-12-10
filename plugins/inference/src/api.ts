@@ -1,6 +1,6 @@
 import type {} from '@deepseek-ai/cordis'
 
-export type Permission = 'compute:read' | 'compute:manage' | 'deployment:read' | 'deployment:write' | 'deployment:retire' | 'deployment:logs' | 'usage:read' | 'model:write'
+export type Permission = 'compute:read' | 'compute:manage' | 'deployment:read' | 'deployment:write' | 'deployment:retire' | 'deployment:logs' | 'usage:read' | 'model:write' | 'model-file:read' | 'model-file:write' | 'trace:read'
 export const permissionName = (permission: Permission) => 'qian.model-gateway:' + permission
 export interface InferenceAccess { permissions: string[]; upstreams: { id: string; label: string }[] }
 export interface Items<T> { items: T[] }
@@ -41,7 +41,33 @@ export interface ComparedUsage { servedName: string; kun: { requests: number; in
 export interface Log { id?: number | string; ts?: number | string; ts_ms?: number; instance_uuid?: string; level?: string; line?: string; text?: string; message?: string }
 export interface InferenceEvent { id?: number | string; code?: string; at_ms?: number; created_at?: string; message?: string }
 
+export interface FileRecord {
+  model: { id: number; name: string; source?: string; source_id?: string; weight_gib?: number }
+  nodes: { node_uuid: string; node_name: string; state: string; size_bytes?: number; progress?: number }[]
+}
+export interface ModelDownload { provider: 'huggingface' | 'modelscope'; repository: string; name: string; nodeId: string }
+export interface LocalModel { name: string; sourceId: string; nodeId: string; path: string }
+export interface Scheduling { status: { placement_status?: { reason?: string; code?: string }; node_names?: string[] }; candidates: { uuid?: string; name?: string; node_name?: string; status?: string; reason_code?: string }[] }
+export interface CardScheduling {
+  accelerator: Accelerator
+  occupants: { instance_uuid: string; deployment_id: number; deployment_name: string; state: string }[]
+  externalProcesses: { pid: number; name: string; memory_bytes?: number }[]
+}
+export interface UsageReceipt { id: string; at: string; upstreamId: string; servedName: string; requestId?: string | null; inputTokens?: number | null; outputTokens?: number | null }
+export interface RequestTrace {
+  receipt: UsageReceipt
+  requests: { id: string; trace_id?: string; ttft_ms?: number; tpot_ms?: number; engine_queue_ms?: number; received_ms?: number; end_ms?: number; outcome?: string }[]
+}
+
 export interface InferenceApi {
+  fileNodes(upstream: string, signal?: AbortSignal): Promise<Items<Node>>
+  files(upstream: string, signal?: AbortSignal): Promise<Items<FileRecord>>
+  download(upstream: string, input: ModelDownload): Promise<{ modelId: number }>
+  register(upstream: string, input: LocalModel): Promise<{ modelId: number }>
+  cardScheduling(upstream: string, gpu: string, signal?: AbortSignal): Promise<CardScheduling>
+  deploymentScheduling(upstream: string, deployment: number, signal?: AbortSignal): Promise<Scheduling>
+  receipts(upstream: string, day: string, signal?: AbortSignal): Promise<Items<UsageReceipt>>
+  trace(receipt: string, signal?: AbortSignal): Promise<RequestTrace>
   access(signal?: AbortSignal): Promise<InferenceAccess>
   overview(upstream: string, signal?: AbortSignal): Promise<Overview>
   metrics(upstream: string, range: string, signal?: AbortSignal): Promise<Metrics>

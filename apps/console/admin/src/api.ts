@@ -113,6 +113,14 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     forUpstream(id, '/deployments/' + String(deployment) + resource)
   const inference: InferenceApi = {
     access: signal => request(prefix + '/inference/access', { signal }),
+    fileNodes: (id, signal) => request(forUpstream(id, '/model-files/nodes'), { signal }),
+    files: (id, signal) => request(forUpstream(id, '/model-files'), { signal }),
+    download: (id, input) => write(forUpstream(id, '/model-files:download'), 'POST', input),
+    register: (id, input) => write(forUpstream(id, '/model-files:register'), 'POST', input),
+    cardScheduling: (id, gpu, signal) => request(forUpstream(id, '/accelerators' + segment(gpu) + '/scheduling'), { signal }),
+    deploymentScheduling: (id, deployment, signal) => request(forDeployment(id, deployment, '/scheduling'), { signal }),
+    receipts: (upstream, day, signal) => request(query(prefix + '/inference/usage/requests', { upstream, day }), { signal }),
+    trace: (receipt, signal) => request(prefix + '/inference/usage/requests' + segment(receipt) + '/trace', { signal }),
     overview: (id, signal) => request(forUpstream(id, '/overview'), { signal }),
     metrics: (id, range, signal) => request(query(forUpstream(id, '/metrics'), { range }), { signal }),
     usage: (groupBy, day, signal) => request(query(prefix + '/inference/usage', { groupBy, day }), { signal }),
@@ -190,6 +198,8 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
   return {
     operations,
     inference,
+    playgroundModels: signal => request('/api/models/v1/models', { signal }),
+    playgroundChat: (model, messages) => write('/api/models/v1/chat/completions', 'POST', { model, messages, stream: false }),
     session,
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),

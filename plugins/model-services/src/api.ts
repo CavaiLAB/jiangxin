@@ -53,7 +53,12 @@ export type ModelInput = Omit<Model, 'enabled'> & { enabled?: boolean }
 export type UpstreamWrite = UpstreamInput & { configuredModels?: ModelInput[] }
 export interface Catalog { upstreams: Upstream[]; models: Model[] }
 
+export interface PlaygroundMessage { role: 'user' | 'assistant'; content: string }
+export interface PlaygroundReply { choices: { message: { content: string | null; reasoning_content?: string | null } }[] }
+
 export interface ModelGatewayApi {
+  playgroundModels?(signal?: AbortSignal): Promise<{ data: { id: string }[] }>
+  playgroundChat?(model: string, messages: PlaygroundMessage[]): Promise<PlaygroundReply>
   catalog(signal?: AbortSignal): Promise<Catalog>
   directory(id: string, signal?: AbortSignal): Promise<Directory>
   probe(supplier: Upstream, remoteName: string, kind: Model['kind']): Promise<void>

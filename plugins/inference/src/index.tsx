@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { Activity, BarChart3, Cpu, Layers3, LayoutDashboard } from 'lucide-react'
+import { Activity, BarChart3, Cpu, Files, Layers3, LayoutDashboard } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import { permissionName, type InferenceApi, type Permission } from './api'
+import { FilesView } from './analysis'
 import { DeploymentsView } from './deployments'
-import { ComputeView, Feedback, MonitoringView, OverviewView, ReadPanel, UsageView, useRead, type ViewProps } from './views'
+import { ComputeView, MonitoringView, OverviewView, UsageView } from './views'
+import { Feedback, ReadPanel, useRead, type ViewProps } from './ui'
 import './inference.css'
 
 export type * from './api'
@@ -16,6 +18,7 @@ const pages = [
   { id: 'inference-monitor', label: '监控', permission: 'compute:read', Icon: Activity, View: MonitoringView },
   { id: 'inference-usage', label: '用量分析', permission: 'usage:read', Icon: BarChart3, View: UsageView },
   { id: 'inference-compute', label: '计算资源', permission: 'compute:read', Icon: Cpu, View: ComputeView },
+  { id: 'inference-files', label: '模型文件', permission: 'model-file:read', Icon: Files, View: FilesView },
   { id: 'inference-deployments', label: '推理服务', permission: 'deployment:read', Icon: Layers3, View: DeploymentsView },
 ] as const
 
