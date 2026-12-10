@@ -159,6 +159,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       write(marketPath + '/submissions' + segment(id) + (approve ? '/approve' : '/reject'), 'POST', { reviewNote }),
     saveMarketplaceSource: (input, id) => save(marketPath + '/sources', input, id),
   }
+  let fallbackSystemSettings: SystemSettings = defaultSystemSettings
   return {
     operations,
     session,
@@ -255,8 +256,6 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     if (typeof path !== 'string' || !/^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(path) || path.includes('..')) throw new Error('invalid end-session path')
     return path
   }
-
-  let fallbackSystemSettings: SystemSettings = defaultSystemSettings
 
   function readLocalSystemSettings(): SystemSettings {
     return fallbackSystemSettings
