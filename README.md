@@ -100,6 +100,7 @@ pnpm --filter @jx/console dev:auth
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有；CI 的 `egress` 工作流在改到发行目录的启动器、补丁、依赖或它本身时跑，和入库的基线比 |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务，本机试用和测试不需要真的模型与密钥 | 已有 |
 | [`tools/mock-connector/`](tools/mock-connector/README.md) | 本机的假连接器：要 Bearer 令牌的最小 MCP 服务，顶替带登录的远程服务，数据是假的；可以挂上一个 MCP 界面夹具，也可以当 OAuth 的受保护资源 | 已有 |
+| [`tools/mcp-runner/`](tools/mcp-runner/README.md) | 服务器端 MCP 代码包（`npx` / `uvx`）受控隔离沙箱服务：在非特权进程池中按需唤醒或热备托管代码包，把标准输入输出 JSON-RPC 转为供 Kun 网关内部代发的 HTTP 接口 | 已有 |
 | [`tools/mock-oauth/`](tools/mock-oauth/README.md) | 本机的假授权服务器：预登记客户端的授权码流程，带允许/拒绝页和故障注入；和 OAuth 方式的假连接器一起，当连接器登录的端到端替身 | 已有，本机测试用；平台替用户授权、代持令牌是规划 |
 | [`tools/plugin-import/`](tools/plugin-import/README.md) | 插件导入器：把社区通行布局的插件转成 DSH 的技能目录和配置补丁，附凭据替身 | 已有，本机试用和自动化验证用；平台的社区组件导入是规划 |
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机开发：在仓库根用 `pnpm dev` 启动 Aspire 17、Kun 和管理端，另一个终端用 `pnpm dev:desktop` 启动桌面端 | 已有 |
