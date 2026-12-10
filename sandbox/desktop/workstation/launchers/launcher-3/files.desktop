@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=工作区文件
+Exec=thunar /home/user/workspace
+Icon=folder
+Terminal=false

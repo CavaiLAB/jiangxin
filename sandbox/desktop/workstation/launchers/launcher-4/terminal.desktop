@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=工作区终端
+Exec=xfce4-terminal --working-directory=/home/user/workspace
+Icon=utilities-terminal
+Terminal=false

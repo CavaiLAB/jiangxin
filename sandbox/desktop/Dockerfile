@@ -62,5 +62,35 @@ RUN python3 -m venv /opt/jx-office \
         -r /usr/local/share/jx-office/requirements.txt
 COPY samples/office/jx-office /usr/local/bin/jx-office
 
+# 首版工作桌面。工具安装在镜像构建期，运行时可在断网环境使用。
+FROM office AS workstation
+RUN apt-get -o Acquire::Retries=3 update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        libreoffice-draw ffmpeg pulseaudio-utils postgresql-client \
+        git gh gcc libc6-dev binutils make golang-go rustc cargo \
+        tmux ripgrep jq file wget zip unzip picom plank \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=browser /usr/local/bin/node /opt/jx-node/bin/node
+COPY --from=browser /usr/local/lib/node_modules/npm /opt/jx-node/lib/node_modules/npm
+COPY workstation/package.json workstation/package-lock.json /opt/jx-node/
+ENV PATH="/opt/jx-node/bin:/opt/jx-office/bin:${PATH}"
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/jx-node/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /opt/jx-node/bin/npx \
+    && npm ci --prefix /opt/jx-node --ignore-scripts --no-audit --no-fund \
+    && ln -s ../node_modules/corepack/dist/corepack.js /opt/jx-node/bin/corepack \
+    && ln -s ../node_modules/pnpm/bin/pnpm.cjs /opt/jx-node/bin/pnpm \
+    && ln -s ../node_modules/pnpm/bin/pnpx.cjs /opt/jx-node/bin/pnpx \
+    && ln -s ../node_modules/@oven/bun-linux-x64-baseline/bin/bun /opt/jx-node/bin/bun \
+    && ln -s bun /opt/jx-node/bin/bunx \
+    && rm -rf /root/.npm
+COPY workstation/requirements.txt /usr/local/share/jx-workstation/requirements.txt
+RUN python -m pip install --disable-pip-version-check --no-cache-dir \
+        --index-url https://pypi.org/simple --only-binary=:all: --require-hashes \
+        -r /usr/local/share/jx-workstation/requirements.txt \
+    && python -m pip check
+COPY workstation/xfconf/ /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
+COPY workstation/applications.menu /etc/xdg/menus/jx-workstation.menu
+COPY workstation/launchers/ /etc/xdg/xfce4/panel/
+
 # 默认构建沿用桌面底座。办公镜像须显式选择 --target office。
 FROM desktop-base AS desktop

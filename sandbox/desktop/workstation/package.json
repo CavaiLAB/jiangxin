@@ -1,0 +1,9 @@
+{
+  "name": "@jx/sandbox-workstation-tools",
+  "private": true,
+  "dependencies": {
+    "@oven/bun-linux-x64-baseline": "1.3.5",
+    "corepack": "0.34.5",
+    "pnpm": "10.34.6"
+  }
+}

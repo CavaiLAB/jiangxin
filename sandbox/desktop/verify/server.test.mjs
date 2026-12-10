@@ -28,7 +28,7 @@ test('只有同源 POST 接管请求返回控制口令', async t => {
     assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.deepEqual(await response.json(), { password })
   }
-  for (const path of ['/', '/desktop.js']) {
+  for (const path of ['/', '/desktop.js', '/desktop.css']) {
     const response = await fetch(origin + path)
     assert.equal(response.status, 200)
     assert.ok(!(await response.text()).includes(control))

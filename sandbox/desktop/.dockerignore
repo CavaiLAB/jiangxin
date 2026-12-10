@@ -12,3 +12,13 @@
 !samples/office/
 !samples/office/requirements.txt
 !samples/office/jx-office
+!workstation/
+!workstation/package.json
+!workstation/package-lock.json
+!workstation/requirements.txt
+!workstation/applications.menu
+!workstation/xfconf/
+!workstation/xfconf/*.xml
+!workstation/launchers/
+!workstation/launchers/launcher-*/
+!workstation/launchers/launcher-*/*.desktop

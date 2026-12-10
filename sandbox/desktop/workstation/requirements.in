@@ -1,0 +1,10 @@
+# 首版工作桌面的 Python 工具。文档生成沿用 office 目标的约束。
+-c ../samples/office/requirements.txt
+fonttools==4.61.1
+magika==0.6.3
+mammoth==1.11.0
+markdownify==1.2.2
+markitdown==0.1.7
+pandas==2.3.3
+redis==7.1.0
+uv==0.9.18

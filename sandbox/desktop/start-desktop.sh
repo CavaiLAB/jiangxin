@@ -85,7 +85,7 @@ xhost +SI:localuser:user >/dev/null
 cd /home/user/workspace
 start_session() {
     session_started=$SECONDS
-    sudo -H -u user env DISPLAY=:0 XDG_RUNTIME_DIR=/run/jx-session \
+    sudo -H -u user env DISPLAY=:0 XDG_RUNTIME_DIR=/run/jx-session PATH="${PATH}" \
         XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 \
         dbus-run-session -- startxfce4 &
     session_job_pid=$!

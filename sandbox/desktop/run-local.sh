@@ -18,7 +18,8 @@ target=${JX_DESKTOP_TARGET:-desktop}
 case "$target" in
   desktop) ;;
   office) export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-office-dev} ;;
-  *) echo 'JX_DESKTOP_TARGET 可选 desktop 或 office。' >&2; exit 1 ;;
+  workstation) export JX_DESKTOP_TAG=${JX_DESKTOP_TAG:-workstation-dev} ;;
+  *) echo 'JX_DESKTOP_TARGET 可选 desktop、office 或 workstation。' >&2; exit 1 ;;
 esac
 image=$("${compose[@]}" config --images desktop)
 docker build --builder "$context" --platform linux/amd64 --target "$target" -t "$image" .
