@@ -43,9 +43,9 @@ export function LimitsView({ api, allowed, onAccessError }: ViewProps) {
   return <>
     {writable && !editing && <Button variant="primary" onClick={() => { setError(undefined); setEditing(empty) }}>配置额度</Button>}
     {editing && <form className="inference-form" aria-label="配置积分额度" onSubmit={event => void save(event)}>
-      <label>范围<input name="scope" placeholder="租户 UUID 或 platform" defaultValue={editing.scope} required /></label>
-      <label>成员或应用标识<input name="actor" defaultValue={editing.actor} maxLength={200} /></label>
-      <label>模型组<input name="modelGroup" defaultValue={editing.modelGroup} maxLength={96} /></label>
+      <label>范围<input name="scope" placeholder="租户 UUID 或 platform" defaultValue={editing.scope} readOnly={editing !== empty} required /></label>
+      <label>成员或应用标识<input name="actor" defaultValue={editing.actor} readOnly={editing !== empty} maxLength={200} /></label>
+      <label>模型组<input name="modelGroup" defaultValue={editing.modelGroup} readOnly={editing !== empty} maxLength={96} /></label>
       <label>积分拦截<select name="enabled" defaultValue={editing.enabled == null ? '' : editing.enabled ? 'on' : 'off'}>
         <option value="">继承</option><option value="on">启用</option><option value="off">关闭，继续结算</option>
       </select></label>
