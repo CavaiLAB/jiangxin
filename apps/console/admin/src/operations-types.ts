@@ -165,6 +165,16 @@ export interface AgentServiceInput { name: string; code: string; agentName: stri
 export interface AgentService extends AgentServiceInput { id: string; type: 'builtin' | 'custom'; updatedAt: string }
 
 export type McpAuthMode = 'oauth_delegated' | 'static_credential' | 'none' | 'auto_connect'
+export type McpInstallKind = 'http' | 'npx' | 'uvx' | 'api_to_mcp'
+export type McpDeploymentMode = 'direct' | 'on_demand' | 'warm'
+export type McpRuntimeStatus =
+  | 'direct_ready'
+  | 'running'
+  | 'sleeping'
+  | 'starting'
+  | 'error'
+  | 'runner_unconfigured'
+  | 'in_memory_ready'
 export type MarketplaceOrigin = 'official' | 'enterprise' | 'community'
 export type MarketplaceKind = 'connector' | 'skill' | 'app'
 
@@ -201,12 +211,73 @@ export interface McpUiResource {
   baseUriDomains: string[]
 }
 
+export interface ApiMcpParamDefinition {
+  name: string
+  in: 'path' | 'query' | 'header' | 'body'
+  type: 'string' | 'integer' | 'number' | 'boolean' | 'object' | 'array'
+  required: boolean
+  description: string
+}
+
+export interface ApiMcpToolDefinition {
+  enabled: boolean
+  name: string
+  description: string
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+  path: string
+  confirmRequired: boolean
+  responseJsonPath?: string | null
+  maxResponseBytes?: number
+  parameters: ApiMcpParamDefinition[]
+}
+
+export interface ApiMcpSpec {
+  baseUrl: string
+  authType: 'none' | 'bearer' | 'api_key_header' | 'api_key_query' | 'basic'
+  authHeaderName?: string | null
+  authQueryName?: string | null
+  authPrefix?: string | null
+  tools: ApiMcpToolDefinition[]
+}
+
+export interface ApiMcpParseInput {
+  content: string
+  format?: 'openapi' | 'curl' | 'auto'
+}
+
+export interface ApiMcpParseResult {
+  sourceFormat: 'openapi' | 'curl'
+  suggestedName: string | null
+  suggestedBaseUrl: string | null
+  suggestedAuthType: ApiMcpSpec['authType']
+  suggestedAuthHeaderName: string | null
+  suggestedAuthQueryName: string | null
+  tools: ApiMcpToolDefinition[]
+}
+
+export interface ApiMcpTestCallInput {
+  toolName: string
+  arguments?: Record<string, unknown>
+  draftSpec?: ApiMcpSpec
+  draftSecret?: string | null
+  allowedInternalIps?: string[]
+}
+
+export interface ApiMcpTestCallResult {
+  httpStatus: number
+  isError: boolean
+  durationMs: number
+  requestMethod: string
+  requestPath: string
+  outputText: string
+}
+
 export interface McpService {
   id: string
   displayName: string
   summary: string
   origin: MarketplaceOrigin
-  sourceKind: 'seed' | 'managed'
+  sourceKind: 'seed' | 'config_seed' | 'managed'
   ownerTenantId: string | null
   resourceUrl: string
   authMode: McpAuthMode
@@ -230,6 +301,12 @@ export interface McpService {
   connectedMembers: number
   revision: number
   updatedAt: string
+  installKind?: McpInstallKind
+  deploymentMode?: McpDeploymentMode
+  runtimeStatus?: McpRuntimeStatus
+  runnerPid?: number | null
+  maskedMcpServersJson?: string | null
+  apiSpec?: ApiMcpSpec | null
 }
 
 export interface McpServiceInput {
@@ -237,8 +314,8 @@ export interface McpServiceInput {
   displayName: string
   summary?: string
   origin: MarketplaceOrigin
-  resourceUrl: string
-  authMode: McpAuthMode
+  resourceUrl?: string
+  authMode?: McpAuthMode
   credentialHeader?: string | null
   credentialPrefix?: string | null
   secret?: string | null
@@ -250,6 +327,11 @@ export interface McpServiceInput {
   declaredTools?: McpToolPolicy[]
   syncToMarketplace?: boolean
   expectedRevision?: number
+  installKind?: McpInstallKind
+  deploymentMode?: McpDeploymentMode
+  mcpServersJson?: string | null
+  apiSpec?: ApiMcpSpec | null
+  autoEnableForTenant?: boolean
 }
 
 export interface McpProbeInput {
@@ -502,6 +584,8 @@ export interface OperationsApi {
   probeMcpService(id: string, input?: McpProbeInput): Promise<McpProbeResult>
   saveMcpPolicy(id: string, input: McpPolicyInput): Promise<McpService>
   setMcpTenantEnabled(id: string, tenantId: string, input: McpTenantToggleInput): Promise<McpService>
+  parseApiMcpDefinition(input: ApiMcpParseInput): Promise<ApiMcpParseResult>
+  testApiMcpTool(input: ApiMcpTestCallInput, connectorId?: string): Promise<ApiMcpTestCallResult>
   marketplace(tenantId?: string, signal?: AbortSignal): Promise<MarketplaceOverview>
   scanMarketplacePackage(input: { expectedId?: string; originBadge?: MarketplaceOrigin; files: MarketplaceImportFile[] }): Promise<MarketplaceScanReport>
   importMarketplacePackage(input: MarketplaceImportInput): Promise<MarketplacePackage>

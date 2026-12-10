@@ -54,6 +54,7 @@
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 要 Docker |
 | [`tools/mock-model/`](tools/mock-model/README.md) | 本机的假模型服务 | 只用 Node 自带模块。`node --test tools/mock-model/test/` |
 | [`tools/mock-connector/`](tools/mock-connector/README.md) | 本机假连接器：要 Bearer 令牌的最小 MCP 服务，顶替带登录的远程服务；可以挂上一个 MCP 界面夹具；`MOCK_CONNECTOR_AUTH=oauth` 时当 OAuth 的受保护资源，经假授权服务器的内省核令牌 | 只用 Node 自带模块。`node --test tools/mock-connector/test/` |
+| [`tools/mcp-runner/`](tools/mcp-runner/README.md) | 服务器端 MCP 代码包（`npx` / `uvx`）受控隔离沙箱服务：校验命令与包名白名单，支持按需唤醒（空闲自动回收）与极速常驻热备，把 `stdio` JSON-RPC 桥接为供 Kun 内部调用的受保护 HTTP 接口 | 只用 Node 自带模块。`node --test tools/mcp-runner/test/` |
 | [`tools/mock-oauth/`](tools/mock-oauth/README.md) | 本机假授权服务器：预登记客户端的授权码流程（PKCE、resource 定受众、刷新令牌轮换、吊销、内省），带允许/拒绝页和故障注入；和 OAuth 方式的假连接器一起当连接器登录的替身 | 只用 Node 自带模块。`node --test tools/mock-oauth/test/`，其中 `flow.test.mjs` 起假连接器走整条流程 |
 | [`tools/plugin-import/`](tools/plugin-import/README.md) | 插件导入器：把社区通行布局的插件转成 DSH 的技能目录和配置补丁（只插入新行），附凭据替身；`--mcp-apps` 方式把服务交给 `@jx/mcp-apps` 登记 | 只用 Node 自带模块；补丁的结构自检要用发行目录里 DSH 的 YAML 解析器（`distribution/` 先装依赖）。`node --test tools/plugin-import/test/` |
 | [`tools/dev-env/`](tools/dev-env/README.md) | 本机联调环境：一条命令起真的 Kun（平台宿主带同进程的身份服务与模型组件，加网关）和假模型上游，种好账号、演示工作空间和开放的模型 | 要 Docker、.NET SDK 10 和 Kun 的源码检出（`JX_DEVENV_KUN_ROOT`）。`tools/dev-env/dev-env.sh up`、`status`、`down` |
