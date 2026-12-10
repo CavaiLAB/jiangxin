@@ -1,7 +1,7 @@
 ---
 id: JX-SBX-015
 title: 将 CubeSandbox 工作桌面接入 DSH 右栏
-status: review
+status: done
 stage: MX
 area: SBX
 wave: 7
@@ -29,3 +29,4 @@ updated: 2026-12-10
 - 2026-12-10 codex：创建任务
 - 2026-12-10 codex：确认现有桌面插件和 DSH 嵌入来源，复用运行中的 CubeSandbox 实例
 - 2026-12-10 codex：DSH 实测在 Jx-sandbox 标签页显示集群桌面，进入和退出全屏以及接管和交还均通过
+- 2026-12-10 codex：专用接入代理已合入 #200，已在 DSH 打开并验证 K3s 工作桌面
