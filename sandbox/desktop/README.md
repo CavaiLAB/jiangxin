@@ -68,6 +68,16 @@ node cube/open-preview.mjs "${jx_preview_dir}/viewer.json"
 
 打开 [本机接管页](http://127.0.0.1:55110/)。工具栏初始为「仅查看」，可以全屏或接管远程操作。验证页口令在实例创建后设置，接入配置仅保存在操作者拥有的本机文件中。接入配置也可用于重新打开同一实例的本机代理。
 
+### 在 DSH 桌面版查看
+
+使用已有的桌面插件，在 DSH 右栏添加「Jx-sandbox」标签页。标签页加载同一个 CubeSandbox 实例的专用本机入口。
+
+```sh
+node cube/open-preview.mjs "${jx_preview_dir}/viewer.json" 55115 --dsh
+```
+
+专用入口允许 DSH 桌面外壳 `dsh-app://app` 嵌入验证页，标签页需启用 iframe 的全屏权限。CubeSandbox 流量令牌与实例口令仍由本机代理提供。可从 DSH 右栏工具栏放大显示，也可在沙箱画面内切换全屏。
+
 ## 本机启动
 
 需要本机 Docker、Compose 和 Bash。桌面镜像的平台是 `linux/amd64`，Apple 芯片使用 Docker Desktop 的模拟。以下命令均在本目录执行。
