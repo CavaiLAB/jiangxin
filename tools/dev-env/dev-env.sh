@@ -440,12 +440,19 @@ POSTGRES_PASSWORD=${PW_ADMIN}
         -keyout "${SECRETS}/identity-${purpose}.key" -out "${SECRETS}/identity-${purpose}.crt" >/dev/null 2>&1) || die "生成身份服务的${purpose}证书失败"
     fi
   done
-  # 网关 HTTPS 监听用的自签名证书：只给浏览器里的管理端用（它的会话 Cookie 只走 HTTPS）。不装进系统钥匙串。
+  # 网关 HTTPS 监听证书：若本机已有受系统钥匙串信任的 dotnet dev-certs 开发证书则优先导出复用（支持 IDE 内置浏览器直接预览），否则回退自签名证书。
   if [ ! -f "${SECRETS}/gateway-tls.key" ] || ! openssl x509 -checkend 86400 -noout -in "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1; then
     rm -f "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
-    (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
-      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" -addext "extendedKeyUsage=serverAuth" \
-      -keyout "${SECRETS}/gateway-tls.key" -out "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1) || die "生成网关的 TLS 证书失败"
+    if command -v dotnet >/dev/null 2>&1 && dotnet dev-certs https --check --trust >/dev/null 2>&1 \
+      && (umask 077 && dotnet dev-certs https --export-path "${SECRETS}/gateway-tls.crt" --format Pem --no-password >/dev/null 2>&1) \
+      && [ -f "${SECRETS}/gateway-tls.key" ]; then
+      chmod 600 "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
+    else
+      rm -f "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
+      (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
+        -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" -addext "extendedKeyUsage=serverAuth" \
+        -keyout "${SECRETS}/gateway-tls.key" -out "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1) || die "生成网关的 TLS 证书失败"
+    fi
   fi
 }
 
@@ -592,7 +599,7 @@ gateway_args() {
   GATEWAY_ARGS=(
     "--environment=Development"
     "--Config:Source=host"
-    "--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${GATEWAY_PORT}"
+    "--Kestrel:Endpoints:Http:Url=http://localhost:${GATEWAY_PORT}"
     "--Kestrel:Endpoints:Https:Url=https://localhost:${GATEWAY_TLS_PORT}"
     "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
     "--Kestrel:Endpoints:Https:Certificate:KeyPath=${SECRETS}/gateway-tls.key"
@@ -609,6 +616,7 @@ gateway_args() {
     "--Gateway:RateLimits:UserPermitLimit=10000"
     "--Identity:ClientId=${GATEWAY_CLIENT}"
     "--Identity:RedirectUri=${GATEWAY_TLS}/auth/callback"
+    "--Identity:RequireSecureCookies=false"
     "--Identity:SecretMountRoot=${SECRETS}/gateway-mount"
     "--Identity:DataProtectionKeysDirectory=${DATA}/gateway-keys"
     "--ConnectionFiles:Audit=${SECRETS}/pg-gateway-audit-tenant"
