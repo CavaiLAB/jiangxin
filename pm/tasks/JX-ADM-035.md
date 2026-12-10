@@ -1,7 +1,7 @@
 ---
 id: JX-ADM-035
 title: 模型服务的自托管供应商改接 GPUWorks，接收推理服务发布的候选模型
-status: review
+status: doing
 stage: MX
 area: ADM
 wave: 6
@@ -33,3 +33,4 @@ updated: 2026-12-11
 
 - 2026-12-11 cody：发布来源与不可用状态已通过假接口，跳转随 JX-ADM-034 路由和 S1-MGW-026 的真实目录投影联调验收。
 - 2026-12-11 cody：GPUWorks 供应商和候选来源在假接口通过，联调随一期。
+- 2026-12-11 cody：按裁定推进 GPUWorks 管理地址与令牌在线配置
