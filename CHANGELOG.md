@@ -104,6 +104,8 @@
 
 ### 沙箱
 
+- DSH 桌面版可从右栏打开并接管 K3s 中的 Jx-sandbox 工作桌面。（[#200](https://github.com/CavaiLAB/jiangxin/pull/200)）
+
 - Jx-sandbox 工作桌面可以作为 CubeSandbox 模板部署，操作者通过授权的本机入口查看和接管桌面。（[#197](https://github.com/CavaiLAB/jiangxin/pull/197)）
 
 - 全屏时可从底部工具栏退出，回到窗口后可继续操作远程桌面。（[#195](https://github.com/CavaiLAB/jiangxin/pull/195)）
