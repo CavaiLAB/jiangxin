@@ -65,6 +65,7 @@ export type ConsoleRoute =
   | 'auth-apps'
   | 'models'
   | 'models-playground'
+  | 'vault'
   | 'connectors'
   | IntegrationTab
 
@@ -102,7 +103,7 @@ export function currentRoute(): ConsoleRoute {
   if (section === 'password-policy') return 'password-policy'
   if (section === 'login-methods') return 'login-methods'
   if (section === 'auth-apps') return 'auth-apps'
-  if (section === 'models' || section === 'models-playground') return section
+  if (section === 'models' || section === 'models-playground' || section === 'vault') return section
   if (section === 'connectors') return 'connectors'
   if (section === 'integrations') {
     const tab = query.get('tab')
@@ -136,7 +137,7 @@ export function routePath(route: ConsoleRoute) {
   if (route === 'password-policy') return '/admin/?section=system-strategy&tab=password'
   if (route === 'login-methods') return '/admin/?section=system-strategy&tab=methods'
   if (route === 'auth-apps') return '/admin/?section=auth-apps'
-  if (route === 'models' || route === 'models-playground') return '/admin/?section=' + route
+  if (route === 'models' || route === 'models-playground' || route === 'vault') return '/admin/?section=' + route
   if (route === 'connectors') return '/admin/?section=connectors'
   return '/admin/?section=integrations' + (route === 'providers' ? '' : '&tab=' + route)
 }

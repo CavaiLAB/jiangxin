@@ -1,36 +1,90 @@
 import { Box, Server } from 'lucide-react'
 import jiangxinMark from '../../brand-theme/src/client/assets/mark-192.png'
 import presets from './provider-presets.json'
-import type { Capabilities, DeploymentSource, DirectoryModel, Model, Provider, Upstream } from './api.ts'
+import type { Capabilities, DeploymentSource, DirectoryModel, DirectoryProvider, Model, Provider, Upstream } from './api.ts'
 
 export interface Preset {
   id: string; label: string; icon: string | null; group: string; url: string
-  documentation?: string; endpointNote?: string; legacyUrls?: string[]
+  documentation?: string; endpointNote?: string; legacyUrls?: string[]; modelCount?: number
 }
 export const providers: Preset[] = presets
 
 export const isSelfHostedProvider = (provider: Provider) => provider === 'gpuworks' || provider === 'gpustack'
 
-export function presetFor(item: Upstream) {
-  if (isSelfHostedProvider(item.provider)) return providers.find(p => p.id === 'gpuworks')!
-  const exact = providers.find(p => p.id === (item.catalogId || item.id))
-  return exact ?? providers.find(p => (p.url && p.url === item.baseUrl) || p.legacyUrls?.includes(item.baseUrl)) ?? providers.find(p => p.id === 'custom')!
-}
 const publisherIcons: Record<string, string> = {
   openai:'openai', anthropic:'anthropic', google:'gemini', deepseek:'deepseek', 'deepseek-ai':'deepseek',
-  qwen:'qwen', alibaba:'qwen', 'meta-llama':'meta', meta:'meta', mistralai:'mistral', moonshotai:'moonshot',
-  'z-ai':'zai', zhipuai:'zhipu', minimax:'minimax', 'x-ai':'xai', xai:'xai', baai:'baai', nvidia:'nvidia',
+  qwen:'qwen', alibaba:'qwen', 'meta-llama':'meta', meta:'meta', mistralai:'mistral', mistral:'mistral',
+  moonshotai:'moonshot', 'z-ai':'zai', zai:'zai', zhipuai:'zhipu', minimax:'minimax', 'x-ai':'xai', xai:'xai',
+  baai:'baai', nvidia:'nvidia', openrouter:'openrouter', groq:'groq', togetherai:'together',
+  'fireworks-ai':'fireworks', stepfun:'stepfun', xiaomi:'xiaomimimo', siliconflow:'siliconcloud',
+  volcengine:'volcengine', 'ollama-cloud':'ollama', ollama:'ollama',
 }
-function modelIcon(id: string) {
-  const parts = id.toLowerCase().split('/')
+
+export function inferBrandIcon(id: string): string | null {
+  const lower = id.toLowerCase()
+  if (publisherIcons[lower]) return publisherIcons[lower]!
+  const parts = lower.split('/')
   const owner = parts.length > 1 ? publisherIcons[parts[0]!.replace(/^~/, '')] : undefined
   if (owner) return owner
   const family = /^(deepseek|qwen|claude|gemini|kimi|glm|mimo|minimax|grok|llama|doubao)(?:[-._]|[0-9]|$)/.exec(parts.at(-1) ?? '')
-  const families: Record<string, string> = { deepseek:'deepseek', qwen:'qwen', claude:'anthropic', gemini:'gemini', kimi:'moonshot', glm:'zhipu', mimo:'xiaomimimo', minimax:'minimax', grok:'xai', llama:'meta', doubao:'volcengine' }
-  return family ? families[family[1]!] : undefined
+  const families: Record<string, string> = {
+    deepseek:'deepseek', qwen:'qwen', claude:'anthropic', gemini:'gemini', kimi:'moonshot',
+    glm:'zhipu', mimo:'xiaomimimo', minimax:'minimax', grok:'xai', llama:'meta', doubao:'volcengine',
+  }
+  return family ? (families[family[1]!] ?? null) : null
 }
+
+export function mergeDynamicProviders(dynamic?: readonly DirectoryProvider[]): Preset[] {
+  if (!dynamic?.length) return providers
+  const knownIds = new Set(providers.map(p => p.id))
+  const dynamicById = new Map(dynamic.map(d => [d.id, d]))
+  const enrichedPresets = providers.map(p => {
+    const remote = dynamicById.get(p.id)
+    if (!remote) return p
+    return {
+      ...p,
+      url: p.url || remote.baseUrl || '',
+      documentation: p.documentation || remote.documentation || undefined,
+      modelCount: remote.modelCount,
+    }
+  })
+  const extras: Preset[] = dynamic
+    .filter(d => !knownIds.has(d.id) && d.baseUrl)
+    .map(d => ({
+      id: d.id,
+      label: d.name || d.id,
+      icon: inferBrandIcon(d.id),
+      group: '公开目录',
+      url: d.baseUrl ?? '',
+      documentation: d.documentation ?? undefined,
+      modelCount: d.modelCount,
+    }))
+  if (!extras.length) return enrichedPresets
+  const customIndex = enrichedPresets.findIndex(p => p.id === 'custom')
+  if (customIndex < 0) return [...enrichedPresets, ...extras]
+  return [...enrichedPresets.slice(0, customIndex), ...extras, ...enrichedPresets.slice(customIndex)]
+}
+
+export function presetFor(item: Upstream, catalogProviders: readonly Preset[] = providers): Preset {
+  if (isSelfHostedProvider(item.provider)) return catalogProviders.find(p => p.id === 'gpuworks') ?? providers[0]!
+  const exact = catalogProviders.find(p => p.id === (item.catalogId || item.id))
+  if (exact) return exact
+  const byUrl = catalogProviders.find(p => (p.url && p.url === item.baseUrl) || p.legacyUrls?.includes(item.baseUrl))
+  if (byUrl) return byUrl
+  if (item.catalogId && item.catalogId !== 'custom') {
+    return {
+      id: item.catalogId,
+      label: item.label || item.catalogId,
+      icon: inferBrandIcon(item.catalogId),
+      group: '公开目录',
+      url: item.baseUrl,
+    }
+  }
+  return catalogProviders.find(p => p.id === 'custom') ?? providers.at(-1)!
+}
+
 export function Brand({ preset, modelId, size = 28 }: { preset: Preset; modelId?: string; size?: number }) {
-  const icon = (modelId && modelIcon(modelId)) || preset.icon
+  const icon = (modelId && inferBrandIcon(modelId)) || preset.icon
   const supplierMark = !modelId && preset.id === 'gpuworks' ? jiangxinMark : undefined
   const src = icon ? import.meta.env.BASE_URL + 'model-brands/' + icon + '.svg' : supplierMark
   return <span className="provider-brand" style={{ width: size, height: size }}>

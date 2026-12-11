@@ -447,19 +447,19 @@ export function App({
   const storageKey = JSON.stringify([auth.session.subject, auth.session.tenantId ?? '', auth.session.membershipId ?? ''])
   return <NotificationProvider key={storageKey} api={api.operations ?? noOperations} onError={handleAccessError}>
     <AdminWorkspace storageKey={storageKey} pages={visiblePages} activePage={activePage} route={route} navigate={navigate}
-      navigatePage={handlePageNavigate} session={auth.session} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
+      navigatePage={handlePageNavigate} session={auth.session} api={api} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
       installedApps={effectiveApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
       onAccessError={handleAccessError} logoutError={logoutError} loggingOut={loggingOut} logout={() => void logout()}
       switchWorkspace={() => setSwitchingWorkspace(true)} />
   </NotificationProvider>
 }
 
-function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, enterprise, systemName, systemCopyright,
+function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, api, enterprise, systemName, systemCopyright,
   installedApps, standaloneApp, hasConsoleMenus, onAccessError,
   logoutError, loggingOut, logout, switchWorkspace }: {
   storageKey: string; pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor
   route: ConsoleRoute; navigate: ReturnType<typeof useConsoleRoute>['navigate']; navigatePage(route: string): void
-  session: Session; enterprise: EnterpriseProfile | null; systemName: string; systemCopyright: string
+  session: Session; api: ConsoleApi; enterprise: EnterpriseProfile | null; systemName: string; systemCopyright: string
   installedApps: readonly AuthorizedClientApp[]; standaloneApp: AuthorizedClientApp | null; hasConsoleMenus: boolean
   onAccessError(error: unknown): void
   logoutError: string; loggingOut: boolean; logout(): void; switchWorkspace(): void
@@ -473,7 +473,7 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
   const outsideNavigation = activePage && !pages.some(page => page.id === activePage.id)
   const tabs = useWorkspaceTabs({ storageKey: standaloneApp ? storageKey + ':app:' + standaloneApp.code : storageKey, pages, active: outsideNavigation ? undefined : activePage, route, preferences: appearance, navigate })
   return <ConsoleShell pages={pages} activePage={activePage} activeRoute={route} navigate={navigate}
-    session={session} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
+    session={session} api={api} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
     installedApps={installedApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
     loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
     appearance={appearance} change={change} tabs={tabs} onAccessError={onAccessError}>

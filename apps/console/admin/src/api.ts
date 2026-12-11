@@ -6,7 +6,9 @@ import {
   type OidcAppKind, type OidcApplication, type OidcApplicationSecretResult, type OidcApplicationsOverview, type OidcAudienceMode, type Scene, type SystemSettings, type SystemSettingsInput, type TestEmailInput, type TestEmailResult, type UpdateOidcApplicationInput,
 } from '@jx/integrations'
 import type {
-  Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
+  Capabilities, Catalog, Directory, DiscoverPreviewInput, DiscoverPreviewResult, Model, ModelGatewayApi,
+  ModelInput, ProviderCatalogOverview, ProviderCatalogRefreshResult, Upstream, UpstreamWrite,
+  VaultItemInput, VaultOverview, VaultRevealResult, VaultUpstreamOption, VaultVersionHistory,
 } from '@jx/model-services'
 import type { InferenceApi } from '@jx/inference'
 import { createOtaMarketApi, type OtaMarketApi } from '@jx/ota-market'
@@ -31,14 +33,32 @@ export {
   type Credits,
   type Directory,
   type DirectoryModel,
+  type DirectoryProvider,
+  type DiscoverPreviewInput,
+  type DiscoverPreviewResult,
   type Model,
   type ModelGatewayApi,
   type ModelInput,
   type Probe,
   type Provider,
+  type ProviderCatalogOverview,
+  type ProviderCatalogRefreshResult,
+  type SaveToVaultInput,
   type Upstream,
   type UpstreamInput,
   type UpstreamWrite,
+  type VaultCategory,
+  type VaultEntry,
+  type VaultEntryInput,
+  type VaultEnvironment,
+  type VaultItem,
+  type VaultItemInput,
+  type VaultOverview,
+  type VaultRevealResult,
+  type VaultUpstreamOption,
+  type VaultUpstreamRef,
+  type VaultVersionHistory,
+  type VaultVersionRecord,
 } from '@jx/model-services'
 export type {
   Channel, Connection, CreateOidcApplicationInput, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput,
@@ -378,7 +398,28 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       const [upstreams, models] = await Promise.all([request<Upstream[]>(prefix + '/upstreams', { signal }), request<Model[]>(prefix + '/models', { signal })])
       return { upstreams, models }
     },
-    directory: (id: string, signal?: AbortSignal) => request<Directory>(prefix + '/provider-catalog/' + encodeURIComponent(id), { signal }),
+    directory: (id: string, signal?: AbortSignal, refresh?: boolean) =>
+      request<Directory>(query(prefix + '/provider-catalog/' + encodeURIComponent(id), refresh ? { refresh: 'true' } : {}), { signal }),
+    providerCatalog: (signal?: AbortSignal, refresh?: boolean) =>
+      request<ProviderCatalogOverview>(query(prefix + '/provider-catalog', refresh ? { refresh: 'true' } : {}), { signal }),
+    refreshProviderCatalog: () =>
+      write<ProviderCatalogRefreshResult>(prefix + '/provider-catalog:refresh', 'POST', {}),
+    discoverPreview: (input: DiscoverPreviewInput) =>
+      write<DiscoverPreviewResult>(prefix + '/upstreams:discover-preview', 'POST', input),
+    vaultItems: (signal?: AbortSignal) =>
+      request<VaultOverview>(prefix + '/vault/items', { signal }),
+    vaultUpstreamOptions: (signal?: AbortSignal) =>
+      request<VaultUpstreamOption[]>(prefix + '/vault/upstream-options', { signal }),
+    vaultVersions: (id: string, signal?: AbortSignal) =>
+      request<VaultVersionHistory>(prefix + '/vault/items/' + encodeURIComponent(id) + '/versions', { signal }),
+    saveVaultItem: (input: VaultItemInput, isUpdate?: boolean) =>
+      write(prefix + '/vault/items' + (isUpdate ? '/' + encodeURIComponent(input.id) : ''), isUpdate ? 'PUT' : 'POST', input),
+    rollbackVaultItem: (id: string, targetVersion: number, revision: number) =>
+      write(prefix + '/vault/items/' + encodeURIComponent(id) + ':rollback', 'POST', { targetVersion, revision }),
+    revealVaultItem: (id: string, key?: string) =>
+      write<VaultRevealResult>(prefix + '/vault/items/' + encodeURIComponent(id) + ':reveal', 'POST', key ? { key } : {}),
+    deleteVaultItem: (id: string, revision: number) =>
+      write(prefix + '/vault/items/' + encodeURIComponent(id), 'DELETE', { revision }),
     probe: (supplier: Upstream, remoteName: string, kind: Model['kind']) =>
       write(prefix + '/upstreams/' + encodeURIComponent(supplier.id) + ':test-model', 'POST', { remoteName, kind, revision: supplier.revision }),
     saveUpstream: (input: UpstreamWrite) => {

@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, KeyRound, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, ExternalLink, KeyRound, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   Field, FieldDescription, FieldError, FieldLabel, PasswordInput, Select, SelectContent,
@@ -11,8 +11,11 @@ import { useProviderDirectory } from './use-provider-directory.ts'
 import {
   BatchForm, CapabilityFields, CreditFields, TpmInput, baseModel, creditDraft, creditsValue, overlayModel, parseTpm,
 } from './model-config.tsx'
-import type {
-  ApiKeyInput, Capabilities, ConnectionMode, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
+import {
+  message,
+  type ApiKeyInput, type Capabilities, type ConnectionMode, type Model, type ModelGatewayApi,
+  type ModelInput, type SaveToVaultInput, type Upstream, type UpstreamWrite, type VaultEnvironment,
+  type VaultUpstreamOption,
 } from './api.ts'
 import { Brand, kindFor, logicalId, providers, referenceFor, type ModelRow, type Preset } from './providers.tsx'
 
@@ -64,12 +67,19 @@ interface DraftApiKey {
   maskedKey?: string
 }
 
+type CredentialMode = 'apiKey' | 'vault' | 'secretRef'
+
 interface ProviderDraft {
   label?: string
   id?: string
   url?: string
-  credentialMode?: 'apiKey' | 'secretRef'
+  credentialMode?: CredentialMode
   credential?: string
+  vaultItemId?: string
+  saveToVault?: boolean
+  saveVaultId?: string
+  saveVaultName?: string
+  saveVaultEnv?: VaultEnvironment
   apiKeys?: DraftApiKey[]
   managementBaseUrl?: string
   managementToken?: string
@@ -79,8 +89,15 @@ interface ProviderDraft {
   models?: Record<string, ModelInput>
 }
 
+const vaultEnvLabels: Record<VaultEnvironment, string> = {
+  production: '生产 (production)',
+  staging: '预发 (staging)',
+  development: '开发 (development)',
+  shared: '全局共享 (shared)',
+}
+
 function initialKeyRows(item?: Upstream): DraftApiKey[] {
-  if (item?.apiKeys?.length) {
+  if (item?.apiKeys?.length && !item.vaultItemId) {
     return item.apiKeys.map((k, index) => ({
       rowKey: k.id || 'saved-' + index,
       id: k.id,
@@ -116,8 +133,14 @@ function uniqueLogicalId(
 export function ProviderForm({
   item,
   preset,
+  allProviders = providers,
   choose,
   readDirectory,
+  refreshDirectory,
+  discoverPreview,
+  vaultOptions,
+  initialVaultId,
+  onOpenVault,
   connections = [],
   models = [],
   onTitle,
@@ -129,9 +152,15 @@ export function ProviderForm({
   connections?: Upstream[]
   models?: Model[]
   preset?: Preset
+  allProviders?: readonly Preset[]
   choose(preset?: Preset): void
   onTitle?(title: string | null): void
   readDirectory: ModelGatewayApi['directory']
+  refreshDirectory?: ModelGatewayApi['refreshProviderCatalog']
+  discoverPreview?: ModelGatewayApi['discoverPreview']
+  vaultOptions?: readonly VaultUpstreamOption[]
+  initialVaultId?: string | null
+  onOpenVault?(): void
   save(input: UpstreamWrite): void
 }) {
   const [query, setQuery] = useState('')
@@ -139,9 +168,14 @@ export function ProviderForm({
   const [batchOpen, setBatchOpen] = useState(false)
   const [formError, setFormError] = useState('')
   const [drafts, setDrafts] = useState<Record<string, ProviderDraft>>({})
+  const [liveDiscovered, setLiveDiscovered] = useState<Record<string, string[]>>({})
+  const [discovering, setDiscovering] = useState(false)
+  const [discoverNotice, setDiscoverNotice] = useState('')
+  const [discoverError, setDiscoverError] = useState('')
+
   const noPublicDirectory = !preset || preset.id === 'gpuworks' || preset.id === 'custom'
-  const directory = useProviderDirectory(readDirectory, noPublicDirectory ? undefined : preset.id)
-  const filtered = providers.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
+  const directory = useProviderDirectory(readDirectory, noPublicDirectory ? undefined : preset.id, refreshDirectory)
+  const filtered = allProviders.filter(p => (p.label + p.id + p.group).toLowerCase().includes(query.trim().toLowerCase()))
 
   if (!preset) {
     return (
@@ -160,7 +194,10 @@ export function ProviderForm({
           {filtered.map(p => (
             <Button key={p.id} variant="outline" className="supplier-pick" onClick={() => choose(p)}>
               <Brand preset={p} />
-              <span>{p.label}<small>{p.group}</small></span>
+              <span>
+                {p.label}
+                <small>{p.group}{p.modelCount ? ` · ${p.modelCount} 个模型` : ''}</small>
+              </span>
               <ChevronRight size={15} />
             </Button>
           ))}
@@ -184,16 +221,34 @@ export function ProviderForm({
   let suggestedId = preset.id
   for (let suffix = 2; connections.some(s => s.id === suggestedId); suffix++) suggestedId = preset.id + '-' + suffix
 
+  const sortedVaultOptions = vaultOptions
+    ? [...vaultOptions].sort((a, b) => Number(b.providerPreset === preset.id) - Number(a.providerPreset === preset.id))
+    : undefined
+
+  const defaultCredMode: CredentialMode = item?.vaultItemId || initialVaultId
+    ? 'vault'
+    : item?.credentialRef
+      ? 'secretRef'
+      : 'apiKey'
+  const credentialMode = draft.credentialMode ?? defaultCredMode
+  const selectedVaultId = draft.vaultItemId ?? item?.vaultItemId ?? initialVaultId ?? sortedVaultOptions?.[0]?.id ?? ''
+  const selectedVault = sortedVaultOptions?.find(v => v.id === selectedVaultId)
+
   const isSelfHosted = preset.id === 'gpuworks'
   const isGpuWorks = item ? item.provider === 'gpuworks' : isSelfHosted
   const selected = draft.selected ?? item?.candidateModels ?? []
-  const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? preset.url
+  const vaultBaseUrl = credentialMode === 'vault' ? selectedVault?.baseUrl ?? undefined : undefined
+  const baseUrl = draft.url ?? item?.baseUrl ?? deployment?.baseUrl ?? vaultBaseUrl ?? preset.url
   const upstreamId = item?.id ?? draft.id ?? suggestedId
   const connectionMode: ConnectionMode = isSelfHosted ? 'internal' : 'public'
-  const credentialMode = draft.credentialMode ?? (item?.credentialRef ? 'secretRef' : 'apiKey')
   const keyRows = draft.apiKeys ?? initialKeyRows(item)
-  const managementBaseUrl = draft.managementBaseUrl ?? item?.managementBaseUrl ?? ''
+  const managementBaseUrl = draft.managementBaseUrl ?? item?.managementBaseUrl ?? (credentialMode === 'vault' ? selectedVault?.managementBaseUrl ?? '' : '')
   const defaultFallback = draft.fallback ?? ''
+  const hasVaultSupport = vaultOptions !== undefined
+
+  const previewKey = `${preset.id}::${baseUrl}`
+  const baseDiscovered = item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : []
+  const mergedDiscovered = [...new Set([...(liveDiscovered[previewKey] ?? []), ...(baseDiscovered ?? [])])]
 
   const supplier: Upstream = item ?? {
     id: upstreamId,
@@ -201,13 +256,14 @@ export function ProviderForm({
     provider: isSelfHosted ? 'gpuworks' : 'openai-compatible',
     baseUrl,
     credentialRef: credentialMode === 'secretRef' ? (draft.credential ?? null) : null,
+    vaultItemId: credentialMode === 'vault' ? (selectedVaultId || null) : null,
     connectionMode,
     revision: 0,
     active: null,
     reviewed: credentialMode !== 'secretRef',
     health: 'unknown',
     checkedAt: null,
-    discovered: [],
+    discovered: mergedDiscovered,
   }
 
   const configurations: Record<string, Capabilities | null | undefined> = {}
@@ -287,12 +343,64 @@ export function ProviderForm({
     patch({ apiKeys: keyRows.filter((_, rowIndex) => rowIndex !== index) })
   }
 
+  async function runDiscoverPreview() {
+    if (!discoverPreview) return
+    const trimmedUrl = baseUrl.trim()
+    if (!trimmedUrl) {
+      setDiscoverError('请先填写供应商 API 基础地址，再从接口获取模型。')
+      setDiscoverNotice('')
+      return
+    }
+    if (credentialMode === 'vault' && !selectedVaultId) {
+      setDiscoverError('请先选择一个保险库凭据项目。')
+      setDiscoverNotice('')
+      return
+    }
+    setDiscovering(true)
+    setDiscoverError('')
+    setDiscoverNotice('')
+    try {
+      const apiKeysPayload = credentialMode === 'apiKey'
+        ? keyRows
+            .filter(k => Boolean(k.id) || k.apiKey.trim().length > 0)
+            .map((k, idx) => ({
+              ...(k.id ? { id: k.id } : {}),
+              name: k.name.trim() || `密钥 ${idx + 1}`,
+              ...(k.apiKey.trim() ? { apiKey: k.apiKey.trim() } : {}),
+            }))
+        : undefined
+      const res = await discoverPreview({
+        ...(item?.id ? { upstreamId: item.id } : {}),
+        provider: item?.provider ?? (isSelfHosted ? 'gpuworks' : 'openai-compatible'),
+        baseUrl: trimmedUrl,
+        connectionMode,
+        ...(apiKeysPayload?.length ? { apiKeys: apiKeysPayload } : {}),
+        ...(credentialMode === 'vault' ? { vaultItemId: selectedVaultId } : {}),
+        ...(credentialMode === 'secretRef' && draft.credential ? { credentialRef: draft.credential } : {}),
+        ...(isGpuWorks && managementBaseUrl.trim() ? { managementBaseUrl: managementBaseUrl.trim() } : {}),
+        ...(isGpuWorks && draft.managementToken?.trim() ? { managementToken: draft.managementToken.trim() } : {}),
+      })
+      setLiveDiscovered(prev => ({ ...prev, [previewKey]: res.models }))
+      setDiscoverNotice(res.count > 0
+        ? `已从供应商接口实时同步 ${res.count} 个最新可用模型（已标记「${isSelfHosted ? '部署已同步' : '账号可用'}」）。`
+        : '接口已响应，但当前账号或节点暂未返回可用模型。')
+    } catch (e) {
+      setDiscoverError(message(e))
+    } finally {
+      setDiscovering(false)
+    }
+  }
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!preset) return
     const form = new FormData(e.currentTarget)
     const id = item?.id ?? value(form, 'id')
     const secretRefValue = credentialMode === 'secretRef' ? (value(form, 'ref') || null) : null
+    if (credentialMode === 'vault' && !selectedVaultId) {
+      setFormError('请选择一个保险库凭据项目，或切换为在线填写 API Key。')
+      return
+    }
     const canAutoEnable = !secretRefValue || Boolean(item?.reviewed && item.credentialRef === secretRefValue && item.baseUrl === value(form, 'url'))
 
     const explicitDrafts = selected.flatMap(remote => draft.models?.[remote] ? [draft.models[remote]!] : [])
@@ -338,15 +446,36 @@ export function ProviderForm({
     }
 
     let apiKeysPayload: ApiKeyInput[] | undefined
+    let saveToVaultPayload: SaveToVaultInput | undefined
+    let vaultItemIdPayload: string | undefined
+
     if (credentialMode === 'apiKey') {
       const filled = keyRows.filter(k => Boolean(k.id) || k.apiKey.trim().length > 0)
-      if (filled.length > 0 || Boolean(item?.apiKeys?.length)) {
+      if (filled.length > 0 || Boolean(item?.apiKeys?.length && !item?.vaultItemId)) {
         apiKeysPayload = filled.map((k, idx) => ({
           ...(k.id ? { id: k.id } : {}),
           name: k.name.trim() || `密钥 ${idx + 1}`,
           ...(k.apiKey.trim() ? { apiKey: k.apiKey.trim() } : {}),
         }))
       }
+      if (draft.saveToVault) {
+        if (!keyRows.some(k => k.apiKey.trim().length > 0)) {
+          setFormError('勾选「同时保存到保险库」时，请至少填写一组新的 API Key 明文。')
+          return
+        }
+        saveToVaultPayload = {
+          id: (draft.saveVaultId?.trim() || `${id}-vault`).slice(0, 96),
+          name: (draft.saveVaultName?.trim() || `${value(form, 'label')} 凭据`).slice(0, 100),
+          environment: draft.saveVaultEnv ?? 'production',
+          folderPath: '/models',
+        }
+      } else if (item?.vaultItemId) {
+        vaultItemIdPayload = ''
+      }
+    } else if (credentialMode === 'vault') {
+      vaultItemIdPayload = selectedVaultId
+    } else if (item?.vaultItemId) {
+      vaultItemIdPayload = ''
     }
 
     setFormError('')
@@ -359,6 +488,8 @@ export function ProviderForm({
       provider: item?.provider ?? (isSelfHosted ? 'gpuworks' : 'openai-compatible'),
       connectionMode,
       ...(apiKeysPayload !== undefined ? { apiKeys: apiKeysPayload } : {}),
+      ...(vaultItemIdPayload !== undefined ? { vaultItemId: vaultItemIdPayload } : {}),
+      ...(saveToVaultPayload !== undefined ? { saveToVault: saveToVaultPayload } : {}),
       ...(isGpuWorks && (draft.managementBaseUrl !== undefined || draft.managementToken?.trim())
         ? { managementBaseUrl: managementBaseUrl.trim(), ...(draft.managementToken?.trim() ? { managementToken: draft.managementToken.trim() } : {}) }
         : {}),
@@ -390,9 +521,9 @@ export function ProviderForm({
             <Choice
               label="供应商"
               current={preset.id}
-              choices={providers.map(p => ({ value: p.id, label: `${p.label} · ${p.group}` }))}
+              choices={allProviders.map(p => ({ value: p.id, label: `${p.label} · ${p.group}` }))}
               change={nextId => {
-                const target = providers.find(p => p.id === nextId)
+                const target = allProviders.find(p => p.id === nextId)
                 if (target) choose(target)
               }}
             />
@@ -429,14 +560,38 @@ export function ProviderForm({
           <div className="api-keys-block">
             <div className="api-keys-header">
               <div className="multi-tag-label"><KeyRound size={14} aria-hidden="true" /> API Key</div>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => patch({ credentialMode: credentialMode === 'apiKey' ? 'secretRef' : 'apiKey' })}
-              >
-                {credentialMode === 'apiKey' ? '改用部署凭据引用' : '改用在线填写 API Key'}
-              </Button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {hasVaultSupport && credentialMode !== 'vault' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => patch({ credentialMode: 'vault' })}
+                  >
+                    <LockKeyhole size={13} />从保险库选择
+                  </Button>
+                )}
+                {credentialMode !== 'apiKey' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => patch({ credentialMode: 'apiKey' })}
+                  >
+                    改用在线填写 API Key
+                  </Button>
+                )}
+                {credentialMode !== 'secretRef' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => patch({ credentialMode: 'secretRef' })}
+                  >
+                    改用部署凭据引用
+                  </Button>
+                )}
+              </div>
             </div>
             {credentialMode === 'apiKey' ? (
               <>
@@ -486,7 +641,98 @@ export function ProviderForm({
                       : '密钥加密存库且不回明文，保存即生效；配置多组密钥时支持自动轮询与故障切换。'}
                   </span>
                 </div>
+                {hasVaultSupport && (
+                  <>
+                    <label className="vault-save-toggle">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.saveToVault)}
+                        onChange={e => patch({
+                          saveToVault: e.target.checked,
+                          saveVaultId: draft.saveVaultId ?? `${upstreamId}-vault`,
+                          saveVaultName: draft.saveVaultName ?? `${draft.label ?? item?.label ?? preset.label} 凭据`,
+                        })}
+                      />
+                      <span>同时保存到保险库（集中加密托管、支持版本历史与跨服务复用）</span>
+                    </label>
+                    {draft.saveToVault && (
+                      <div className="vault-save-inline">
+                        <Input
+                          aria-label="保险库项目名称"
+                          placeholder="保险库项目名称"
+                          maxLength={100}
+                          value={draft.saveVaultName ?? `${draft.label ?? item?.label ?? preset.label} 凭据`}
+                          onChange={e => patch({ saveVaultName: e.target.value })}
+                        />
+                        <Input
+                          aria-label="保险库项目编号"
+                          placeholder="项目编号（如 deepseek-prod）"
+                          pattern={idPattern}
+                          maxLength={96}
+                          value={draft.saveVaultId ?? `${upstreamId}-vault`}
+                          onChange={e => patch({ saveVaultId: e.target.value })}
+                        />
+                        <select
+                          aria-label="保险库环境"
+                          className="jx-native-select"
+                          value={draft.saveVaultEnv ?? 'production'}
+                          onChange={e => patch({ saveVaultEnv: e.target.value as VaultEnvironment })}
+                        >
+                          {(Object.entries(vaultEnvLabels) as [VaultEnvironment, string][]).map(([val, lbl]) => (
+                            <option key={val} value={val}>{lbl}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </>
+                )}
               </>
+            ) : credentialMode === 'vault' ? (
+              <div className="vault-bind-box">
+                {sortedVaultOptions && sortedVaultOptions.length > 0 ? (
+                  <>
+                    <Choice
+                      label="保险库凭据项目"
+                      current={selectedVaultId}
+                      choices={sortedVaultOptions.map(v => ({
+                        value: v.id,
+                        label: `${v.name} · ${vaultEnvLabels[v.environment] ?? v.environment}（v${v.currentVersion}，${v.apiKeys.length} 组密钥）`,
+                      }))}
+                      change={nextVaultId => {
+                        const chosen = sortedVaultOptions.find(v => v.id === nextVaultId)
+                        patch({
+                          vaultItemId: nextVaultId,
+                          ...(chosen?.baseUrl && draft.url === undefined ? { url: chosen.baseUrl } : {}),
+                        })
+                      }}
+                    />
+                    {selectedVault && (
+                      <div className="vault-bind-meta">
+                        <code>{selectedVault.referenceUri}</code>
+                        {selectedVault.apiKeys.length > 0 ? (
+                          <span>密钥池：{selectedVault.apiKeys.map(k => `${k.name}(${k.maskedKey})`).join('、')}</span>
+                        ) : (
+                          <span>此保险库项目尚未包含 API_KEY 密钥条目</span>
+                        )}
+                        {onOpenVault && (
+                          <Button type="button" size="sm" variant="ghost" onClick={onOpenVault}>
+                            <ExternalLink size={13} />前往保险库管理
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="vault-bind-meta">
+                    <span>保险库中暂无可用凭据项目。你可切换为「在线填写 API Key」并勾选「同时保存到保险库」，或先前往保险库新建。</span>
+                    {onOpenVault && (
+                      <Button type="button" size="sm" variant="outline" onClick={onOpenVault}>
+                        <ExternalLink size={13} />打开保险库
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
             ) : (
               <TextField
                 label="凭据引用"
@@ -508,7 +754,11 @@ export function ProviderForm({
               <PasswordInput
                 aria-label="GPUWorks 平台令牌"
                 autoComplete="off"
-                placeholder={item?.managementTokenMask ? `已保存 ${item.managementTokenMask}（留空保留）` : 'gwp_…'}
+                placeholder={
+                  (item?.managementTokenMask ?? (credentialMode === 'vault' ? selectedVault?.managementTokenMask : undefined))
+                    ? `已保存 ${item?.managementTokenMask ?? selectedVault?.managementTokenMask}（留空保留）`
+                    : 'gwp_…'
+                }
                 value={draft.managementToken ?? ''}
                 onChange={event => patch({ managementToken: event.target.value })}
                 showLabel="显示令牌"
@@ -522,13 +772,19 @@ export function ProviderForm({
           preset={preset}
           directory={directory.data}
           loading={directory.loading}
+          refreshingDirectory={directory.refreshing}
           error={directory.error}
           retry={directory.retry}
+          onRefreshDirectory={directory.forceRefresh}
           selected={selected}
           configurations={configurations}
           onConfigure={openModel}
           onBatch={() => { if (selected.length) { setBatchOpen(true); onTitle?.('批量配置') } }}
-          discovered={item?.baseUrl === baseUrl ? item.discovered : deployment?.baseUrl === baseUrl ? deployment.discovered : undefined}
+          discovered={mergedDiscovered}
+          discoveringUpstream={discovering}
+          discoverNotice={discoverNotice}
+          discoverError={discoverError}
+          onDiscoverUpstream={discoverPreview ? () => void runDiscoverPreview() : undefined}
           onChange={next => patch({ selected: next })}
         />
 
