@@ -42,7 +42,9 @@ concurrency:
 jobs:
   egress:
     name: 外联检查
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -26,7 +26,9 @@ concurrency:
 jobs:
   build:
     name: 构建与检查
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 15
     defaults:
       run:
@@ -79,7 +81,9 @@ jobs:
     needs: build
     # 只发布主干；手动触发也只在 main 上发布
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 10
     permissions:
       contents: write

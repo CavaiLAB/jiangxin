@@ -22,7 +22,9 @@ concurrency:
 jobs:
   analyze:
     name: 分析（${{ matrix.language }}）
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 30
     permissions:
       contents: read

@@ -49,7 +49,9 @@ concurrency:
 jobs:
   check:
     name: 安装、检查与构建
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

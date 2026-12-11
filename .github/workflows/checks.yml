@@ -21,7 +21,9 @@ concurrency:
 jobs:
   shell-vars:
     name: shell 脚本的变量写法
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +39,9 @@ jobs:
 
   secrets:
     name: 密钥扫描
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 10
     env:
       GITLEAKS_VERSION: 8.30.1

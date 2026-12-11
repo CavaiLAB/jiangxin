@@ -12,7 +12,9 @@ permissions:
   contents: read
 jobs:
   local-preview:
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 5
     env:
       JX_SITE_CA_FILE: /etc/ssl/certs/ca-certificates.crt
@@ -46,7 +48,9 @@ jobs:
       - if: always()
         run: docker compose --env-file .env.example down
   portal:
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +69,9 @@ jobs:
         working-directory: kun-src
         run: dotnet run --project "$GITHUB_WORKSPACE/tests/workspace-connectors/Workspace.Connector.Checks.csproj" -p:KunRoot="$PWD"
   runtime:
-    runs-on: ubuntu-latest
+    runs-on:
+      group: dell-001-isolated-ci
+      labels: [self-hosted, linux, x64, dell-001, ci]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
