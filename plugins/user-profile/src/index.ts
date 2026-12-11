@@ -90,4 +90,19 @@ export function apply(ctx: Context, config: Config): void {
       return json(detail)
     },
   }), 'jx-user-profile: context session route')
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: PROFILE_API.creditsLedger,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      const url = new URL(request.url, 'http://localhost')
+      const days = Number(url.searchParams.get('days') || '90') || 90
+      const kind = url.searchParams.get('kind') || 'all'
+      const q = url.searchParams.get('q') || ''
+      const sessionQuery = (ctx as unknown as { get(key: string): unknown }).get('sessionQuery') as SessionQueryLike | undefined
+      const ledger = await aggregator.buildCreditsLedger(sessionQuery, days, kind, q, request.signal)
+      return json(ledger)
+    },
+  }), 'jx-user-profile: credits ledger route')
 }

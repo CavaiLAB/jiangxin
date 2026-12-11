@@ -174,6 +174,39 @@ test('UserProfileAggregator 支持工作区网站发现、偏好持久化、平�
     assert.ok(ctxSessJson.timeline.length >= 1)
     assert.ok(ctxSessJson.fleet.length >= 1)
 
+    // 验证本地积分历史折叠与平台积分历史拉取两条路径
+    const localLedgerResp = await routes.get(PROFILE_API.creditsLedger)!(
+      new Request('http://localhost' + PROFILE_API.creditsLedger + '?days=30&kind=all'),
+    )
+    assert.equal(localLedgerResp.status, 200)
+    const localLedgerJson = await localLedgerResp.json() as { source: string; days: { items: { title: string; deltaCredits: number }[] }[] }
+    assert.equal(localLedgerJson.source, 'local')
+    assert.ok(localLedgerJson.days.length >= 1)
+    assert.ok((localLedgerJson.days[0]?.items[0]?.deltaCredits ?? 0) <= 0)
+
+    const platformAgg = new UserProfileAggregator({
+      dshHome: dir,
+      config: { visibilityDefault: 'private', showQuotaCard: true, enableFeaturedWorks: true },
+      fetchImpl: (async () => new Response(JSON.stringify({
+        today: '2026-12-11',
+        balance: { tierName: '专业研发档', creditLimit: 38000, usedCycleCredits: 608, remainingCycleCredits: 37392 },
+        days: [{
+          day: '2026-12-11',
+          netDeltaCredits: 7392,
+          items: [
+            { id: '1', entryKind: 'bonus_grant', sessionId: null, title: '专业研发档', subtitle: null, deltaCredits: 8000, deltaTokens: 0, requests: 0, turns: 0, toolCalls: 0, primaryModel: null, cacheHitPercent: 0, occurredAt: '2026-12-11T00:00:00Z' },
+            { id: '2', entryKind: 'session_consume', sessionId: 's1', title: '梳理400kVA非晶铁芯工艺', subtitle: 'reasoner', deltaCredits: -608, deltaTokens: -608000, requests: 3, turns: 2, toolCalls: 4, primaryModel: 'reasoner', cacheHitPercent: 60, occurredAt: '2026-12-11T01:00:00Z' },
+          ],
+        }],
+      }), { status: 200 })) as typeof fetch,
+    })
+    delete process.env.JX_PLATFORM_PROFILE_FETCH
+    process.env.JX_MODEL_BASE_URL = 'http://127.0.0.1:9000/api/models/v1'
+    const platLedger = await platformAgg.buildCreditsLedger(sessionQuery, 30, 'all', '')
+    assert.equal(platLedger.source, 'platform')
+    assert.equal(platLedger.balance?.tierName, '专业研发档')
+    assert.equal(platLedger.days[0]?.items.length, 2)
+
     if (prevBase === undefined) delete process.env.JX_MODEL_BASE_URL
     else process.env.JX_MODEL_BASE_URL = prevBase
     if (prevHome === undefined) delete process.env.DSH_HOME

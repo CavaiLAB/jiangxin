@@ -10,6 +10,8 @@ export const workbenchRoutes = [
   'mcp-services',
   'plugins',
   'dsh-runtime',
+  'data-reports',
+  'ai-usage-analytics',
   'usage-quotas',
   'org-directory',
   'users',

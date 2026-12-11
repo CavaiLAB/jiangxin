@@ -13,6 +13,7 @@
     "@jx/desktop-account": "file:vendor/jx-desktop-account-0.1.0.tgz",
     "@jx/enterprise-workbench": "file:vendor/jx-enterprise-workbench-0.1.0.tgz",
     "@jx/user-profile": "file:vendor/jx-user-profile-0.1.0.tgz",
-    "@jx/context-insights": "file:vendor/jx-context-insights-0.1.0.tgz"
+    "@jx/context-insights": "file:vendor/jx-context-insights-0.1.0.tgz",
+    "@jx/telemetry-reporter": "file:vendor/jx-telemetry-reporter-0.1.0.tgz"
   }
 }

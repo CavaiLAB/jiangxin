@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type {
-  FeaturedWorkItem, ProfileDayPoint, ProfilePreferencesPatch, ProfileQuotaSummary,
-  ProfileSummaryResponse, ProfileVisibility, TopPluginTile,
+  FeaturedWorkItem, ProfileCreditsLedgerDay, ProfileCreditsLedgerItem, ProfileCreditsLedgerResponse,
+  ProfileDayPoint, ProfilePreferencesPatch, ProfileQuotaSummary, ProfileSummaryResponse, ProfileVisibility, TopPluginTile,
 } from '../shared/protocol.ts'
 
 export interface SessionEventLike {
@@ -494,6 +494,178 @@ export class UserProfileAggregator {
       return (await resp.json()) as PlatformProfilePayload
     } catch {
       return null
+    }
+  }
+
+  async buildCreditsLedger(
+    query: SessionQueryLike | undefined,
+    days = 90,
+    kindFilter = 'all',
+    search = '',
+    signal?: AbortSignal,
+  ): Promise<ProfileCreditsLedgerResponse> {
+    const safeDays = Math.min(366, Math.max(1, Math.round(days || 90)))
+    const today = toBusinessDay(Date.now())
+
+    // 1. 优先从同源平台模型网关读取权威积分流水账单
+    if (process.env.JX_PLATFORM_PROFILE_FETCH !== '0') {
+      const explicitLedger = process.env.JX_PLATFORM_CREDITS_LEDGER_URL
+      const modelBase = process.env.JX_MODEL_BASE_URL
+      let ledgerUrl: string | null = null
+      const qs = new URLSearchParams({ days: String(safeDays) })
+      if (kindFilter && kindFilter !== 'all') qs.set('kind', kindFilter)
+      if (search.trim()) qs.set('q', search.trim())
+
+      if (explicitLedger) {
+        ledgerUrl = `${explicitLedger.replace(/\/$/, '')}?${qs.toString()}`
+      } else if (modelBase && /\/api\/models\/v1\/?$/.test(modelBase)) {
+        ledgerUrl = `${modelBase.replace(/\/v1\/?$/, '')}/me/credits-ledger?${qs.toString()}`
+      }
+      if (ledgerUrl) {
+        const headers: Record<string, string> = { accept: 'application/json' }
+        if (process.env.JX_MODEL_API_KEY) headers.authorization = `Bearer ${process.env.JX_MODEL_API_KEY}`
+        const timeout = AbortSignal.timeout(2000)
+        const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
+        try {
+          const resp = await this.fetchImpl(ledgerUrl, { headers, signal: combined })
+          if (resp.ok) {
+            const payload = asRecord(await resp.json())
+            if (payload && Array.isArray(payload.days)) {
+              const bal = asRecord(payload.balance)
+              return {
+                today: typeof payload.today === 'string' ? payload.today : today,
+                windowDays: safeDays,
+                source: 'platform',
+                balance: bal ? {
+                  tierName: typeof bal.tierName === 'string' ? bal.tierName : '标准协作档',
+                  creditLimit: typeof bal.creditLimit === 'number' ? bal.creditLimit : null,
+                  usedCycleCredits: typeof bal.usedCycleCredits === 'number' ? bal.usedCycleCredits : 0,
+                  remainingCycleCredits: typeof bal.remainingCycleCredits === 'number' ? bal.remainingCycleCredits : null,
+                } : null,
+                days: payload.days as ProfileCreditsLedgerDay[],
+              }
+            }
+          }
+        } catch {
+          // 网关不可达时平滑回退至本机会话估算流水
+        }
+      }
+    }
+
+    // 2. 回退：按本机会话列表折叠每日任务消耗流水（按 1,000 Token ≈ 1 积分做参考折算）
+    const cutoffMs = Date.now() - (safeDays - 1) * 86_400_000
+    const cutoffDay = toBusinessDay(cutoffMs)
+    const byDay = new Map<string, ProfileCreditsLedgerItem[]>()
+    const qLower = search.trim().toLowerCase()
+
+    if (query) {
+      try {
+        const list = await query.listSessions(signal)
+        for (const entry of list.slice(0, 200)) {
+          const sid = entry.header?.id
+          if (!sid) continue
+          let snap: SessionSnapshotLike
+          try {
+            snap = await query.readSession(sid)
+          } catch {
+            continue
+          }
+          let title = ''
+          let hasExplicitTitle = false
+          let turns = 0
+          let requests = 0
+          let toolCalls = 0
+          let totalTokens = 0
+          let cachedTokens = 0
+          let lastTime = snap.session.createdAt ?? Date.now()
+          let primaryModel: string | null = null
+
+          for (const ev of snap.events) {
+            if (typeof ev.time === 'number' && ev.time > lastTime) lastTime = ev.time
+            const data = asRecord(ev.data)
+            if (ev.type === 'session/title' && typeof data?.title === 'string' && data.title.trim()) {
+              title = data.title.trim()
+              hasExplicitTitle = true
+            } else if (ev.type === 'turn/start') {
+              turns += 1
+            } else if (ev.type === 'user/message') {
+              const src = asRecord(data?.source)
+              const isUser = !src || src.kind === undefined || src.kind === 'user'
+              const txt = extractContentText(data)
+              if (isUser && !txt.includes('<system-reminder>')) {
+                if (!hasExplicitTitle && !title && txt.trim()) {
+                  title = txt.trim().split('\n')[0]!.slice(0, 72)
+                }
+                totalTokens += estimateTextTokens(txt)
+              }
+            } else if (ev.type === 'tool/call') {
+              toolCalls += 1
+            } else if (ev.type === 'assistant/message') {
+              requests += 1
+              if (typeof data?.model === 'string' && !primaryModel) primaryModel = data.model
+              const usage = asRecord(data?.usage)
+              if (usage) {
+                const inTok = Number(usage.prompt_tokens ?? usage.inputTokens ?? usage.input ?? 0) || 0
+                const outTok = Number(usage.completion_tokens ?? usage.outputTokens ?? usage.output ?? 0) || 0
+                const cacheTok = Number(
+                  asRecord(usage.prompt_tokens_details)?.cached_tokens ??
+                  usage.prompt_cache_hit_tokens ??
+                  usage.cacheReadTokens ??
+                  0,
+                ) || 0
+                totalTokens += inTok + outTok
+                cachedTokens += cacheTok
+              } else {
+                totalTokens += estimateTextTokens(extractContentText(data))
+              }
+            }
+          }
+
+          const day = toBusinessDay(lastTime)
+          if (day < cutoffDay) continue
+          const finalTitle = title || `对话任务 #${sid.slice(0, 8)}`
+          if (qLower && !finalTitle.toLowerCase().includes(qLower) && !sid.toLowerCase().includes(qLower)) continue
+          if (kindFilter === 'grant') continue
+
+          const estCredits = totalTokens > 0 ? -Math.max(1, Math.round(totalTokens / 1000)) : 0
+          const row: ProfileCreditsLedgerItem = {
+            id: `local:${day}:${sid}`,
+            entryKind: 'session_consume',
+            sessionId: sid,
+            title: finalTitle,
+            subtitle: primaryModel,
+            deltaCredits: estCredits,
+            deltaTokens: -totalTokens,
+            requests: Math.max(1, requests),
+            turns: Math.max(1, turns),
+            toolCalls,
+            primaryModel,
+            cacheHitPercent: totalTokens > 0 ? Math.round((Math.min(totalTokens, cachedTokens) * 1000) / totalTokens) / 10 : 0,
+            occurredAt: new Date(lastTime).toISOString(),
+          }
+          const arr = byDay.get(day) ?? []
+          arr.push(row)
+          byDay.set(day, arr)
+        }
+      } catch {
+        // 忽略本机读取错误
+      }
+    }
+
+    const ledgerDays: ProfileCreditsLedgerDay[] = Array.from(byDay.entries())
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([day, items]) => ({
+        day,
+        netDeltaCredits: Math.round(items.reduce((s, i) => s + i.deltaCredits, 0) * 100) / 100,
+        items: items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
+      }))
+
+    return {
+      today,
+      windowDays: safeDays,
+      source: 'local',
+      balance: null,
+      days: ledgerDays,
     }
   }
 

@@ -1,0 +1,7 @@
+# @jx/telemetry-reporter 的默认装配补丁：仅向同源或显式配置的企业模型服务网关上报脱敏指标，零公网外联。
+- insert:
+    - id: jx-telemetry-reporter
+      name: '@jx/telemetry-reporter'
+      config:
+        privacyLevel: 'L1'
+        batchIntervalSeconds: 15

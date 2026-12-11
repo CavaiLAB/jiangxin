@@ -1372,6 +1372,12 @@
     showOverviewPanel: false
     showFleetTab: true
     defaultRangeDays: 30
+# == <发行目录>/patches/79-jx-telemetry-reporter.yml
+- id: jx-telemetry-reporter
+  name: file://<发行目录>/node_modules/@jx/telemetry-reporter/lib/index.js
+  config:
+    privacyLevel: L1
+    batchIntervalSeconds: 15
 # == <发行目录>/patches/80-sample-jx-enterprise-workbench.yml
 - id: jx-enterprise-workbench
   name: file://<发行目录>/node_modules/@jx/enterprise-workbench/lib/index.js
