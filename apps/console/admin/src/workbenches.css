@@ -2913,6 +2913,281 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
   padding: 0 22px 24px;
 }
 
+/* ── 数据报表（飞书式分模块数据概览）与 AI 用量深度分析 / 积分历史 / 会话轨迹检查器 ── */
+.jx-report-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--jx-border);
+}
+.jx-report-heading-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jx-report-heading-bar::before {
+  content: "";
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+.jx-report-asof {
+  margin: 4px 0 0 12px;
+  font-size: 12px;
+  color: var(--jx-muted);
+}
+.jx-report-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--jx-border);
+  background: var(--jx-surface);
+}
+.jx-report-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px;
+}
+.jx-report-domain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jx-report-domain-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jx-report-domain-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.jx-report-domain-icon[data-tone="amber"] { background: #fef3c7; color: #b45309; }
+.jx-report-domain-icon[data-tone="teal"] { background: #ccfbf1; color: #0f766e; }
+.jx-report-domain-icon[data-tone="blue"] { background: #dbeafe; color: #1d4ed8; }
+.jx-report-domain-icon[data-tone="purple"] { background: #f3e8ff; color: #7e22ce; }
+.jx-report-domain-icon[data-tone="orange"] { background: #ffedd5; color: #c2410c; }
+.jx-report-domain-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--jx-ink);
+}
+.jx-report-detail-link {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.jx-report-detail-link:hover {
+  background: var(--brand-tint);
+}
+.jx-report-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+.jx-report-metric-tile {
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--jx-subtle) 85%, #f5f6f8);
+  border: 1px solid color-mix(in srgb, var(--jx-border) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jx-report-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--jx-muted);
+}
+.jx-report-help-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--jx-border);
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+}
+.jx-report-metric-value {
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--jx-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.jx-report-metric-sub {
+  font-size: 11.5px;
+  color: var(--jx-muted);
+}
+
+/* 8 类上下文构成堆叠条与时间分布 */
+.jx-comp-panel {
+  margin: 14px 20px;
+  padding: 16px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--jx-border);
+  background: var(--jx-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jx-comp-track {
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: var(--jx-subtle);
+}
+.jx-comp-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 14px;
+  font-size: 12.5px;
+}
+.jx-comp-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--jx-subtle);
+}
+.jx-comp-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* 积分历史收支账单（对齐参考图 2） */
+.jx-credits-ledger-card {
+  margin: 14px 20px 20px;
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--jx-border);
+  background: var(--jx-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.jx-credits-day-block {
+  display: flex;
+  flex-direction: column;
+}
+.jx-credits-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--jx-muted);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--jx-border);
+}
+.jx-credits-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--jx-border) 55%, transparent);
+}
+.jx-credits-row:last-child {
+  border-bottom: 0;
+}
+.jx-credits-row-clickable {
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+.jx-credits-row-clickable:hover {
+  background: var(--jx-subtle);
+}
+.jx-credits-row-title {
+  font-size: 13.5px;
+  color: var(--jx-ink);
+  font-weight: 500;
+}
+.jx-credits-row-meta {
+  font-size: 12px;
+  color: var(--jx-muted);
+  margin-top: 2px;
+}
+.jx-credits-delta {
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--jx-ink);
+  white-space: nowrap;
+}
+.jx-credits-delta.positive {
+  color: #0d9488;
+}
+
+/* 会话轨迹检查器水平时间概览条 */
+.jx-traj-overview {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--jx-subtle);
+  border: 1px solid var(--jx-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.jx-traj-gantt {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--jx-border) 45%, transparent);
+}
+.jx-traj-seg {
+  height: 100%;
+  min-width: 4px;
+  transition: opacity 120ms ease;
+}
+.jx-traj-seg:hover {
+  opacity: 0.8;
+}
+.jx-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.jx-fleet-card {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--jx-border);
+  background: var(--jx-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 @media (max-width: 920px) {
   .jx-doubao-methods-box { grid-template-columns: minmax(0, 1fr); }
   .jx-plugin-grid { grid-template-columns: minmax(0, 1fr); }

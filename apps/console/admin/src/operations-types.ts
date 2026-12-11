@@ -1439,6 +1439,8 @@ export interface DshPluginPolicyItem {
   defaultConfig: Record<string, string | number | boolean | null> | null
 }
 
+export type DshTelemetryPrivacyLevel = 'L1' | 'L2' | 'L3' | 'disabled'
+
 export interface DshRuntimeDocument {
   defaultVersion: string
   minCompatibleVersion: string
@@ -1448,6 +1450,7 @@ export interface DshRuntimeDocument {
   releases: DshReleaseEntry[]
   sandbox: DshSandboxPolicy
   plugins: DshPluginPolicyItem[]
+  telemetryPrivacyLevel?: DshTelemetryPrivacyLevel
 }
 
 export interface DshRuntimeView {
@@ -1467,6 +1470,513 @@ export interface DshRuntimePolicyInput extends DshRuntimeDocument {
 
 export interface PlatformModelRole { code: string; permissions: string[]; members: string[] }
 export interface PlatformModelRoles { permissions: string[]; roles: PlatformModelRole[] }
+
+export interface DataReportsMemberRow {
+  tenantId: string
+  subject: string
+  displayName: string | null
+  handle: string | null
+  tierId: string
+  tierName: string
+  activated: boolean
+  activeInWindow: boolean
+  firstActiveDay: string | null
+  lastActiveDay: string | null
+  activeDays: number
+  activeMinutes: number
+  avgDailyMinutes: number
+  sessionsCount: number
+  turnsCount: number
+  stepsCount: number
+  toolCallsCount: number
+  pluginCallsCount: number
+  mcpCallsCount: number
+  skillLoadsCount: number
+  subagentsSpawned: number
+  filesWritten: number
+  commandsRun: number
+  requests: number
+  totalTokens: number
+  cachedTokens: number
+  totalCredits: number
+  dshVersion: string
+  runtimeHost: string
+  enabledPluginsCount: number
+  enabledPlugins: string[]
+}
+
+export interface DataReportsPluginRow {
+  id: string
+  packageName: string
+  displayName: string
+  category: string
+  preseeded: boolean
+  defaultEnabled: boolean
+  mandatory: boolean
+  enabledUsers: number
+  coveragePercent: number
+  activeUsers: number
+  callCount: number
+  avgDurationMs: number
+  p95DurationMs: number
+  errorCount: number
+  errorRatePercent: number
+  avgSchemaTokens: number
+}
+
+export interface DataReportsSourceRow {
+  id: string
+  toolNames: string[]
+  activeUsers: number
+  callCount: number
+  avgDurationMs: number
+  p50DurationMs: number
+  p95DurationMs: number
+  errorCount: number
+  errorRatePercent: number
+  avgSchemaTokens: number
+  topErrorCode: string | null
+}
+
+export interface DataReportsTopSession {
+  sessionId: string
+  parentSessionId: string | null
+  subject: string
+  displayName: string | null
+  title: string
+  runMode: string
+  runtimeHost: string
+  dshVersion: string
+  turns: number
+  steps: number
+  toolCalls: number
+  totalTokens: number
+  totalCredits: number
+  durationMs: number
+  lastActiveAt: string
+}
+
+export interface DataReportsDailyPoint {
+  day: string
+  activeUsers: number
+  activeMinutes: number
+  sessions: number
+  turns: number
+  toolCalls: number
+  pluginCalls: number
+  mcpCalls: number
+  skillLoads: number
+  tokens: number
+  credits: number
+}
+
+export interface DataReportsOverview {
+  asOf: string
+  fromDay: string
+  toDay: string
+  windowDays: number
+  filterOptions: {
+    dshVersions: string[]
+    runtimeHosts: string[]
+    tiers: { id: string; name: string }[]
+  }
+  employeeMetrics: {
+    registeredUsers: number
+    activatedUsers: number
+    activationRatePercent: number
+    activeUsers: number
+    activeRatePercent: number
+    dau: number
+    wau: number
+    mau: number
+    avgDailyActiveMinutes: number
+    retention7dPercent: number
+  }
+  conversationMetrics: {
+    chatActiveUsers: number
+    taskInitiators: number
+    sessionsCount: number
+    turnsCount: number
+    stepsCount: number
+    avgTurnsPerUser: number
+    fleetSessionsCount: number
+    subagentsSpawned: number
+    runModes: { mode: string; sessions: number; tokens: number }[]
+    topSessions: DataReportsTopSession[]
+  }
+  pluginMetrics: {
+    pluginActiveUsers: number
+    distinctEnabledPlugins: number
+    totalPluginCalls: number
+    avgPluginCallsPerUser: number
+    successRatePercent: number
+    plugins: DataReportsPluginRow[]
+  }
+  mcpAndSkillMetrics: {
+    mcpActiveUsers: number
+    activeMcpServers: number
+    mcpCallCount: number
+    skillActiveUsers: number
+    distinctSkillsExplored: number
+    totalSkillLoads: number
+    avgSkillsPerUser: number
+    mcpServers: DataReportsSourceRow[]
+    skills: DataReportsSourceRow[]
+    builtinTools: DataReportsSourceRow[]
+  }
+  workspaceAndSandboxMetrics: {
+    activeWorkspacesCount: number
+    sandboxActiveUsers: number
+    sandboxSessionsCount: number
+    desktopSessionsCount: number
+    filesRead: number
+    filesWritten: number
+    linesAdded: number
+    linesRemoved: number
+    commandsRun: number
+    commandsSucceeded: number
+    commandSuccessRatePercent: number
+    scheduledJobsRun: number
+    topPrograms: { program: string; count: number }[]
+  }
+  members: DataReportsMemberRow[]
+  dailyTrend: DataReportsDailyPoint[]
+}
+
+export interface DataReportsQuery {
+  tenantId?: string
+  days?: number
+  from?: string
+  to?: string
+  dshVersion?: string
+  runtimeHost?: string
+  tierId?: string
+  subjects?: string
+}
+
+export interface ContextCompositionCategory {
+  key: string
+  label: string
+  tokens: number
+  percent: number
+}
+
+export interface AiUsageAnalyticsOverview {
+  asOf: string
+  fromDay: string
+  toDay: string
+  windowDays: number
+  summary: {
+    totalTokens: number
+    inputTokens: number
+    outputTokens: number
+    reasoningTokens: number
+    cacheReadTokens: number
+    cacheWriteTokens: number
+    cacheHitPercent: number
+    estimatedSavedCredits: number
+    totalCredits: number
+    grantedPoolCredits: number
+    totalRequests: number
+    succeededRequests: number
+    rateLimitedRequests: number
+    failedRequests: number
+    cancelledRequests: number
+    successRatePercent: number
+    avgTtftMs: number
+    p50TtftMs: number
+    p95TtftMs: number
+    avgDecodeTokensPerSec: number
+    totalLlmMs: number
+    totalToolMs: number
+    activeSessions: number
+    activeUsers: number
+  }
+  contextComposition: {
+    system: number
+    tools: number
+    user: number
+    inject: number
+    skill: number
+    toolCallResult: number
+    reasoning: number
+    answer: number
+    total: number
+    categories: ContextCompositionCategory[]
+  }
+  timingBreakdown: {
+    ttftMs: number
+    decodeMs: number
+    toolMs: number
+    totalMs: number
+  }
+  dailySeries: {
+    day: string
+    requests: number
+    tokens: number
+    inputTokens: number
+    outputTokens: number
+    cachedTokens: number
+    reasoningTokens: number
+    credits: number
+    avgTtftMs: number
+    activeUsers: number
+  }[]
+  models: {
+    model: string
+    upstreamId: string
+    requests: number
+    tokens: number
+    inputTokens: number
+    outputTokens: number
+    cachedTokens: number
+    cacheHitPercent: number
+    reasoningTokens: number
+    credits: number
+    avgTtftMs: number
+    p95TtftMs: number
+    tokensPerSec: number
+    errorRatePercent: number
+  }[]
+  efforts: { effort: string; requests: number; percent: number; tokens: number; credits: number }[]
+  runModes: { mode: string; requests: number; tokens: number; credits: number }[]
+  users: {
+    tenantId: string
+    subject: string
+    displayName: string | null
+    handle: string | null
+    tierId: string
+    tierName: string
+    requests: number
+    sessions: number
+    turns: number
+    toolCalls: number
+    totalTokens: number
+    inputTokens: number
+    outputTokens: number
+    cachedTokens: number
+    cacheHitPercent: number
+    reasoningTokens: number
+    totalCredits: number
+    avgTtftMs: number
+    dshVersion: string
+    runtimeHost: string
+    lastActiveAt: string | null
+  }[]
+}
+
+export interface AiUsageAnalyticsQuery {
+  tenantId?: string
+  subject?: string
+  days?: number
+  from?: string
+  to?: string
+  model?: string
+  dshVersion?: string
+  runtimeHost?: string
+}
+
+export interface CreditsLedgerItem {
+  id: string
+  entryKind: 'tier_grant' | 'bonus_grant' | 'manual_adjust' | 'session_consume' | 'cycle_reset' | string
+  sessionId: string | null
+  title: string
+  subtitle: string | null
+  deltaCredits: number
+  deltaTokens: number
+  requests: number
+  turns: number
+  toolCalls: number
+  primaryModel: string | null
+  cacheHitPercent: number
+  occurredAt: string
+}
+
+export interface CreditsLedgerResponse {
+  today: string
+  windowDays: number
+  balance: {
+    subject: string
+    displayName: string | null
+    handle: string | null
+    tierId: string
+    tierName: string
+    period: QuotaPeriod
+    cycleStartDay: string
+    creditLimit: number | null
+    baseCreditLimit: number | null
+    bonusCredits: number
+    usedCycleCredits: number
+    remainingCycleCredits: number | null
+    cumulativeGrantedCredits: number
+    cumulativeConsumedCredits: number
+  }
+  days: {
+    day: string
+    netDeltaCredits: number
+    items: CreditsLedgerItem[]
+  }[]
+}
+
+export interface AiCallLogItem {
+  id: string
+  requestId: string
+  occurredAt: string
+  day: string
+  tenantId: string
+  subject: string
+  displayName: string | null
+  handle: string | null
+  sessionId: string | null
+  sessionTitle: string | null
+  parentSessionId: string | null
+  turnNumber: number
+  stepNumber: number
+  agentRole: string
+  runMode: string
+  runtimeHost: string
+  dshVersion: string
+  logicalModel: string
+  upstreamId: string
+  servedModel: string
+  streaming: boolean
+  reasoningEffort: string
+  fastMode: boolean
+  toolsCount: number
+  promptTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  reasoningTokens: number
+  completionTokens: number
+  totalTokens: number
+  cacheHitPercent: number
+  credits: number
+  ttftMs: number
+  decodeMs: number
+  durationMs: number
+  tokensPerSec: number
+  retryCount: number
+  httpStatus: number
+  finishReason: string
+  errorCode: string | null
+}
+
+export interface AiCallLogQuery {
+  tenantId?: string
+  subject?: string
+  sessionId?: string
+  model?: string
+  upstreamId?: string
+  effort?: string
+  agentRole?: string
+  runtimeHost?: string
+  status?: string
+  minTtftMs?: number
+  days?: number
+  q?: string
+  offset?: number
+  limit?: number
+}
+
+export interface SessionTrajectoryRecord {
+  index: number
+  turn: number
+  step: number
+  kind: 'system' | 'user' | 'context' | 'compacted' | 'message' | 'tool' | 'subtool' | string
+  model?: string | null
+  upstreamId?: string | null
+  toolName?: string | null
+  sourceKind?: string | null
+  sourceId?: string | null
+  callId?: string | null
+  startedAtMs?: number | null
+  durationMs?: number | null
+  ttftMs?: number | null
+  decodeMs?: number | null
+  inputTokens?: number | null
+  cacheReadTokens?: number | null
+  cacheWriteTokens?: number | null
+  reasoningTokens?: number | null
+  outputTokens?: number | null
+  credits?: number | null
+  isError: boolean
+  errorCode?: string | null
+  summaryText?: string | null
+}
+
+export interface SessionTrajectoryDetail {
+  session: {
+    sessionId: string
+    parentSessionId: string | null
+    tenantId: string
+    subject: string
+    displayName: string | null
+    title: string
+    cwd: string | null
+    runMode: string
+    runtimeHost: string
+    dshVersion: string
+    privacyLevel: DshTelemetryPrivacyLevel
+    turns: number
+    steps: number
+    toolCalls: number
+    skillLoads: number
+    compactions: number
+    llmMs: number
+    toolMs: number
+    ttftMs: number
+    decodeMs: number
+    totalTokens: number
+    cachedTokens: number
+    cacheHitPercent: number
+    totalCredits: number
+    startedAt: string
+    lastActiveAt: string
+  }
+  composition: {
+    system: number
+    tools: number
+    user: number
+    inject: number
+    skill: number
+    toolCallResult: number
+    reasoning: number
+    answer: number
+    windowLimit: number
+  } | null
+  records: SessionTrajectoryRecord[]
+  contextTimeline: {
+    turn: number
+    step: number
+    promptTokens: number
+    outputTokens: number
+    deltaTokens: number
+    milestones: string[]
+  }[]
+  fleet: {
+    sessionId: string
+    parentSessionId: string | null
+    title: string
+    role: 'root' | 'parent' | 'current' | 'subagent' | string
+    turns: number
+    steps: number
+    toolCalls: number
+    totalTokens: number
+    totalCredits: number
+    durationMs: number
+    lastActiveAt: string
+  }[]
+  workspaceActivity: {
+    filesRead: number
+    filesWritten: number
+    linesAdded: number
+    linesRemoved: number
+    commandsRun: number
+    commandsFailed: number
+    files: { path: string; reads: number; writes: number; searches: number; addedLines: number; removedLines: number }[]
+    commands: { program: string; command: string; durationMs: number; ok: boolean }[]
+  }
+}
 
 export interface OperationsApi {
   platformModelRoles(signal?: AbortSignal): Promise<PlatformModelRoles>
@@ -1589,6 +2099,11 @@ export interface OperationsApi {
   saveUserQuota(subject: string, input: UserQuotaInput): Promise<void>
   usageOverview(params?: { tenantId?: string; days?: number }, signal?: AbortSignal): Promise<UsageOverview>
   userUsageProfile(subject: string, params?: { tenantId?: string; year?: number }, signal?: AbortSignal): Promise<UserUsageProfile>
+  dataReportsOverview(params?: DataReportsQuery, signal?: AbortSignal): Promise<DataReportsOverview>
+  aiUsageAnalytics(params?: AiUsageAnalyticsQuery, signal?: AbortSignal): Promise<AiUsageAnalyticsOverview>
+  userCreditsLedger(subject: string, params?: { tenantId?: string; days?: number; kind?: string; q?: string }, signal?: AbortSignal): Promise<CreditsLedgerResponse>
+  aiCallLogs(params?: AiCallLogQuery, signal?: AbortSignal): Promise<{ total: number; offset: number; limit: number; items: AiCallLogItem[] }>
+  sessionTrajectory(sessionId: string, params?: { tenantId?: string }, signal?: AbortSignal): Promise<SessionTrajectoryDetail>
   dshRuntime(tenantId?: string, signal?: AbortSignal): Promise<DshRuntimeView>
   saveDshRuntime(input: DshRuntimePolicyInput): Promise<void>
 }

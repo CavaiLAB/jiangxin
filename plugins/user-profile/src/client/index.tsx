@@ -6,6 +6,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import {
   PROFILE_API,
   type ProfileContextOverviewResponse,
+  type ProfileCreditsLedgerResponse,
   type ProfilePreferencesPatch,
   type ProfileSessionContextResponse,
   type ProfileSummaryResponse,
@@ -77,11 +78,28 @@ export function apply(ctx: ClientContext): void {
     return (await resp.json()) as ProfileSessionContextResponse
   }
 
+  const fetchCreditsLedger = async (
+    params: { days?: number; kind?: string; q?: string },
+    signal: AbortSignal,
+  ): Promise<ProfileCreditsLedgerResponse> => {
+    const qs = new URLSearchParams({ days: String(params.days ?? 90) })
+    if (params.kind && params.kind !== 'all') qs.set('kind', params.kind)
+    if (params.q?.trim()) qs.set('q', params.q.trim())
+    const resp = await fetch(`${apiUrl(PROFILE_API.creditsLedger)}?${qs.toString()}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal,
+    })
+    if (!resp.ok) throw new Error(`读取积分历史失败（HTTP ${String(resp.status)}）`)
+    return (await resp.json()) as ProfileCreditsLedgerResponse
+  }
+
   const injected: ProfileClientInjected = {
     fetchSummary,
     savePreferences,
     fetchContextOverview,
     fetchContextSession,
+    fetchCreditsLedger,
   }
 
   ctx.slots.inject('main', () => ctx.slots.inject('sidebar.panellist', function* () {

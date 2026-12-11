@@ -1,0 +1,13 @@
+# 由 distribution/scripts/vendor-packages.sh 从 @jx/telemetry-reporter@0.1.0 的补丁生成，不要手改。
+# 要改就改 plugins/telemetry-reporter/cordis.patch.yml，再跑一次脚本。
+# 会话遥测与用量归因上报：基于宿主会话生命周期与脱敏瀑布流，零公网外联向企业平台模型服务网关上报脱敏会话轨迹与插件/技能归因指标。
+# 和包里原件的唯一区别：插件行的 name 从包名 '@jx/telemetry-reporter' 改成了相对本文件的入口路径，
+# 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
+#
+# @jx/telemetry-reporter 的默认装配补丁：仅向同源或显式配置的企业模型服务网关上报脱敏指标，零公网外联。
+- insert:
+    - id: jx-telemetry-reporter
+      name: '../node_modules/@jx/telemetry-reporter/lib/index.js'
+      config:
+        privacyLevel: 'L1'
+        batchIntervalSeconds: 15

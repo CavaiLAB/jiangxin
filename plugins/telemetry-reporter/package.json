@@ -1,0 +1,47 @@
+{
+  "name": "@jx/telemetry-reporter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心会话遥测与用量归因插件：基于宿主会话事件与脱敏瀑布流，零公网外联向企业自有模型服务网关上报会话、上下文构成及插件与技能归因指标。",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "NOTICE.md",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "jx-dsh-plugin-build",
+    "watch": "jx-dsh-plugin-build --watch",
+    "typecheck": "tsc -p tsconfig.host.json --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "catalog:"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@jx/plugin-build": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

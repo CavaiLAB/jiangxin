@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import type {
   ProfileContextComposition,
   ProfileContextOverviewResponse,
+  ProfileCreditsLedgerResponse,
   ProfileDayPoint,
   ProfilePreferencesPatch,
   ProfileSessionContextResponse,
@@ -21,6 +22,31 @@ export interface ProfileClientInjected {
   savePreferences(patch: ProfilePreferencesPatch): Promise<ProfileSummaryResponse>
   fetchContextOverview?(days: number, signal: AbortSignal): Promise<ProfileContextOverviewResponse>
   fetchContextSession?(sessionId: string, signal: AbortSignal): Promise<ProfileSessionContextResponse>
+  fetchCreditsLedger?(params: { days?: number; kind?: string; q?: string }, signal: AbortSignal): Promise<ProfileCreditsLedgerResponse>
+}
+
+const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
+
+function formatLedgerDayLabel(isoDay: string, todayIso: string): string {
+  if (isoDay === todayIso) return '今天'
+  const d = new Date(`${isoDay}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return isoDay
+  const t = new Date(`${todayIso}T00:00:00Z`)
+  const diffDays = !Number.isNaN(t.getTime()) ? Math.round((t.getTime() - d.getTime()) / 86_400_000) : 999
+  if (diffDays > 0 && diffDays <= 6) {
+    return `${WEEKDAY_CN[d.getUTCDay()]}（${d.getUTCMonth() + 1}月${d.getUTCDate()}日）`
+  }
+  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`
+}
+
+function formatSignedCredits(delta: number): string {
+  if (!delta || Object.is(delta, -0)) return '0'
+  const sign = delta > 0 ? '+' : '-'
+  const abs = Math.abs(delta)
+  const formatted = Number.isInteger(abs)
+    ? abs.toLocaleString('zh-CN')
+    : abs.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  return `${sign}${formatted}`
 }
 
 const COMP_SEGMENTS: { key: keyof Omit<ProfileContextComposition, 'total' | 'windowLimit'>; label: string; color: string }[] = [
@@ -168,6 +194,8 @@ export function ProfilePage({ injected }: { injected?: ProfileClientInjected }) 
   const [drillSessionId, setDrillSessionId] = useState<string | null>(null)
   const [drillSession, setDrillSession] = useState<ProfileSessionContextResponse | null>(null)
   const [selectedStepIdx, setSelectedStepIdx] = useState<number | null>(null)
+  const [ledgerKind, setLedgerKind] = useState<'all' | 'consume' | 'grant'>('all')
+  const [creditsLedger, setCreditsLedger] = useState<ProfileCreditsLedgerResponse | null>(null)
   const [editingProfile, setEditingProfile] = useState(false)
   const [managingWorks, setManagingWorks] = useState(false)
   const [toast, setToast] = useState('')
@@ -180,6 +208,15 @@ export function ProfilePage({ injected }: { injected?: ProfileClientInjected }) 
     }).catch(() => {})
     return () => abort.abort()
   }, [injected, ctxRangeDays])
+
+  useEffect(() => {
+    if (!injected?.fetchCreditsLedger) return
+    const abort = new AbortController()
+    void injected.fetchCreditsLedger({ days: 90, kind: ledgerKind }, abort.signal).then(res => {
+      if (!abort.signal.aborted) setCreditsLedger(res)
+    }).catch(() => {})
+    return () => abort.abort()
+  }, [injected, ledgerKind])
 
   useEffect(() => {
     if (!drillSessionId || !injected?.fetchContextSession) {
@@ -471,6 +508,99 @@ export function ProfilePage({ injected }: { injected?: ProfileClientInjected }) 
             </div>
           </div>
         </section>
+
+        {injected?.fetchCreditsLedger && (
+          <section className={styles.section} aria-label="积分历史">
+            <div className={styles.sectionHeader}>
+              <div className={styles.ledgerTitleGroup}>
+                <h2 className={styles.sectionTitle}>积分历史</h2>
+                <span
+                  className={styles.helpBadge}
+                  title="基于统一模型服务按模型输入、缓存命中与输出倍率实时折算积分，同日同一会话的多次调用自动聚合为单条记录。"
+                  aria-label="积分结算规则说明"
+                >
+                  ?
+                </span>
+              </div>
+              <div className={styles.modeTabs} role="tablist" aria-label="积分收支筛选">
+                {([
+                  ['all', '全部'],
+                  ['consume', '消耗'],
+                  ['grant', '发放'],
+                ] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={ledgerKind === k}
+                    className={clsx(styles.modeTab, ledgerKind === k && styles.modeTabActive)}
+                    onClick={() => setLedgerKind(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles.ledgerBox}>
+              {(creditsLedger?.days.length ?? 0) === 0 ? (
+                <p className={styles.ctxMuted}>近 90 天暂无积分收支记录</p>
+              ) : (
+                (creditsLedger?.days ?? []).slice(0, 14).map(dayGroup => (
+                  <div key={dayGroup.day} className={styles.ledgerDayGroup}>
+                    <div className={styles.ledgerDayHeader}>
+                      <span>{formatLedgerDayLabel(dayGroup.day, creditsLedger?.today ?? '')}</span>
+                    </div>
+                    <div className={styles.ledgerDayRows}>
+                      {dayGroup.items.map(item => {
+                        const positive = item.deltaCredits > 0
+                        const clickable = Boolean(item.sessionId && injected.fetchContextSession)
+                        return (
+                          <div
+                            key={item.id}
+                            role={clickable ? 'button' : undefined}
+                            tabIndex={clickable ? 0 : undefined}
+                            className={clsx(styles.ledgerRow, clickable && styles.ledgerRowClickable)}
+                            onClick={() => {
+                              if (item.sessionId && injected.fetchContextSession) {
+                                setDrillSessionId(item.sessionId)
+                              }
+                            }}
+                            onKeyDown={e => {
+                              if ((e.key === 'Enter' || e.key === ' ') && item.sessionId && injected.fetchContextSession) {
+                                e.preventDefault()
+                                setDrillSessionId(item.sessionId)
+                              }
+                            }}
+                          >
+                            <div className={styles.ledgerRowMain}>
+                              <span className={styles.ledgerRowTitle}>{item.title || '-'}</span>
+                              {(item.requests > 0 || item.subtitle) && (
+                                <span className={styles.ledgerRowMeta}>
+                                  {item.entryKind === 'session_consume'
+                                    ? `${item.turns} 轮 · ${item.requests} 次调用${item.toolCalls > 0 ? ` · ${item.toolCalls} 次工具` : ''}${item.cacheHitPercent > 0 ? ` · 缓存 ${item.cacheHitPercent}%` : ''}`
+                                    : item.subtitle}
+                                </span>
+                              )}
+                            </div>
+                            <strong
+                              className={clsx(
+                                styles.ledgerDelta,
+                                positive && styles.ledgerDeltaPositive,
+                              )}
+                            >
+                              {formatSignedCredits(item.deltaCredits)}
+                            </strong>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        )}
 
         {injected?.fetchContextOverview && (
           <section className={styles.section} aria-label="上下文洞察">

@@ -1,6 +1,6 @@
 # 由 distribution/scripts/vendor-packages.sh 从 @jx/user-profile@0.1.0 的补丁生成，不要手改。
 # 要改就改 plugins/user-profile/cordis.patch.yml，再跑一次脚本。
-# 个人资料面板：展示累计 Token、峰值、最长任务用时、连续天数、全年活动热力图、精选作品、平台额度档位与推理/技能洞察。
+# 个人资料面板：展示累计 Token、峰值、最长任务用时、连续天数、全年活动热力图、精选作品、平台额度档位、积分历史与推理/技能洞察。
 # 和包里原件的唯一区别：插件行的 name 从包名 '@jx/user-profile' 改成了相对本文件的入口路径，
 # 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
 #

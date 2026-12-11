@@ -3,6 +3,7 @@ export const PROFILE_API = {
   preferences: '/api/jx-user-profile/preferences',
   contextOverview: '/api/jx-user-profile/context-overview',
   contextSession: '/api/jx-user-profile/context-session',
+  creditsLedger: '/api/jx-user-profile/credits-ledger',
 } as const
 
 export type ProfileVisibility = 'private' | 'workspace'
@@ -189,4 +190,39 @@ export interface ProfileSessionContextResponse {
   files: ProfileFileActivity[]
   commands: ProfileCommandActivity[]
   fleet: ProfileFleetNode[]
+}
+
+export interface ProfileCreditsLedgerItem {
+  id: string
+  entryKind: 'tier_grant' | 'bonus_grant' | 'manual_adjust' | 'session_consume' | 'cycle_reset' | string
+  sessionId: string | null
+  title: string
+  subtitle: string | null
+  deltaCredits: number
+  deltaTokens: number
+  requests: number
+  turns: number
+  toolCalls: number
+  primaryModel: string | null
+  cacheHitPercent: number
+  occurredAt: string
+}
+
+export interface ProfileCreditsLedgerDay {
+  day: string
+  netDeltaCredits: number
+  items: ProfileCreditsLedgerItem[]
+}
+
+export interface ProfileCreditsLedgerResponse {
+  today: string
+  windowDays: number
+  source: 'platform' | 'local'
+  balance: {
+    tierName: string
+    creditLimit: number | null
+    usedCycleCredits: number
+    remainingCycleCredits: number | null
+  } | null
+  days: ProfileCreditsLedgerDay[]
 }

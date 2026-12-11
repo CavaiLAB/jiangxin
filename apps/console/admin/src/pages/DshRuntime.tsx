@@ -4,7 +4,7 @@ import { ArrowUpCircle, Check, Copy, Cpu, Layers, Pencil, Plus, Puzzle, RefreshC
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
   DshPluginCategory, DshPluginPolicyItem, DshReleaseChannel, DshReleaseEntry, DshReleaseStatus,
-  DshRuntimeDocument, DshRuntimeView, DshSandboxMode, OperationsApi,
+  DshRuntimeDocument, DshRuntimeView, DshSandboxMode, DshTelemetryPrivacyLevel, OperationsApi,
 } from '../api'
 import {
   Badge, CheckList, field, ReadStatus, required, Segments, SpacePicker, Table,
@@ -124,6 +124,19 @@ const fallbackPolicy: DshRuntimeDocument = {
       defaultConfig: { defaultPlacement: 'tab', showOverviewPanel: false, showFleetTab: true, defaultRangeDays: 30 },
     },
     {
+      id: 'jx-telemetry-reporter',
+      packageName: '@jx/telemetry-reporter',
+      displayName: '会话遥测与用量归因上报',
+      category: 'insights',
+      summary: '基于宿主会话生命周期与脱敏瀑布流，零公网外联向企业平台网关上报会话、上下文构成及插件与技能归因指标',
+      entryPath: '../node_modules/@jx/telemetry-reporter/lib/index.js',
+      preseededInDistribution: true,
+      mandatory: false,
+      defaultEnabled: true,
+      locked: true,
+      defaultConfig: { privacyLevel: 'L1', batchIntervalSeconds: 15 },
+    },
+    {
       id: 'jx-enterprise-workbench',
       packageName: '@jx/enterprise-workbench',
       displayName: '设备台账工作台（样板）',
@@ -137,6 +150,7 @@ const fallbackPolicy: DshRuntimeDocument = {
       defaultConfig: null,
     },
   ],
+  telemetryPrivacyLevel: 'L1',
 }
 
 function parseSimpleConfigJson(raw: string): Record<string, string | number | boolean | null> | null {
@@ -311,9 +325,28 @@ export function DshRuntime({ api, onAccessError }: JxPageProps & { api: Partial<
             </>
           )}
           {tab === 'plugins' && (
-            <Button size="sm" variant="primary" onClick={() => setEditingPlugin('new')} icon={<Plus size={15} />}>
-              登记预置插件
-            </Button>
+            <>
+              <label>
+                会话轨迹遥测隐私等级：
+                <select
+                  aria-label="会话轨迹遥测隐私等级"
+                  value={policy.telemetryPrivacyLevel ?? 'L1'}
+                  disabled={quickAction.busy}
+                  onChange={e => {
+                    const nextLevel = e.target.value as DshTelemetryPrivacyLevel
+                    void quickAction.run(() => persistPolicy({ ...policy, telemetryPrivacyLevel: nextLevel }))
+                  }}
+                >
+                  <option value="L1">L1 仅指标与元数据（默认推荐，剥离正文）</option>
+                  <option value="L2">L2 脱敏摘要（掩码凭据与隐私，截断 160 字）</option>
+                  <option value="L3">L3 完整合规审计（掩码凭据保留全文）</option>
+                  <option value="disabled">停用客户端会话轨迹上报</option>
+                </select>
+              </label>
+              <Button size="sm" variant="primary" onClick={() => setEditingPlugin('new')} icon={<Plus size={15} />}>
+                登记预置插件
+              </Button>
+            </>
           )}
           {tab === 'sandbox' && (
             <Button size="sm" variant="primary" onClick={() => setEditingSandbox(true)} icon={<ServerCog size={15} />}>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Coins, Eye, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react'
+import { Activity, BarChart3, Coins, Eye, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserCheck } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
   Member, OperationsApi, QuotaPeriod, QuotaTier, QuotasOverview,
@@ -65,7 +65,7 @@ export function formatDurationCn(ms: number): string {
   return `${secs} 秒`
 }
 
-export function UsageQuotas({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
+export function UsageQuotas({ api, navigate, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const space = useSpace(api, onAccessError)
   const [scope, setScope] = useState<'all' | 'tenant'>('all')
   const [windowDays, setWindowDays] = useState<'7' | '30' | '90' | '365'>('30')
@@ -172,6 +172,12 @@ export function UsageQuotas({ api, onAccessError }: JxPageProps & { api: Partial
             <SpacePicker items={space.items} tenant={space.tenant} change={space.select} disabled={space.locked} />
           )}
           <Segments label="统计时间窗口" options={dayWindows} value={windowDays} change={setWindowDays} />
+          <Button size="sm" variant="outline" onClick={() => navigate('data-reports')} icon={<BarChart3 size={14} />}>
+            数据报表
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => navigate('ai-usage-analytics')} icon={<Activity size={14} />}>
+            AI 用量分析
+          </Button>
           <Button size="sm" variant="outline" onClick={refreshAll} icon={<RefreshCw size={14} />}>刷新</Button>
         </div>
       </div>

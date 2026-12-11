@@ -326,6 +326,11 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
       users: [],
     }, signal),
     userUsageProfile: (subject, params, signal) => request(query(prefix + '/usage/users' + segment(subject), params), { signal }),
+    dataReportsOverview: (params, signal) => request(query(prefix + '/reports/overview', params), { signal }),
+    aiUsageAnalytics: (params, signal) => request(query(prefix + '/analytics/ai-usage', params), { signal }),
+    userCreditsLedger: (subject, params, signal) => request(query(prefix + '/analytics/users' + segment(subject) + '/credits-ledger', params), { signal }),
+    aiCallLogs: (params, signal) => read(query(prefix + '/analytics/calls', params), { total: 0, offset: 0, limit: 50, items: [] }, signal),
+    sessionTrajectory: (sessionId, params, signal) => request(query(prefix + '/analytics/sessions' + segment(sessionId) + '/trajectory', params), { signal }),
     dshRuntime: (tenantId, signal) => request(query(prefix + '/dsh-runtime', { tenantId }), { signal }),
     saveDshRuntime: input => write(prefix + '/dsh-runtime', 'PUT', input),
   }

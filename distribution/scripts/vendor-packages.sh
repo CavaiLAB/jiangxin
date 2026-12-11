@@ -32,8 +32,9 @@ vendor="$dist/vendor"
 packages=(
   "@jx/brand-theme|plugins/brand-theme|70-jx-brand-theme.yml|品牌包：名称、标志、主题色、界面文案。"
   "@jx/desktop-account|plugins/desktop-account|76-jx-desktop-account.yml|客户端的账号行：侧栏底部显示登录的人和工作空间、退出登录。只在匠心客户端里显示，Web 端不注册任何东西。"
-  "@jx/user-profile|plugins/user-profile|77-jx-user-profile.yml|个人资料面板：展示累计 Token、峰值、最长任务用时、连续天数、全年活动热力图、精选作品、平台额度档位与推理/技能洞察。"
+  "@jx/user-profile|plugins/user-profile|77-jx-user-profile.yml|个人资料面板：展示累计 Token、峰值、最长任务用时、连续天数、全年活动热力图、精选作品、平台额度档位、积分历史与推理/技能洞察。"
   "@jx/context-insights|plugins/context-insights|78-jx-context-insights.yml|上下文洞察面板：结合并零外连净化自 bowenliang123/dsh-context，提供全局用量大盘、单会话上下文组成与水位时间线及父子会话编队树。"
+  "@jx/telemetry-reporter|plugins/telemetry-reporter|79-jx-telemetry-reporter.yml|会话遥测与用量归因上报：基于宿主会话生命周期与脱敏瀑布流，零公网外联向企业平台模型服务网关上报脱敏会话轨迹与插件/技能归因指标。"
   "@jx/enterprise-workbench|plugins/enterprise-workbench|80-sample-jx-enterprise-workbench.yml|样板插件：演示企业插件怎么做，台账数据是假的。正式发行前删掉这个文件，并从 package.json 里去掉 @jx/enterprise-workbench。"
 )
 
