@@ -75,5 +75,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f apps/web/managed/Dockerfile -t workspace-check .
+      - run: docker build --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY -f apps/web/managed/Dockerfile -t workspace-check .
       - run: bash apps/web/managed/check-connectors.sh workspace-check

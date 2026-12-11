@@ -39,6 +39,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - if: matrix.language == 'javascript-typescript'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
       # 不构建也要有工作区服务目标框架的 SDK，CodeQL 才认得框架里的类型。
       - if: matrix.language == 'csharp'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
