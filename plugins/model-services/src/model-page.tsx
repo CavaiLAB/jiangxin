@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
-  ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, LockKeyhole, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
+  AlignJustify, ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, LockKeyhole, PanelLeftOpen, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
 } from 'lucide-react'
 import {
   Button, Input, Menu, Modal, SegmentedTabs, Tag, type MenuEntry, type SegmentedTab,
@@ -101,6 +101,8 @@ function ActionMenu({ label, variant = 'ghost', items, onSelect }: {
 }
 
 export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canLinkDeployment = true }: PageProps) {
+  const [leftHidden, setLeftHidden] = useState(false)
+  const [supplierQuery, setSupplierQuery] = useState('')
   const [selected, setSelected] = useState('')
   const [dynamicProviders, setDynamicProviders] = useState<DirectoryProvider[]>()
   const [vaultOptions, setVaultOptions] = useState<VaultUpstreamOption[] | undefined>(() => api.vaultUpstreamOptions ? [] : undefined)
@@ -305,13 +307,18 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
 
   const visibleRows = filtered.slice(currentPage * chunk, (currentPage + 1) * chunk)
   const keyCount = supplier?.apiKeys?.length ?? 0
+  const supplierKw = supplierQuery.trim().toLocaleLowerCase()
+  const filteredUpstreams = catalog.upstreams.filter(s => !supplierKw || (s.label + ' ' + s.id + ' ' + s.baseUrl).toLocaleLowerCase().includes(supplierKw))
 
   return (
-    <section className="model-page">
-      <header className="model-heading model-hero">
-        <div>
-          <h1>模型服务</h1>
-          <p>统一接入云端与本地自托管模型供应商，在线托管多组 API Key、配置模态能力与 Credit 倍率，并向工作区即时开放。</p>
+    <section className="model-page jx-model-jnpf-page">
+      <header className="model-heading model-hero jx-model-hero-banner">
+        <div className="jx-model-hero-copy">
+          <div className="heading-with-tag">
+            <h1>模型服务</h1>
+            <Tag tone="info">统一模型路由</Tag>
+          </div>
+          <p>统一接入云端与本地自托管模型供应商，在线托管多组 API Key、配置模态能力与 Credit 倍率，并向企业空间即时开放。</p>
           <dl className="catalog-summary">
             <div><dt>已接入供应商</dt><dd>{catalog.upstreams.length}</dd></div>
             <div><dt>已配置模型</dt><dd>{catalog.models.length}</dd></div>
@@ -345,137 +352,186 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
         </div>
       </header>
       {!editor && (error || notice) && <Feedback error={!!error} text={error || notice} />}
-      <div className="provider-workbench">
-        {catalog.upstreams.length > 0 && (
-          <aside className="supplier-rail" aria-label="已接入供应商">
-            <h2>已接入供应商 <span>{catalog.upstreams.length}</span></h2>
-            {catalog.upstreams.map(s => (
-              <Button key={s.id} variant="ghost" aria-pressed={s.id === supplier?.id} className="supplier-item" onClick={() => select(s.id)}>
-                <Brand preset={presetFor(s)} />
-                <span>{s.label}</span>
-              </Button>
-            ))}
-          </aside>
-        )}
-        {supplier && preset ? (
-          <div className="supplier-surface" id="model-panel">
-            <div className="supplier-overview">
-              <div className="supplier-identity">
-                <Brand preset={preset} size={44} />
-                <div>
-                  <div className="supplier-title-line">
-                    <h2>{supplier.label}</h2>
-                    <Tag tone="info">{isSelfHostedProvider(supplier.provider) ? '自托管' : '公网直连'}</Tag>
-                    {supplier.vaultItemId ? (
-                      <Tag tone="success">
-                        <LockKeyhole size={12} aria-hidden="true" /> 保险库 · {supplier.vaultItemName || supplier.vaultItemId}
-                        {supplier.vaultVersion ? ` (v${supplier.vaultVersion})` : ''}
-                      </Tag>
-                    ) : keyCount > 0 ? (
-                      <Tag tone="success"><KeyRound size={12} aria-hidden="true" /> 已托管 {keyCount} 组密钥</Tag>
-                    ) : supplier.credentialRef ? (
-                      <Tag tone="info">部署挂载凭据</Tag>
-                    ) : (
-                      <Tag tone="neutral">免密直连</Tag>
-                    )}
+      <div className="jx-content-wrapper vertical">
+        {catalog.upstreams.length > 0 && supplier && preset ? (
+          <div className="jx-directory-split jx-plugin-jnpf-split">
+            {!leftHidden && (
+              <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="已接入供应商">
+                <header className="jx-tree-header">
+                  <strong>已接入供应商 <span className="jx-plugin-cat-count">{catalog.upstreams.length}</span></strong>
+                  <div className="jx-tools jx-tree-header-tools">
+                    <button
+                      type="button"
+                      className="jx-tree-header-btn"
+                      aria-label="隐藏左侧分类"
+                      title="隐藏左侧供应商栏"
+                      onClick={() => setLeftHidden(true)}
+                    >
+                      <AlignJustify size={15} />
+                    </button>
                   </div>
-                  <code>{supplier.baseUrl}</code>
+                </header>
+                <div className="jx-plugin-tree-search">
+                  <input
+                    type="search"
+                    aria-label="搜索供应商"
+                    placeholder="搜索供应商名称…"
+                    value={supplierQuery}
+                    onChange={e => setSupplierQuery(e.target.value)}
+                  />
+                  <Search size={14} aria-hidden />
+                </div>
+                <div className="jx-group-items jx-plugin-tree-list">
+                  {filteredUpstreams.map(s => {
+                    const active = s.id === supplier.id
+                    return (
+                      <div key={s.id} className="jx-tree-row" data-selected={active || undefined} style={{ '--tree-depth': 0 } as CSSProperties}>
+                        <span className="jx-tree-expander" aria-hidden />
+                        <button
+                          type="button"
+                          className="jx-tree-item"
+                          aria-pressed={active}
+                          onClick={() => select(s.id)}
+                        >
+                          <Brand preset={presetFor(s, allProviders)} size={18} />
+                          <span className="jx-tree-node-name">{s.label}</span>
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </aside>
+            )}
+
+            <div className="jx-work-center supplier-surface" id="model-panel">
+              <div className="jx-work-toolbar jx-search-header">
+                {leftHidden && (
+                  <button
+                    type="button"
+                    className="jx-plugin-expand-tree-btn"
+                    aria-label="展开左侧分类"
+                    title="展开左侧供应商栏"
+                    onClick={() => setLeftHidden(false)}
+                  >
+                    <PanelLeftOpen size={15} />
+                    <span>供应商</span>
+                  </button>
+                )}
+                <SegmentedTabs size="sm" label="模型筛选" items={filterTabs} value={tab} onChange={v => { setTab(v); setPage(0) }} />
+                <label style={{ marginInlineStart: 'auto' }}>
+                  关键词
+                  <input
+                    type="search"
+                    aria-label="搜索模型"
+                    placeholder="搜索模型名称或 ID"
+                    value={query}
+                    onChange={e => { setQuery(e.target.value); setPage(0) }}
+                  />
+                </label>
+                {query && (
+                  <Button size="sm" variant="outline" onClick={() => { setQuery(''); setPage(0) }}>重置</Button>
+                )}
+              </div>
+
+              <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+                <div className="jx-tools">
+                  <Brand preset={preset} size={22} />
+                  <h2 className="jx-inline-entity-heading">{supplier.label}</h2>
+                  <Tag tone="info">{isSelfHostedProvider(supplier.provider) ? '自托管' : '公网直连'}</Tag>
+                  {supplier.vaultItemId ? (
+                    <Tag tone="success">
+                      <LockKeyhole size={12} aria-hidden="true" /> 保险库 · {supplier.vaultItemName || supplier.vaultItemId}
+                      {supplier.vaultVersion ? ` (v${supplier.vaultVersion})` : ''}
+                    </Tag>
+                  ) : keyCount > 0 ? (
+                    <Tag tone="success"><KeyRound size={12} aria-hidden="true" /> 已托管 {keyCount} 组密钥</Tag>
+                  ) : supplier.credentialRef ? (
+                    <Tag tone="info">部署挂载凭据</Tag>
+                  ) : (
+                    <Tag tone="neutral">免密直连</Tag>
+                  )}
+                  <code className="jx-inline-entity-code">{supplier.baseUrl}</code>
+                  <span className="jx-entity-pill-divider" aria-hidden />
+                  <span className={'dot-status ' + (supplier.reviewed ? 'ok' : '')}>
+                    {supplier.reviewed ? '连接已生效' : '等待部署连接生效'}
+                  </span>
+                  <span className="jx-muted">已配置 {hasConfig} · 已开放 {rows.filter(x => x.registered?.enabled).length}</span>
+                  {keyCount > 0 && supplier.apiKeys && (
+                    <span className="jx-muted">密钥 <code>{supplier.apiKeys.map(k => `${k.name}(${k.maskedKey})`).join('、')}</code></span>
+                  )}
+                  {supplier.checkedAt && (
+                    <span className="jx-muted">
+                      同步 <time>{new Date(supplier.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                    </span>
+                  )}
+                </div>
+                <div className="jx-tools">
+                  <Button size="sm" variant="outline" disabled={busy || !batchTargets.length} onClick={() => open({ type: 'batch' })}>批量配置</Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || !supplier.reviewed}
+                    icon={<RefreshCw size={14} />}
+                    onClick={() => void update(() => api.discover(supplier), '', next => {
+                      const refreshed = next.upstreams.find(s => s.id === supplier.id)
+                      if (refreshed?.health !== 'healthy' && refreshed?.health !== 'degraded') setError('读取账号模型失败，请检查供应商地址、API Key 和网络，或手动输入模型 ID 配置。')
+                      else setNotice(`已同步 ${refreshed.discovered.length} 个可用模型。`)
+                    })}
+                  >
+                    同步账号模型
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    icon={<Settings2 size={14} />}
+                    onClick={() => open({ type: 'provider', item: supplier })}
+                  >
+                    编辑连接
+                  </Button>
+                  <ActionMenu
+                    label="供应商操作"
+                    variant="outline"
+                    items={[
+                      { id: 'edit', label: '编辑连接与密钥', icon: <Settings2 size={15} /> },
+                      { id: 'remove', label: '移除供应商', icon: <Trash2 size={15} />, danger: true },
+                    ]}
+                    onSelect={(id) => {
+                      if (id === 'edit') open({ type: 'provider', item: supplier })
+                      if (id === 'remove') open({ type: 'remove', item: supplier })
+                    }}
+                  />
                 </div>
               </div>
-              <div className="row-actions">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy || !supplier.reviewed}
-                  icon={<RefreshCw size={14} />}
-                  onClick={() => void update(() => api.discover(supplier), '', next => {
-                    const refreshed = next.upstreams.find(s => s.id === supplier.id)
-                    if (refreshed?.health !== 'healthy' && refreshed?.health !== 'degraded') setError('读取账号模型失败，请检查供应商地址、API Key 和网络，或手动输入模型 ID 配置。')
-                    else setNotice(`已同步 ${refreshed.discovered.length} 个可用模型。`)
-                  })}
-                >
-                  同步账号模型
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  icon={<Settings2 size={14} />}
-                  onClick={() => open({ type: 'provider', item: supplier })}
-                >
-                  编辑连接
-                </Button>
-                <ActionMenu
-                  label="供应商操作"
-                  variant="outline"
-                  items={[
-                    { id: 'edit', label: '编辑连接与密钥', icon: <Settings2 size={15} /> },
-                    { id: 'remove', label: '移除供应商', icon: <Trash2 size={15} />, danger: true },
-                  ]}
-                  onSelect={(id) => {
-                    if (id === 'edit') open({ type: 'provider', item: supplier })
-                    if (id === 'remove') open({ type: 'remove', item: supplier })
-                  }}
-                />
-              </div>
-            </div>
-            <div className="supplier-stats">
-              <span className={'dot-status ' + (supplier.reviewed ? 'ok' : '')}>
-                {supplier.reviewed ? '连接已生效' : '等待部署连接生效'}
-              </span>
-              <span>已配置 <b>{hasConfig}</b></span>
-              <span>已开放 <b>{rows.filter(x => x.registered?.enabled).length}</b></span>
-              {keyCount > 0 && supplier.apiKeys && (
-                <span>密钥摘要 <code>{supplier.apiKeys.map(k => `${k.name}(${k.maskedKey})`).join('、')}</code></span>
+
+              {supplier.probe && (
+                <div className="probe-result">
+                  <Feedback error={supplier.probe.outcome !== 'ok'} text={'最近一次真实测试 · ' + probeSummary(supplier.probe)} />
+                </div>
               )}
-              {supplier.checkedAt && (
-                <span>
-                  账号同步 <time>{new Date(supplier.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
-                </span>
+              {dirId && (
+                <div className="directory-caption" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span>
+                    {currentDirectory?.error
+                      ? '公开目录暂不可用，可同步账号或手动配置。'
+                      : !currentDirectory?.data
+                        ? '正在读取 Models.dev 参考目录…'
+                        : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '')
+                          + (currentDirectory.data.fetchedAt ? ' · ' + new Date(currentDirectory.data.fetchedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+                          + '，账号可用性以供应商同步或测试调用结果为准。'}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={currentDirectory.loading || currentDirectory.refreshing}
+                    icon={<RefreshCw size={12} />}
+                    onClick={() => void currentDirectory.forceRefresh()}
+                  >
+                    {currentDirectory.refreshing ? '正在同步…' : '刷新公开目录'}
+                  </Button>
+                </div>
               )}
-            </div>
-            {supplier.probe && (
-              <div className="probe-result">
-                <Feedback error={supplier.probe.outcome !== 'ok'} text={'最近一次真实测试 · ' + probeSummary(supplier.probe)} />
-              </div>
-            )}
-            <div className="model-toolbar">
-              <SegmentedTabs size="sm" label="模型筛选" items={filterTabs} value={tab} onChange={v => { setTab(v); setPage(0) }} />
-              <div className="model-search">
-                <Input
-                  type="search"
-                  icon={<Search size={15} />}
-                  aria-label="搜索模型"
-                  placeholder="搜索模型名称或 ID"
-                  value={query}
-                  onChange={e => { setQuery(e.target.value); setPage(0) }}
-                />
-              </div>
-              <Button size="sm" variant="outline" disabled={busy || !batchTargets.length} onClick={() => open({ type: 'batch' })}>批量配置</Button>
-            </div>
-            {dirId && (
-              <div className="directory-caption" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span>
-                  {currentDirectory?.error
-                    ? '公开目录暂不可用，可同步账号或手动配置。'
-                    : !currentDirectory?.data
-                      ? '正在读取 Models.dev 参考目录…'
-                      : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '')
-                        + (currentDirectory.data.fetchedAt ? ' · ' + new Date(currentDirectory.data.fetchedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
-                        + '，账号可用性以供应商同步或测试调用结果为准。'}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={currentDirectory.loading || currentDirectory.refreshing}
-                  icon={<RefreshCw size={12} />}
-                  onClick={() => void currentDirectory.forceRefresh()}
-                >
-                  {currentDirectory.refreshing ? '正在同步…' : '刷新公开目录'}
-                </Button>
-              </div>
-            )}
-            <div className="console-table-wrap">
+              <div className="console-table-wrap jx-work-table">
               <table className="console-table">
                 <thead>
                   <tr>
@@ -619,6 +675,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
               />
               <Button size="sm" variant="outline" type="submit" disabled={!manual.trim() || busy}>配置此模型</Button>
             </form>
+            </div>
           </div>
         ) : (
           <div className="first-supplier">

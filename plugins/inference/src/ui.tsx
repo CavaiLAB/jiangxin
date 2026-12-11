@@ -10,12 +10,12 @@ export interface ViewProps {
   onAccessError(error: unknown): void
 }
 
-type Load<T> = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready'; data: T }
+type Load<T> = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready'; data: T; reloading?: boolean }
 export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, version = 0) {
   const [state, set] = useState<Load<T>>({ kind: 'loading' })
   useEffect(() => {
     const abort = new AbortController()
-    set({ kind: 'loading' })
+    set(prev => prev.kind === 'ready' ? { kind: 'ready', data: prev.data, reloading: true } : { kind: 'loading' })
     void read(abort.signal).then(
       data => { if (!abort.signal.aborted) set({ kind: 'ready', data }) },
       error => { if (!abort.signal.aborted) set({ kind: 'error', error }) },

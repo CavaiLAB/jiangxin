@@ -169,12 +169,31 @@ export interface InvitationApplication {
   displayName: string | null
 }
 
+export interface InviteeDepartmentOption {
+  id: string
+  parentId: string | null
+  name: string
+  orgType?: string | null
+}
+
+export interface ResolvedInvitationCode {
+  token: string
+  inviteCode: string
+  tenantName: string | null
+  organizationName: string | null
+}
+
 export interface InvitationSummary {
   status: InvitationStatus
+  kind?: 'email' | 'link' | null
   tenantName: string | null
+  organizationId?: string | null
   organizationName: string | null
   positionName: string | null
   lockedEmail: string | null
+  requireApproval?: boolean
+  inviteCode?: string | null
+  selectableDepartments?: readonly InviteeDepartmentOption[]
   application: InvitationApplication | null
 }
 
@@ -185,10 +204,11 @@ export interface InvitationApplicationInput {
   displayName: string
   password: string
   remark?: string
+  organizationId?: string
 }
 
 export type SubmittedInvitation = Pick<InvitationSummary, 'tenantName' | 'organizationName' | 'positionName'> & {
-  status: 'pending_approval'
+  status: 'pending_approval' | 'approved'
   application: InvitationApplication
 }
 
@@ -291,7 +311,8 @@ export interface IdentityApi extends AccountConnectionsApi {
   /** 按企业名称搜索开通了企业 SSO 的企业。搜索没开时身份服务回 404，照样抛出。 */
   searchEnterprises(query: string, signal?: AbortSignal): Promise<Enterprise[]>
   requestCode(input: CodeRequest, signal?: AbortSignal): Promise<CodeChallenge>
-  getInvitation?(token: string, signal?: AbortSignal): Promise<InvitationSummary>
+  resolveInvitationCode?(code: string, signal?: AbortSignal): Promise<ResolvedInvitationCode>
+  getInvitation?(token: string, signal?: AbortSignal, applicationId?: string | null): Promise<InvitationSummary>
   sendInvitationCode?(token: string, email: string, signal?: AbortSignal): Promise<CodeChallenge>
   submitInvitationApplication?(token: string, input: InvitationApplicationInput, signal?: AbortSignal): Promise<SubmittedInvitation>
   loginWithCode(input: Omit<CodeRequest, 'purpose'> & { challengeId: string; code: string }, signal?: AbortSignal): Promise<SignInOutcome>
@@ -578,16 +599,38 @@ function parseInvitationApplication(raw: Record<string, unknown>): InvitationApp
   }
 }
 
+function parseSelectableDepartments(raw: readonly unknown[]): InviteeDepartmentOption[] {
+  return raw.flatMap((entry): InviteeDepartmentOption[] => {
+    if (!isRecord(entry)) return []
+    const id = shortText(entry.id, 200)
+    const name = shortText(entry.name, 200)
+    if (!id || !name) return []
+    const orgType = shortText(entry.orgType ?? entry.org_type, 64)
+    return [{
+      id,
+      parentId: shortText(entry.parentId ?? entry.parent_id, 200),
+      name,
+      ...(orgType !== null ? { orgType } : {}),
+    }]
+  })
+}
+
 function parseInvitation(raw: unknown): InvitationSummary {
   if (!isRecord(raw)) throw new IdentityNetworkError('邀请摘要的格式不对')
   const statuses = ['ready', 'pending_approval', 'approved', 'rejected', 'expired', 'revoked'] as const
   const status = statuses.find(value => value === raw.status) ?? 'invalid'
+  const kind = raw.kind === 'email' || raw.kind === 'link' ? raw.kind : null
   return {
     status: status === 'ready' && raw.valid !== true ? 'invalid' : status,
+    ...(kind !== null ? { kind } : {}),
     tenantName: shortText(raw.tenantName, 200),
+    ...('organizationId' in raw ? { organizationId: shortText(raw.organizationId, 200) } : {}),
     organizationName: shortText(raw.organizationName, 200),
     positionName: shortText(raw.positionName, 200),
     lockedEmail: shortText(raw.lockedEmail, 320),
+    ...(typeof raw.requireApproval === 'boolean' ? { requireApproval: raw.requireApproval } : {}),
+    ...('inviteCode' in raw ? { inviteCode: shortText(raw.inviteCode, 32) } : {}),
+    ...(Array.isArray(raw.selectableDepartments) ? { selectableDepartments: parseSelectableDepartments(raw.selectableDepartments) } : {}),
     application: isRecord(raw.application) ? parseInvitationApplication(raw.application) : null,
   }
 }
@@ -596,8 +639,9 @@ function invitationPath(token: string, base = API_BASE): string {
   return `${base}/invitations/${encodeURIComponent(token)}`
 }
 
-export function invitationEventsPath(token: string): string {
-  return `${invitationPath(token)}/events`
+export function invitationEventsPath(token: string, applicationId?: string | null): string {
+  const base = `${invitationPath(token)}/events`
+  return applicationId ? `${base}?applicationId=${encodeURIComponent(applicationId)}` : base
 }
 
 const DEFAULT_API_BASE = API_BASE
@@ -746,8 +790,24 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
       const data = await readBody(await post(`${API_BASE}/codes`, { client_id: clientId, channel, identifier, purpose } satisfies PostJsonBody<LoginChannels, '/api/identity/codes'>, signal))
       return parseCodeChallenge(data)
     },
-    async getInvitation(token, signal) {
-      const response = await get(invitationPath(token, API_BASE), signal)
+    async resolveInvitationCode(code, signal) {
+      const cleaned = code.replace(/[\s-]+/g, '').toUpperCase()
+      const response = await get(`${API_BASE}/invitations/by-code/${encodeURIComponent(cleaned)}`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      const token = isRecord(data) ? shortText(data.token, 512) : null
+      if (!isRecord(data) || !token) throw new IdentityNetworkError('邀请码解析结果的格式不对')
+      return {
+        token,
+        inviteCode: shortText(data.inviteCode ?? data.invite_code, 32) ?? cleaned,
+        tenantName: shortText(data.tenantName ?? data.tenant_name, 200),
+        organizationName: shortText(data.organizationName ?? data.organization_name, 200),
+      }
+    },
+    async getInvitation(token, signal, applicationId) {
+      const base = invitationPath(token, API_BASE)
+      const url = applicationId ? `${base}?applicationId=${encodeURIComponent(applicationId)}` : base
+      const response = await get(url, signal)
       if (!response.ok) return fail(response)
       return parseInvitation(await readBody(response))
     },
@@ -755,12 +815,18 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
       const response = await post(`${invitationPath(token, API_BASE)}/send-code`, { email }, signal)
       return parseCodeChallenge(await readBody(response))
     },
-    async submitInvitationApplication(token, { email, challengeId, code, displayName, password, remark }, signal) {
+    async submitInvitationApplication(token, { email, challengeId, code, displayName, password, remark, organizationId }, signal) {
       const response = await post(`${invitationPath(token, API_BASE)}/apply`, {
-        email, challenge_id: challengeId, code, display_name: displayName, password, remark,
+        email,
+        challenge_id: challengeId,
+        code,
+        display_name: displayName,
+        password,
+        remark,
+        ...(organizationId ? { organization_id: organizationId } : {}),
       }, signal)
       const data = await readBody(response)
-      if (!isRecord(data) || data.status !== 'pending_approval') throw new IdentityNetworkError('入组申请的提交结果无效')
+      if (!isRecord(data) || (data.status !== 'pending_approval' && data.status !== 'approved')) throw new IdentityNetworkError('入组申请的提交结果无效')
       return {
         status: data.status,
         application: parseInvitationApplication(data),

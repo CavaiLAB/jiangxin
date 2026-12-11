@@ -289,3 +289,65 @@ test('warm 极速热备模式、密钥轮换自动重启与 stderr 密文脱敏'
     await ctx.cleanup();
   }
 });
+
+test('HTTP CONNECT 安全出站隧道：仅放行数字 IP 目标并拦截主机名、云元数据地址与自身回环端口', async () => {
+  const net = await import('node:net');
+  const http = await import('node:http');
+  const ctx = await startTestRunner();
+  const proxyUrl = new URL(ctx.baseUrl);
+  const proxyPort = Number(proxyUrl.port);
+
+  // 启动一个临时 TCP 回显目标服务
+  const echoServer = net.createServer((socket) => {
+    socket.on('data', (chunk) => socket.write(Buffer.concat([Buffer.from('ECHO:'), chunk])));
+  });
+  await new Promise((resolve) => echoServer.listen(0, '127.0.0.1', resolve));
+  const echoPort = echoServer.address().port;
+
+  function requestTunnel(hostHeader) {
+    return new Promise((resolve, reject) => {
+      const req = http.request({
+        host: '127.0.0.1',
+        port: proxyPort,
+        method: 'CONNECT',
+        path: hostHeader,
+        headers: { Host: hostHeader },
+      });
+      req.on('connect', (res, socket) => resolve({ status: res.statusCode, socket }));
+      req.on('response', (res) => resolve({ status: res.statusCode, socket: null }));
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  try {
+    // 1. 拒绝主机名（防 DNS 重绑定）
+    const domainAttempt = await requestTunnel('mcp.notion.com:443');
+    assert.equal(domainAttempt.status, 403);
+    domainAttempt.socket?.destroy();
+
+    // 2. 拒绝云元数据 IP
+    const metaAttempt = await requestTunnel('169.254.169.254:80');
+    assert.equal(metaAttempt.status, 403);
+    metaAttempt.socket?.destroy();
+
+    // 3. 拒绝代理自身监听端口回环
+    const selfAttempt = await requestTunnel(`127.0.0.1:${proxyPort}`);
+    assert.equal(selfAttempt.status, 403);
+    selfAttempt.socket?.destroy();
+
+    // 4. 放行已核验的数字 IP 目标并双向转发字节流
+    const okTunnel = await requestTunnel(`127.0.0.1:${echoPort}`);
+    assert.equal(okTunnel.status, 200);
+    assert.ok(okTunnel.socket);
+    const echoed = await new Promise((resolve) => {
+      okTunnel.socket.once('data', (data) => resolve(data.toString('utf8')));
+      okTunnel.socket.write('ping-notion');
+    });
+    assert.equal(echoed, 'ECHO:ping-notion');
+    okTunnel.socket.destroy();
+  } finally {
+    await new Promise((resolve) => echoServer.close(resolve));
+    await ctx.cleanup();
+  }
+});

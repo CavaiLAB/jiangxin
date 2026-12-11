@@ -96,7 +96,7 @@ it('以同一页签缓存页面，支持切换、固定、关闭、最大数量�
   expect(screen.getByRole('tablist', { name: '工作区页签' }).closest('[data-style]')?.getAttribute('data-style')).toBe('chrome')
   await user.click(menu().getByRole('link', { name: '模型服务' }))
   await screen.findByRole('heading', { name: '模型服务' })
-  await user.click(screen.getByRole('button', { name: '集成与门户' }))
+  await user.click(screen.getByRole('button', { name: '集成中心' }))
   await user.click(menu().getByRole('link', { name: '消息与验证码' }))
   expect(tabs().queryByRole('tab', { name: '模型服务' })).toBeNull()
   view.unmount()
@@ -223,12 +223,11 @@ it('邮件邀请支持批量收件人与 SMTP 失败后的链接，入组申请�
     application = { ...application, status: 'approved' }
     return { membershipId: 'member-1', status: 'approved' }
   })
-  await mount('?section=invitations', {
+  await mount('?section=invitations&view=send', {
     spaces: async () => ({ items: [space] }), organizationDirectory: async () => directory,
     invitations: async () => ({ invitations: [], applications: [application] }), createInvitations: send, approveApplication: approve,
   })
-  await user.click(await screen.findByRole('button', { name: '发送邮件邀请' }))
-  const dialog = within(screen.getByRole('dialog', { name: '发送邮件邀请' }))
+  const dialog = within(await screen.findByRole('dialog', { name: '发送邮件邀请' }))
   await user.click(dialog.getByLabelText('归属组织'))
   await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '设计部' }))
   await user.click(dialog.getByLabelText('主岗位'))
@@ -352,18 +351,17 @@ it('审计抽屉展示哈希和脱敏载荷，模拟与 SSE 事件去重并可�
   expect(stream!.close).toHaveBeenCalledTimes(1)
 })
 
-it('从组织目录发起邀请会带入同一空间的组织和岗位', async () => {
+it('从组织目录发起邀请会带入同一空间的选定部门进入邀请成员工作台', async () => {
   const user = userEvent.setup()
   await mount('?section=org-directory', {
     spaces: async () => ({ items: [space] }), organizationDirectory: async () => directory,
   })
   await user.click(await within(await screen.findByRole('region', { name: '组织树' })).findByRole('button', { name: /设计部/ }))
   await user.click(within(screen.getByRole('region', { name: '岗位树' })).getByRole('button', { name: /设计师/ }))
-  await user.click(screen.getByRole('button', { name: '发送邮件邀请' }))
-  const drawer = within(await screen.findByRole('dialog', { name: '发送邮件邀请' }))
-  await waitFor(() => expect((drawer.getByLabelText('主岗位') as HTMLSelectElement).value).toBe('designer'))
-  expect((drawer.getByLabelText('归属组织') as HTMLSelectElement).value).toBe('department')
-  expect(drawer.getByText('目标企业空间 · 示例企业空间')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '发送邮件邀请' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '邀请成员' }))
+  const cfg = within(await screen.findByRole('region', { name: '当前配置' }))
+  expect(cfg.getByText('设计部')).toBeTruthy()
 })
 
 it('没有事件流时全局同步仍发现新消息，并支持全部已读', async () => {
@@ -485,4 +483,117 @@ it('左侧导航折叠后展示分组图标磁贴，悬停或点击弹出白底�
   expect(location.search).toBe('?section=system-strategy')
   expect(tabs().getByRole('tab', { name: '系统策略', selected: true })).toBeTruthy()
   expect(screen.queryByRole('region', { name: '系统设置子菜单' })).toBeNull()
+})
+
+it('智能服务、日志审计与系统权限各工作台均支持 JNPF 左侧分类树检索、折叠与隐藏/展开切换', async () => {
+  const user = userEvent.setup()
+  const sampleRole: Role = {
+    id: 'role-admin',
+    code: 'admin',
+    name: '管理员',
+    category: 'user',
+    dataScope: 'all',
+    isSystem: true,
+    menuIds: [],
+    actionCodes: [],
+    description: '系统管理员',
+    bindings: [],
+  }
+  await mount('?section=agent-services', {
+    spaces: async () => ({ items: [space] }),
+    agentServices: async () => ({ items: [service] }),
+    auditOverview: async () => ({
+      chainValid: true,
+      latestBlock: 12,
+      todayLogins: 3,
+      todayFailedLogins: 0,
+      activePushSubscribers: 1,
+      todayNotifications: 2,
+    }),
+    notifications: async (): Promise<Notifications> => ({
+      unreadCount: 0,
+      items: [],
+      rules: [],
+    }),
+    menus: async () => ({ items: [], apps: [] }),
+    apps: async () => ({ items: [] }),
+    organizationDirectory: async () => directory,
+    members: async () => ({ total: 1, items: [member] }),
+    invitations: async () => ({ invitations: [], applications: [pending] }),
+    rbac: async () => ({
+      roles: [sampleRole],
+      identities: [{ id: 'id-1', code: 'admin_view', name: '管理视角', description: '', sortOrder: 1, isSystem: true, roleIds: ['role-admin'], lockedRoleIds: ['role-admin'], positionIds: [] }],
+    }),
+    subjectAuthorize: async (_t, subjectType, subjectId) => ({
+      subjectType,
+      subjectId,
+      applications: [],
+      menus: [],
+      agentServices: [service],
+      maxPermissions: null,
+      grant: { menuIds: [], buttonIds: [], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: [] },
+      ceiling: { menuIds: [], buttonIds: [], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: [] },
+    }),
+  })
+
+  // 1. 智能服务：左侧分类树检索、按绑定智能体筛选、折叠/隐藏/展开与重置
+  const agentPage = within(await screen.findByRole('region', { name: '智能服务' }))
+  await user.click(await agentPage.findByRole('button', { name: /巡检助手/ }))
+  await user.type(agentPage.getByLabelText('搜索服务分类'), '巡检')
+  await user.clear(agentPage.getByLabelText('搜索服务分类'))
+  await user.click(agentPage.getByRole('button', { name: '收起 绑定智能体' }))
+  await user.click(agentPage.getByRole('button', { name: '展开 绑定智能体' }))
+  await user.click(agentPage.getByRole('button', { name: '隐藏左侧分类' }))
+  expect(agentPage.queryByRole('complementary', { name: '智能服务分类' })).toBeNull()
+  await user.click(agentPage.getByRole('button', { name: '展开左侧分类' }))
+  expect(agentPage.getByRole('complementary', { name: '智能服务分类' })).toBeTruthy()
+  await user.click(agentPage.getByRole('button', { name: '重置' }))
+
+  // 2. 日志审计与消息：切换至一级模块「系统管理」，验证左侧树分组收起展开、隐藏与展开
+  await user.click(screen.getByRole('button', { name: '系统管理' }))
+  const nav = menu()
+  const auditGroup = nav.getByRole('button', { name: '系统日志与消息' })
+  if (auditGroup.getAttribute('aria-expanded') === 'false') await user.click(auditGroup)
+  await user.click(nav.getByRole('link', { name: '日志审计与消息' }))
+  const auditPage = within(await screen.findByRole('region', { name: '日志审计与消息' }))
+  await user.click(await auditPage.findByRole('button', { name: '收起 日志审计中心' }))
+  await user.click(auditPage.getByRole('button', { name: '展开 日志审计中心' }))
+  await user.click(auditPage.getByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(auditPage.getByRole('button', { name: '展开左侧分类' }))
+  await user.click(auditPage.getByRole('button', { name: '重置' }))
+
+  // 3. 系统权限各页（菜单管理、组织管理、用户管理、角色管理、身份管理、权限管理）左侧树隐藏与展开
+  const permGroup = nav.getByRole('button', { name: '系统权限' })
+  if (permGroup.getAttribute('aria-expanded') === 'false') await user.click(permGroup)
+
+  await user.click(nav.getByRole('link', { name: '菜单管理' }))
+  const menuPage = within(await screen.findByRole('region', { name: '菜单管理' }))
+  await user.type(await menuPage.findByLabelText('搜索所属应用'), 'DSH')
+  await user.click(menuPage.getByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(menuPage.getByRole('button', { name: '展开左侧分类' }))
+
+  await user.click(nav.getByRole('link', { name: '组织管理' }))
+  const orgPage = within(await screen.findByRole('region', { name: '组织管理' }))
+  await user.click(await orgPage.findByRole('button', { name: '隐藏组织栏' }))
+  await user.click(orgPage.getByRole('button', { name: '展开左侧分类' }))
+
+  await user.click(nav.getByRole('link', { name: '用户管理' }))
+  const usersPage = within(await screen.findByRole('region', { name: '用户管理' }))
+  await user.click(await usersPage.findByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(usersPage.getByRole('button', { name: '展开左侧分类' }))
+
+  await user.click(nav.getByRole('link', { name: '角色管理' }))
+  const rolesPage = within(await screen.findByRole('region', { name: '角色管理' }))
+  await user.click(await rolesPage.findByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(rolesPage.getByRole('button', { name: '展开左侧分类' }))
+
+  await user.click(nav.getByRole('link', { name: '身份管理' }))
+  const idPage = within(await screen.findByRole('region', { name: '身份管理' }))
+  await user.click(await idPage.findByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(idPage.getByRole('button', { name: '展开左侧分类' }))
+
+  await user.click(nav.getByRole('link', { name: '权限管理' }))
+  const permPage = within(await screen.findByRole('region', { name: '权限管理' }))
+  await user.click(await permPage.findByRole('button', { name: '隐藏左侧分类' }))
+  await user.click(permPage.getByRole('button', { name: '展开左侧分类' }))
 })

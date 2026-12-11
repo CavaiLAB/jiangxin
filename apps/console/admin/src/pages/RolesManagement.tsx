@@ -1,17 +1,17 @@
 import { useContext, useState } from 'react'
 import { Button, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Building2, FileX2, IdCard, Lock, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, UsersRound, X,
+  AlignJustify, Building2, FileX2, IdCard, Lock, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UsersRound, X,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
-  BindingInput, ConstraintKind, Member, OperationsApi,
+  BindingInput, ConstraintKind, EnterpriseSpace, Member, OperationsApi,
   Organization, OrganizationDirectory, PlatformModelRole, Position, Role, RoleCategory,
 } from '../api'
 import { orgTypeLabels } from './OrganizationDirectory'
 import {
-  Badge, CheckList, EmptyBox, field, genderLabels, PermissionSpaceBar,
-  ReadStatus, renderRequiredLabel, required, Segments, statusLabels, Table, useAction,
+  Badge, CheckList, EmptyBox, field, genderLabels,
+  ReadStatus, renderRequiredLabel, required, Segments, SpacePicker, statusLabels, Table, TableScope, TableSettings, useAction,
   useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -79,25 +79,43 @@ export function RolesManagement({ api, navigate, onAccessError }: JxPageProps & 
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
   const [section, setSection] = useState<'workspace' | 'platform'>('workspace')
   return <Workspace title="角色管理">
-    {!locked && api.platformModelRoles && <Segments label="角色范围" options={[
-      { id: 'workspace', label: '企业空间角色' }, { id: 'platform', label: '平台推理角色' },
-    ] as const} value={section} change={setSection} />}
+    {!locked && api.platformModelRoles && (
+      <div className="jx-work-toolbar jx-space-topbar">
+        <Segments label="角色范围" options={[
+          { id: 'workspace', label: '企业空间角色' }, { id: 'platform', label: '平台推理角色' },
+        ] as const} value={section} change={setSection} />
+      </div>
+    )}
     {section === 'platform' && !locked && api.platformModelRoles ? (
       <PlatformInferenceRoles api={api} onError={onAccessError} />
     ) : <>
-      <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
       <ReadStatus state={spaces} />
-      {tenant ? <RolesWorkbench key={tenant} tenant={tenant} api={api} navigate={navigate} onError={onAccessError} /> : !spaces.pending && <EmptyBox label="暂无企业空间" />}
+      {tenant ? (
+        <RolesWorkbench
+          key={tenant}
+          tenant={tenant}
+          spaces={items}
+          locked={locked}
+          selectSpace={select}
+          api={api}
+          navigate={navigate}
+          onError={onAccessError}
+        />
+      ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
     </>}
   </Workspace>
 }
 
-function RolesWorkbench({ tenant, api, navigate, onError }: {
+function RolesWorkbench({ tenant, spaces, locked, selectSpace, api, navigate, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   navigate(route: string): void
   onError(error: unknown): void
 }) {
+  const [leftHidden, setLeftHidden] = useState(false)
   const [category, setCategory] = useState<RoleCategory>('user')
   const [roleKeyword, setRoleKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -151,59 +169,99 @@ function RolesWorkbench({ tenant, api, navigate, onError }: {
 
   return <>
     <ReadStatus state={rbac} /><ReadStatus state={directory} />
-    <div className="jx-two-split jx-rbac-split">
-      <aside className="jx-tree-pane jx-org-tree-pane" aria-label="角色列表">
-        <header className="jx-tree-header">
-          <strong>角色</strong>
-          <Button size="sm" variant="ghost" aria-label="新建角色" title="新建角色" icon={<Plus size={15} />} onClick={() => setRoleEditor('new')} />
-        </header>
-        <div className="jx-role-cat-tabs">
-          <Segments label="角色类别" options={categories} value={category} change={next => {
-            setCategory(next)
-            setCheckedBindingIds([])
-          }} />
-          {category === 'org' && <p className="jx-tree-hint">组织角色用于给组织附加权限</p>}
-          {category === 'position' && <p className="jx-tree-hint">岗位角色用于给岗位附加权限</p>}
-        </div>
-        <div className="jx-tree-search-wrap">
-          <input className="jx-tree-search" type="search" aria-label="搜索角色" placeholder="搜索角色名称 / 编码…" value={roleKeyword} onChange={e => setRoleKeyword(e.target.value)} />
-        </div>
-        {categoryRoles.length ? (
-          <ul className="jx-org-tree-list">
-            {categoryRoles.map(item => {
-              const selected = item.id === activeRole?.id
-              return <li key={item.id}>
-                <div className="jx-tree-row" data-selected={selected || undefined}>
-                  <button type="button" className="jx-tree-item" aria-pressed={selected} onClick={() => { setSelectedId(item.id); setCheckedBindingIds([]) }}>
-                    <span className="jx-tree-node-icon" aria-hidden><ShieldCheck size={15} /></span>
-                    <span className="jx-tree-node-name">{item.name}</span>
-                    {item.isCondition && <Badge tone="amber">约束</Badge>}
-                    {item.isSystem && <Badge tone="neutral">内置</Badge>}
-                  </button>
-                  {selected && !item.isSystem && (
-                    <div className="jx-tree-row-actions">
-                      <button type="button" className="jx-tree-mini-btn" aria-label={'编辑角色 ' + item.name} title="编辑角色" onClick={() => setRoleEditor(item)}>
-                        <Pencil size={12} />
-                      </button>
-                      <button type="button" className="jx-tree-mini-btn danger" aria-label={'删除角色 ' + item.name} title="删除角色" onClick={() => setDeletingRole(item)}>
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </li>
-            })}
-          </ul>
-        ) : <EmptyBox label="暂无角色" />}
-      </aside>
+    <div className="jx-two-split jx-rbac-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="角色列表">
+          <header className="jx-tree-header">
+            <strong>角色</strong>
+            <div className="jx-tools jx-tree-header-tools">
+              <button type="button" className="jx-tree-header-btn" aria-label="新建角色" title="新建角色" onClick={() => setRoleEditor('new')}>
+                <Plus size={16} />
+              </button>
+              <button type="button" className="jx-tree-header-btn" aria-label="隐藏左侧分类" title="隐藏左侧角色栏" onClick={() => setLeftHidden(true)}>
+                <AlignJustify size={15} />
+              </button>
+            </div>
+          </header>
+          <div className="jx-role-cat-tabs">
+            <Segments label="角色类别" options={categories} value={category} change={next => {
+              setCategory(next)
+              setCheckedBindingIds([])
+            }} />
+            {category === 'org' && <p className="jx-tree-hint">组织角色用于给组织附加权限</p>}
+            {category === 'position' && <p className="jx-tree-hint">岗位角色用于给岗位附加权限</p>}
+          </div>
+          <div className="jx-plugin-tree-search">
+            <input type="search" aria-label="搜索角色" placeholder="搜索角色名称 / 编码…" value={roleKeyword} onChange={e => setRoleKeyword(e.target.value)} />
+            <Search size={14} aria-hidden />
+          </div>
+          {categoryRoles.length ? (
+            <ul className="jx-org-tree-list jx-plugin-tree-list">
+              {categoryRoles.map(item => {
+                const selected = item.id === activeRole?.id
+                return <li key={item.id}>
+                  <div className="jx-tree-row" data-selected={selected || undefined}>
+                    <button type="button" className="jx-tree-item" aria-pressed={selected} onClick={() => { setSelectedId(item.id); setCheckedBindingIds([]) }}>
+                      <span className="jx-tree-node-icon" aria-hidden><ShieldCheck size={15} /></span>
+                      <span className="jx-tree-node-name">{item.name}</span>
+                      {item.isCondition && <Badge tone="amber">约束</Badge>}
+                      {item.isSystem && <Badge tone="neutral">内置</Badge>}
+                    </button>
+                    {selected && !item.isSystem && (
+                      <div className="jx-tree-row-actions">
+                        <button type="button" className="jx-tree-mini-btn" aria-label={'编辑角色 ' + item.name} title="编辑角色" onClick={() => setRoleEditor(item)}>
+                          <Pencil size={12} />
+                        </button>
+                        <button type="button" className="jx-tree-mini-btn danger" aria-label={'删除角色 ' + item.name} title="删除角色" onClick={() => setDeletingRole(item)}>
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              })}
+            </ul>
+          ) : <EmptyBox label="暂无角色" />}
+        </aside>
+      )}
 
       <section className="jx-work-center" aria-label="角色绑定">
         {activeRole ? <>
-          <div className="jx-work-toolbar jx-work-title">
-            <div>
-              <h2>{activeRole.name}</h2>
-              <code>{activeRole.code}</code>
-              {activeRole.description && <small className="jx-role-desc"> · {activeRole.description}</small>}
+          <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
+            e.preventDefault()
+            setBindingKeyword(field(new FormData(e.currentTarget), 'q'))
+          }} onReset={() => setBindingKeyword('')}>
+            {leftHidden && (
+              <button
+                type="button"
+                className="jx-plugin-expand-tree-btn"
+                aria-label="展开左侧分类"
+                title="展开左侧角色栏"
+                onClick={() => setLeftHidden(false)}
+              >
+                <PanelLeftOpen size={15} />
+                <span>角色</span>
+              </button>
+            )}
+            <label>关键词<input name="q" placeholder="请输入名称或编码关键词" /></label>
+            {(!locked || spaces.length > 1) && (
+              <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+            )}
+            <Button type="submit" variant="primary" size="sm">查询</Button>
+            <Button type="reset" size="sm" variant="outline">重置</Button>
+          </form>
+
+          <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+            <div className="jx-tools">
+              <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setPickerOpen(true)}>{addBtnLabel}</Button>
+              <button type="button" className="jx-remove-link" disabled={!validChecked.length} onClick={() => setRemovingBindingIds(validChecked)}>
+                <FileX2 size={14} aria-hidden />移除
+              </button>
+              {validChecked.length > 0 && <span className="jx-muted">已选 {validChecked.length} 项</span>}
+              <span className="jx-entity-pill-divider" aria-hidden />
+              <h2 className="jx-inline-entity-heading">{activeRole.name}</h2>
+              <code className="jx-inline-entity-code">{activeRole.code}</code>
+              {activeRole.description && <small className="jx-role-desc">· {activeRole.description}</small>}
             </div>
             <div className="jx-tools">
               <Button size="sm" variant="outline" icon={<Lock size={14} />} onClick={() => navigate('permissions')}>配置权限</Button>
@@ -211,33 +269,20 @@ function RolesWorkbench({ tenant, api, navigate, onError }: {
                 <Button size="sm" variant="outline" onClick={() => setRoleEditor(activeRole)}>编辑角色</Button>
                 <Button size="sm" variant="ghost" onClick={() => setDeletingRole(activeRole)}>删除角色</Button>
               </>}
-            </div>
-          </div>
-
-          <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
-            e.preventDefault()
-            setBindingKeyword(field(new FormData(e.currentTarget), 'q'))
-          }} onReset={() => setBindingKeyword('')}>
-            <label>关键词<input name="q" placeholder="请输入名称或编码关键词" /></label>
-            <Button type="submit" variant="primary" size="sm">查询</Button>
-            <Button type="reset" size="sm" variant="outline">重置</Button>
-          </form>
-
-          <div className="jx-work-toolbar jx-table-action-bar">
-            <div className="jx-tools">
-              <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setPickerOpen(true)}>{addBtnLabel}</Button>
-              <button type="button" className="jx-remove-link" disabled={!validChecked.length} onClick={() => setRemovingBindingIds(validChecked)}>
-                <FileX2 size={14} aria-hidden />移除
-              </button>
-              {validChecked.length > 0 && <span className="jx-muted">已选 {validChecked.length} 项</span>}
-            </div>
-            <div className="jx-tools">
-              <Button size="sm" variant="ghost" aria-label="刷新角色绑定" title="刷新角色绑定" onClick={rbac.refresh} icon={<RefreshCw size={14} />} />
+              <TableSettings
+                label="刷新角色绑定"
+                loading={rbac.reloading || (category === 'user' && members.reloading)}
+                onRefresh={() => {
+                  setCheckedBindingIds([])
+                  rbac.refresh()
+                  if (category === 'user') members.refresh()
+                }}
+              />
             </div>
           </div>
 
           {category === 'user' && (
-            <Table label="角色成员列表" columns={[
+            <Table label="角色成员列表" loading={rbac.reloading || members.reloading} columns={[
               <input type="checkbox" aria-label="全选绑定对象" checked={allChecked} disabled={!filteredBindings.length}
                 onChange={e => setCheckedBindingIds(e.target.checked ? filteredBindings.map(b => b.id) : [])} />,
               '序号', '账号', '姓名', '性别', '手机', '所属岗位', '状态', '操作',
@@ -263,7 +308,7 @@ function RolesWorkbench({ tenant, api, navigate, onError }: {
           )}
 
           {category === 'org' && (
-            <Table label="角色组织列表" columns={[
+            <Table label="角色组织列表" loading={rbac.reloading} columns={[
               <input type="checkbox" aria-label="全选绑定对象" checked={allChecked} disabled={!filteredBindings.length}
                 onChange={e => setCheckedBindingIds(e.target.checked ? filteredBindings.map(b => b.id) : [])} />,
               '序号', '编码', '名称', '类型', '上级组织', '排序', '操作',
@@ -288,7 +333,7 @@ function RolesWorkbench({ tenant, api, navigate, onError }: {
           )}
 
           {category === 'position' && (
-            <Table label="角色岗位列表" columns={[
+            <Table label="角色岗位列表" loading={rbac.reloading} columns={[
               <input type="checkbox" aria-label="全选绑定对象" checked={allChecked} disabled={!filteredBindings.length}
                 onChange={e => setCheckedBindingIds(e.target.checked ? filteredBindings.map(b => b.id) : [])} />,
               '序号', '编码', '名称', '所属组织', '排序', '操作',
@@ -310,7 +355,21 @@ function RolesWorkbench({ tenant, api, navigate, onError }: {
               }
             })} />
           )}
-        </> : <EmptyBox label="请在左侧选择或新建一个角色" />}
+        </> : <>
+          {(leftHidden || !locked || spaces.length > 1) && (
+            <div className="jx-work-toolbar jx-search-header">
+              {leftHidden && (
+                <button type="button" className="jx-plugin-expand-tree-btn" aria-label="展开左侧分类" onClick={() => setLeftHidden(false)}>
+                  <PanelLeftOpen size={15} /><span>角色</span>
+                </button>
+              )}
+              {(!locked || spaces.length > 1) && (
+                <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+              )}
+            </div>
+          )}
+          <EmptyBox label="请在左侧选择或新建一个角色" />
+        </>}
       </section>
     </div>
 

@@ -7,13 +7,13 @@ import {
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
-  GrantSet, OperationsApi, Organization, OrganizationDirectory,
+  EnterpriseSpace, GrantSet, OperationsApi, Organization, OrganizationDirectory,
   PermissionGroup, PermissionGroupTarget, Position, Role,
 } from '../api'
 import { AuthorizeMatrixPanel } from './authorize-matrix'
 import {
-  Badge, EmptyBox, field, formatDate, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
-  required, Segments, Table, useAction, useRead, useSpace,
+  Badge, EmptyBox, field, formatDate, ReadStatus, renderRequiredLabel,
+  required, Segments, SpacePicker, Table, TableScope, TableSettings, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -22,14 +22,26 @@ const emptyDir: OrganizationDirectory = { organizations: [], positions: [], grou
 export function PermissionGroups({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
   return <Workspace title="权限集合">
-    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
-    {tenant ? <PermissionGroupsWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <EmptyBox label="暂无企业空间" />}
+    {tenant ? (
+      <PermissionGroupsWorkbench
+        key={tenant}
+        tenant={tenant}
+        spaces={items}
+        locked={locked}
+        selectSpace={select}
+        api={api}
+        onError={onAccessError}
+      />
+    ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function PermissionGroupsWorkbench({ tenant, api, onError }: {
+function PermissionGroupsWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
@@ -53,21 +65,25 @@ function PermissionGroupsWorkbench({ tenant, api, onError }: {
       setKeyword(field(new FormData(e.currentTarget), 'q'))
     }} onReset={() => setKeyword('')}>
       <label>关键词<input name="q" placeholder="搜索权限集合名称或编码" /></label>
+      {(!locked || spaces.length > 1) && (
+        <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+      )}
       <Button type="submit" variant="primary" size="sm">查询</Button>
       <Button type="reset" size="sm" variant="outline">重置</Button>
     </form>
 
-    <div className="jx-work-toolbar jx-table-action-bar">
+    <TableScope>
+    <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
       <div className="jx-tools">
         <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor('new')}>新建</Button>
       </div>
       <div className="jx-tools">
-        <Button size="sm" variant="ghost" aria-label="刷新权限集合" title="刷新权限集合" onClick={groupsState.refresh} icon={<RefreshCw size={14} />} />
+        <TableSettings label="刷新权限集合" loading={groupsState.reloading} onRefresh={groupsState.refresh} />
       </div>
     </div>
 
     <ReadStatus state={groupsState} />
-    <Table label="权限集合列表" columns={[
+    <Table label="权限集合列表" loading={groupsState.reloading} columns={[
       '序号', '权限集合名称', '权限集合编码', '已授权对象', '说明', '创建时间', '排序', '操作',
     ]} rows={items.map((group, idx) => {
       const moreEntries: MenuEntry[] = [
@@ -123,6 +139,7 @@ function PermissionGroupsWorkbench({ tenant, api, onError }: {
         ],
       }
     })} />
+    </TableScope>
 
     {editor && (
       <WorkbenchForm title={editor === 'new' ? '新建权限集合' : '编辑权限集合'} close={() => setEditor(null)} onError={onError} submit={async form => {

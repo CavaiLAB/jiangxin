@@ -73,29 +73,31 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
     const enabledModelsCount = catalog?.models.filter(m => m.enabled).length ?? 0
 
     return (
-      <section className="model-page home-page">
-        <header className="home-hero">
-          <div className="home-hero-main">
-            <div className="heading-with-tag">
-              <h1>你好，{displayName}</h1>
-              <Tag tone="info">{isPlatform ? '平台超级管理员' : '组织管理员'}</Tag>
-              {isPlatform && (
-                <Tag tone={enterprise.configured ? 'success' : 'warning'}>
-                  {enterprise.configured ? enterprise.shortName : '待设置企业信息'}
-                </Tag>
-              )}
-            </div>
-            <p>
+      <section className="jx-content-wrapper vertical home-page">
+        <header className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+          <div className="jx-tools">
+            <h1 className="jx-inline-entity-heading" style={{ fontSize: 15 }}>你好，{displayName}</h1>
+            <Tag tone="info">{isPlatform ? '平台超级管理员' : '组织管理员'}</Tag>
+            {isPlatform && (
+              <Tag tone={enterprise.configured ? 'success' : 'warning'}>
+                {enterprise.configured ? enterprise.shortName : '待设置企业信息'}
+              </Tag>
+            )}
+            <span className="jx-entity-pill-divider" aria-hidden />
+            <span className="jx-muted">
               {enterprise.configured
-                ? `${enterprise.name} · 统一管理当前公司的企业品牌、管理端与客户端登录策略及本地模型推理服务。`
-                : '欢迎进入匠心管理控制台。建议先完善当前公司的企业信息，并分别确认管理端与员工客户端的登录方式。'}
-            </p>
+                ? `${enterprise.name} · 企业品牌、认证策略与模型推理总览`
+                : '建议先完善企业基础参数，并确认管理端与员工客户端的登录方式'}
+            </span>
           </div>
-          <Button variant="outline" disabled={loading} onClick={() => retry(n => n + 1)} icon={<RefreshCw size={14} />}>
-            刷新概览
-          </Button>
+          <div className="jx-tools">
+            <Button size="sm" variant="outline" disabled={loading} onClick={() => retry(n => n + 1)} icon={<RefreshCw size={14} />}>
+              刷新概览
+            </Button>
+          </div>
         </header>
 
+        <div className="jx-plugin-catalog-scroll" style={{ display: 'grid', gap: 16 }}>
         {loading ? (
           <div className="home-loading" role="status" aria-busy="true">
             <Spinner />
@@ -271,6 +273,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
             </div>
           </>
         )}
+        </div>
       </section>
     )
   }

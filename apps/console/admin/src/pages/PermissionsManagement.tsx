@@ -1,16 +1,16 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight,
-  IdCard, Search, ShieldCheck,
+  AlignJustify, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight,
+  IdCard, PanelLeftOpen, Search, ShieldCheck,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
-  AuthorizeSubjectType, GrantSet, OperationsApi,
+  AuthorizeSubjectType, EnterpriseSpace, GrantSet, OperationsApi,
   Organization, OrganizationDirectory, Position, Role, RoleCategory,
 } from '../api'
 import { AuthorizeMatrixPanel } from './authorize-matrix'
 import {
-  Badge, EmptyBox, PermissionSpaceBar, ReadStatus, required, Segments,
+  Badge, EmptyBox, ReadStatus, required, Segments, SpacePicker,
   useAction, useRead, useSpace, Workspace,
 } from './workbench'
 
@@ -76,20 +76,32 @@ function buildOrgPosTree(organizations: Organization[], positions: Position[]): 
 export function PermissionsManagement({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
   return <Workspace title="权限管理">
-    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
-    {tenant ? <PermissionsWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <EmptyBox label="暂无企业空间" />}
+    {tenant ? (
+      <PermissionsWorkbench
+        key={tenant}
+        tenant={tenant}
+        spaces={items}
+        locked={locked}
+        selectSpace={select}
+        api={api}
+        onError={onAccessError}
+      />
+    ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function PermissionsWorkbench({ tenant, api, onError }: {
+function PermissionsWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
   const [subjectTab, setSubjectTab] = useState<'orgPos' | 'role'>('orgPos')
+  const [leftHidden, setLeftHidden] = useState(false)
   const [wide, setWide] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
   const [keyword, setKeyword] = useState('')
   const [closedKeys, setClosedKeys] = useState<string[]>([])
   const [selected, setSelected] = useState<{ subjectType: Extract<AuthorizeSubjectType, 'org' | 'position' | 'role'>; subjectId: string; label: string } | null>(null)
@@ -178,68 +190,96 @@ function PermissionsWorkbench({ tenant, api, onError }: {
     })
   }
 
+  const expandBtn = leftHidden ? (
+    <button
+      type="button"
+      className="jx-plugin-expand-tree-btn"
+      aria-label="展开左侧分类"
+      title="展开左侧授权对象树"
+      onClick={() => setLeftHidden(false)}
+    >
+      <PanelLeftOpen size={15} />
+      <span>对象树</span>
+    </button>
+  ) : undefined
+  const spaceNode = (!locked || spaces.length > 1)
+    ? <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+    : undefined
+
   return <>
     <ReadStatus state={directory} /><ReadStatus state={rbac} />
-    <div className="jx-two-split jx-rbac-split">
-      <aside className="jx-tree-pane jx-org-tree-pane" data-wide={wide || undefined} aria-label="授权对象树">
-        <header className="jx-tree-header">
-          <Segments label="授权主体类别" options={[
-            { id: 'orgPos', label: '组织权限' },
-            { id: 'role', label: '角色权限' },
-          ] as const} value={subjectTab} change={setSubjectTab} />
-          <div className="jx-tools jx-tree-header-tools">
-            <button type="button" className="jx-tree-header-btn" data-active={searchOpen || undefined}
-              aria-label="搜索授权对象开关" onClick={() => { setSearchOpen(v => !v); if (searchOpen) setKeyword('') }}>
-              <Search size={14} />
-            </button>
-            <button type="button" className="jx-tree-header-btn" aria-label={wide ? '收起对象树' : '展开对象树'}
-              onClick={() => setWide(v => !v)}>
-              {wide ? <ChevronsLeft size={15} /> : <ChevronsRight size={15} />}
-            </button>
-          </div>
-        </header>
+    <div className="jx-two-split jx-rbac-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" data-wide={wide || undefined} aria-label="授权对象树">
+          <header className="jx-tree-header">
+            <Segments label="授权主体类别" options={[
+              { id: 'orgPos', label: '组织权限' },
+              { id: 'role', label: '角色权限' },
+            ] as const} value={subjectTab} change={setSubjectTab} />
+            <div className="jx-tools jx-tree-header-tools">
+              <button type="button" className="jx-tree-header-btn" aria-label={wide ? '收起对象树' : '展开对象树'}
+                title={wide ? '恢复标准宽度' : '展开宽屏视图'} onClick={() => setWide(v => !v)}>
+                {wide ? <ChevronsLeft size={15} /> : <ChevronsRight size={15} />}
+              </button>
+              <button type="button" className="jx-tree-header-btn" aria-label="隐藏左侧分类" title="隐藏左侧授权对象树"
+                onClick={() => setLeftHidden(true)}>
+                <AlignJustify size={15} />
+              </button>
+            </div>
+          </header>
 
-        {searchOpen && (
-          <div className="jx-tree-search-wrap">
-            <input className="jx-tree-search" type="search" aria-label="搜索授权对象" placeholder="搜索组织、岗位或角色…"
-              value={keyword} onChange={e => setKeyword(e.target.value)} autoFocus />
+          <div className="jx-plugin-tree-search">
+            <input
+              type="search"
+              aria-label="搜索授权对象"
+              placeholder="搜索组织、岗位或角色…"
+              value={keyword}
+              onChange={e => setKeyword(e.target.value)}
+            />
+            <Search size={14} aria-hidden />
           </div>
-        )}
 
-        {subjectTab === 'orgPos' ? (
-          mixedTree.length ? <ul className="jx-org-tree-list">{renderMixedNodes(mixedTree)}</ul> : <EmptyBox label="暂无组织与岗位" />
-        ) : (
-          <div className="jx-group-items">
-            {roleGroups.map(group => {
-              const matched = group.items.filter(r => !kw || (r.name + ' ' + r.code).toLocaleLowerCase().includes(kw))
-              if (!matched.length) return null
-              return <div key={group.cat}>
-                <h2>{group.label}</h2>
-                {matched.map(r => {
-                  const isSelected = selected?.subjectType === 'role' && selected.subjectId === r.id
-                  return <div key={r.id} className="jx-tree-row" data-selected={isSelected || undefined}>
-                    <button
-                      type="button"
-                      className="jx-tree-item"
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        setNotice('')
-                        setSelected({ subjectType: 'role', subjectId: r.id, label: r.name })
-                      }}
-                    >
-                      <span className="jx-tree-node-icon" aria-hidden><ShieldCheck size={14} /></span>
-                      <span className="jx-tree-node-name">{r.name}</span>
-                      {r.isSystem && <Badge tone="neutral">内置</Badge>}
-                    </button>
-                  </div>
-                })}
-              </div>
-            })}
-          </div>
-        )}
-      </aside>
+          {subjectTab === 'orgPos' ? (
+            mixedTree.length ? <ul className="jx-org-tree-list jx-plugin-tree-list">{renderMixedNodes(mixedTree)}</ul> : <EmptyBox label="暂无组织与岗位" />
+          ) : (
+            <div className="jx-group-items">
+              {roleGroups.map(group => {
+                const matched = group.items.filter(r => !kw || (r.name + ' ' + r.code).toLocaleLowerCase().includes(kw))
+                if (!matched.length) return null
+                return <div key={group.cat}>
+                  <h2>{group.label}</h2>
+                  {matched.map(r => {
+                    const isSelected = selected?.subjectType === 'role' && selected.subjectId === r.id
+                    return <div key={r.id} className="jx-tree-row" data-selected={isSelected || undefined}>
+                      <button
+                        type="button"
+                        className="jx-tree-item"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setNotice('')
+                          setSelected({ subjectType: 'role', subjectId: r.id, label: r.name })
+                        }}
+                      >
+                        <span className="jx-tree-node-icon" aria-hidden><ShieldCheck size={14} /></span>
+                        <span className="jx-tree-node-name">{r.name}</span>
+                        {r.isSystem && <Badge tone="neutral">内置</Badge>}
+                      </button>
+                    </div>
+                  })}
+                </div>
+              })}
+            </div>
+          )}
+        </aside>
+      )}
 
       <section className="jx-work-center" aria-label="五维权限矩阵">
+        {(!selected || !authOverview.data) && (expandBtn || spaceNode) && (
+          <div className="jx-work-toolbar jx-search-header">
+            {expandBtn}
+            <div style={{ marginInlineStart: 'auto' }}>{spaceNode}</div>
+          </div>
+        )}
         {selected ? <>
           <ReadStatus state={authOverview} />
           {authOverview.data && (
@@ -255,6 +295,8 @@ function PermissionsWorkbench({ tenant, api, onError }: {
               busy={action.busy}
               error={action.error}
               notice={notice}
+              leading={expandBtn}
+              trailing={spaceNode}
               onSave={handleSave}
             />
           )}

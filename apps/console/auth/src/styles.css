@@ -1051,7 +1051,8 @@ body[data-ds-dark-theme] .jx-invite-field {
   background: var(--jx-cc-field);
 }
 
-.jx-invite-field input {
+.jx-invite-field input,
+.jx-invite-field select {
   flex: 1;
   min-width: 0;
   padding: 10px 0;
@@ -1062,16 +1063,29 @@ body[data-ds-dark-theme] .jx-invite-field {
   font-size: 14px;
 }
 
+.jx-invite-field select {
+  cursor: pointer;
+}
+
+.jx-invite-code-input {
+  text-align: center;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 .jx-invite-field input::placeholder {
   color: var(--dsw-alias-label-secondary);
 }
 
-.jx-invite-field:has(input:focus-visible) {
+.jx-invite-field:has(input:focus-visible),
+.jx-invite-field:has(select:focus-visible) {
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;
 }
 
-.jx-compact-card .jx-invite-field input:focus-visible {
+.jx-compact-card .jx-invite-field input:focus-visible,
+.jx-compact-card .jx-invite-field select:focus-visible {
   outline: none;
 }
 

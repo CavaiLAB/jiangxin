@@ -1,13 +1,13 @@
 import { useContext, useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  FileX2, IdCard, KeyRound, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, X,
+  AlignJustify, FileX2, IdCard, KeyRound, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { IdentityBundle, OperationsApi, OrganizationDirectory, Position, Role } from '../api'
+import type { EnterpriseSpace, IdentityBundle, OperationsApi, OrganizationDirectory, Position, Role } from '../api'
 import {
-  Badge, EmptyBox, field, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
-  required, Segments, Table, useAction, useRead, useSpace,
+  Badge, EmptyBox, field, ReadStatus, renderRequiredLabel,
+  required, Segments, SpacePicker, Table, TableScope, TableSettings, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -16,17 +16,30 @@ const emptyDir: OrganizationDirectory = { organizations: [], positions: [], grou
 export function IdentitiesManagement({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
   return <Workspace title="身份管理">
-    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
-    {tenant ? <IdentitiesWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <EmptyBox label="暂无企业空间" />}
+    {tenant ? (
+      <IdentitiesWorkbench
+        key={tenant}
+        tenant={tenant}
+        spaces={items}
+        locked={locked}
+        selectSpace={select}
+        api={api}
+        onError={onAccessError}
+      />
+    ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function IdentitiesWorkbench({ tenant, api, onError }: {
+function IdentitiesWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
+  const [leftHidden, setLeftHidden] = useState(false)
   const [identityKeyword, setIdentityKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [tab, setTab] = useState<'role' | 'position'>('role')
@@ -77,73 +90,91 @@ function IdentitiesWorkbench({ tenant, api, onError }: {
 
   return <>
     <ReadStatus state={rbac} /><ReadStatus state={directory} />
-    <div className="jx-two-split jx-rbac-split">
-      <aside className="jx-tree-pane jx-org-tree-pane" aria-label="身份列表">
-        <header className="jx-tree-header">
-          <strong>身份</strong>
-          <Button size="sm" variant="ghost" aria-label="新建身份" title="新建身份" icon={<Plus size={15} />} onClick={() => setEditor('new')} />
-        </header>
-        <div className="jx-tree-search-wrap">
-          <input className="jx-tree-search" type="search" aria-label="搜索身份" placeholder="搜索身份名称 / 编码…" value={identityKeyword} onChange={e => setIdentityKeyword(e.target.value)} />
-        </div>
-        {filteredIdentities.length ? (
-          <ul className="jx-org-tree-list">
-            {filteredIdentities.map(item => {
-              const selected = item.id === activeIdentity?.id
-              return <li key={item.id}>
-                <div className="jx-tree-row" data-selected={selected || undefined}>
-                  <button type="button" className="jx-tree-item" aria-pressed={selected} onClick={() => { setSelectedId(item.id); setCheckedIds([]) }}>
-                    <span className="jx-tree-node-icon" aria-hidden><KeyRound size={15} /></span>
-                    <span className="jx-tree-node-name">{item.name}</span>
-                    {item.isSystem && <Badge tone="neutral">系统</Badge>}
-                  </button>
-                  {selected && !item.isSystem && (
-                    <div className="jx-tree-row-actions">
-                      <button type="button" className="jx-tree-mini-btn" aria-label={'编辑身份 ' + item.name} title="编辑身份" onClick={() => setEditor(item)}>
-                        <Pencil size={12} />
-                      </button>
-                      <button type="button" className="jx-tree-mini-btn danger" aria-label={'删除身份 ' + item.name} title="删除身份" onClick={() => setDeleting(item)}>
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </li>
-            })}
-          </ul>
-        ) : <EmptyBox label="暂无身份" />}
-      </aside>
+    <div className="jx-two-split jx-rbac-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="身份列表">
+          <header className="jx-tree-header">
+            <strong>身份</strong>
+            <div className="jx-tools jx-tree-header-tools">
+              <button type="button" className="jx-tree-header-btn" aria-label="新建身份" title="新建身份" onClick={() => setEditor('new')}>
+                <Plus size={16} />
+              </button>
+              <button type="button" className="jx-tree-header-btn" aria-label="隐藏左侧分类" title="隐藏左侧身份栏" onClick={() => setLeftHidden(true)}>
+                <AlignJustify size={15} />
+              </button>
+            </div>
+          </header>
+          <div className="jx-plugin-tree-search">
+            <input type="search" aria-label="搜索身份" placeholder="搜索身份名称 / 编码…" value={identityKeyword} onChange={e => setIdentityKeyword(e.target.value)} />
+            <Search size={14} aria-hidden />
+          </div>
+          {filteredIdentities.length ? (
+            <ul className="jx-org-tree-list jx-plugin-tree-list">
+              {filteredIdentities.map(item => {
+                const selected = item.id === activeIdentity?.id
+                return <li key={item.id}>
+                  <div className="jx-tree-row" data-selected={selected || undefined}>
+                    <button type="button" className="jx-tree-item" aria-pressed={selected} onClick={() => { setSelectedId(item.id); setCheckedIds([]) }}>
+                      <span className="jx-tree-node-icon" aria-hidden><KeyRound size={15} /></span>
+                      <span className="jx-tree-node-name">{item.name}</span>
+                      {item.isSystem && <Badge tone="neutral">系统</Badge>}
+                    </button>
+                    {selected && !item.isSystem && (
+                      <div className="jx-tree-row-actions">
+                        <button type="button" className="jx-tree-mini-btn" aria-label={'编辑身份 ' + item.name} title="编辑身份" onClick={() => setEditor(item)}>
+                          <Pencil size={12} />
+                        </button>
+                        <button type="button" className="jx-tree-mini-btn danger" aria-label={'删除身份 ' + item.name} title="删除身份" onClick={() => setDeleting(item)}>
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              })}
+            </ul>
+          ) : <EmptyBox label="暂无身份" />}
+        </aside>
+      )}
 
       <section className="jx-work-center" aria-label="身份关联对象">
         {activeIdentity ? <>
-          <div className="jx-work-toolbar jx-work-title">
-            <div>
-              <h2>{activeIdentity.name}</h2>
-              <code>{activeIdentity.code}</code>
-              {activeIdentity.description && <small className="jx-role-desc"> · {activeIdentity.description}</small>}
-            </div>
-            {!activeIdentity.isSystem && (
-              <div className="jx-tools">
-                <Button size="sm" variant="outline" onClick={() => setEditor(activeIdentity)}>编辑身份</Button>
-                <Button size="sm" variant="ghost" onClick={() => setDeleting(activeIdentity)}>删除身份</Button>
-              </div>
-            )}
-          </div>
-
           <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
             e.preventDefault()
             setItemKeyword(field(new FormData(e.currentTarget), 'q'))
           }} onReset={() => setItemKeyword('')}>
+            {leftHidden && (
+              <button
+                type="button"
+                className="jx-plugin-expand-tree-btn"
+                aria-label="展开左侧分类"
+                title="展开左侧身份栏"
+                onClick={() => setLeftHidden(false)}
+              >
+                <PanelLeftOpen size={15} />
+                <span>身份</span>
+              </button>
+            )}
             <label>关键词<input name="q" placeholder="请输入角色或岗位名称 / 编码" /></label>
+            {(!locked || spaces.length > 1) && (
+              <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+            )}
             <Button type="submit" variant="primary" size="sm">查询</Button>
             <Button type="reset" size="sm" variant="outline">重置</Button>
           </form>
 
+          <TableScope>
           <div className="jx-work-toolbar jx-underline-toolbar">
-            <Segments underline label="身份关联维度" options={[
-              { id: 'role', label: '角色列表' },
-              { id: 'position', label: '岗位列表' },
-            ] as const} value={tab} change={next => { setTab(next); setCheckedIds([]) }} />
+            <div className="jx-tools">
+              <Segments underline label="身份关联维度" options={[
+                { id: 'role', label: '角色列表' },
+                { id: 'position', label: '岗位列表' },
+              ] as const} value={tab} change={next => { setTab(next); setCheckedIds([]) }} />
+              <span className="jx-entity-pill-divider" aria-hidden />
+              <h2 className="jx-inline-entity-heading">{activeIdentity.name}</h2>
+              <code className="jx-inline-entity-code">{activeIdentity.code}</code>
+              {activeIdentity.description && <small className="jx-role-desc">· {activeIdentity.description}</small>}
+            </div>
             <div className="jx-tools">
               <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setPickerOpen(true)}>
                 {tab === 'role' ? '添加用户角色' : '添加岗位'}
@@ -151,12 +182,25 @@ function IdentitiesWorkbench({ tenant, api, onError }: {
               <button type="button" className="jx-remove-link" disabled={!validChecked.length} onClick={() => setRemovingIds(validChecked)}>
                 <FileX2 size={14} aria-hidden />移除
               </button>
-              <Button size="sm" variant="ghost" aria-label="刷新身份关联" title="刷新身份关联" onClick={rbac.refresh} icon={<RefreshCw size={14} />} />
+              {!activeIdentity.isSystem && (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setEditor(activeIdentity)}>编辑身份</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setDeleting(activeIdentity)}>删除身份</Button>
+                </>
+              )}
+              <TableSettings
+                label="刷新身份关联"
+                loading={rbac.reloading}
+                onRefresh={() => {
+                  setCheckedIds([])
+                  rbac.refresh()
+                }}
+              />
             </div>
           </div>
 
           {tab === 'role' ? (
-            <Table label="身份角色列表" columns={[
+            <Table label="身份角色列表" loading={rbac.reloading} columns={[
               <input type="checkbox" aria-label="全选身份角色" checked={allChecked} disabled={!removableIds.length}
                 onChange={e => setCheckedIds(e.target.checked ? removableIds : [])} />,
               '序号', '角色编码', '角色名称', '说明', '操作',
@@ -183,7 +227,7 @@ function IdentitiesWorkbench({ tenant, api, onError }: {
               }
             })} />
           ) : (
-            <Table label="身份岗位列表" columns={[
+            <Table label="身份岗位列表" loading={rbac.reloading} columns={[
               <input type="checkbox" aria-label="全选身份岗位" checked={allChecked} disabled={!removableIds.length}
                 onChange={e => setCheckedIds(e.target.checked ? removableIds : [])} />,
               '序号', '岗位编码', '岗位名称', '所属组织', '操作',
@@ -204,7 +248,22 @@ function IdentitiesWorkbench({ tenant, api, onError }: {
               }
             })} />
           )}
-        </> : <EmptyBox label="请在左侧选择或新建一个身份" />}
+          </TableScope>
+        </> : <>
+          {(leftHidden || !locked || spaces.length > 1) && (
+            <div className="jx-work-toolbar jx-search-header">
+              {leftHidden && (
+                <button type="button" className="jx-plugin-expand-tree-btn" aria-label="展开左侧分类" onClick={() => setLeftHidden(false)}>
+                  <PanelLeftOpen size={15} /><span>身份</span>
+                </button>
+              )}
+              {(!locked || spaces.length > 1) && (
+                <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+              )}
+            </div>
+          )}
+          <EmptyBox label="请在左侧选择或新建一个身份" />
+        </>}
       </section>
     </div>
 

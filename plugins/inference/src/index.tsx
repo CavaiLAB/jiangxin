@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { Activity, BarChart3, Cpu, Files, Layers3, LayoutDashboard, Wallet } from 'lucide-react'
+import { Activity, BarChart3, Cpu, Files, Layers3, LayoutDashboard, RefreshCw, Wallet } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import { permissionName, type InferenceApi, type Permission } from './api'
@@ -35,25 +35,37 @@ export function makeInferencePage(api: InferenceApi, label: string, permission: 
     const [upstream, select] = useState(() => new URLSearchParams(location.search).get('upstream') ?? '')
     const load = useCallback((signal: AbortSignal) => api.access(signal), [api])
     const access = useRead(load, revision)
-    return <section className="inference-page">
-      <header className="model-heading">
-        <div><h1>{label}</h1></div>
-        <Button variant="ghost" size="sm" onClick={() => refresh(value => value + 1)}>重新加载</Button>
-      </header>
-      <ReadPanel state={access} permission={permission} onAccessError={onAccessError}>{data => {
-        const allowed = (value: Permission) => data.permissions.includes(permissionName(value))
-        if (!allowed(permission)) return <Feedback danger>缺少权限 {permissionName(permission)}</Feedback>
-        const active = data.upstreams.some(row => row.id === upstream) ? upstream : data.upstreams[0]?.id
-        if (!active && needsUpstream) return <Feedback>请在模型服务中登记 GPUWorks 管理连接。</Feedback>
-        return <>
-          {active && permission !== 'limit:read' && <div className="inference-toolbar inference-upstream">
-            <label>推理上游<select value={active} onChange={event => select(event.target.value)}>
-              {data.upstreams.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select></label>
-          </div>}
-          <View key={active} api={api} upstream={active ?? ''} allowed={allowed} onAccessError={onAccessError} />
-        </>
-      }}</ReadPanel>
+    const readyData = access.kind === 'ready' ? access.data : null
+    const canRead = readyData ? readyData.permissions.includes(permissionName(permission)) : false
+    const activeUpstream = readyData
+      ? (readyData.upstreams.some(row => row.id === upstream) ? upstream : readyData.upstreams[0]?.id)
+      : undefined
+    return <section className="jx-content-wrapper vertical inference-workbench" aria-label={label}>
+      <h1 className="jx-visually-hidden">{label}</h1>
+      <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+        <div className="jx-toolbar-group">
+          <strong className="jx-inline-entity-heading">{label}</strong>
+          {readyData && canRead && activeUpstream && permission !== 'limit:read' && (
+            <div className="inference-toolbar inference-upstream">
+              <label>推理上游<select value={activeUpstream} onChange={event => select(event.target.value)}>
+                {readyData.upstreams.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select></label>
+            </div>
+          )}
+        </div>
+        <div className="jx-toolbar-group">
+          <Button variant="outline" size="sm" onClick={() => refresh(value => value + 1)} icon={<RefreshCw size={14} />}>重新加载</Button>
+        </div>
+      </div>
+      <div className="jx-plugin-catalog-scroll inference-body">
+        <ReadPanel state={access} permission={permission} onAccessError={onAccessError}>{data => {
+          const allowed = (value: Permission) => data.permissions.includes(permissionName(value))
+          if (!allowed(permission)) return <Feedback danger>缺少权限 {permissionName(permission)}</Feedback>
+          const active = data.upstreams.some(row => row.id === upstream) ? upstream : data.upstreams[0]?.id
+          if (!active && needsUpstream) return <Feedback>请在模型服务中登记 GPUWorks 管理连接。</Feedback>
+          return <View key={active} api={api} upstream={active ?? ''} allowed={allowed} onAccessError={onAccessError} />
+        }}</ReadPanel>
+      </div>
     </section>
   }
 }

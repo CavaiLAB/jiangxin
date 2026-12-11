@@ -8,6 +8,7 @@ import {
   type Invitation, type JoinApplication, type LoginEvent, type Member, type NotificationRule,
   type OperationEvent, type OperationsApi, type OrganizationDirectory, type Position, type Role,
 } from '../src/api'
+import { encodeQrMatrix } from '../src/pages/qr-code'
 import { createConsoleHost } from '../src/host'
 
 const now = '2026-12-10T05:00:00Z'
@@ -371,30 +372,13 @@ it('用户管理与邀请支持用户组增删、成员批量调岗、部门链�
   await user.click(within(screen.getByRole('dialog', { name: '删除用户组' })).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteGroup).toHaveBeenCalledWith(space.tenantId, 'grp-2'))
 
-  // 生成部门邀请链接 & 邮件格式校验
-  await user.click(screen.getByRole('button', { name: '发送邮件邀请' }))
-  const mailDrawer = within(screen.getByRole('dialog', { name: '发送邮件邀请' }))
-  await user.type(mailDrawer.getByLabelText('受邀人邮箱'), 'not-an-email')
-  await user.click(mailDrawer.getByRole('button', { name: '发送邮件邀请' }))
-  await mailDrawer.findByText('请输入有效的邮箱地址。')
-  await user.click(mailDrawer.getByRole('button', { name: '取消' }))
+  // 确认工具栏与左侧树已移除发送邮件邀请、生成部门邀请链接、第三方同步及已发邮件与邀请链接入口，仅保留待审批入组申请与邀请成员
+  expect(screen.queryByRole('button', { name: '发送邮件邀请' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '生成部门邀请链接' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '第三方同步' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /已发邮件与邀请链接/ })).toBeNull()
 
-  await user.click(screen.getByRole('button', { name: '生成部门邀请链接' }))
-  const linkDrawer = within(screen.getByRole('dialog', { name: '生成部门邀请链接' }))
-  await user.click(linkDrawer.getByLabelText('有效期'))
-  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '3 天' }))
-  await user.type(linkDrawer.getByLabelText('邀请附言'), '请尽快加入制造部')
-  await user.click(linkDrawer.getByRole('button', { name: '生成部门邀请链接' }))
-  await linkDrawer.findByText(/已创建 1 条邀请/)
-  await user.click(linkDrawer.getByRole('button', { name: '完成' }))
-
-  // 已发邀请撤销
-  await user.click(screen.getByRole('button', { name: /已发邮件与邀请链接/ }))
-  await user.click(await screen.findByRole('button', { name: '撤销' }))
-  await user.click(within(screen.getByRole('dialog', { name: '撤销邀请' })).getByRole('button', { name: '撤销' }))
-  await waitFor(() => expect(revokeInvitation).toHaveBeenCalledWith(space.tenantId, 'inv-link-1'))
-
-  // 入组申请驳回并查看已处理申请
+  // 入组申请驳回并查看已处理申请（唯一保留的左侧审批入口）
   await user.click(screen.getByRole('button', { name: /待审批入组申请/ }))
   await user.click(await screen.findByRole('button', { name: '驳回' }))
   const rejectDialog = within(screen.getByRole('dialog', { name: '驳回入组申请' }))
@@ -403,6 +387,29 @@ it('用户管理与邀请支持用户组增删、成员批量调岗、部门链�
   await waitFor(() => expect(rejectApplication).toHaveBeenCalledWith(space.tenantId, 'app-reject-1', { reviewNote: '非本部门编制' }))
   await user.click(screen.getByLabelText('包含已处理申请'))
   await screen.findByText('非本部门编制')
+
+  // 直链路由（?section=invitations&view=send 与 ?section=invitations&view=history）兼容保持正常
+  cleanup()
+  await mount('?section=invitations&view=send', {
+    organizationDirectory: async () => directory,
+    rbac: async () => ({ roles: [], identities: [] }),
+    members: async () => ({ items: [sampleMember], total: 1 }),
+    invitations: async () => ({ invitations, applications }),
+    createInvitations,
+    revokeInvitation,
+  })
+  const mailDrawer = within(await screen.findByRole('dialog', { name: '发送邮件邀请' }))
+  await user.type(mailDrawer.getByLabelText('受邀人邮箱'), 'not-an-email')
+  await user.click(mailDrawer.getByRole('button', { name: '发送邮件邀请' }))
+  await mailDrawer.findByText('请输入有效的邮箱地址。')
+  await user.clear(mailDrawer.getByLabelText('受邀人邮箱'))
+  await user.type(mailDrawer.getByLabelText('受邀人邮箱'), 'ok@example.test')
+  await user.click(mailDrawer.getByRole('button', { name: '发送邮件邀请' }))
+  await mailDrawer.findByText(/已创建 1 条邀请/)
+  await user.click(mailDrawer.getByRole('button', { name: '完成' }))
+  await user.click(await screen.findByRole('button', { name: '撤销' }))
+  await user.click(within(screen.getByRole('dialog', { name: '撤销邀请' })).getByRole('button', { name: '撤销' }))
+  await waitFor(() => expect(revokeInvitation).toHaveBeenCalledWith(space.tenantId, 'inv-link-1'))
 })
 
 it('日志审计与消息支持空间筛选、操作审计详情抽屉、模拟消息推送与订阅规则保存', async () => {
@@ -604,4 +611,180 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
   await user.type(lockedModal.getByLabelText('锁屏口令'), '1234')
   await user.click(lockedModal.getByRole('button', { name: '解锁返回工作区' }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '工作区已锁定' })).toBeNull())
+})
+
+it('邀请成员三卡工作台支持邀请码/链接/二维码、编辑部门与全局邀请配置、申请列表筛选审批及表格列展示设置', async () => {
+  const user = userEvent.setup()
+  const directory: OrganizationDirectory = {
+    ...baseDirectory,
+    organizations: [
+      { id: 'org-root', parentId: null, orgType: 'company', name: '英伟达', code: 'nvidia', sortOrder: 0, depth: 0, status: 'active', leaderMembershipId: null, leaderName: null },
+      { id: 'org-rd', parentId: 'org-root', orgType: 'dept', name: '研发中心', code: 'rd', sortOrder: 1, depth: 1, status: 'active', leaderMembershipId: null, leaderName: null },
+    ],
+  }
+  const saveDept = vi.fn<OperationsApi['saveDepartmentInvitationSettings']>(async (_t, input) => ({
+    organizationId: input.organizationId,
+    enabled: input.enabled ?? true,
+    expiresDays: input.expiresDays ?? 42,
+    requireApproval: input.requireApproval ?? true,
+    activeInvitationId: 'inv-link-new',
+    inviteUrl: 'https://localhost:47918/login/invite?token=inv_nvidia_new',
+    inviteCode: input.rotate ? 'NEWC ODE9' : 'RGBG MLLZ',
+    expiresAt: '2027-01-22T00:00:00Z',
+  }))
+  const saveGlobal = vi.fn<OperationsApi['saveGlobalInvitationSettings']>(async (_t, input) => ({
+    enabled: input.enabled ?? true,
+    allowAllMembers: input.allowAllMembers ?? true,
+    nonAdminScope: input.nonAdminScope ?? 'specified',
+    specifiedOrgIds: input.specifiedOrgIds ?? ['org-root'],
+    nonAdminExpiresDays: input.nonAdminExpiresDays ?? 3,
+    nonAdminRequireApproval: input.nonAdminRequireApproval ?? false,
+  }))
+  const approveApplication = vi.fn<OperationsApi['approveApplication']>(async () => ({ membershipId: 'mem-approved', status: 'approved' as const }))
+
+  await mount('?section=users', {
+    organizationDirectory: async () => directory,
+    members: async () => ({ items: [sampleMember], total: 1 }),
+    rbac: async () => ({ roles: [], identities: [] }),
+    invitations: async () => ({
+      invitations: [{
+        id: 'inv-link-1',
+        kind: 'link',
+        targetEmail: null,
+        organizationId: 'org-root',
+        organizationName: '英伟达',
+        positionId: null,
+        positionName: null,
+        roleId: null,
+        status: 'active',
+        emailDelivered: false,
+        emailError: null,
+        expiresAt: '2027-01-22T00:00:00Z',
+        createdAt: '2026-12-11T00:00:00Z',
+        inviteUrl: 'https://localhost:47918/login/invite?token=inv_nvidia',
+        inviteCode: 'RGBG MLLZ',
+      }],
+      applications: [{
+        id: 'app-1',
+        invitationId: 'inv-link-1',
+        tenantId: space.tenantId,
+        tenantName: space.name,
+        email: 'applicant@example.test',
+        displayName: '周申请人',
+        organizationId: 'org-rd',
+        organizationName: '研发中心',
+        positionId: null,
+        positionName: null,
+        roleId: null,
+        remark: '芯片组报到',
+        status: 'pending_approval',
+        submittedAt: '2026-12-11T01:00:00Z',
+        reviewedAt: null,
+        reviewedBy: null,
+        reviewNote: null,
+        createdBy: '测试管理员',
+      }],
+      globalSettings: {
+        enabled: true,
+        allowAllMembers: true,
+        nonAdminScope: 'specified',
+        specifiedOrgIds: ['org-root'],
+        nonAdminExpiresDays: 3,
+        nonAdminRequireApproval: false,
+      },
+      departmentSettings: [
+        { organizationId: 'org-root', enabled: true, expiresDays: 42, requireApproval: true },
+      ],
+    }),
+    saveDepartmentInvitationSettings: saveDept,
+    saveGlobalInvitationSettings: saveGlobal,
+    approveApplication,
+  })
+
+  // 1. JNPF 表格列展示设置弹窗（隐藏/重置列）与局部无闪烁刷新
+  const colSettingBtn = await screen.findByRole('button', { name: '列展示设置' })
+  await user.click(colSettingBtn)
+  const colMenu = within(screen.getByRole('dialog', { name: '表格列展示设置' }))
+  await user.click(colMenu.getByLabelText('性别'))
+  await user.click(colMenu.getByRole('button', { name: '重置' }))
+  await user.click(colSettingBtn)
+  await user.click(screen.getByRole('button', { name: '刷新列表' }))
+
+  // 2. 点击左侧「邀请成员」进入三卡工作台（邀请码 / 邀请链接 / 邀请二维码）
+  const leftPane = within(screen.getByRole('complementary', { name: '用户目录与分组' }))
+  await user.click(leftPane.getByRole('button', { name: /邀请成员/ }))
+  expect(await screen.findByText('当前配置')).toBeTruthy()
+  expect(screen.getByText('邀请码')).toBeTruthy()
+  expect(screen.getByText('RGBG MLLZ')).toBeTruthy()
+  expect(screen.getByText('邀请链接')).toBeTruthy()
+  expect(screen.getByText('邀请二维码')).toBeTruthy()
+  expect(screen.getByRole('img', { name: /邀请二维码/ })).toBeTruthy()
+
+  // 刷新轮换邀请码与邀请链接、复制邀请码与邀请链接、下载二维码（含长链接 Version>=7 编码）
+  expect(encodeQrMatrix('https://localhost:47918/login/invite?token=' + 'x'.repeat(160)).length).toBeGreaterThan(40)
+  const fakeCtx = { fillStyle: '', font: '', textAlign: '', textBaseline: '', fillRect: vi.fn(), fillText: vi.fn() }
+  const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx as unknown as CanvasRenderingContext2D)
+  const dataUrlSpy = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==')
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await user.click(screen.getByRole('button', { name: /复制邀请码/ }))
+  await user.click(screen.getByRole('button', { name: /复制邀请链接/ }))
+  await user.click(screen.getByRole('button', { name: /下载二维码/ }))
+  expect(fakeCtx.fillText).toHaveBeenCalled()
+  ctxSpy.mockRestore()
+  dataUrlSpy.mockRestore()
+  clickSpy.mockRestore()
+
+  // 悬浮提示说明标记校验
+  expect(screen.getByRole('note', { name: /当前配置说明/ })).toBeTruthy()
+
+  await user.click(within(screen.getByRole('region', { name: '邀请方式' })).getByRole('button', { name: '刷新' }))
+  await waitFor(() => expect(saveDept).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ rotate: true })))
+  expect(await screen.findByText('NEWC ODE9')).toBeTruthy()
+
+  // 编辑邀请设置弹窗（切换部门、关闭再开启功能开关、修改审批设置）
+  await user.click(within(screen.getByRole('region', { name: '当前配置' })).getByRole('button', { name: '编辑' }))
+  const editDeptModal = within(await screen.findByRole('dialog', { name: '编辑邀请设置' }))
+  await user.click(editDeptModal.getByRole('button', { name: '切换邀请部门' }))
+  await user.click(editDeptModal.getByLabelText('部门'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '研发中心' }))
+  await user.click(editDeptModal.getByLabelText('需要管理员审批'))
+  await user.click(editDeptModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveDept).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ organizationId: 'org-rd', requireApproval: false })))
+
+  // 全局设置子页面与编辑弹窗
+  await user.click(screen.getByRole('button', { name: '全局设置' }))
+  expect(await screen.findByText('发送加入组织邀请的全局设置，可设置功能开启状态和允许发送邀请的角色')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '编辑' }))
+  const editGlobalModal = within(await screen.findByRole('dialog', { name: '编辑全局邀请设置' }))
+  await user.click(editGlobalModal.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(saveGlobal).toHaveBeenCalled())
+  await user.click(screen.getByRole('button', { name: '返回邀请成员' }))
+
+  // 申请列表子页面：筛选「仅展示我邀请的人」、关键词检索、审批通过
+  await user.click(await screen.findByRole('button', { name: /申请列表/ }))
+  expect(await screen.findByText('周申请人')).toBeTruthy()
+  await user.type(screen.getByLabelText('搜索申请人'), '周申请')
+  await user.click(screen.getByLabelText('仅展示我邀请的人'))
+  await user.click(screen.getByRole('button', { name: '通过' }))
+  const approveDialog = within(await screen.findByRole('dialog', { name: '审批通过 · 周申请人' }))
+  await user.click(approveDialog.getByRole('button', { name: '确认通过' }))
+  await waitFor(() => expect(approveApplication).toHaveBeenCalled())
+
+  // 校验 createApi 中部门邀请配置与全局邀请配置 REST 路径封装
+  const capturedCalls: string[] = []
+  const rawClient = createApi(async (url, init) => {
+    if (String(url) === '/auth/csrf') {
+      return new Response(JSON.stringify({ headerName: 'x-csrf-token', token: 'csrf-token-123' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    capturedCalls.push(`${init?.method ?? 'GET'} ${String(url)}`)
+    return new Response(JSON.stringify({ enabled: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+  })
+  await rawClient.operations!.saveGlobalInvitationSettings!(space.tenantId, {
+    enabled: true, allowAllMembers: false, nonAdminScope: 'own_dept', specifiedOrgIds: [], nonAdminExpiresDays: 3, nonAdminRequireApproval: true,
+  })
+  await rawClient.operations!.saveDepartmentInvitationSettings!(space.tenantId, { organizationId: 'org-rd', enabled: true })
+  expect(capturedCalls).toEqual([
+    `PUT /api/integrations/org-console/${space.tenantId}/invitations/global-settings`,
+    `PUT /api/integrations/org-console/${space.tenantId}/invitations/department-settings`,
+  ])
 })

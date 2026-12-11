@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useState, type ChangeEvent, type CSSProperties } from 'react'
 import {
-  Boxes, CheckCircle2, CircleAlert, KeyRound, Lock, LogIn,
-  RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal,
+  AlignJustify, Boxes, CheckCircle2, CircleAlert, KeyRound, Lock, LogIn,
+  PanelLeftOpen, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
 import { Button, Input, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
@@ -177,6 +177,8 @@ export function SystemStrategyPage({
   const [sysRevision, setSysRevision] = useState(systemSettings.revision)
 
   const [busy, setBusy] = useState(false)
+  const [leftHidden, setLeftHidden] = useState(false)
+  const [treeQuery, setTreeQuery] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [minLenRaw, setMinLenRaw] = useState(() => String(systemSettings.passwordPolicy.minLength))
@@ -377,51 +379,120 @@ export function SystemStrategyPage({
     if (pwdDraft.requireSymbol) strengthSummaryParts.push('特殊字符')
   }
 
+  const navEntries: ReadonlyArray<{ value: SystemStrategyTabId; text: string; Icon: typeof ShieldCheck }> = [
+    { value: 'system-strategy', text: '登录策略', Icon: ShieldCheck },
+    { value: 'password-policy', text: '密码策略', Icon: KeyRound },
+    { value: 'login-methods', text: '登录方式', Icon: LogIn },
+  ]
+  const treeKw = treeQuery.trim().toLocaleLowerCase()
+  const visibleEntries = navEntries.filter(item => !treeKw || item.text.toLocaleLowerCase().includes(treeKw))
+  const activeEntry = navEntries.find(item => item.value === tab) ?? navEntries[0]!
+
   const conflict = error.includes('已被其他管理员修改')
 
   return (
-    <section className="model-page integration-page system-strategy-page" id="sys-strat-panel">
-      <header className="model-heading">
-        <div>
-          <div className="heading-with-tag">
-            <h1>系统策略</h1>
-            <Tag tone="info">
-              {loginDraft.singleLoginMode === 'single' ? '单一登录互踢' : `多端同时在线（上限 ${loginDraft.maxConcurrentSessions}）`}
-            </Tag>
+    <section className="jx-content-wrapper vertical integration-page system-strategy-page" id="sys-strat-panel">
+      <h1 className="jx-visually-hidden">系统策略</h1>
+      <div className="jx-directory-split jx-plugin-jnpf-split">
+        {!leftHidden && (
+          <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="系统策略分类">
+            <header className="jx-tree-header">
+              <strong>策略分类</strong>
+              <button
+                type="button"
+                className="jx-tree-header-btn"
+                aria-label="隐藏左侧分类"
+                title="隐藏左侧策略分类"
+                onClick={() => setLeftHidden(true)}
+              >
+                <AlignJustify size={15} />
+              </button>
+            </header>
+            <div className="jx-plugin-tree-search">
+              <input
+                type="search"
+                aria-label="搜索策略分类"
+                placeholder="请输入关键词"
+                value={treeQuery}
+                onChange={e => setTreeQuery(e.target.value)}
+              />
+              <Search size={14} aria-hidden />
+            </div>
+            <div role="tablist" aria-label="系统策略分组" className="jx-group-items jx-plugin-tree-list">
+              {visibleEntries.map(item => {
+                const active = tab === item.value
+                const Icon = item.Icon
+                return (
+                  <div key={item.value} className="jx-tree-row" data-selected={active || undefined} style={{ '--tree-depth': 0 } as CSSProperties}>
+                    <span className="jx-tree-expander" aria-hidden />
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className="jx-tree-item"
+                      onClick={() => onTabChange(item.value)}
+                    >
+                      <span className="jx-tree-node-icon" aria-hidden><Icon size={14} /></span>
+                      <span className="jx-tree-node-name">{item.text}</span>
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </aside>
+        )}
+
+        <div className="jx-work-center">
+          <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+            <div className="jx-tools">
+              {leftHidden && (
+                <>
+                  <button
+                    type="button"
+                    className="jx-plugin-expand-tree-btn"
+                    aria-label="展开左侧分类"
+                    title="展开左侧策略分类"
+                    onClick={() => setLeftHidden(false)}
+                  >
+                    <PanelLeftOpen size={15} />
+                    <span>分类</span>
+                  </button>
+                  <SegmentedTabs size="sm" label="系统策略分组" items={tabItems} value={tab} onChange={onTabChange} />
+                </>
+              )}
+              {!leftHidden && <strong className="jx-inline-entity-heading">{activeEntry.text}</strong>}
+              <Tag tone="info">
+                {loginDraft.singleLoginMode === 'single' ? '单一登录互踢' : `多端同时在线（上限 ${loginDraft.maxConcurrentSessions}）`}
+              </Tag>
+            </div>
+            <div className="jx-tools">
+              {onNavigateParams && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={onNavigateParams} icon={<SlidersHorizontal size={14} />}>
+                  前往系统参数
+                </Button>
+              )}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void reloadAll()} icon={<RefreshCw size={14} />}>
+                刷新
+              </Button>
+            </div>
           </div>
-          <p>管控平台会话并发与超时、密码输错锁定与 IP 白名单、密码强度与定期更换规则，以及双端开放的登录渠道。</p>
-        </div>
-        <div className="row-actions">
-          {onNavigateParams && (
-            <Button variant="outline" disabled={busy} onClick={onNavigateParams} icon={<SlidersHorizontal size={14} />}>
-              前往系统参数
-            </Button>
-          )}
-          <Button variant="outline" disabled={busy} onClick={() => void reloadAll()} icon={<RefreshCw size={14} />}>
-            刷新
-          </Button>
-        </div>
-      </header>
 
-      <div className="integration-tabs">
-        <SegmentedTabs size="sm" label="系统策略分组" items={tabItems} value={tab} onChange={onTabChange} />
-      </div>
-
-      {tab !== 'login-methods' && error && (
-        <Notice tone="danger" role="alert">
-          <CircleAlert aria-hidden="true" />
-          <NoticeDescription>
-            {error}
-            {conflict && <> <Button size="sm" variant="outline" disabled={busy} onClick={() => void reloadAll()}>刷新最新策略</Button></>}
-          </NoticeDescription>
-        </Notice>
-      )}
-      {tab !== 'login-methods' && notice && (
-        <Notice tone="neutral" role="status">
-          <CheckCircle2 aria-hidden="true" />
-          <NoticeDescription>{notice}</NoticeDescription>
-        </Notice>
-      )}
+          <div className="jx-plugin-catalog-scroll jx-settings-scroll">
+            {tab !== 'login-methods' && error && (
+              <Notice tone="danger" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <NoticeDescription>
+                  {error}
+                  {conflict && <> <Button size="sm" variant="outline" disabled={busy} onClick={() => void reloadAll()}>刷新最新策略</Button></>}
+                </NoticeDescription>
+              </Notice>
+            )}
+            {tab !== 'login-methods' && notice && (
+              <Notice tone="neutral" role="status">
+                <CheckCircle2 aria-hidden="true" />
+                <NoticeDescription>{notice}</NoticeDescription>
+              </Notice>
+            )}
 
       {tab === 'system-strategy' && (
         <>
@@ -972,6 +1043,9 @@ export function SystemStrategyPage({
           onNavigateApps={onNavigateApps}
         />
       )}
+          </div>
+        </div>
+      </div>
     </section>
   )
 }
