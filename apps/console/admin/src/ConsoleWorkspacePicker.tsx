@@ -20,7 +20,7 @@ import { describeError, isAbort } from '../../auth/src/lib/errors'
 import type { Session } from './api'
 
 const LAST_WORKSPACE_KEY = 'jx:console:last-workspace'
-const DEFAULT_GATEWAY_CLIENT_ID = 'qian-gateway'
+const DEFAULT_GATEWAY_CLIENT_ID = 'jiangxin-gateway'
 
 function readRecentWorkspace(): string | null {
   try {

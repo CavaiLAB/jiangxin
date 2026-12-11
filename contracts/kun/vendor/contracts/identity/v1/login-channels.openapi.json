@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "个人注册与登录渠道",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "桌面 POST 与身份服务同源并携带 Cookie。每次请求前从 GET /api/identity/csrf 读取 header 和 token 并按其值设置请求头。微信小程序的 confirm 独立使用微信授权材料。登录成功的会话凭据由 HttpOnly Cookie 承载。"
   },
   "paths": {
@@ -10,7 +10,7 @@
       "get": {
         "operationId": "identity.loginMethods",
         "summary": "读取可用登录方式",
-        "description": "引导产品登录页按当前部署配置启用渠道。",
+        "description": "引导产品登录页按当前部署配置与登录方式的后台配置（S1-IDP-053）显示登录方式。带上发起登录的客户端，按它登记的端类型分两个登录入口：端类型是 desktop 的客户端（桌面端这类公开客户端的缺省）用客户端入口，其余的、不认识的与不给时用网页入口。开关只决定登录页显示什么，不拦各渠道的接口。匿名可读，响应 no-store。",
         "responses": {
           "200": {
             "description": "渠道可用状态",
@@ -18,9 +18,145 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoginMethods"
+                },
+                "examples": {
+                  "web": {
+                    "summary": "网页登录页，从没配过：账号密码在前，其余照可用状态显示",
+                    "value": {
+                      "registration": false,
+                      "email": true,
+                      "sms": true,
+                      "wechat": false,
+                      "surface": "web",
+                      "methods": [
+                        "password",
+                        "sms",
+                        "email"
+                      ]
+                    }
+                  },
+                  "desktop": {
+                    "summary": "客户端：微信扫码在前，企业 SSO 预填默认企业域名，配了协议链接",
+                    "value": {
+                      "registration": false,
+                      "email": true,
+                      "sms": true,
+                      "wechat": true,
+                      "surface": "desktop",
+                      "methods": [
+                        "wechat",
+                        "sms",
+                        "email",
+                        "sso"
+                      ],
+                      "sso": {
+                        "default_domain": "demo",
+                        "domain_suffix": ".example.com",
+                        "search_enabled": true
+                      },
+                      "terms": {
+                        "service_url": "https://www.example.com/terms",
+                        "privacy_url": "https://www.example.com/privacy"
+                      }
+                    }
+                  }
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": false,
+            "description": "发起登录的客户端（授权请求里的 client_id）。不给、不认识、不能发起授权的客户端都按网页入口。",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ]
+      }
+    },
+    "/api/identity/sso/enterprises": {
+      "get": {
+        "operationId": "identity.searchEnterprises",
+        "summary": "按企业名称搜索自己配了企业单点登录连接器的企业",
+        "description": "企业 SSO 的「搜索企业域名」用。登录方式的后台配置里打开了搜索、企业 SSO 在网页或客户端开着时才响应，关着时一律 404，先于限流与参数检查，不区分企业存不存在。只回名称里含关键词、能登录（正常或试用）、自己配了连接器的企业（对全平台开放的连接器不算），最多 10 个，按名称排序；每项只有名称与企业域名（即租户号）。打开以后，任何打开登录页的人都能搜到这些企业的名称。每个来源地址每分钟 30 次，超了 429。匿名可读，响应 no-store。",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "企业名称里的一段文字，去掉首尾空白后 2 到 64 个字；不区分大小写，通配符按字面。",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "搜到的企业（可能为空）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseList"
+                },
+                "examples": {
+                  "found": {
+                    "summary": "名称里含「示例」的两家企业自己配了企业 SSO 连接器",
+                    "value": {
+                      "items": [
+                        {
+                          "name": "示例精工科技有限公司",
+                          "domain": "demo"
+                        },
+                        {
+                          "name": "示例智能装备有限公司",
+                          "domain": "demozb"
+                        }
+                      ]
+                    }
+                  },
+                  "none": {
+                    "summary": "没有搜到",
+                    "value": {
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "关键词不合规（INPUT_INVALID，pointer 为 #/q）",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://kun.dev/contracts/v0/error-detail.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "搜索没打开（NOT_FOUND）",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://kun.dev/contracts/v0/error-detail.schema.json"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -200,8 +336,8 @@
     "/api/identity/wechat/confirm": {
       "post": {
         "operationId": "identity.confirmWechatScan",
-        "summary": "从微信小程序确认登录",
-        "description": "提交扫码 scene、wx.login 取得的登录凭证和手机号授权凭证。身份服务向微信核验，并匹配已验证手机号。",
+        "summary": "从微信小程序确认登录（支持首次手机号验证绑定与已绑定微信一键快速登录）",
+        "description": "提交扫码 scene、wx.login 取得的登录凭证与可选的手机号授权凭证。携带 phone_code 时向微信核验手机号、完成匹配并记录当前小程序 AppId 与 openid 的单向摘要绑定，返回 204；不携带 phone_code 时若后台启用了快速登录且该微信已绑定有效手机号账号，直接完成确认并返回 204，否则保留二维码待确认状态并返回 200 {\"status\":\"phone_required\"} 引导小程序请求手机号授权。",
         "requestBody": {
           "required": true,
           "content": {
@@ -213,6 +349,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "该微信尚未绑定企业账号手机号或后台未开启免授权快登，需继续引导手机号验证",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmScanPhoneRequired"
+                }
+              }
+            }
+          },
           "204": {
             "description": "移动端确认完成，登录结果由电脑浏览器领取"
           },
@@ -230,26 +376,280 @@
     "schemas": {
       "LoginMethods": {
         "type": "object",
+        "description": "登录页按它决定显示哪些方式。email、sms、wechat 与 methods 里有没有对应的方式一致：可用，而且在这个登录入口打开。",
         "properties": {
           "registration": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "个人邮箱自助注册可用"
           },
           "email": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "邮箱验证码登录可用，且在这个登录入口打开"
           },
           "sms": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "手机号验证码登录可用，且在这个登录入口打开"
           },
           "wechat": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "微信扫码登录可用，且在这个登录入口打开"
+          },
+          "surface": {
+            "type": "string",
+            "enum": [
+              "web",
+              "desktop"
+            ],
+            "description": "登录入口：web 是网页登录页，desktop 是客户端打开的登录窗口"
+          },
+          "methods": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/LoginMethodId"
+            },
+            "description": "这个入口下可用且打开的登录方式，顺序就是登录页上的顺序，第一个是首选；一个都没有时只有 password，免得谁都登录不了"
+          },
+          "sso": {
+            "$ref": "#/components/schemas/LoginSso"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/LoginTerms"
+          },
+          "email_policy": {
+            "$ref": "#/components/schemas/LoginEmailPolicy"
+          },
+          "enterprise": {
+            "$ref": "#/components/schemas/LoginEnterpriseBranding"
+          },
+          "application": {
+            "$ref": "#/components/schemas/LoginApplicationBranding"
           }
         },
         "required": [
           "registration",
           "email",
           "sms",
-          "wechat"
-        ]
+          "wechat",
+          "surface",
+          "methods"
+        ],
+        "additionalProperties": false
+      },
+      "LoginMethodId": {
+        "type": "string",
+        "enum": [
+          "password",
+          "wechat",
+          "sms",
+          "email",
+          "sso"
+        ],
+        "description": "登录方式：password 账号密码，wechat 微信扫码，sms 手机号验证码，email 邮箱验证码，sso 企业单点登录（连接器）"
+      },
+      "LoginSso": {
+        "type": "object",
+        "description": "企业单点登录的设置，只在 methods 里有 sso 时给出",
+        "properties": {
+          "default_domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,64}$",
+            "description": "默认企业域名（即租户号），登录页预填它；只在它对应的企业能用企业单点登录时给出"
+          },
+          "domain_suffix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 254,
+            "description": "企业域名后面显示的后缀（比如 .example.com），只用于显示，不参与登录"
+          },
+          "search_enabled": {
+            "type": "boolean",
+            "description": "允许按企业名称搜索（GET /api/identity/sso/enterprises）"
+          },
+          "email_domains": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            },
+            "description": "关联的企业邮箱域名列表；用户在邮箱登录输入匹配后缀的邮箱时，登录页可智能引导其切换至企业单点登录"
+          }
+        },
+        "required": [
+          "search_enabled"
+        ],
+        "additionalProperties": false
+      },
+      "LoginEmailPolicy": {
+        "type": "object",
+        "description": "邮箱验证码登录后缀限制策略；不限制后缀时不给",
+        "properties": {
+          "enterprise_only": {
+            "type": "boolean",
+            "description": "是否仅允许白名单内的企业邮箱域名发码与登录"
+          },
+          "allowed_domains": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            },
+            "description": "允许的企业邮箱域名（小写，不含 @，如 example.com）"
+          }
+        },
+        "required": [
+          "enterprise_only",
+          "allowed_domains"
+        ],
+        "additionalProperties": false
+      },
+      "LoginEnterpriseBranding": {
+        "type": "object",
+        "description": "当前公司已配置的企业公开品牌摘要（不含联系人与电话等内部信息）；未配置时不给",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "short_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "code": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "logo_data_url": {
+            "type": "string",
+            "maxLength": 400000
+          },
+          "portal_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "welcome_message": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name",
+          "short_name",
+          "portal_title"
+        ],
+        "additionalProperties": false
+      },
+      "LoginApplicationBranding": {
+        "type": "object",
+        "description": "动态注册的接入应用公开信息；内置客户端或未传 client_id 时不给",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "app_kind": {
+            "type": "string",
+            "enum": [
+              "web",
+              "spa",
+              "native"
+            ]
+          },
+          "audience_mode": {
+            "type": "string",
+            "enum": [
+              "b2b",
+              "consumer"
+            ]
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "app_kind",
+          "audience_mode"
+        ],
+        "additionalProperties": false
+      },
+      "LoginTerms": {
+        "type": "object",
+        "description": "用户服务协议与隐私政策的链接；都没配时不给，登录页不显示协议那一行；只配了一个时只给那一个",
+        "properties": {
+          "service_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2048,
+            "description": "用户服务协议"
+          },
+          "privacy_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2048,
+            "description": "隐私政策"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "EnterpriseList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/Enterprise"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "Enterprise": {
+        "type": "object",
+        "description": "自己配了企业单点登录连接器的企业",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "企业名称"
+          },
+          "domain": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,64}$",
+            "description": "企业域名（即租户号），企业 SSO 发起登录时带它"
+          }
+        },
+        "required": [
+          "name",
+          "domain"
+        ],
+        "additionalProperties": false
       },
       "CodeRequest": {
         "type": "object",
@@ -484,14 +884,29 @@
           },
           "phone_code": {
             "type": "string",
-            "writeOnly": true
+            "writeOnly": true,
+            "description": "首次绑定或未开启快速登录时的微信手机号授权码；已绑定微信一键快速登录时可省略"
           }
         },
         "required": [
           "scene",
-          "js_code",
-          "phone_code"
+          "js_code"
         ]
+      },
+      "ConfirmScanPhoneRequired": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "phone_required"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
       },
       "Workspace": {
         "type": "object",
@@ -647,7 +1062,7 @@
         "content": {
           "application/problem+json": {
             "schema": {
-              "$ref": "https://qian.dev/contracts/v0/error-detail.schema.json"
+              "$ref": "https://kun.dev/contracts/v0/error-detail.schema.json"
             }
           }
         }
@@ -666,7 +1081,7 @@
         "content": {
           "application/problem+json": {
             "schema": {
-              "$ref": "https://qian.dev/contracts/v0/error-detail.schema.json"
+              "$ref": "https://kun.dev/contracts/v0/error-detail.schema.json"
             }
           }
         }

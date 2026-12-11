@@ -34,14 +34,14 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer
 builder.Services.AddSingleton<ISecretAccessObserver, WorkspaceSecretAudit>();
 builder.Services.AddKunSecrets(new SecretResolverOptions
 {
-    MountRoot = site.SecretsRoot, Bindings = [new(secret, new KubernetesSecretLocation("qian", "identity", "client-secret"))],
-    Policies = [new("qian.identity.client", [new("identity/*", "platform")], [new("identity/client-secret", "platform")])]
+    MountRoot = site.SecretsRoot, Bindings = [new(secret, new KubernetesSecretLocation("jiangxin", "identity", "client-secret"))],
+    Policies = [new("kun.identity.client", [new("identity/*", "platform")], [new("identity/client-secret", "platform")])]
 });
 builder.Services.AddKunConfiguration(new ConfigurationRoot([]));
 builder.Services.AddKunIdentityClient(new IdentityClientOptions
 {
     Authority = issuer, ClientId = site.ClientId, Resource = gateway.GetLeftPart(UriPartial.Authority), RedirectUri = new Uri(origin, "/auth/callback"),
-    Scopes = ["openid", "offline_access", "qian.api"], RequireIssuerParameter = true, SessionKeyPrefix = "qian:workspace:",
+    Scopes = ["openid", "offline_access", "kun.api"], RequireIssuerParameter = true, SessionKeyPrefix = "kun:workspace:",
 });
 builder.Services.AddAuthorization();
 builder.Services.AddHttpForwarder();
@@ -55,8 +55,8 @@ builder.Services.AddSingleton(new WorkspaceConnectors(site.Connectors));
 var app = builder.Build();
 await using var loader = new PluginLoader(app.Services);
 await loader.MountAsync([
-    new(new PluginEntry("config", "qian.config", "1.0.0", ScopeKey.Global, 0, JsonSerializer.SerializeToElement(new { })), new ConfigurationPlugin(), [ConfigDefinition.Key]),
-    new(new PluginEntry("identity", "qian.identity.client", "1.1.0", ScopeKey.Global, 0,
+    new(new PluginEntry("config", "kun.config", "1.0.0", ScopeKey.Global, 0, JsonSerializer.SerializeToElement(new { })), new ConfigurationPlugin(), [ConfigDefinition.Key]),
+    new(new PluginEntry("identity", "kun.identity.client", "1.1.0", ScopeKey.Global, 0,
         JsonSerializer.SerializeToElement(new { issuer = issuer.AbsoluteUri, clientId = site.ClientId, clientSecret = secret })), new IdentityClientPlugin(), [IdentityDefinition.Key])
 ], CancellationToken.None);
 WorkspaceEndpoints.Map(app, site);

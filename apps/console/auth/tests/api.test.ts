@@ -18,7 +18,7 @@ function scripted(...responses: Response[]) {
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 const problem = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify({ type: 'https://qian.dev/problems/protocol/X', title: 't', message: 'm', trace_id: '0'.repeat(32), status, ...body }), { status, headers: { 'Content-Type': 'application/problem+json', ...headers } })
+  new Response(JSON.stringify({ type: 'https://kun.dev/problems/protocol/X', title: 't', message: 'm', trace_id: '0'.repeat(32), status, ...body }), { status, headers: { 'Content-Type': 'application/problem+json', ...headers } })
 const csrf = (header = 'X-Jx-Probe-Header', token = 'anti-forgery-token') => json(200, { header, token, connection_context: crypto.randomUUID() })
 
 describe('POST 前先取防伪令牌，头名取响应里的', () => {

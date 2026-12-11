@@ -1,16 +1,16 @@
 {
   "repository": "CavaiLAB/kun",
-  "tag": "v2026.12.2",
-  "tagObject": "8e1614541a76dc04bbf9d599c8c41453baca0466",
-  "commit": "ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f",
+  "tag": "dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0",
+  "tagObject": null,
+  "commit": "dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0",
   "files": [
     {
       "path": "contracts/identity/v1/login-channels.openapi.json",
-      "blob": "428e3575a057619a13dcf0fd88a27b221bf04c26"
+      "blob": "b74031e57adbbe762c5d83044f07259121d26d83"
     },
     {
       "path": "contracts/v0/error-detail.schema.json",
-      "blob": "e4a38b8bc292e73de9ebe502b3201063203e5990"
+      "blob": "02355608a2ec67e4174b02abc6dc5415d2434673"
     }
   ]
 }

@@ -182,7 +182,7 @@ flowchart LR
   - ADR-015 原来写的：Kun 不自己写模型代理，模型请求的转发由模型网关 Higress 承担；租户、配额、计量在平台一侧。其中写着 Higress 的部分不再成立，「不自己写模型代理」这一条放开（已定）；租户、配额、计量在平台一侧不变。
   - 已定：额度的单位用积分，积分按租户开关，关着时用量照记，积分也照算、不拦，打开时数字是连续的；周期可选日、周、月，缺省每周一重置；按模型组计额度，用完就拒绝，不自动换模型，用的人可以主动换一个已获授权、还有额度的模型。系数可以分峰谷，缓存命中单独计价；备用模型只在上游出故障时切，额度用完不切，切了要让用的人看得到。记用量是模型服务接着要做的一件，做完以前不扩大使用范围。细则见[总体架构](04-architecture.md)第 2.2 节。
   - 调用方只要两样东西：平台的地址和平台发给它的凭据；只用平台配的模型名，不知道后面是哪个上游。
-- **现状**：Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与对话转发，见[组件清单的说明](https://github.com/CavaiLAB/kun/blob/main/plugins/qian.model-gateway/README.md)与[管理面的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。倍率、每分钟上限、备用模型只存不执行；用量还没有记；入口现在跑在平台进程里。
+- **现状**：Kun 的模型组件已有上游登记、模型开放范围（只有租户一级）、租户的模型目录与对话转发，见[组件清单的说明](https://github.com/CavaiLAB/kun/blob/main/plugins/kun.model-gateway/README.md)与[管理面的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.ModelGateway/README.md)。倍率、每分钟上限、备用模型只存不执行；用量还没有记；入口现在跑在平台进程里。
 - **提议的**：接口怎么分，见下；端点与字段的写法以 Kun 的[契约草案](https://github.com/CavaiLAB/kun/blob/main/docs/prd/specs/model-service-interface.md)为准，也是提议。
 
 这套接口怎么分，下面是提议，没有裁定：
@@ -193,7 +193,7 @@ flowchart LR
 | 接入面 | 模型后端的适配，做成插件 | 一个适配要答：有哪些模型，各自能做什么，是否健康，怎么调。两种形态的差别落在装哪个适配上 |
 | 管理面 | 管理端 | 模型目录、凭据、额度与限流、计量 |
 
-Kun 的需求文档已经给适配留了名字（扩展点 `qian.model-gateway.provider/v1`，接口 `IModelCatalog`、`IModelProviderAdapter`），见需求文档第 7 章的 7.16 节。其中 `IModelCatalog` 已经有了，扩展点与 `IModelProviderAdapter` 还没有代码。
+Kun 的需求文档已经给适配留了名字（扩展点 `kun.model-gateway.provider/v1`，接口 `IModelCatalog`、`IModelProviderAdapter`），见需求文档第 7 章的 7.16 节。其中 `IModelCatalog` 已经有了，扩展点与 `IModelProviderAdapter` 还没有代码。
 
 ### 5.2 DSH 一侧怎么用
 

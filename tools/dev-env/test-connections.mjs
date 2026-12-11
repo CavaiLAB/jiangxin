@@ -57,7 +57,7 @@ async function run(command, args, { input, environment = baseEnv, capture = fals
         const diag = [result, ...await Promise.all(files.map(name => readFile(join(state, 'logs', name), 'utf8').catch(() => '')))].join('\n')
         const phases = ['构建 Kun', '起数据库与缓存', '迁移数据库', '安装并激活系统组件修订', '引导首个平台运营账号', '起假模型上游', '起平台宿主', '起网关', '种子数据']
         const latest = phases.filter(name => result.includes(name)).at(-1)
-        const known = ['身份专用连接器凭据库未配置', '取防伪令牌', '平台运营首登', '平台运营登录', '读确认页的请求', '授权请求没有到确认页', '开通工作空间', '演示管理员首登', '认证服务未启动', 'load failed', 'qian.identity.server', '挂载失败', '主密钥', '配置无效', 'Connection refused', 'PostgresException', 'UnauthorizedAccessException', 'InvalidOperationException', 'TimeoutException', 'Permission denied']
+        const known = ['身份专用连接器凭据库未配置', '取防伪令牌', '平台运营首登', '平台运营登录', '读确认页的请求', '授权请求没有到确认页', '开通工作空间', '演示管理员首登', '认证服务未启动', 'load failed', 'kun.identity.server', '挂载失败', '主密钥', '配置无效', 'Connection refused', 'PostgresException', 'UnauthorizedAccessException', 'InvalidOperationException', 'TimeoutException', 'Permission denied']
         const codes = [...new Set(diag.match(/\b(?:CS|NU|MSB)\d{4}\b|\bHTTP \d{3}\b|平台答了 \d{3}|\b(?:SQLSTATE|SqlState)[: ]+[0-9A-Z]{5}\b/g) ?? [])]
         const signals = known.filter(name => diag.includes(name)).concat(codes)
         if (latest || signals.length) console.error('Kun 联调环境' + (latest ? '阶段「' + latest + '」' : '') + (signals.length ? '，诊断 ' + signals.join('、') : ''))
@@ -176,7 +176,7 @@ try {
   await secret(join(secretDir, 'connections-host.args'), args.join('\n') + '\n')
   env = { ...baseEnv, ...selectedEnv('JX_DEVENV_KUN_ROOT', 'JX_DEVENV_SKIP_BUILD', 'JX_DEVENV_BUILD_PAGES', 'JX_DEVENV_PG_IMAGE', 'JX_DEVENV_REDIS_IMAGE'),
     JX_DEVENV_STATE: state, JX_DEVENV_INSTANCE: instance, JX_DEVENV_IDENTITY_PORT: String(identityPort), JX_DEVENV_DOCKER_ENDPOINT: dockerEndpoint,
-    QIAN_Logging__LogLevel__Default: 'Warning', 'QIAN_Logging__LogLevel__Microsoft.AspNetCore': 'Warning', QIAN_Logging__LogLevel__OpenIddict: 'Warning' }
+    KUN_Logging__LogLevel__Default: 'Warning', 'KUN_Logging__LogLevel__Microsoft.AspNetCore': 'Warning', KUN_Logging__LogLevel__OpenIddict: 'Warning' }
   if (hosted) Object.assign(env, { JX_DEVENV_HOSTED_RUNNER: runner, JX_DEVENV_PG_PORT: '5432', JX_DEVENV_REDIS_PORT: '6379',
     NODE_EXTRA_CA_CERTS: hostedFixture.ca, SSL_CERT_FILE: hostedFixture.ca, NO_PROXY: '*', no_proxy: '*' })
   if (dockerEnv.DOCKER_CONFIG) env.JX_DEVENV_DOCKER_CONFIG = dockerEnv.DOCKER_CONFIG
@@ -190,8 +190,8 @@ try {
     AND has_table_privilege(current_user, 'kun_identity_vault.purpose', 'SELECT')
     AND NOT has_schema_privilege(current_user, 'kun_identity_vault', 'CREATE')
     AND NOT has_table_privilege(current_user, 'kun_identity_vault.purpose', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
-    AND EXISTS (SELECT FROM plugin_qian_config_secrets.master_key_checks WHERE key_id = 'pages')
-    AND to_regclass('plugin_qian_config_secrets.secret_versions') IS NOT NULL;`
+    AND EXISTS (SELECT FROM plugin_kun_config_secrets.master_key_checks WHERE key_id = 'pages')
+    AND to_regclass('plugin_kun_config_secrets.secret_versions') IS NOT NULL;`
   for (const role of ['jx_vault_tenant', 'jx_vault_platform']) {
     const proof = await docker(['exec', '-i', vault, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', role, '-d', 'connection_vault'], { input: check, capture: true })
     if (proof !== 't') throw new Error('专库用途、权限或密钥证明不符')

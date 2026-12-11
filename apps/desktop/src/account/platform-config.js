@@ -16,7 +16,7 @@
 const DEFAULT_CLIENT_ID = 'jiangxin-desktop';
 
 /** 申请的范围：身份、刷新令牌、平台接口。和托管工作区用的一致。 */
-const DEFAULT_SCOPES = Object.freeze(['openid', 'offline_access', 'qian.api']);
+const DEFAULT_SCOPES = Object.freeze(['openid', 'offline_access', 'kun.api']);
 
 /** 本机回调的路径。回调地址是 http://127.0.0.1:<端口><这个路径>。 */
 const DEFAULT_REDIRECT_PATH = '/callback';

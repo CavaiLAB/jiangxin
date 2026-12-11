@@ -50,7 +50,7 @@ test('认出指向本仓库主干上文件的 GitHub 地址', () => {
 test('别的仓库的地址认不出，照常去 GitHub', () => {
   assert.equal(parseRepoFileUrl('https://github.com/CavaiLAB/kun/blob/main/README.md'), null);
   assert.equal(parseRepoFileUrl('https://github.com/CavaiLAB/kun/blob/main/docs/architecture.md'), null);
-  assert.equal(parseRepoFileUrl('https://github.com/CavaiLAB/qian/blob/main/docs/migration.md'), null);
+  assert.equal(parseRepoFileUrl('https://github.com/CavaiLAB/kun/blob/main/docs/migration.md'), null);
   assert.equal(parseRepoFileUrl('https://github.com/example/jiangxin/blob/main/README.md'), null);
 });
 

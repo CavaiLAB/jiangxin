@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), overviewStatus = 200, denyChat = false) {
+function fixture(permissions = all.map(name => 'kun.model-gateway:' + name), overviewStatus = 200, denyChat = false) {
   let current: Deployment | undefined
   let starting = false
   const actions: string[] = []
@@ -54,7 +54,7 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
       return new Response(null, { status: 204 })
     }
     if (url === provider + '/overview') return response(
-      overviewStatus === 403 ? { pointer: '#/permissions/qian.model-gateway:compute:read' }
+      overviewStatus === 403 ? { pointer: '#/permissions/kun.model-gateway:compute:read' }
         : { nodes: { items: [] }, accelerators: { items: [] }, deployments: [] },
       overviewStatus,
     )
@@ -204,13 +204,13 @@ test('导航描述符携带权限点，缺少权限不展示菜单，直接访�
     expect(pages.find(page => page.id === 'inference-deployments')?.permission).toBe(permissionName('deployment:read'))
     history.replaceState(null, '', '/admin/?section=inference-deployments')
     render(<App host={host} api={api} />)
-    expect(await screen.findByText('缺少权限 qian.model-gateway:deployment:read')).toBeTruthy()
+    expect(await screen.findByText('缺少权限 kun.model-gateway:deployment:read')).toBeTruthy()
     expect(screen.queryByRole('link', { name: '推理服务' })).toBeNull()
   } finally { await host.dispose() }
 })
 
 test.each([
-  [403, '缺少权限 qian.model-gateway:compute:read'],
+  [403, '缺少权限 kun.model-gateway:compute:read'],
   [502, '推理服务暂时无法连接，请重试。'],
 ])('Kun 返回 %s 时保留错误状态', async (status, message) => {
   const { api } = fixture([permissionName('compute:read')], status)

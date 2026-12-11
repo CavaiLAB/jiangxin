@@ -84,7 +84,7 @@ try
     builder.Services.AddAuthorization(); builder.Services.AddHttpForwarder();
     await using var portal = builder.Build();
     await using var loader = new PluginLoader(portal.Services);
-    await loader.MountAsync([new(new PluginEntry("identity","qian.identity.client","1.1.0",ScopeKey.Global,0,
+    await loader.MountAsync([new(new PluginEntry("identity","kun.identity.client","1.1.0",ScopeKey.Global,0,
         JsonSerializer.SerializeToElement(new { issuer, clientId = site.ClientId })), new IdentityClientPlugin(), [IdentityDefinition.Key])], CancellationToken.None);
     WorkspaceEndpoints.Map(portal, site); await portal.StartAsync();
     using var browser = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, ActivityHeadersPropagator = null });
@@ -93,7 +93,7 @@ try
         var signed = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor {
             Issuer = issuer, Audience = audience, TokenType = "at+jwt", Expires = DateTime.UtcNow.AddMinutes(30),
             Claims = new Dictionary<string,object> { ["sub"] = member.Subject.ToString(), ["tenant_id"] = member.Tenant.ToString(), ["principal_kind"] = "user",
-                ["membership_id"] = (membership ?? member.Membership).ToString(), ["identity_revision"] = revision, ["sid"] = remoteSid ?? member.Sid, ["scope"] = "qian.api" },
+                ["membership_id"] = (membership ?? member.Membership).ToString(), ["identity_revision"] = revision, ["sid"] = remoteSid ?? member.Sid, ["scope"] = "kun.api" },
             SigningCredentials = new SigningCredentials(signing, SecurityAlgorithms.RsaSha256) });
         var data = new SessionData(member.Subject.ToString(), member.Tenant.ToString(), null, null, [], signed, null, DateTimeOffset.UtcNow.AddMinutes(30)) { Issuer = issuer, ProviderSessionId = remoteSid ?? member.Sid };
         await store.SetAsync(localSid, data, TimeSpan.FromHours(1));
@@ -103,7 +103,7 @@ try
     async Task Bind(string localSid)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + front + "/");
-        req.Headers.Host = "workspace.example.test"; req.Headers.Add("Cookie", "qian.sid=" + localSid);
+        req.Headers.Host = "workspace.example.test"; req.Headers.Add("Cookie", "kun.sid=" + localSid);
         using var res = await browser.SendAsync(req);
         // 第三个实例省掉网页服务，只核真实页面路由已经认主并绑定会话。
         Check(res.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable, "浏览器未能经门户的正式路由绑定成员，HTTP " + (int)res.StatusCode);
@@ -194,7 +194,7 @@ try
     using var socket = new ClientWebSocket();
     socket.Options.SetRequestHeader("Host", "workspace.example.test");
     socket.Options.SetRequestHeader("Origin", site.Origin);
-    socket.Options.SetRequestHeader("Cookie", "qian.sid=" + members[0].Local);
+    socket.Options.SetRequestHeader("Cookie", "kun.sid=" + members[0].Local);
     using var socketTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
     await socket.ConnectAsync(new Uri("ws://127.0.0.1:" + front + "/socket"), socketTimeout.Token);
     using var oldStream = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + broker + "/connectors/work-orders/mcp");

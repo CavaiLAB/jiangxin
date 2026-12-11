@@ -61,7 +61,7 @@ async function startFakePlatform(options = {}) {
   const clientId = options.clientId ?? 'jiangxin-desktop';
   const loopbackPorts = options.loopbackPorts ?? 'any';
   const redirectPath = options.redirectPath ?? '/callback';
-  const allowedScopes = options.scopes ?? ['openid', 'offline_access', 'qian.api'];
+  const allowedScopes = options.scopes ?? ['openid', 'offline_access', 'kun.api'];
   const user = options.user ?? { sub: '6f1c1f0a-1111-4222-8333-444455556666', name: '测试成员', tenantId: '0a0b0c0d-aaaa-4bbb-8ccc-ddddeeeeffff', tenantName: '示例工作空间' };
   const models = options.models ?? [
     { name: 'sample-chat', label: '示例对话模型', kind: 'chat', capacity: 32768 },

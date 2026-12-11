@@ -208,20 +208,19 @@ const columns: DataTableColumn<Equipment>[] = [
 要点：
 
 - **给什么行显示什么行。** 排序是受控的：用户点表头，组件只通知 `onSortChange`，由调用方决定重新取数（服务端排序）还是在本地排（`sortRows` 是现成的本地排序函数）。分页、筛选同理，组件不管。
-- **文字全部由调用方给**（`labels`）。组件不碰 DSH 的语言服务，也不碰 Qian 的，所以两边都能用。
+- **文字全部由调用方给**（`labels`）。组件不碰 DSH 的语言服务，由调用方处理本地化，所以两边都能用。
 - **加载中有两种样子**：没有行时显示加载状态；已有行时保留旧行并置灰，避免表格闪一下变空。
 - 表头的排序按钮带 `aria-sort`；全选框有「部分选中」这一态。
 
 完整的属性说明在 `src/data-table/types.ts` 的注释里。实际用法见 `plugins/enterprise-workbench/src/client/WorkbenchPage.tsx`。
 
-### 和 Qian 原件的差别
+### 实现与接入
 
-原件是 Qian 仓库里的 `packages/qian/data/src/components/data-table.tsx`（`@cavailab/qian-data`）。
 
-| | Qian 原件 | 这里 |
+| | 早期实现 | 这里 |
 |---|---|---|
 | 行为从哪来 | TanStack Table 的七个功能模块 | 自己写的排序与选择逻辑（`sort.ts`，94 行） |
-| 控件 | Qian 的 `Button`、`Checkbox`、`Select`、`Pagination`、`Popover` 等 12 个 | DSH 的图标和 `StateDot`；全选框是原生 `input` |
+| 控件 | 早期的 `Button`、`Checkbox`、`Select`、`Pagination`、`Popover` 等 12 个 | DSH 的图标和 `StateDot`；全选框是原生 `input` |
 | 样式 | Tailwind 类名 | CSS Modules 加 `--dsw-*` 变量（167 行） |
 | React | 19 | 18（DSH 给插件共享的是 18.3.1） |
 | 文字 | `PlatformI18n` | 调用方传 `labels` |
@@ -309,17 +308,17 @@ Base UI 1.9.0 的 `ComboboxPopup` 在输入框位于弹层外时以模态方式�
 
 ## 迁组件时的难点
 
-从 Qian 迁数据表格时碰到的，迁别的组件也会碰到：
+从 Kun 迁数据表格时碰到的，迁别的组件也会碰到：
 
-1. **焦点管理、键盘操作、弹层定位这些行为**，Qian 的组件靠 Base UI 提供，DSH 没有 Base UI。现在本包也用 Base UI（随 shadcn 生成的组件带进来），带搜索的选择器、日期这类组件不用自己写这些行为，代价是 Base UI 打进了用它的插件包（体积见「还没做的」）。数据表格是手写的，用不到这些。
+1. **焦点管理、键盘操作、弹层定位这些行为**，早期组件靠 Base UI 提供，DSH 没有 Base UI。现在本包也用 Base UI（随 shadcn 生成的组件带进来），带搜索的选择器、日期这类组件不用自己写这些行为，代价是 Base UI 打进了用它的插件包（体积见「还没做的」）。数据表格是手写的，用不到这些。
 2. **TanStack Table 去掉了**，排序和选择自己写。分页、列筛选、列固定、列宽、显示列开关都要另外补。
 3. **DSH 的 `Checkbox` 总是带文字标签，也没有「部分选中」**，全选框改用原生 `input`，配色照它的写法。
 4. **DSH 没有给第三方的变量清单**，表格的边框、悬停、选中色是照 DSH 同类组件的样式抄的。
 5. **React 19 → 18**（DSH 共享给插件的是 18.3.1）。
-6. **文字**：Qian 用 `PlatformI18n`，这里改成调用方传 `labels`。
+6. **文字**：由调用方处理本地化，这里改成调用方传 `labels`。
 7. 显示上的小问题：表头有全角括号时排序按钮差 1.5px（改成 `vertical-align: middle`）；正圆要加 `corner-shape: round`（见上面「写组件的规矩」第 5 条）。
 
-DSH 的基础组件（`@deepseek-ai/dsh-client-ui-primitives`）能直接用的有按钮、输入框、开关、复选框、菜单、弹窗、提示、气泡、标签、分段切换、图片预览，大约覆盖 Qian 基础组件的一半。DSH 没有的：带搜索的选择器、日期与时间选择、树与树选择、侧滑抽屉（有 `Modal`）；其中带搜索的选择器、日期选择、抽屉本包现在有了。按 JSON Schema 生成表单（Qian 的 SchemaForm）依赖 react-hook-form 和 ajv，可以作为私有副本打进插件包（DSH 允许），要看体积；DSH 自己的 `SettingsForm` 能不能脱离设置页用，没试过。
+DSH 的基础组件（`@deepseek-ai/dsh-client-ui-primitives`）能直接用的有按钮、输入框、开关、复选框、菜单、弹窗、提示、气泡、标签、分段切换、图片预览，大约覆盖 Kun 基础组件的一半。DSH 没有的：带搜索的选择器、日期与时间选择、树与树选择、侧滑抽屉（有 `Modal`）；其中带搜索的选择器、日期选择、抽屉本包现在有了。按 JSON Schema 生成表单（Kun 的 SchemaForm）依赖 react-hook-form 和 ajv，可以作为私有副本打进插件包（DSH 允许），要看体积；DSH 自己的 `SettingsForm` 能不能脱离设置页用，没试过。
 
 ## 检查
 

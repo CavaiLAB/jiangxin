@@ -204,7 +204,7 @@ function buildMockClusterObsFetch() {
             conditions: [{ type: 'Ready', status: 'True', reason: 'KubeletReady', message: 'kubelet 正常', lastTransitionTime: '2026-11-30T00:00:00Z' }],
             labels: { 'node-role.kubernetes.io/worker': 'true' },
             taints: [],
-            workloads: [{ name: 'kun-platform-0', namespace: 'qian', status: 'Running', cpuCores: 0.6, memoryBytes: 512 * 1024 ** 2, restarts: 0, ageSeconds: 7200 }],
+            workloads: [{ name: 'kun-platform-0', namespace: 'jiangxin-prod', status: 'Running', cpuCores: 0.6, memoryBytes: 512 * 1024 ** 2, restarts: 0, ageSeconds: 7200 }],
             events: [{ type: 'Normal', reason: 'NodeReady', message: 'Node k3s-worker-01 status is Ready', count: 1, lastTimestamp: '2026-12-11T01:00:00Z' }],
           },
         ],
@@ -366,7 +366,7 @@ function buildMockClusterObsFetch() {
         config: {
           edition,
           clusterName,
-          k3s: { enabled: true, useInCluster: true, apiServerUrl: 'https://kubernetes.default.svc', hasBearerToken: true, defaultNamespace: 'qian' },
+          k3s: { enabled: true, useInCluster: true, apiServerUrl: 'https://kubernetes.default.svc', hasBearerToken: true, defaultNamespace: 'jiangxin-prod' },
           otel: { enabled: true, otlpEndpoint: 'http://otel-collector.observability.svc.cluster.local:4317', protocol: 'grpc', exportTraces: true, exportMetrics: true, exportLogs: true, enrichBaggage: true },
           prometheus: { enabled: true, endpointUrl: 'http://prometheus.observability.svc.cluster.local:9090', externalUrl: 'https://prom.example.test' },
           grafana: { enabled: true, externalUrl: 'https://grafana.example.test', nodeDashboardPath: '/d/k3s-nodes', microserviceDashboardPath: '/d/kun-otel-apm', hasApiToken: false },

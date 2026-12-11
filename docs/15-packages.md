@@ -53,15 +53,9 @@
 | [`plugins/auth-password/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-password/README.md)、[`auth-code/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-code/README.md)、[`auth-wechat/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-wechat/README.md)（含 [`miniprogram/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-wechat/miniprogram/README.md)）、[`auth-sso/`](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-sso/README.md) | 四个认证渠道 Cordis 插件（纯浏览器）：账号密码、短信/邮箱验证码与注册、微信扫码（附确认小程序）、企业单点登录，通过 `ctx['jx.auth.channels']` 注册 | 有代码能跑 | 静态装配于 `apps/console/auth/src/host.tsx`，通过认证页全量单测、CSP 校验与 Playwright 渠道回归；`miniprogram/` 独立验证 | 照旧，继续受认证流程内核的安全边界约束 |
 | 以后可能加的四个包：`dsh-compat`、`enterprise-auth`、`enterprise-policy`、`enterprise-audit` | DSH 实例一侧的兼容层、登录对接、工具护栏、审计 | 只有文档 | 只写在文档里，名字和分工是提议 | 照旧作提议。`enterprise-auth` 管的是 DSH 实例一侧，认证页不放进它（提议） |
 
-### 2.3 Kun 里由匠心接替的页面
+### 2.3 产品界面
 
-Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发布的私有包，装的是已归档的 Qian 发布的包。新方向以后由匠心接替。旧的登录页和注册页可以从 Kun 移除（已定）；Qian 的包要删（已定），删以前 Kun 里用 Qian 搭的界面整个移走，见[协作约定](14-governance.md)第 7 节。各样在 Kun 里什么时候移，由 Kun 的仓库列。
-
-| Kun 里的 | 是什么 | 匠心这边接替的 |
-|---|---|---|
-| `packages/qian-identity-ui` | 认证页族：登录、多租户选择、强制改密、连接器落点。构建产物由身份服务在 `/login` 下同源托管 | 匠心的认证页（已定放匠心重新设计），在 `apps/console/auth/`，已在单机版接上。Kun 里的这一套可以移除（已定） |
-| `packages/qian-tenancy-signup-ui` | 租户自助开通的申请人公开页（注册并申请开通）与平台运营的申请页 | 申请人公开页（申请开通、查看申请进度）到匠心重新设计（已定），还没有做；现在登录页上的「申请开通」仍链到它。旧注册页可以从 Kun 移除（已定），等匠心的新页面接上以后再移，免得申请开通中间没有页面，这是整理时的做法。运营的申请页并进管理端（提议） |
-| `apps/qian-shell`、`packages/qian-shell-kit`、`packages/qian-tenancy-ui` | 旧的应用外壳、外壳的接线、租户与成员页 | 管理端。旧外壳、租户与成员页在匠心的管理端里重做（已定） |
+匠心管理端和认证页在 apps/console 中维护。Kun 框架提供身份、授权、会话、模型及工作区接口。停用的页面不随 Kun 交付。
 
 ### 2.4 发行、工具与站点
 
@@ -91,7 +85,6 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | [`deploy/`](https://github.com/CavaiLAB/jiangxin/blob/main/deploy/README.md) | 部署与可观测配置清单 | 已提供可观测与节点监控清单 | `deploy/k3s/observability/` Kustomize 清单与 `deploy/standalone/observability/` 按需 Aspire 叠加清单 | 继续在此补齐企业版与单机版共用的完整产品部署清单（已定） |
 | `docs/` | 平台的文档 | 有 | 本站 | 照旧 |
 
-本仓库里没有 Qian 的包要归档：匠心的代码不装 `@cavailab/qian-*`。
 
 ## 3 认证页、管理端与工作区各在哪
 
@@ -131,7 +124,7 @@ Kun 的仓库里有几样产品页面，都是 Kun 的 pnpm 工作区里不发�
 | 本机怎么起 | 构建认证页，起 Kun 的身份服务或本机联调的宿主，让它托管这份产物，再起一个最小的依赖方 | 要等：托管目录怎么配、本机联调的宿主怎么起，要写进 Kun 的使用文档 | 本机能起：把产物放进 Kun 联调宿主托管的目录、让它跳过自己的那一套，见认证页的说明。Kun 的使用文档还没有写 |
 | 登录以后到哪 | 已定的是普通用户进工作区、管理员进管理端、入口页兜底。跑通这一步时工作区服务和管理端都还没有，用一个最小的依赖方页面显示当前的人与租户、能登出 | 不等 | 没有另做依赖方页面：用的是 Kun 联调环境里的外壳（经网关），它显示当前的人与租户、能登出 |
 | 品牌 | 新页面直接用匠心的名称与 logo | 不等 | 有了 |
-| 验收 | 浏览器打开依赖方，跳到匠心的登录页（在身份服务的域名下），账号密码登录；有几个租户时选择租户；回到依赖方，显示当前的人与租户；登出。密码错、限流这些错误态照 Kun 的规则显示；页面里没有 Qian 的包；过一遍自动的无障碍检查 | 不等 | 在本机对 Kun 的联调环境跑过：登录、选择、切换、退出后重新登录、强制改密、密码错与锁定、单点登录都过；限流只在单测里；页面里没有 Qian 的包，构建后自动核对；自动的无障碍检查没有严重问题；Kun 现有的外壳验收换上新页面以后也全过。浏览器流程要真实的身份服务，在本机跑，CI 里只跑类型检查、单测与构建 |
+| 验收 | 浏览器打开依赖方，跳到匠心的登录页（在身份服务的域名下），账号密码登录；有几个租户时选择租户；回到依赖方，显示当前的人与租户；登出。密码错、限流这些错误态照 Kun 的规则显示；页面里没有 Kun 的包；过一遍自动的无障碍检查 | 不等 | 在本机对 Kun 的联调环境跑过：登录、选择、切换、退出后重新登录、强制改密、密码错与锁定、单点登录都过；限流只在单测里；页面里没有 Kun 的包，构建后自动核对；自动的无障碍检查没有严重问题；Kun 现有的外壳验收换上新页面以后也全过。浏览器流程要真实的身份服务，在本机跑，CI 里只跑类型检查、单测与构建 |
 
 认证页的其余几页排在登录页跑通以后：2026-11-27 的答复里定了先做找回密码与验证码登录，其余随后；和新方向合起来，登录页先跑通，再做这两样，这是整理时的读法，见[路线](13-roadmap.md)第 2.4 节。现在验证码登录做了，找回密码还没有做。
 

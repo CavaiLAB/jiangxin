@@ -1183,7 +1183,7 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
       name: '平台管理后台',
       kind: 'console' as const,
       icon: 'bi:shield-lock-fill',
-      oidcClientId: 'qian-gateway',
+      oidcClientId: 'jiangxin-gateway',
       entryUrl: '/admin/',
       accessPolicy: 'admin_only' as const,
       enabled: true,
@@ -1501,8 +1501,8 @@ it('覆盖应用中心编辑/删除/标签回车/图标方格/URL复制与平台
     deleteApp,
     rbac: async () => ({ roles: [], identities: [] }),
     platformModelRoles: async () => ({
-      permissions: ['qian.model-gateway:inference.manage', 'qian.model-gateway:models.manage'],
-      roles: [{ code: 'platform.inference', permissions: ['qian.model-gateway:inference.manage'], members: ['ops-1'] }],
+      permissions: ['kun.model-gateway:inference.manage', 'kun.model-gateway:models.manage'],
+      roles: [{ code: 'platform.inference', permissions: ['kun.model-gateway:inference.manage'], members: ['ops-1'] }],
     }),
     savePlatformModelRole,
   })

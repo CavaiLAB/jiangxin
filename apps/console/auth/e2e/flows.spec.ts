@@ -204,7 +204,7 @@ test('无效入口：没有授权请求、跨源、非授权端点、带令牌�
   const entries = [
     '/login',
     '/login?ReturnUrl=https%3A%2F%2Fevil.example%2F',
-    '/login?ReturnUrl=%2Fsomewhere%3Fclient_id%3Dqian-shell',
+    '/login?ReturnUrl=%2Fsomewhere%3Fclient_id%3Djiangxin-gateway',
     '/login?ReturnUrl=%2Fconnect%2Fauthorize%3Faccess_token%3Dx',
     '/login/select-tenant',
     '/login/no-such-page',

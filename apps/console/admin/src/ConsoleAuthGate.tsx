@@ -27,7 +27,7 @@ import { signInPath } from './console-route'
 
 export const defaultConsoleIdentityApi = createIdentityApi({ baseUrl: '/auth/identity' })
 
-const DEFAULT_GATEWAY_CLIENT_ID = 'qian-gateway'
+const DEFAULT_GATEWAY_CLIENT_ID = 'jiangxin-gateway'
 const RESTART_AFTER_PASSWORD = new Set(['NO_AVAILABLE_TENANT', 'TENANT_NOT_ACTIVE', 'ACCOUNT_DISABLED', 'MFA_UNAVAILABLE'])
 
 function resolveInitialConsoleLocale(): Locale {

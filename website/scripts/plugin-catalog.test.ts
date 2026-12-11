@@ -23,7 +23,7 @@ test('网站收录所有交付的插件与示例，提供用法和有效的实�
   for (const root of ['plugins', 'examples', 'examples/plugins']) {
     for (const entry of readdirSync(path.join(repo, root), { withFileTypes: true })) {
       const folder = `${root}/${entry.name}`;
-      if (!entry.isDirectory() || !['package.json', '.claude-plugin/plugin.json', '.qian-plugin/plugin.json']
+      if (!entry.isDirectory() || !['package.json', '.claude-plugin/plugin.json', '.kun-plugin/plugin.json']
         .some(manifest => existsSync(path.join(repo, folder, manifest)))) continue;
       assert.ok(!sources.has(entry.name), `插件名重复，需为 ${folder} 指定独立页面`);
       sources.set(entry.name, folder);

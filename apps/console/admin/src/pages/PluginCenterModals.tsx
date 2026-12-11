@@ -243,7 +243,7 @@ export function UploadPluginModal({
         </label>
 
         <div className="jx-plugin-upload-notes">
-          <span>压缩包需包含 <code>plugin.json</code>（或 <code>.qian-plugin/plugin.json</code>）清单，或包含顶层 <code>SKILL.md</code>。</span>
+          <span>压缩包需包含 <code>plugin.json</code>（或 <code>.kun-plugin/plugin.json</code>）清单，或包含顶层 <code>SKILL.md</code>。</span>
           <span>若包内带有 <code>mcp_config.json</code> / <code>.mcp.json</code>，系统将自动创建连接器并完成 OAuth 发现注册。</span>
         </div>
 

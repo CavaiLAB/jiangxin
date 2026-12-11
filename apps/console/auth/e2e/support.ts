@@ -1,24 +1,27 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { fillSecret } from './secret.ts'
 
 /**
  * 浏览器流程的共用件：地址、种子账号、CSP 违规收集、axe 扫描、请求与泄露检查、运营接口。
- * 种子账号和上游 Dex 的用户在运行时从 Kun 的检出里读，口令只在内存里；临时口令现场生成，同样不打印、不落盘。
+ * 种子账号和上游 Dex 用户由联调环境提供，口令只在内存里；临时口令现场生成，同样不打印、不落盘。
  * 填口令一律经 fillSecret（secret.ts）：填失败时报错里的口令换成 ***。
  */
 
 export const identity = (process.env.JX_AUTH_E2E_IDENTITY ?? 'http://127.0.0.1:5090').replace(/\/$/, '')
 export const rp = (process.env.JX_AUTH_E2E_RP ?? 'https://localhost:5443').replace(/\/$/, '')
-const kunRoot = process.env.JX_AUTH_E2E_KUN_ROOT
-if (!kunRoot) throw new Error('先把 JX_AUTH_E2E_KUN_ROOT 设成 Kun 的检出目录：种子账号在运行时从那里读')
+const seedFile = process.env.JX_AUTH_E2E_SEED_FILE
+if (!seedFile) throw new Error('JX_AUTH_E2E_SEED_FILE 必须指向联调环境的账号配置')
 
 interface SeedPerson { key: string; displayName: string; username: string; password: string }
-interface Seed { persons: SeedPerson[]; tenants: { code: string; name: string }[] }
-const seed = JSON.parse(readFileSync(resolve(kunRoot, 'tools/Kun.Dev.Shell/seed/accounts.json'), 'utf8')) as Seed
+interface Seed {
+  persons: SeedPerson[]
+  tenants: { code: string; name: string }[]
+  dexUser: { email: string; password: string }
+}
+const seed = JSON.parse(readFileSync(seedFile, 'utf8')) as Seed
 
 export function person(key: string): SeedPerson {
   const found = seed.persons.find(item => item.key === key)
@@ -32,8 +35,8 @@ export function tenant(code: string): { code: string; name: string } {
   return found
 }
 
-/** 上游 Dex 本地密码库里的用户（Kun 的联调环境用同一个文件渲染 Dex 配置）。 */
-export const dexUser = JSON.parse(readFileSync(resolve(kunRoot, 'tools/Kun.Dev.Shell/seed/dex.json'), 'utf8')) as { email: string; password: string }
+/** 上游 Dex 本地密码库里的用户。 */
+export const dexUser = seed.dexUser
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const loginPage = new RegExp(`^${escape(identity)}/login\\?ReturnUrl=`)

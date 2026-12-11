@@ -91,17 +91,17 @@ PG_ADMIN="jx_admin"
 PG_DATABASE="jiangxin"
 
 # 数据库角色：照 Kun 平台宿主的部署要求（应用登录、迁移属主、两个平台登录、审计函数属主、网关原生审计的三个角色）。
-APP_ROLE="qian_app"
-MIGRATOR_ROLE="qian_migrator"
-AUTHZ_ROLE="qian_platform_authz"
-AUDIT_ROLE="qian_platform_audit"
-AUDIT_WRITER_ROLE="qian_audit_writer"
-GW_TENANT_ROLE="qian_gateway_audit_tenant"
-GW_PLATFORM_ROLE="qian_gateway_audit_platform"
-GW_WRITER_ROLE="qian_gateway_audit_writer"
+APP_ROLE="kun_app"
+MIGRATOR_ROLE="kun_migrator"
+AUTHZ_ROLE="kun_platform_authz"
+AUDIT_ROLE="kun_platform_audit"
+AUDIT_WRITER_ROLE="kun_audit_writer"
+GW_TENANT_ROLE="kun_gateway_audit_tenant"
+GW_PLATFORM_ROLE="kun_gateway_audit_platform"
+GW_WRITER_ROLE="kun_gateway_audit_writer"
 
 # 身份服务上登记的客户端与受众。受众只是一个标识，不用解析得到；桌面客户端登记的资源必须等于它。
-GATEWAY_CLIENT="qian-gateway"
+GATEWAY_CLIENT="jiangxin-gateway"
 DESKTOP_CLIENT="jiangxin-desktop"
 DESKTOP_NAME="匠心工业智能体平台桌面端"
 SEED_CLIENT="jx-devenv-seed"
@@ -420,7 +420,7 @@ write_secret() { # 文件 内容
 
 prepare_secrets() {
   (umask 077 && mkdir -p "${STATE}" "${SECRETS}" "${CONFIG}" "${DATA}/identity-keys" "${DATA}/gateway-keys" "${RUN}" "${LOGS}/jobs" \
-    "${SECRETS}/platform-mount/qian/trust-platform" "${SECRETS}/gateway-mount/qian/identity" "${SECRETS}/gateway-s2s")
+    "${SECRETS}/platform-mount/jiangxin/trust-platform" "${SECRETS}/gateway-mount/jiangxin/identity" "${SECRETS}/gateway-s2s")
   chmod 700 "${STATE}" "${SECRETS}"
   if [ ! -f "${SECRETS}/passwords.env" ]; then
     if docker volume inspect "${PG_VOLUME}" >/dev/null 2>&1; then
@@ -454,8 +454,8 @@ POSTGRES_PASSWORD=${PW_ADMIN}
   write_secret "${SECRETS}/pg-gateway-audit-tenant" "${base};Username=${GW_TENANT_ROLE};Password=${PW_GW_TENANT}"
   write_secret "${SECRETS}/pg-gateway-audit-platform" "${base};Username=${GW_PLATFORM_ROLE};Password=${PW_GW_PLATFORM}"
   write_secret "${SECRETS}/redis" "127.0.0.1:${REDIS_PORT}"
-  cp "${SECRETS}/gateway-client-secret" "${SECRETS}/gateway-mount/qian/identity/client-secret"
-  chmod 600 "${SECRETS}/gateway-mount/qian/identity/client-secret"
+  cp "${SECRETS}/gateway-client-secret" "${SECRETS}/gateway-mount/jiangxin/identity/client-secret"
+  chmod 600 "${SECRETS}/gateway-mount/jiangxin/identity/client-secret"
   if [ "${instance}" = aspire ] && [ ! -f "${SECRETS}/mcp-runner-token" ]; then
     write_secret "${SECRETS}/mcp-runner-token" "$(random_hex 24)"
   fi
@@ -622,7 +622,7 @@ platform_args() {
     PLATFORM_ARGS+=("--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${IDENTITY_PORT}"
       "--Kestrel:Endpoints:Https:Url=${ISSUER}" "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
       "--Kestrel:Endpoints:Https:Certificate:KeyPath=${SECRETS}/gateway-tls.key"
-      "--Identity:Clients:3:ClientId=jx-hosted-workspace" "--Identity:Clients:3:SecretFile=${SECRETS}/workspace-mount/qian/identity/client-secret"
+      "--Identity:Clients:3:ClientId=jx-hosted-workspace" "--Identity:Clients:3:SecretFile=${SECRETS}/workspace-mount/jiangxin/identity/client-secret"
       "--Identity:Clients:3:RedirectUri=https://127.0.0.2:47917/auth/callback" "--Identity:Clients:3:Resource=${AUDIENCE}")
   fi
 }
@@ -681,7 +681,7 @@ gateway_args() {
       "--Gateway:Routes:11:ActivityTimeoutSeconds=1800"
       "--Gateway:Routes:12:Id=platform"
       "--Gateway:Routes:12:Path=/api/{**rest}"
-      "--Gateway:Routes:12:Cluster=qian-platform"
+      "--Gateway:Routes:12:Cluster=jiangxin-platform"
       "--Gateway:Routes:12:RateLimiterPolicy=tenant"
     )
   fi
@@ -786,7 +786,7 @@ prepare_environment() {
 prepare_kun_build() {
   build_kun
   node "${HERE}/lib/sign-system-revisions.mjs" "${KUN_ROOT}/plugins" "${SECRETS}/system-revisions.key" "${CONFIG}/system-revisions.json" \
-    "${SECRETS}/platform-mount/qian/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
+    "${SECRETS}/platform-mount/jiangxin/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
     || { cat "${LOGS}/jobs/sign-system-revisions.log" >&2; die "生成系统组件修订的签名清单失败"; }
 }
 

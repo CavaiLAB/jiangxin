@@ -48,7 +48,7 @@
 
 ### 3.2 代码质量的自动度量
 
-- **已有，Kun。** 警告即错误、代码分析的推荐规则、构建时强制代码风格，见 [Directory.Build.props](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.props)。公共 API 清单、包的档位声明、禁用符号、平台自己的分析器，见 [Directory.Build.targets](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.targets)。格式核对与依赖方向检查在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 里。界面包有代码规则、类型检查、单元测试、依赖边界、循环依赖几道门禁，见 [qian-ui.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/qian-ui.yml)。
+- **已有，Kun。** 警告即错误、代码分析的推荐规则、构建时强制代码风格，见 [Directory.Build.props](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.props)。公共 API 清单、包的档位声明、禁用符号、平台自己的分析器，见 [Directory.Build.targets](https://github.com/CavaiLAB/kun/blob/main/Directory.Build.targets)。格式核对与依赖方向检查在 [ci.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/ci.yml) 里。界面包有代码规则、类型检查、单元测试、依赖边界、循环依赖几道门禁，见 [kun-ui.yml](https://github.com/CavaiLAB/kun/blob/main/.github/workflows/kun-ui.yml)。
 - **已有，匠心。** 各包的类型检查与单测；shell 脚本的变量写法检查，见 [tools/check-shell-vars.mjs](https://github.com/CavaiLAB/jiangxin/blob/main/tools/check-shell-vars.mjs)。前端工作区的类型检查、单测与构建在 CI 里（`frontend` 工作流），契约类型与版本矩阵的核对也在 CI 里（`contracts` 工作流）；shell 变量写法的检查每个 PR 都跑（`checks` 工作流），桌面壳的单测在 `desktop` 工作流里。
 - **还缺。** 静态分析的规则没有对着这份标准归类，也没有按它出度量。匠心还在本机跑的检查（桌面壳的冒烟与自检、Web 端放在反向代理后面的验证、插件开发脚本在两种语言环境下的起停、认证页对着 Kun 的浏览器流程、补丁对上游源码的检查、品牌回归的基线对比）要接进 CI（已定）。
 - **怎么验证。** Kun 看 PR 上的「CI 汇总」。匠心看 PR 上 `frontend`、`docs-site`、`workspace`、`contracts`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 这些工作流的结果，其余在本机照 AGENTS.md 里的命令跑一遍。

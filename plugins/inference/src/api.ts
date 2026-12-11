@@ -1,7 +1,7 @@
 import type {} from '@deepseek-ai/cordis'
 
 export type Permission = 'compute:read' | 'compute:manage' | 'deployment:read' | 'deployment:write' | 'deployment:retire' | 'deployment:logs' | 'usage:read' | 'model:write' | 'model-file:read' | 'model-file:write' | 'trace:read' | 'limit:read' | 'limit:write'
-export const permissionName = (permission: Permission) => 'qian.model-gateway:' + permission
+export const permissionName = (permission: Permission) => 'kun.model-gateway:' + permission
 export interface InferenceAccess { permissions: string[]; upstreams: { id: string; label: string }[] }
 export interface Items<T> { items: T[] }
 export type CreditPeriod = 'day' | 'week' | 'month'

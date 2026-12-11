@@ -167,7 +167,7 @@ async function authorize(browser) {
     client_id: SEED_CLIENT,
     redirect_uri: redirect,
     response_type: 'code',
-    scope: 'openid offline_access qian.api',
+    scope: 'openid offline_access kun.api',
     state: randomBytes(16).toString('base64url'),
     nonce: randomBytes(16).toString('base64url'),
     code_challenge_method: 'S256',

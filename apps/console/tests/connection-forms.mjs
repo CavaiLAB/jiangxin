@@ -51,7 +51,7 @@ export function connectionForms({
     ).json()
     const idempotencyKey = randomUUID()
     await success(
-      await context.request.post(gateway + '/api/capabilities/qian.identity.server/directory.member.add/invoke', {
+      await context.request.post(gateway + '/api/capabilities/kun.identity.server/directory.member.add/invoke', {
         headers: { [csrf.headerName]: csrf.token, 'Idempotency-Key': idempotencyKey },
         data: {
           idempotencyKey,

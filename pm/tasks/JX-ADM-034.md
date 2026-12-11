@@ -23,7 +23,7 @@ updated: 2026-12-11
 
 一期页面：
 
-| 页面 | 内容 | 权限点（`qian.model-gateway:` 开头） |
+| 页面 | 内容 | 权限点（`kun.model-gateway:` 开头） |
 |---|---|---|
 | 概览 | 节点、加速卡、推理服务的计数与状态，「需要关注」 | `compute:read` |
 | 监控 | 延迟、请求分布、并发、KV Cache、GPU 利用率与显存，按时间范围看 | `compute:read` |

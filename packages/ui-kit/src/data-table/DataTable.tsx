@@ -1,7 +1,7 @@
 /**
  * 数据表格的最小版本：列定义、排序、加载中与空状态、行选择。
  *
- * 从 Qian 的 `@cavailab/qian-data` DataTable 迁来，按 DSH 的写法重写：
+ * 按 DSH 控件与样式约定实现的 DataTable：
  * React 18、CSS Modules 加 clsx、只用 --dsw-* 变量；图标和加载标记用 DSH 的基础组件，
  * 没有 Tailwind、Base UI、TanStack Table。差异见这个包的 README。
  */
