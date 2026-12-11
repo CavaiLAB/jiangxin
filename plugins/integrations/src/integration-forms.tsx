@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { CheckCircle2, CircleAlert, Send } from 'lucide-react'
-import { Button, Input, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, SegmentedTabs, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Field, FieldDescription, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea,
+  Field, FieldDescription, FieldLabel, FormInput, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea,
 } from '@jx/ui-kit'
 import {
   connectionName, kindNames, previewMail,
@@ -13,9 +13,9 @@ interface Actions { busy: boolean; close(): void }
 const choices = (items: Record<string, string>) => Object.entries(items).map(([value, label]) => ({ value, label }))
 const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
 
-export function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+export function TextField({ label, hint, ...props }: ComponentProps<typeof FormInput> & { label: string; hint?: string }) {
   const id = useId()
-  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Input id={id} {...props} />
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><FormInput id={id} {...props} />
     {hint && <FieldDescription>{hint}</FieldDescription>}</Field>
 }
 
@@ -415,7 +415,7 @@ export function ConnectionForm({ item, channel, busy, close, save, onTestEmail, 
           <small>填写上方参数后可直接发送测试邮件验证连通性与授权码（无需先保存）。</small>
         </div>
         <div className="test-send-row">
-          <Input type="email" aria-label="测试收件邮箱" value={testRecipient} onChange={e => setTestRecipient(e.target.value)}
+          <FormInput type="email" aria-label="测试收件邮箱" value={testRecipient} onChange={e => setTestRecipient(e.target.value)}
             placeholder="输入测试收件邮箱，例如 test@example.com" disabled={busy || testing} />
           <Button type="button" variant="outline" disabled={busy || testing} onClick={() => void runConnectionTest()} icon={<Send size={14} />}>
             {testing ? '正在发送…' : '发送测试'}
@@ -566,7 +566,7 @@ export function TemplateForm({ item, channel, connections, busy, close, save, on
             <small>使用上方选中的发件邮箱和当前正文发送测试邮件，便于在真实邮箱中检查排版效果。</small>
           </div>
           <div className="test-send-row">
-            <Input type="email" aria-label="测试收件邮箱" value={testRecipient} onChange={e => setTestRecipient(e.target.value)}
+            <FormInput type="email" aria-label="测试收件邮箱" value={testRecipient} onChange={e => setTestRecipient(e.target.value)}
               placeholder="输入测试收件邮箱，例如 test@example.com" disabled={busy || testing} />
             <Button type="button" variant="outline" disabled={busy || testing} onClick={() => void runTemplateTest()} icon={<Send size={14} />}>
               {testing ? '正在发送…' : '发送测试邮件'}

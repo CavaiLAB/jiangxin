@@ -10,6 +10,7 @@ import {
   FieldGroup,
   FieldLabel,
   FieldSeparator,
+  FormInput,
   Notice,
   NoticeDescription,
   NoticeTitle,
@@ -48,6 +49,36 @@ describe('@jx/ui-kit DSH 规范组件渲染测试', () => {
     await user.click(toggle)
     expect(input.type).toBe('text')
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('FormInput：纯文本态直接渲染单层 input，带前后缀/图标时渲染单层外框复合容器并透传 ref', () => {
+    const plainRef = { current: null as HTMLInputElement | null }
+    const groupRef = { current: null as HTMLInputElement | null }
+    render(
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="sys-name">系统名称 *</FieldLabel>
+          <FormInput ref={plainRef} id="sys-name" defaultValue="匠心工业平台" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="org-level">组织默认最大层级</FieldLabel>
+          <FormInput ref={groupRef} id="org-level" type="number" defaultValue="9" addonAfter="级" aria-invalid={true} />
+        </Field>
+      </FieldGroup>,
+    )
+
+    const plain = screen.getByLabelText('系统名称 *')
+    expect(plain.tagName).toBe('INPUT')
+    expect(plain.getAttribute('data-slot')).toBe('form-input')
+    expect(plain.parentElement?.getAttribute('data-slot')).toBe('field')
+    expect(plainRef.current).toBe(plain)
+
+    const grouped = screen.getByLabelText('组织默认最大层级')
+    expect(grouped.tagName).toBe('INPUT')
+    expect(grouped.getAttribute('data-slot')).toBe('form-input-inner')
+    expect(grouped.parentElement?.getAttribute('data-slot')).toBe('form-input-group')
+    expect(grouped.parentElement?.getAttribute('data-invalid')).toBe('true')
+    expect(groupRef.current).toBe(grouped)
   })
 
   it('Notice 与 Spinner：语义色调与无障碍角色', () => {

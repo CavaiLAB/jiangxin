@@ -4,9 +4,9 @@ import {
   AppWindow, ArrowRight, Boxes, CheckCircle2, CircleAlert, Cloud,
   FileText, LogIn, Mail, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, SlidersHorizontal, Smartphone, Trash2,
 } from 'lucide-react'
-import { Button, Input, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
+import { Drawer, FormInput, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
 import { createAuthApplicationsRoute } from './auth-apps.tsx'
 import { Choice, ConnectionForm, Footer, TemplateForm, TestEmailForm } from './integration-forms.tsx'
 import { createSystemParamsRoute } from './system-params.tsx'
@@ -204,8 +204,8 @@ export function IntegrationCenter({
           </div>
           <div className="jx-tree-search">
             <div className="jx-search-input jx-search-input-compact">
-              <Search size={13} aria-hidden="true" />
-              <Input
+              <FormInput
+                leadingIcon={<Search size={13} />}
                 value={channelSearch}
                 onChange={e => setChannelSearch(e.target.value)}
                 placeholder="请输入关键词"

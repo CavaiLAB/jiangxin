@@ -25,6 +25,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** 查询栏统一使用平台 SelectBox：点开触发器后点选选项 */
+function pickOption(triggerName: string, optionName: string) {
+  fireEvent.click(screen.getByRole('button', { name: triggerName }))
+  const option = screen.queryByRole('option', { name: optionName })
+  if (!option) throw new Error(`找不到选项 ${optionName}，现有：${screen.queryAllByRole('option').map(o => JSON.stringify(o.textContent)).join(', ')}`)
+  fireEvent.click(option)
+}
+
 const mockTrajectory: SessionTrajectoryDetail = {
   session: {
     sessionId: 'sess-root-1',
@@ -540,8 +548,8 @@ describe('数据报表与 AI 用量深度分析工作台', () => {
     expect(anchorClickSpy).toHaveBeenCalledTimes(1)
     expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-csv')
 
-    // 测试组织部门子树筛选传递 subjects CSV
-    fireEvent.change(screen.getByLabelText('按组织部门筛选'), { target: { value: 'org-ai' } })
+    // 测试组织部门子树筛选传递 subjects CSV（查询栏统一使用平台 SelectBox）
+    pickOption('按组织部门筛选', '智能平台研发部')
     await waitFor(() =>
       expect(ops.dataReportsOverview).toHaveBeenCalledWith(
         expect.objectContaining({ subjects: 'u-dawn,u-alice' }),
@@ -550,10 +558,17 @@ describe('数据报表与 AI 用量深度分析工作台', () => {
     )
 
     // 恢复全部组织并切换版本、载体与截止日期筛选
-    fireEvent.change(screen.getByLabelText('按组织部门筛选'), { target: { value: '' } })
-    fireEvent.change(screen.getByLabelText('全部产品版本'), { target: { value: '0.2.2-rc.5' } })
-    fireEvent.change(screen.getByLabelText('全部运行载体'), { target: { value: 'jx-sandbox' } })
-    fireEvent.change(screen.getByLabelText('报表截止日期'), { target: { value: '2026-12-11' } })
+    pickOption('按组织部门筛选', '全部组织（3 人）')
+    pickOption('全部产品版本', 'DSH 0.2.2-rc.5')
+    pickOption('全部运行载体', '云端沙箱（Jx-Sandbox）')
+    fireEvent.click(screen.getByRole('button', { name: '报表截止日期' }))
+    fireEvent.click(screen.getByRole('button', { name: '今天' }))
+    await waitFor(() =>
+      expect(ops.dataReportsOverview).toHaveBeenCalledWith(
+        expect.objectContaining({ dshVersion: '0.2.2-rc.5', runtimeHost: 'jx-sandbox', to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
+        expect.any(AbortSignal),
+      ),
+    )
 
     // 切换到「员工与部门详情」分栏，验证部门横向对比表与状态筛选
     fireEvent.click(screen.getByText('员工与部门详情'))
@@ -964,10 +979,10 @@ describe('数据报表与 AI 用量深度分析工作台', () => {
     await waitFor(() => expect(screen.getByText('429 限流')).toBeTruthy())
     expect(screen.getByText('200 (tool_calls)')).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('状态'), { target: { value: 'rate_limited' } })
-    fireEvent.change(screen.getByLabelText('智能体角色'), { target: { value: 'subagent' } })
-    fireEvent.change(screen.getByLabelText('慢首字过滤'), { target: { value: '1000' } })
     fireEvent.change(screen.getByLabelText('搜索调用记录'), { target: { value: 'req-9988' } })
+    pickOption('状态', '429 额度/速率拦截')
+    pickOption('智能体角色', '子智能体（subagent）')
+    pickOption('慢首字过滤', 'TTFT ≥ 1,000 ms')
     await waitFor(() =>
       expect(ops.aiCallLogs).toHaveBeenCalledWith(
         expect.objectContaining({

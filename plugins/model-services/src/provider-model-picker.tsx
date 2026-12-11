@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search } from 'lucide-react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { FormInput } from '@jx/ui-kit'
 import type { Capabilities, Directory, DirectoryModel } from './api.ts'
 import { creditSummary, referenceCredits } from './model-config.tsx'
 import { Brand, modalities, type Preset } from './providers.tsx'
@@ -151,9 +152,9 @@ export function ProviderModelPicker({
           </Button>
         )}
         <div className="model-search">
-          <Input
+          <FormInput
             type="search"
-            icon={<Search size={15} />}
+            leadingIcon={<Search size={15} />}
             aria-label="搜索供应商模型"
             placeholder="搜索模型名称或 ID"
             value={query}
@@ -267,7 +268,7 @@ export function ProviderModelPicker({
         </div>
       </div>
       <div className="picker-manual">
-        <Input
+        <FormInput
           aria-label="手动输入供应商模型 ID"
           placeholder="请输入供应商模型 ID"
           autoComplete="off"

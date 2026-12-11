@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ChevronDown, X } from 'lucide-react'
-import { Button, Input, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@jx/ui-kit'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput } from '@jx/ui-kit'
 import type { Capabilities, CreditRates, Credits, CreditWindow, DirectoryModel, Model, ModelInput } from './api.ts'
 import { effortLevels, kindFor, logicalId, referenceFor } from './providers.tsx'
 
@@ -409,7 +409,7 @@ function NumberField({ label, value, change, required }: { label: string; value:
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
+      <FormInput
         id={id}
         type="number"
         required={required}
@@ -433,7 +433,7 @@ function RateRow({ prefix, title, rates, change }: { prefix: string; title: stri
         const aria = prefix + label + ' Token'
         return (
           <td key={key}>
-            <Input
+            <FormInput
               aria-label={aria}
               inputMode="decimal"
               value={rates[key]}
@@ -501,7 +501,7 @@ export function CreditFields({ draft, set, cost }: { draft: CreditDraft; set(nex
           <Button type="button" size="sm" variant="outline" aria-pressed={active} onClick={() => set({ ...draft, mode: 'peak' })}>峰谷倍率</Button>
         </div>
         <div className="factor-line">
-          <Input aria-label="积分系数" inputMode="decimal" value={factor} onChange={event => { setFactor(event.target.value); setFactorError('') }} />
+          <FormInput aria-label="积分系数" inputMode="decimal" value={factor} onChange={event => { setFactor(event.target.value); setFactorError('') }} />
           <Button type="button" variant="outline" size="sm" onClick={applyFactor}>按系数调整</Button>
         </div>
       </div>
@@ -554,13 +554,13 @@ function Windows({ windows, change }: { windows: CreditWindow[]; change(next: Cr
               {name}
             </label>
           ))}
-          <Input
+          <FormInput
             aria-label={'时段 ' + (index + 1) + ' 开始'}
             type="time"
             value={window.start}
             onChange={event => change(windows.map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item))}
           />
-          <Input
+          <FormInput
             aria-label={'时段 ' + (index + 1) + ' 结束'}
             type="time"
             value={window.end}
@@ -650,7 +650,7 @@ export function BatchForm({ count, allowAccess, busy, close, submit }: {
             {scope === 'selected' && (
               <Field>
                 <FieldLabel>租户 UUID</FieldLabel>
-                <Input aria-label="批量租户 UUID" value={tenants} onChange={event => setTenants(event.target.value)} placeholder="多个租户用逗号或换行分隔" />
+                <FormInput aria-label="批量租户 UUID" value={tenants} onChange={event => setTenants(event.target.value)} placeholder="多个租户用逗号或换行分隔" />
               </Field>
             )}
           </section>
@@ -670,7 +670,7 @@ export function TpmInput({ value, change }: { value: string; change(next: string
   return (
     <Field>
       <FieldLabel htmlFor={id}>TPM（百万 Token / 分钟）</FieldLabel>
-      <Input id={id} inputMode="decimal" value={value} placeholder="无限制（0 或留空表示不限制）" onChange={event => change(event.target.value)} />
+      <FormInput id={id} inputMode="decimal" value={value} placeholder="无限制（0 或留空表示不限制）" onChange={event => change(event.target.value)} />
       <FieldDescription>限制该模型每分钟可处理的 Token 数量；0 或留空表示不限制。单位：百万 Token / 分钟。</FieldDescription>
     </Field>
   )

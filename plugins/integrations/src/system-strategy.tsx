@@ -3,9 +3,9 @@ import {
   AlignJustify, Boxes, CheckCircle2, CircleAlert, KeyRound, Lock, LogIn,
   PanelLeftOpen, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
-import { Button, Input, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 import {
   defaultSystemSettings,
   type EnterpriseProfile, type IntegrationsApi, type IntegrationTab,
@@ -81,29 +81,27 @@ function StrategyNumberField({
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="sys-number-unit-row">
-        <Input
-          id={id}
-          type="number"
-          min={min}
-          max={max}
-          disabled={disabled}
-          value={raw}
-          aria-invalid={error ? true : undefined}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const nextText = e.target.value
-            setRaw(nextText)
-            const trimmed = nextText.trim()
-            if (!trimmed) {
-              onChange(Number.NaN)
-              return
-            }
-            const parsed = Number(trimmed)
-            onChange(Number.isFinite(parsed) ? parsed : Number.NaN)
-          }}
-        />
-        <span className="sys-unit-addon" aria-hidden="true">{unit}</span>
-      </div>
+      <FormInput
+        id={id}
+        type="number"
+        min={min}
+        max={max}
+        disabled={disabled}
+        value={raw}
+        addonAfter={unit}
+        aria-invalid={error ? true : undefined}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          const nextText = e.target.value
+          setRaw(nextText)
+          const trimmed = nextText.trim()
+          if (!trimmed) {
+            onChange(Number.NaN)
+            return
+          }
+          const parsed = Number(trimmed)
+          onChange(Number.isFinite(parsed) ? parsed : Number.NaN)
+        }}
+      />
       {hint && <FieldDescription>{hint}</FieldDescription>}
       <FieldError>{error}</FieldError>
     </Field>
@@ -819,7 +817,7 @@ export function SystemStrategyPage({
                         <span>最小长度限制</span>
                       </label>
                       <div className="sys-inline-number">
-                        <Input
+                        <FormInput
                           id={minLenInputId}
                           aria-label="密码最小长度位数"
                           type="number"
@@ -827,6 +825,7 @@ export function SystemStrategyPage({
                           max={128}
                           disabled={busy || !pwdDraft.minLengthEnabled}
                           value={minLenRaw}
+                          addonAfter="位（最低 8 位）"
                           onChange={(e: ChangeEvent<HTMLInputElement>) => {
                             const nextText = e.target.value
                             setMinLenRaw(nextText)
@@ -835,7 +834,6 @@ export function SystemStrategyPage({
                             updatePwd('minLength', Number.isFinite(parsed) ? parsed : Number.NaN)
                           }}
                         />
-                        <span className="sys-unit-addon" aria-hidden="true">位（最低 8 位）</span>
                       </div>
                     </div>
                     {pwdInvalid.minLength && <p className="enterprise-inline-error" role="alert">{pwdInvalid.minLength}</p>}

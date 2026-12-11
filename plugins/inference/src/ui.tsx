@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
-import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Check, Copy, Search, PackageOpen, Cpu } from 'lucide-react'
-import { DataTable, Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, type DataTableColumn, type DataTableSort } from '@jx/ui-kit'
+import { FormInput as Input, DataTable, Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, type DataTableColumn, type DataTableSort } from '@jx/ui-kit'
 import { RequestError } from '@jx/platform/contracts'
 import { permissionName, type Accelerator, type InferenceApi, type Permission } from './api'
 
@@ -96,7 +96,7 @@ export function InputField({ label, description, error, ...input }: ComponentPro
 export function SearchBox({ value, onChange, label = '搜索', placeholder = '搜索名称、模型、路由或节点' }: {
   value: string; onChange(value: string): void; label?: string; placeholder?: string
 }) {
-  return <div className="inference-search"><Input icon={<Search size={15} aria-hidden />} aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} /></div>
+  return <div className="inference-search"><Input leadingIcon={<Search size={15} aria-hidden />} aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} /></div>
 }
 export function EmptyBox({ label = '暂无数据', description = '调整筛选条件，或在上方添加资源。' }: { label?: string; description?: string }) {
   return <div className="inference-empty" role="status"><svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden>

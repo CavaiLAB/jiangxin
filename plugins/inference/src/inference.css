@@ -50,7 +50,6 @@
 .inference-search { display: flex; align-items: center; min-width: 200px; max-width: 330px; position: relative; flex: 1 1 200px; }
 .inference-search > svg { position: absolute; left: 10px; color: var(--dsw-alias-label-tertiary); z-index: 1; pointer-events: none; }
 .inference-search input { width: 100%; }
-.inference-workbench .inference-search input:not([type=checkbox]):not([type=radio]):not([type=file]) { min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .inference-search > :not(svg) { width: 100%; flex: 1; min-width: 0; }
 .inference-stack > .inference-search { flex: 0 0 auto; width: 100%; max-width: none; }
 .inference-select-field { min-width: 150px; max-width: 100%; }

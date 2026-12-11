@@ -3,10 +3,10 @@ import {
   CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clipboard, Eye, EyeOff, FileCode2,
   Globe, History, KeyRound, LockKeyhole, Pencil, Plug, Plus, RefreshCw, RotateCcw, Search, Sparkles, Trash2,
 } from 'lucide-react'
-import { Button, Input, Menu, Modal, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Menu, Modal, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import {
-  Drawer, Field, FieldError, FieldLabel, Notice, NoticeDescription, PasswordInput,
+  Drawer, Field, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput,
   PortalContainerProvider, Spinner, Textarea,
 } from '@jx/ui-kit'
 import {
@@ -391,9 +391,9 @@ export function VaultWorkbench({
           </select>
 
           <div className="jx-vault-search">
-            <Input
+            <FormInput
               type="search"
-              icon={<Search size={15} />}
+              leadingIcon={<Search size={15} />}
               aria-label="搜索保险库"
               placeholder="搜索保险库名称、域名或键名"
               value={query}
@@ -1057,7 +1057,7 @@ function VaultItemEditorForm({
           <div className="jx-vault-editor-entries">
             {entries.map((row, idx) => (
               <div key={row.rowId} className="jx-vault-editor-row">
-                <Input
+                <FormInput
                   aria-label={`键名 ${idx + 1}`}
                   placeholder="键名（如 API_KEY）"
                   value={row.key}
@@ -1073,7 +1073,7 @@ function VaultItemEditorForm({
                     showLabel="显示密钥"
                   />
                 ) : (
-                  <Input
+                  <FormInput
                     aria-label={`配置值 ${idx + 1}`}
                     placeholder="输入明文配置值"
                     value={row.value}
@@ -1088,7 +1088,7 @@ function VaultItemEditorForm({
                   />
                   加密
                 </label>
-                <Input
+                <FormInput
                   aria-label={`条目备注 ${idx + 1}`}
                   placeholder="备注（如 主密钥）"
                   value={row.comment}
