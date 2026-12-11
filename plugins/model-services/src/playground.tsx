@@ -72,30 +72,48 @@ export function createPlayground(api: ModelGatewayApi) {
       } finally { setBusy(false); refreshQuota(value => value + 1) }
     }
     const bucket = quota?.items.find(item => item.models.includes(model))
-    return <section className="model-page">
-      <header className="model-heading"><div><h1>试验场</h1></div></header>
-      {error && <Notice role="alert" tone="danger"><NoticeDescription>{error}</NoticeDescription></Notice>}
-      {!models && !error && <Spinner />}
-      {models?.length === 0 && <p>当前工作空间没有开放的对话模型。</p>}
-      {!!models?.length && <form className="model-playground" onSubmit={event => void send(event)}>
-        <div className="row-actions">
-          <label>对话模型 <select value={model} disabled={busy} onChange={event => {
-            selectModel(event.target.value); setHistory([]); report('')
-          }}>{models.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select></label>
-          <Button type="button" variant="outline" disabled={busy || history.length === 0} onClick={() => { setHistory([]); report('') }}>清空对话</Button>
+    return <section className="jx-content-wrapper vertical" aria-label="试验场">
+      <h1 className="jx-visually-hidden">试验场</h1>
+      <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+        <div className="jx-tools">
+          <strong className="jx-inline-entity-heading">模型对话试验场</strong>
+          {!!models?.length && (
+            <label>
+              对话模型
+              <select value={model} disabled={busy} onChange={event => {
+                selectModel(event.target.value); setHistory([]); report('')
+              }}>{models.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select>
+            </label>
+          )}
+          {quotaUnavailable && <span className="jx-muted" role="status">暂时无法读取积分额度。</span>}
+          {bucket && quota && (
+            <span className="jx-muted" role="status">
+              已用积分 {credits.format(bucket.usedCredits)} · 剩余 {bucket.remainingCredits == null ? '不限' : credits.format(bucket.remainingCredits)}
+              {' · '}{resetLabel(quota.resetAt)}重置{!quota.enabled && ' · 积分拦截已关闭'}
+            </span>
+          )}
         </div>
-        {quotaUnavailable && <p role="status">暂时无法读取积分额度。</p>}
-        {bucket && quota && <p role="status">
-          已用积分 {credits.format(bucket.usedCredits)} · 剩余 {bucket.remainingCredits == null ? '不限' : credits.format(bucket.remainingCredits)}
-          {' · '}{resetLabel(quota.resetAt)}重置{!quota.enabled && ' · 积分拦截已关闭'}
-        </p>}
-        {quota?.enabled && bucket?.low && <Notice tone="neutral" role="status"><NoticeDescription>当前模型组积分余额已不足一成。</NoticeDescription></Notice>}
-        <ol aria-label="对话记录" aria-live="polite">
-          {history.map((turn, index) => <li key={index}><strong>{turn.role === 'user' ? '你' : '模型'}</strong><p>{turn.content}</p></li>)}
-        </ol>
-        <label className="model-playground-prompt">消息<textarea value={prompt} rows={4} onChange={event => setPrompt(event.target.value)} required disabled={busy} /></label>
-        <Button type="submit" variant="primary" disabled={busy || !prompt.trim()}>{busy ? '等待模型回复' : '发送'}</Button>
-      </form>}
+        <div className="jx-tools">
+          {!!models?.length && (
+            <Button type="button" size="sm" variant="outline" disabled={busy || history.length === 0} onClick={() => { setHistory([]); report('') }}>清空对话</Button>
+          )}
+        </div>
+      </div>
+      <div className="jx-plugin-catalog-scroll" style={{ display: 'grid', gap: 14 }}>
+        {error && <Notice role="alert" tone="danger"><NoticeDescription>{error}</NoticeDescription></Notice>}
+        {!models && !error && <div className="jx-work-status"><Spinner /></div>}
+        {models?.length === 0 && <p className="jx-empty">当前工作空间没有开放的对话模型。</p>}
+        {!!models?.length && <form className="model-playground" onSubmit={event => void send(event)}>
+          {quota?.enabled && bucket?.low && <Notice tone="neutral" role="status"><NoticeDescription>当前模型组积分余额已不足一成。</NoticeDescription></Notice>}
+          <ol aria-label="对话记录" aria-live="polite">
+            {history.map((turn, index) => <li key={index}><strong>{turn.role === 'user' ? '你' : '模型'}</strong><p>{turn.content}</p></li>)}
+          </ol>
+          <label className="model-playground-prompt">消息<textarea value={prompt} rows={4} onChange={event => setPrompt(event.target.value)} required disabled={busy} /></label>
+          <div className="jx-tools">
+            <Button type="submit" variant="primary" disabled={busy || !prompt.trim()}>{busy ? '等待模型回复' : '发送'}</Button>
+          </div>
+        </form>}
+      </div>
     </section>
   }
 }

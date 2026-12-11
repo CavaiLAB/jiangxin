@@ -20,6 +20,7 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
     loginDirectory: async () => directory(),
     searchEnterprises: async () => [],
     requestCode: async () => ({ id:'challenge', expiresIn:300, retryAfter:60 }),
+    resolveInvitationCode: async code => ({ token: 'inv_example', inviteCode: code.replace(/[\s-]+/g, '').toUpperCase(), tenantName: '甲方科技', organizationName: '工业智能体工程部' }),
     getInvitation: async token => invitations.get(token) ?? invitation(),
     sendInvitationCode: async () => ({ id: 'invite-challenge', expiresIn: 300, retryAfter: 60 }),
     submitInvitationApplication: async (token, { email, displayName }) => {

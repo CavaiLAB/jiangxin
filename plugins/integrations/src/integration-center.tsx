@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   AppWindow, ArrowRight, Boxes, CheckCircle2, CircleAlert, Cloud,
-  FileText, LogIn, Mail, MessageSquare, Pencil, Plus, RefreshCw, Send, ShieldCheck, SlidersHorizontal, Smartphone, Trash2,
+  FileText, LogIn, Mail, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, SlidersHorizontal, Smartphone, Trash2,
 } from 'lucide-react'
-import { Button, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
 import { createAuthApplicationsRoute } from './auth-apps.tsx'
@@ -80,6 +80,8 @@ export function IntegrationCenter({
   const [localTab, setLocalTab] = useState<IntegrationTab>('providers')
   const tab = controlledTab ?? localTab
   const switchTab = (next: IntegrationTab) => (onTabChange ?? setLocalTab)(next)
+  const [leftHidden, setLeftHidden] = useState(false)
+  const [channelSearch, setChannelSearch] = useState('')
   const [editor, setEditor] = useState<Editor>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -174,143 +176,216 @@ export function IntegrationCenter({
       save={id => void update(() => api.bindTemplate(editor.scene, id, data.revision))} />}
   </>
 
-  return <section className="model-page integration-page" id="int-panel">
-    <header className="model-heading">
-      <div>
-        <div className="heading-with-tag">
-          <h1>消息与验证码</h1>
-          {enterpriseShortName ? (
-            <Tag tone="info">企业签名默认带入：【{enterpriseShortName}】</Tag>
-          ) : onNavigateEnterprise ? (
-            <Button size="sm" variant="ghost" onClick={onNavigateEnterprise}>设置企业简称以自动带入签名 →</Button>
-          ) : null}
-        </div>
-        <p>管理短信与邮件验证码投递通道，直接支撑「登录方式」中的手机号登录、企业邮箱登录与账号注册。</p>
-      </div>
-      <div className="row-actions">
-        {onNavigateLoginMethods && (
-          <Button variant="outline" disabled={busy} onClick={onNavigateLoginMethods} icon={<LogIn size={14} />}>
-            前往登录方式
-          </Button>
-        )}
-        <Button variant="outline" disabled={busy} onClick={() => void update()} icon={<RefreshCw size={14} />}>刷新</Button>
-      </div>
-    </header>
+  const channelNavItems: ReadonlyArray<{ id: IntegrationTab; text: string; Icon: typeof Cloud }> = [
+    { id: 'providers', text: '供应商配置', Icon: Cloud },
+    { id: 'sms', text: labels.sms, Icon: MessageSquare },
+    { id: 'email', text: labels.email, Icon: Mail },
+  ]
+  const visibleChannels = channelNavItems.filter(item =>
+    !channelSearch.trim() || item.text.toLowerCase().includes(channelSearch.trim().toLowerCase()),
+  )
 
-    <div className="delivery-linkage-grid" aria-label="企业身份与登录方式联动状态">
-      <div className="surface-summary-card delivery-linkage-card">
-        <div className="surface-summary-head">
-          <span className="surface-summary-icon"><Smartphone size={16} aria-hidden="true" /></span>
-          <div>
-            <strong>手机号验证码登录联动</strong>
-            <small>
-              {smsMethod
-                ? `登录方式开关：管理端${smsMethod.web ? '已开' : '已关'} · 客户端${smsMethod.desktop ? '已开' : '已关'}`
-                : '用于管理端与客户端 6 位短信验证码登录'}
-            </small>
+  return <section className="jx-content-wrapper vertical integration-page" id="int-panel">
+    <h1 className="jx-visually-hidden">消息与验证码</h1>
+    <div className="jx-directory-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="消息与验证码通道分类">
+          <div className="jx-tree-header jx-plugin-tree-header">
+            <strong>通道分类</strong>
+            <button
+              type="button"
+              className="jx-tree-collapse-btn"
+              aria-label="隐藏左侧分类"
+              title="隐藏左侧分类"
+              onClick={() => setLeftHidden(true)}
+            >
+              <PanelLeftClose size={15} />
+            </button>
           </div>
-          <Tag tone={smsLoginTemplate ? 'success' : 'warning'}>
-            {smsLoginTemplate ? `已绑定：${smsLoginTemplate.name}` : '待绑定模板'}
-          </Tag>
-        </div>
-        <div className="delivery-linkage-footer">
-          <span>
-            {!hasSmsConnection
-              ? '第 1 步：先在「供应商配置」添加阿里云或腾讯云短信账号'
-              : !smsLoginTemplate
-                ? '第 2 步：在「短信服务」创建短信模板并绑定到登录场景'
-                : '短信验证码通道已就绪，可在「登录方式」随时启停或调整优先级'}
-          </span>
-          {!hasSmsConnection ? (
-            <Button size="sm" variant="outline" onClick={() => { switchTab('providers'); open({ kind: 'connection', channel: 'sms' }) }}>
-              添加云短信账号
-            </Button>
-          ) : !smsLoginTemplate ? (
-            <Button size="sm" variant="outline" onClick={() => switchTab('sms')}>
-              去配置短信模板
-            </Button>
-          ) : onNavigateLoginMethods ? (
-            <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
-              调整登录开关 <ArrowRight size={13} />
-            </Button>
-          ) : null}
-        </div>
-      </div>
+          <div className="jx-tree-search">
+            <div className="jx-search-input jx-search-input-compact">
+              <Search size={13} aria-hidden="true" />
+              <Input
+                value={channelSearch}
+                onChange={e => setChannelSearch(e.target.value)}
+                placeholder="请输入关键词"
+                aria-label="搜索通道分类"
+              />
+            </div>
+          </div>
+          <div className="jx-tree-scroll jx-plugin-tree-list" role="tablist" aria-label="集成服务">
+            {visibleChannels.map(item => {
+              const Icon = item.Icon
+              const active = tab === item.id
+              return (
+                <button
+                  key={item.id}
+                  id={`int-tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="int-panel"
+                  className={`jx-tree-node jx-plugin-tree-item${active ? ' is-active' : ''}`}
+                  onClick={() => switchTab(item.id)}
+                >
+                  <Icon size={14} className="jx-tree-folder" aria-hidden="true" />
+                  <span className="jx-tree-node-name">{item.text}</span>
+                </button>
+              )
+            })}
+          </div>
+        </aside>
+      )}
 
-      <div className="surface-summary-card delivery-linkage-card">
-        <div className="surface-summary-head">
-          <span className="surface-summary-icon"><Mail size={16} aria-hidden="true" /></span>
-          <div>
-            <strong>企业邮箱验证码登录联动</strong>
-            <small>
-              {loginMethods?.email?.enterpriseOnly && loginMethods.email.allowedDomains.length > 0
-                ? `仅允许企业邮箱：${loginMethods.email.allowedDomains.map(d => '@' + d).join('、')}`
-                : emailMethod
-                  ? `登录方式开关：管理端${emailMethod.web ? '已开' : '已关'} · 客户端${emailMethod.desktop ? '已开' : '已关'}（不限邮箱后缀）`
-                  : '用于企业工作邮箱或个人邮箱验证码登录与注册'}
-            </small>
+      <div className="jx-work-center">
+        <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+          <div className="jx-toolbar-group">
+            {leftHidden && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<PanelLeftOpen size={14} />}
+                  aria-label="展开左侧分类"
+                  onClick={() => setLeftHidden(false)}
+                >
+                  分类
+                </Button>
+                <SegmentedTabs size="sm" label="集成服务" items={tabItems} value={tab} onChange={switchTab} />
+              </>
+            )}
+            <strong className="jx-inline-entity-heading">{tab === 'providers' ? '供应商配置' : labels[tab]}</strong>
+            {enterpriseShortName ? (
+              <Tag tone="info">企业签名默认带入：【{enterpriseShortName}】</Tag>
+            ) : onNavigateEnterprise ? (
+              <Button size="sm" variant="ghost" onClick={onNavigateEnterprise}>设置企业简称以自动带入签名 →</Button>
+            ) : null}
           </div>
-          <Tag tone={emailLoginTemplate ? 'success' : 'warning'}>
-            {emailLoginTemplate ? `已绑定：${emailLoginTemplate.name}` : '待绑定模板'}
-          </Tag>
+          <div className="jx-toolbar-group">
+            {onNavigateLoginMethods && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={onNavigateLoginMethods} icon={<LogIn size={14} />}>
+                前往登录方式
+              </Button>
+            )}
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void update()} icon={<RefreshCw size={14} />}>刷新</Button>
+          </div>
         </div>
-        <div className="delivery-linkage-footer">
-          <span>
-            {!hasEmailConnection
-              ? '第 1 步：先在「邮件服务」添加企业发件 SMTP 邮箱'
-              : !emailLoginTemplate
-                ? '第 2 步：创建邮件验证码模板并绑定至「邮箱验证码登录」'
-                : `登录模板已就绪（注册模板：${emailRegisterTemplate ? emailRegisterTemplate.name : '未绑定'}）`}
-          </span>
-          {!hasEmailConnection ? (
-            <Button size="sm" variant="outline" onClick={() => switchTab('email')}>
-              配置发件邮箱
-            </Button>
-          ) : !emailLoginTemplate ? (
-            <Button size="sm" variant="outline" onClick={() => switchTab('email')}>
-              去绑定邮件模板
-            </Button>
-          ) : onNavigateLoginMethods ? (
-            <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
-              企业邮箱后缀策略 <ArrowRight size={13} />
-            </Button>
-          ) : null}
+
+        <div className="jx-plugin-catalog-scroll jx-settings-scroll">
+          <div className="delivery-linkage-grid" aria-label="企业身份与登录方式联动状态">
+            <div className="surface-summary-card delivery-linkage-card">
+              <div className="surface-summary-head">
+                <span className="surface-summary-icon"><Smartphone size={16} aria-hidden="true" /></span>
+                <div>
+                  <strong>手机号验证码登录联动</strong>
+                  <small>
+                    {smsMethod
+                      ? `登录方式开关：管理端${smsMethod.web ? '已开' : '已关'} · 客户端${smsMethod.desktop ? '已开' : '已关'}`
+                      : '用于管理端与客户端 6 位短信验证码登录'}
+                  </small>
+                </div>
+                <Tag tone={smsLoginTemplate ? 'success' : 'warning'}>
+                  {smsLoginTemplate ? `已绑定：${smsLoginTemplate.name}` : '待绑定模板'}
+                </Tag>
+              </div>
+              <div className="delivery-linkage-footer">
+                <span>
+                  {!hasSmsConnection
+                    ? '第 1 步：先在「供应商配置」添加阿里云或腾讯云短信账号'
+                    : !smsLoginTemplate
+                      ? '第 2 步：在「短信服务」创建短信模板并绑定到登录场景'
+                      : '短信验证码通道已就绪，可在「登录方式」随时启停或调整优先级'}
+                </span>
+                {!hasSmsConnection ? (
+                  <Button size="sm" variant="outline" onClick={() => { switchTab('providers'); open({ kind: 'connection', channel: 'sms' }) }}>
+                    添加云短信账号
+                  </Button>
+                ) : !smsLoginTemplate ? (
+                  <Button size="sm" variant="outline" onClick={() => switchTab('sms')}>
+                    去配置短信模板
+                  </Button>
+                ) : onNavigateLoginMethods ? (
+                  <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
+                    调整登录开关 <ArrowRight size={13} />
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="surface-summary-card delivery-linkage-card">
+              <div className="surface-summary-head">
+                <span className="surface-summary-icon"><Mail size={16} aria-hidden="true" /></span>
+                <div>
+                  <strong>企业邮箱验证码登录联动</strong>
+                  <small>
+                    {loginMethods?.email?.enterpriseOnly && loginMethods.email.allowedDomains.length > 0
+                      ? `仅允许企业邮箱：${loginMethods.email.allowedDomains.map(d => '@' + d).join('、')}`
+                      : emailMethod
+                        ? `登录方式开关：管理端${emailMethod.web ? '已开' : '已关'} · 客户端${emailMethod.desktop ? '已开' : '已关'}（不限邮箱后缀）`
+                        : '用于企业工作邮箱或个人邮箱验证码登录与注册'}
+                  </small>
+                </div>
+                <Tag tone={emailLoginTemplate ? 'success' : 'warning'}>
+                  {emailLoginTemplate ? `已绑定：${emailLoginTemplate.name}` : '待绑定模板'}
+                </Tag>
+              </div>
+              <div className="delivery-linkage-footer">
+                <span>
+                  {!hasEmailConnection
+                    ? '第 1 步：先在「邮件服务」添加企业发件 SMTP 邮箱'
+                    : !emailLoginTemplate
+                      ? '第 2 步：创建邮件验证码模板并绑定至「邮箱验证码登录」'
+                      : `登录模板已就绪（注册模板：${emailRegisterTemplate ? emailRegisterTemplate.name : '未绑定'}）`}
+                </span>
+                {!hasEmailConnection ? (
+                  <Button size="sm" variant="outline" onClick={() => switchTab('email')}>
+                    配置发件邮箱
+                  </Button>
+                ) : !emailLoginTemplate ? (
+                  <Button size="sm" variant="outline" onClick={() => switchTab('email')}>
+                    去绑定邮件模板
+                  </Button>
+                ) : onNavigateLoginMethods ? (
+                  <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
+                    企业邮箱后缀策略 <ArrowRight size={13} />
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {!editor && failure}{notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
+          {tab !== 'sms' && connectionsTable()}
+          {tab !== 'providers' && <>
+            <section className="integration-panel"><div className="section-heading"><div><h2>投递场景</h2><p>绑定后立即在「登录方式」中变为可用状态，下次发送验证码时使用所选模板。</p></div></div>
+              {(Object.keys(sceneNames) as Scene[]).filter(key => key.startsWith(channel + '-')).map(scene => {
+                const t = data.templates.find(x => x.id === data.routes[scene]), c = data.connections.find(x => x.id === t?.connectionId)
+                return <div key={scene} className="scene-line"><div><strong>{sceneNames[scene]}</strong>
+                  <small>{t ? t.name + ' · ' + (c ? connectionName(c) : '连接不可用') : '已停用'}</small></div>
+                  <Button variant="outline" size="sm" onClick={() => open({ kind: 'route', scene })}>选择模板</Button></div>
+              })}</section>
+            <section className="integration-panel"><div className="section-heading"><div><h2>{tab === 'sms' ? '短信模板' : '邮件模板'}</h2>
+              {!eligible && <p>{tab === 'sms' ? '先在供应商配置中添加用于短信的账号。' : '先添加发件邮箱，再配置模板。'}</p>}</div>
+              <Button variant="outline" disabled={!eligible} onClick={() => open({ kind: 'template', channel })} icon={<Plus size={14} />}>添加模板</Button></div>
+              <div className="console-table-wrap"><table className="console-table"><thead><tr>{['模板名称', tab === 'sms' ? '配置账号' : '发件邮箱', tab === 'sms' ? '签名 / 模板 ID' : '邮件主题', '使用场景', '操作'].map(h => <th key={h}>{h}</th>)}</tr></thead>
+                <tbody>{currentTemplates.map(t => {
+                  const conn = data.connections.find(c => c.id === t.connectionId)
+                  return <tr key={t.id}><td><span className="template-name"><FileText size={16} />{t.name}</span></td>
+                    <td>{conn?.name ?? '待配置'}</td>
+                    <td>{tab === 'sms' ? t.sign + ' / ' + t.templateCode : t.subject}</td>
+                    <td>{(Object.keys(sceneNames) as Scene[]).filter(k => data.routes[k] === t.id).map(k => sceneNames[k]).join('、') || '未使用'}</td>
+                    <td><div className="row-actions">
+                      {tab === 'email' && conn && runTestEmail && (
+                        <Button variant="ghost" size="sm" onClick={() => open({ kind: 'test-email', connection: conn, template: t })} icon={<Send size={14} />}>测试</Button>
+                      )}
+                      <Button variant="ghost" size="sm" onClick={() => open({ kind: 'template', channel, item: t })} icon={<Pencil size={14} />}>编辑</Button>
+                      <Button variant="ghost" size="sm" aria-label={'移除 ' + t.name} onClick={() => open({ kind: 'remove', section: 'templates', id: t.id, name: t.name })} icon={<Trash2 size={14} />} /></div></td>
+                  </tr>
+                })}{!currentTemplates.length && <tr><td colSpan={5} className="models-empty">暂无模板</td></tr>}</tbody></table></div></section>
+          </>}
         </div>
       </div>
     </div>
-
-    <div className="integration-tabs">
-      <SegmentedTabs size="sm" label="集成服务" items={tabItems} value={tab} onChange={switchTab} />
-    </div>
-    {!editor && failure}{notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
-    {tab !== 'sms' && connectionsTable()}
-    {tab !== 'providers' && <>
-      <section className="integration-panel"><div className="section-heading"><div><h2>投递场景</h2><p>绑定后立即在「登录方式」中变为可用状态，下次发送验证码时使用所选模板。</p></div></div>
-        {(Object.keys(sceneNames) as Scene[]).filter(key => key.startsWith(channel + '-')).map(scene => {
-          const t = data.templates.find(x => x.id === data.routes[scene]), c = data.connections.find(x => x.id === t?.connectionId)
-          return <div key={scene} className="scene-line"><div><strong>{sceneNames[scene]}</strong>
-            <small>{t ? t.name + ' · ' + (c ? connectionName(c) : '连接不可用') : '已停用'}</small></div>
-            <Button variant="outline" size="sm" onClick={() => open({ kind: 'route', scene })}>选择模板</Button></div>
-        })}</section>
-      <section className="integration-panel"><div className="section-heading"><div><h2>{tab === 'sms' ? '短信模板' : '邮件模板'}</h2>
-        {!eligible && <p>{tab === 'sms' ? '先在供应商配置中添加用于短信的账号。' : '先添加发件邮箱，再配置模板。'}</p>}</div>
-        <Button variant="outline" disabled={!eligible} onClick={() => open({ kind: 'template', channel })} icon={<Plus size={14} />}>添加模板</Button></div>
-        <div className="console-table-wrap"><table className="console-table"><thead><tr>{['模板名称', tab === 'sms' ? '配置账号' : '发件邮箱', tab === 'sms' ? '签名 / 模板 ID' : '邮件主题', '使用场景', '操作'].map(h => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{currentTemplates.map(t => {
-            const conn = data.connections.find(c => c.id === t.connectionId)
-            return <tr key={t.id}><td><span className="template-name"><FileText size={16} />{t.name}</span></td>
-              <td>{conn?.name ?? '待配置'}</td>
-              <td>{tab === 'sms' ? t.sign + ' / ' + t.templateCode : t.subject}</td>
-              <td>{(Object.keys(sceneNames) as Scene[]).filter(k => data.routes[k] === t.id).map(k => sceneNames[k]).join('、') || '未使用'}</td>
-              <td><div className="row-actions">
-                {tab === 'email' && conn && runTestEmail && (
-                  <Button variant="ghost" size="sm" onClick={() => open({ kind: 'test-email', connection: conn, template: t })} icon={<Send size={14} />}>测试</Button>
-                )}
-                <Button variant="ghost" size="sm" onClick={() => open({ kind: 'template', channel, item: t })} icon={<Pencil size={14} />}>编辑</Button>
-                <Button variant="ghost" size="sm" aria-label={'移除 ' + t.name} onClick={() => open({ kind: 'remove', section: 'templates', id: t.id, name: t.name })} icon={<Trash2 size={14} />} /></div></td>
-            </tr>
-          })}{!currentTemplates.length && <tr><td colSpan={5} className="models-empty">暂无模板</td></tr>}</tbody></table></div></section>
-    </>}
     {editor?.kind === 'template' ? (
       <Drawer open onClose={close} title={title} closeLabel="关闭" width="min(880px, 96vw)" className="model-sheet">
         <p className="sheet-subtitle">{description}</p>

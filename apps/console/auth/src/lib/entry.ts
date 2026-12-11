@@ -205,6 +205,19 @@ export function parseInvitationToken(search: string): string | null {
   return token && duplicate === undefined && /^[A-Za-z0-9_-]{1,512}$/.test(token) ? token : null
 }
 
+/** 是否在查询串里显式带了 token 参数（用于区分“未带 token 进入邀请码输入页”与“带了非法/重复 token”）。 */
+export function hasInvitationTokenParameter(search: string): boolean {
+  return new URLSearchParams(search).has('token')
+}
+
+/** 从查询串读取可选的预填邀请码（允许 8 位字母数字或中间带空格/连字符）。 */
+export function parseInvitationCode(search: string): string | null {
+  const [raw, duplicate] = new URLSearchParams(search).getAll('code')
+  if (!raw || duplicate !== undefined) return null
+  const cleaned = raw.replace(/[\s-]+/g, '').toUpperCase()
+  return /^[A-Z0-9]{8}$/.test(cleaned) ? `${cleaned.slice(0, 4)} ${cleaned.slice(4)}` : null
+}
+
 /** 连接器落点与确认页的 flow 参数：只能有一个、只含安全字符。 */
 export function parseFlowId(search: string): string | null {
   const values = new URLSearchParams(search).getAll('flow')

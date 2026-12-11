@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { CircleHelp, RotateCw, Settings } from 'lucide-react'
 import { RequestError, type AuthorizedClientApp, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
 import {
   collectSubtreeIds, DatePickerBox, IconPickerBox, MENU_ICON_CATALOG, PortalContainerProvider,
@@ -67,13 +68,23 @@ export function useRead<T>(key: string, load: (signal: AbortSignal) => Promise<T
     return () => controller.abort()
   }, [active, key, version])
   const current = result.key === key ? result : { pending: true, data: undefined, error: undefined }
-  return { ...current, refresh: () => refresh(value => value + 1) }
+  const reloading = Boolean(current.pending && current.data !== undefined)
+  return { ...current, reloading, refresh: () => refresh(value => value + 1) }
 }
 
-export function ReadStatus({ state }: { state: { error?: string; pending?: boolean; refresh(): void } }) {
+export function ReadStatus({ state }: { state: { data?: unknown; error?: string; pending?: boolean; refresh(): void } }) {
   if (state.error) return <div className="jx-work-status" role="alert">{state.error} <Button size="sm" variant="outline" onClick={state.refresh}>重试</Button></div>
-  if (state.pending) return <div className="jx-work-status" role="status">正在加载…</div>
+  if (state.pending && state.data === undefined) return <div className="jx-work-status" role="status">正在加载…</div>
   return null
+}
+
+export function HelpTip({ text, label = '字段说明' }: { text: string; label?: string }) {
+  return (
+    <span className="jx-helptip" tabIndex={0} role="note" aria-label={`${label}：${text}`}>
+      <CircleHelp size={14} aria-hidden="true" />
+      <span className="jx-helptip-bubble" role="tooltip">{text}</span>
+    </span>
+  )
 }
 
 export function Badge({ children, tone = 'blue' }: { children: ReactNode; tone?: 'blue' | 'green' | 'amber' | 'red' | 'neutral' }) {
@@ -97,13 +108,179 @@ export function EmptyBox({ label = '暂无数据' }: { label?: string }) {
   </div>
 }
 
-export function Table({ label, columns, rows, empty = '暂无数据' }: { label: string; columns: ReactNode[]; rows: { id: string; cells: ReactNode[] }[]; empty?: string }) {
-  return <div className="console-table-wrap jx-work-table"><table className="console-table" aria-label={label}>
-    <thead><tr>{columns.map((col, i) => <th scope="col" key={i}>{col}</th>)}</tr></thead>
-    <tbody>{rows.map(({ id, cells }) => <tr key={id}>{cells.map((cell, i) => <td key={i}>{cell}</td>)}</tr>)}
-      {!rows.length && <tr><td colSpan={columns.length} className="jx-empty-cell"><EmptyBox label={empty} /></td></tr>}
-    </tbody>
-  </table></div>
+type ToggleableColumn = { index: number; title: string }
+const TableScopeContext = createContext<{
+  columns: readonly ToggleableColumn[]
+  hidden: ReadonlySet<number>
+  registerColumns(cols: readonly ToggleableColumn[]): void
+  toggle(index: number): void
+  reset(): void
+} | null>(null)
+
+export function TableScope({ children }: { children: ReactNode }) {
+  const [columns, setColumns] = useState<readonly ToggleableColumn[]>([])
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set())
+  const sigRef = useRef('')
+
+  const registerColumns = useCallback((cols: readonly ToggleableColumn[]) => {
+    const sig = cols.map(c => `${c.index}:${c.title}`).join('|')
+    if (sig === sigRef.current) return
+    sigRef.current = sig
+    setColumns(cols)
+    setHidden(prev => (prev.size === 0 ? prev : new Set()))
+  }, [])
+
+  const toggle = useCallback((index: number) => {
+    setHidden(prev => {
+      const next = new Set(prev)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+  }, [])
+
+  const reset = useCallback(() => setHidden(new Set()), [])
+  const value = useMemo(() => ({ columns, hidden, registerColumns, toggle, reset }), [columns, hidden, registerColumns, toggle, reset])
+  return <TableScopeContext.Provider value={value}>{children}</TableScopeContext.Provider>
+}
+
+export function TableSettings({
+  onRefresh,
+  loading = false,
+  label = '刷新列表',
+  showColumnSetting = true,
+}: {
+  onRefresh(): void
+  loading?: boolean
+  label?: string
+  showColumnSetting?: boolean
+}) {
+  const scope = useContext(TableScopeContext)
+  const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDocDown = (event: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocDown)
+    return () => document.removeEventListener('mousedown', onDocDown)
+  }, [open])
+
+  const canConfigureCols = Boolean(showColumnSetting && scope && scope.columns.length > 0)
+
+  return (
+    <div className="jx-jnpf-table-settings" ref={boxRef}>
+      <button
+        type="button"
+        className="jx-jnpf-setting-btn"
+        aria-label={label}
+        title="刷新表格"
+        onClick={onRefresh}
+      >
+        <RotateCw size={15} className={loading ? 'jx-spin' : undefined} aria-hidden="true" />
+      </button>
+      {canConfigureCols && scope && (
+        <div className="jx-jnpf-col-setting-wrap">
+          <button
+            type="button"
+            className="jx-jnpf-setting-btn"
+            aria-label="列展示设置"
+            title="列设置"
+            aria-expanded={open}
+            onClick={() => setOpen(v => !v)}
+          >
+            <Settings size={15} aria-hidden="true" />
+          </button>
+          {open && (
+            <div className="jx-jnpf-col-popover" role="dialog" aria-label="表格列展示设置">
+              <div className="jx-jnpf-col-popover-head">
+                <strong>列展示</strong>
+                <button type="button" className="jx-clear-link" onClick={scope.reset}>重置</button>
+              </div>
+              <div className="jx-jnpf-col-popover-list">
+                {scope.columns.map(col => (
+                  <label key={col.index} className="jx-jnpf-col-check">
+                    <input
+                      type="checkbox"
+                      checked={!scope.hidden.has(col.index)}
+                      onChange={() => scope.toggle(col.index)}
+                    />
+                    <span>{col.title}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Table({
+  label,
+  columns,
+  rows,
+  empty = '暂无数据',
+  loading = false,
+}: {
+  label: string
+  columns: ReactNode[]
+  rows: { id: string; cells: ReactNode[] }[]
+  empty?: string
+  loading?: boolean
+}) {
+  const scope = useContext(TableScopeContext)
+  const toggleable = useMemo<readonly ToggleableColumn[]>(
+    () => columns.flatMap((col, index) => (
+      typeof col === 'string' && col !== '操作' && col !== '序号'
+        ? [{ index, title: col }]
+        : []
+    )),
+    [columns],
+  )
+
+  const registerColumns = scope?.registerColumns
+  useEffect(() => {
+    registerColumns?.(toggleable)
+  }, [registerColumns, toggleable])
+
+  const hidden = scope?.hidden
+  const visibleIndices = useMemo(
+    () => columns.map((_, idx) => idx).filter(idx => !hidden?.has(idx)),
+    [columns, hidden],
+  )
+
+  return (
+    <div className="jx-table-spin-box" data-loading={loading || undefined} aria-busy={loading || undefined}>
+      {loading && (
+        <div className="jx-table-spin-mask" aria-hidden="true">
+          <RotateCw size={18} className="jx-spin" />
+        </div>
+      )}
+      <div className="console-table-wrap jx-work-table">
+        <table className="console-table" aria-label={label}>
+          <thead>
+            <tr>{visibleIndices.map(i => <th scope="col" key={i}>{columns[i]}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map(({ id, cells }) => (
+              <tr key={id}>{visibleIndices.map(i => <td key={i}>{cells[i]}</td>)}</tr>
+            ))}
+            {!rows.length && (
+              <tr>
+                <td colSpan={Math.max(1, visibleIndices.length)} className="jx-empty-cell">
+                  <EmptyBox label={empty} />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
 }
 
 export function PagingBar({ total, offset, limit, change }: { total: number; offset: number; limit: number; change(value: number): void }) {

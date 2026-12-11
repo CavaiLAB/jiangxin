@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>09 · 智能中心：插件市场（企业市场目录 · 导入安全扫描 · 分发范围 · 提交审核）</title>
+<title>09 · 智能中心：插件中心（按分类与标签展示 · DSH Market 精选源 · 零配置连接器发现）</title>
 <link rel="stylesheet" href="../shared.css">
 <style>
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
@@ -77,12 +77,11 @@
     <main class="console-main">
       <div class="page-head">
         <div>
-          <h1>插件市场</h1>
-          <p>对标客户端「插件」与右栏「应用插件」体验，统一治理连接器、技能与应用三类扩展商品的扫描入库、提交审核与按组织/角色下发策略。</p>
+          <h1>插件中心</h1>
+          <p>按分类与多维标签（主题 / 部门 / 行业）统一展示连接器、技能与应用；支持从 DSH Market 精选源一键上架 Notion 等服务或单行地址自动发现 OAuth 2.1。</p>
         </div>
         <div style="display:flex;gap:10px">
-          <a href="./16-McpServices.html" class="btn-outline" style="text-decoration:none">管理底层 MCP 服务 →</a>
-          <button type="button" class="btn-primary" id="btn-open-import"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>导入插件 / 技能包</button>
+          <button type="button" class="btn-primary" id="btn-open-import"><svg class="ic" style="width:15px;height:15px"><use href="#i-plus"/></svg>添加（上传插件 / 自定义连接器 / DSH Market）</button>
         </div>
       </div>
 
@@ -186,9 +185,9 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>匠心官方内置目录</strong><div style="font-size:12px;color:var(--ink-3)">source.official</div></td>
-                <td><code>发行版内置快照 · Ed25519 官方公钥锁定</code></td>
-                <td><span class="pill ok">官方签名验证</span> 含内置应用模板与办公技能</td>
+                <td><strong>DSH Market 精选源</strong><div style="font-size:12px;color:var(--ink-3)">source.official</div></td>
+                <td><code>来自 DSH Market 及合作伙伴的精选插件市场</code></td>
+                <td><span class="pill ok">DSH Market 签名信任</span> 含 Notion、GitHub、Linear、工艺技能</td>
                 <td><span class="dot-status ok">已就绪</span></td>
                 <td><button type="button" class="btn-outline btn-sm">查看公钥</button></td>
               </tr>
@@ -356,7 +355,8 @@ description: 当用户询问产线良率波动、设备报警原因或上传停�
 <script>
 (function () {
   let packages = [
-    { id: 'huachen-mes', name: 'MES 连接器', kind: 'connector', kindLabel: '连接器', origin: '企业自建', color: '#C2410C', verified: true, surfaces: '.mcp.json (OAuth 代持 · 9 工具)', digest: 'sha256:8f4e…7b2a', listed: true, enabled: true, delivery: 'catalog_optional', scope: '生产部 · 质量部', desc: '查工单、报工记录和在制品' },
+    { id: 'notion', name: 'Notion', kind: 'connector', kindLabel: '连接器 · 笔记与记忆', origin: '来自 DSH Market', color: '#191919', verified: true, surfaces: 'https://mcp.notion.com/mcp (自动 OAuth 2.1 DCR)', digest: 'sha256:94ab…c102', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '连接 Notion 工作空间，实时检索知识库文档与项目数据库' },
+    { id: 'huachen-mes', name: 'MES 连接器', kind: 'connector', kindLabel: '连接器 · 生产与制造', origin: '来自 企业自建', color: '#C2410C', verified: true, surfaces: '.mcp.json (OAuth 代持 · 9 工具)', digest: 'sha256:8f4e…7b2a', listed: true, enabled: true, delivery: 'catalog_optional', scope: '生产部 · 质量部', desc: '查工单、报工记录和在制品' },
     { id: 'huachen-erp', name: 'ERP 连接器', kind: 'connector', kindLabel: '连接器', origin: '企业自建', color: '#0369A1', verified: true, surfaces: '.mcp.json (平台凭据 · 11 工具)', digest: 'sha256:51c0…9e14', listed: true, enabled: true, delivery: 'catalog_optional', scope: '角色：班组长及以上', desc: '查物料、采购订单和供应商' },
     { id: 'corp-calendar', name: '日历', kind: 'connector', kindLabel: '连接器', origin: '匠心', color: '#1664FF', verified: true, surfaces: '.mcp.json (OAuth 代持 · 含 ui://)', digest: 'sha256:2a7b…33d1', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '看日程、约会议、找大家都有空的时间' },
     { id: 'excalidraw-board', name: 'Excalidraw 画板', kind: 'app', kindLabel: '应用', origin: '社区', color: '#7C5CFC', verified: true, surfaces: '.mcp.json + ui:// 画板界面 (0 外部域)', digest: 'sha256:9d12…a408', listed: true, enabled: true, delivery: 'catalog_optional', scope: '全员工作区可用', desc: '在对话与右侧页签绘制工艺流程图' },

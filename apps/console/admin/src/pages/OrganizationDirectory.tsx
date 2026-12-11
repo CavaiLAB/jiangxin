@@ -1,20 +1,20 @@
 import { useContext, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Button, Menu, Modal, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Award, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight,
-  Download, FileX2, IdCard, Landmark, MoreHorizontal, Network, Pencil, Plus,
+  AlignJustify, Award, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight,
+  Download, FileX2, IdCard, Landmark, MoreHorizontal, Network, PanelLeftOpen, Pencil, Plus,
   RefreshCw, Search, ShieldCheck, Trash2, Upload, UsersRound, X,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
-  ConstraintKind, ImportEntityType, Member, MemberQuery, OperationsApi,
+  ConstraintKind, EnterpriseSpace, ImportEntityType, Member, MemberQuery, OperationsApi,
   Organization, OrganizationDirectory as Directory, OrgType, Position, Role, RoleCategory,
 } from '../api'
 import { AssignmentFields, MemberTable, type ExternalMemberSearch } from './Members'
 import { BatchImportModal, exportDirectEntityCsv } from './permission-import-export'
 import {
-  Badge, CheckList, collectSubtreeIds, EmptyBox, field, PermissionSpaceBar, PortalContainerProvider,
-  ReadStatus, required, Segments, SelectBox, SelectField, Table, TreeSelectField,
+  Badge, CheckList, collectSubtreeIds, EmptyBox, field, HelpTip, PortalContainerProvider,
+  ReadStatus, required, Segments, SelectBox, SelectField, SpacePicker, Table, TableScope, TableSettings, TreeSelectField,
   useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, type TreeOptionNode,
 } from './workbench'
 
@@ -62,7 +62,7 @@ function orgNodeIcon(item: Organization) {
 }
 
 function DirectoryTree({
-  title, nodes, selected, select, create, onImport, onExport, createChild, edit, remove, setDuty, wide, toggleWide, hidden, disabled,
+  title, nodes, selected, select, create, onImport, onExport, createChild, edit, remove, setDuty, wide, toggleWide, onHide, hidden, disabled,
 }: {
   title: string
   nodes: TreeItem[]
@@ -77,11 +77,11 @@ function DirectoryTree({
   setDuty?(node: TreeItem): void
   wide: boolean
   toggleWide(): void
+  onHide?(): void
   hidden?: boolean
   disabled?: boolean
 }) {
   const [closed, setClosed] = useState<string[]>([])
-  const [filterOpen, setFilterOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   if (hidden) return null
@@ -129,15 +129,10 @@ function DirectoryTree({
   }
 
   const roots = keyword ? nodes.filter(node => (node.name + ' ' + node.code).toLocaleLowerCase().includes(keyword)) : (children.get(null) ?? [])
-  return <section className="jx-tree-pane jx-org-tree-pane" data-wide={wide || undefined} aria-label={title + '树'}>
+  return <section className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" data-wide={wide || undefined} aria-label={title + '树'}>
     <header className="jx-tree-header">
       <strong>{title}</strong>
       <div className="jx-tools jx-tree-header-tools">
-        <button type="button" className="jx-tree-header-btn" data-active={filterOpen || undefined}
-          aria-label={'搜索' + title + '开关'} title={'搜索' + title}
-          onClick={() => { setFilterOpen(v => !v); if (filterOpen) setQuery('') }}>
-          <Search size={14} />
-        </button>
         <button type="button" className="jx-tree-header-btn" disabled={disabled}
           aria-label={'新建' + title} title={'新建' + title} onClick={create}>
           <Plus size={16} />
@@ -164,13 +159,19 @@ function DirectoryTree({
           aria-expanded={wide} onClick={toggleWide}>
           {wide ? <ChevronsLeft size={15} /> : <ChevronsRight size={15} />}
         </button>
+        {onHide && (
+          <button type="button" className="jx-tree-header-btn" aria-label={'隐藏' + title + '栏'} title="隐藏左侧树面板" onClick={onHide}>
+            <AlignJustify size={15} />
+          </button>
+        )}
       </div>
     </header>
-    {filterOpen && <div className="jx-tree-search-wrap">
-      <input className="jx-tree-search" placeholder={'搜索' + title + '名称 / 编码'} aria-label={'搜索' + title}
-        value={query} onChange={e => setQuery(e.target.value)} autoFocus />
-    </div>}
-    {roots.length ? <ul className="jx-org-tree-list">{roots.map(node => keyword
+    <div className="jx-plugin-tree-search">
+      <input type="search" placeholder={'搜索' + title + '名称 / 编码'} aria-label={'搜索' + title}
+        value={query} onChange={e => setQuery(e.target.value)} />
+      <Search size={14} aria-hidden />
+    </div>
+    {roots.length ? <ul className="jx-org-tree-list jx-plugin-tree-list">{roots.map(node => keyword
       ? <li key={node.id}>
           <div className="jx-tree-row" data-selected={node.id === selected || undefined}>
             <button type="button" className="jx-tree-item" aria-pressed={node.id === selected} onClick={() => select(node.id)}>
@@ -191,16 +192,29 @@ export function OrganizationDirectory({ api, navigate, onAccessError }: JxPagePr
   return <section className="jx-org-outside" aria-label="组织管理">
     <h1 className="jx-visually-hidden">组织管理</h1>
     <div className="jx-content-wrapper vertical jx-org-card">
-      <PermissionSpaceBar
-        items={items}
-        tenant={tenant}
-        locked={locked}
-        select={select}
-        actions={!locked ? <Button size="sm" variant="outline" onClick={() => setCreatingSpace(true)} icon={<Plus size={14} />}>新建企业空间</Button> : undefined}
-      />
       <ReadStatus state={spaces} />
-      {tenant ? <DirectoryView key={tenant} api={api} tenant={tenant} navigate={navigate} onError={onAccessError} /> :
-        !spaces.pending && <EmptyBox label="暂无企业空间" />}
+      {tenant ? (
+        <DirectoryView
+          key={tenant}
+          api={api}
+          tenant={tenant}
+          spaces={items}
+          locked={locked}
+          selectSpace={select}
+          onCreateSpace={!locked ? () => setCreatingSpace(true) : undefined}
+          navigate={navigate}
+          onError={onAccessError}
+        />
+      ) : !spaces.pending && (
+        <>
+          {!locked && (
+            <div className="jx-work-toolbar jx-search-header">
+              <Button size="sm" variant="outline" onClick={() => setCreatingSpace(true)} icon={<Plus size={14} />}>新建企业空间</Button>
+            </div>
+          )}
+          <EmptyBox label="暂无企业空间" />
+        </>
+      )}
     </div>
     {creatingSpace && <WorkbenchForm title="新建企业空间" close={() => setCreatingSpace(false)} onError={onAccessError} submit={async data => {
       const space = await required(api.createSpace)({ code: field(data, 'code'), name: field(data, 'name') })
@@ -212,7 +226,18 @@ export function OrganizationDirectory({ api, navigate, onAccessError }: JxPagePr
   </section>
 }
 
-function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<OperationsApi>; tenant: string; navigate(route: string): void; onError(error: unknown): void }) {
+function DirectoryView({
+  api, tenant, spaces, locked, selectSpace, onCreateSpace, navigate, onError,
+}: {
+  api: Partial<OperationsApi>
+  tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
+  onCreateSpace?(): void
+  navigate(route: string): void
+  onError(error: unknown): void
+}) {
   const statusSelectId = useId()
   const workspace = useContext(WorkbenchContext)
   const directory = useRead(tenant, signal => api.organizationDirectory?.(tenant, signal), onError)
@@ -220,6 +245,7 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
   const [orgId, setOrg] = useState('')
   const [positionId, setPosition] = useState('')
   const [widePane, setWidePane] = useState<'org' | 'position' | null>(null)
+  const [treesHidden, setTreesHidden] = useState(false)
   const [descendants, setDescendants] = useState(true)
   const [mode, setMode] = useState<'users' | 'roles'>('users')
   const [search, setSearch] = useState<ExternalMemberSearch>({ q: '', status: '' })
@@ -279,10 +305,11 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
 
   return <>
     <ReadStatus state={directory} />
-    <div className="jx-directory-split">
+    <div className="jx-directory-split jx-plugin-jnpf-split">
       <DirectoryTree title="组织" selected={organization?.id ?? ''} select={setOrganization}
-        wide={widePane === 'org'} hidden={widePane === 'position'}
+        wide={widePane === 'org'} hidden={treesHidden || widePane === 'position'}
         toggleWide={() => setWidePane(current => current === 'org' ? null : 'org')}
+        onHide={() => setTreesHidden(true)}
         create={() => setOrgEditor({ mode: 'create', parentId: organization?.id })}
         onImport={() => setImportModal('organize')}
         onExport={() => void exportDirectEntityCsv(api, tenant, 'organize', onError)}
@@ -299,8 +326,9 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
           badges: item.orgType !== 'dept' && item.orgType !== 'company' ? <Badge tone="neutral">{orgTypeLabels[item.orgType]}</Badge> : undefined,
         }))} />
       <DirectoryTree title="岗位" selected={position?.id ?? ''} select={selectPosition}
-        wide={widePane === 'position'} hidden={widePane === 'org'}
+        wide={widePane === 'position'} hidden={treesHidden || widePane === 'org'}
         toggleWide={() => setWidePane(current => current === 'position' ? null : 'position')}
+        onHide={() => setTreesHidden(true)}
         create={() => setPosEditor({ mode: 'create' })}
         onImport={() => setImportModal('position')}
         onExport={() => void exportDirectEntityCsv(api, tenant, 'position', onError)}
@@ -331,6 +359,18 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
           const formData = new FormData(event.currentTarget)
           setSearch({ q: field(formData, 'q'), status: (mode === 'users' ? field(formData, 'status') : '') as MemberQuery['status'] })
         }} onReset={() => setSearch({ q: '', status: '' })}>
+          {treesHidden && (
+            <button
+              type="button"
+              className="jx-plugin-expand-tree-btn"
+              aria-label="展开左侧分类"
+              title="展开左侧组织与岗位栏"
+              onClick={() => setTreesHidden(false)}
+            >
+              <PanelLeftOpen size={15} />
+              <span>组织/岗位</span>
+            </button>
+          )}
           <label>关键词<input name="q" placeholder="请输入关键词" /></label>
           {mode === 'users' && (
             <div className="jx-inline-select-field">
@@ -349,8 +389,16 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
               />
             </div>
           )}
+          {(!locked || spaces.length > 1) && (
+            <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+          )}
           <Button type="submit" variant="primary" size="sm">查 询</Button>
           <Button type="reset" size="sm" variant="outline">重 置</Button>
+          {onCreateSpace && (
+            <div className="jx-tools" style={{ marginInlineStart: 'auto' }}>
+              <Button type="button" size="sm" variant="outline" onClick={onCreateSpace} icon={<Plus size={14} />}>新建企业空间</Button>
+            </div>
+          )}
         </form>
         {tabsToolbar}
         {mode === 'users'
@@ -371,10 +419,10 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
                 <Button size="sm" variant="outline" disabled={!organization} onClick={() => {
                   if (!organization) return
                   workspace?.setInvitationTarget({ tenantId: tenant, organizationId: organization.id, positionId: position?.id })
-                  navigate('send-invitation')
-                }}>发送邮件邀请</Button>
+                  navigate('manager-invitation')
+                }}>邀请成员</Button>
               </>} />
-          : <>
+          : <TableScope>
               <div className="jx-work-toolbar jx-table-action-bar">
                 <div className="jx-tools">
                   <Button variant="primary" size="sm" disabled={!targetId} onClick={() => setRolePickerOpen(true)} icon={<Plus size={15} />}>
@@ -387,11 +435,18 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
                   <span className="jx-muted">给当前{position ? '岗位' : '组织'}节点附加额外权限</span>
                 </div>
                 <div className="jx-tools">
-                  <Button size="sm" variant="ghost" aria-label="刷新角色列表" title="刷新角色列表" onClick={roles.refresh} icon={<RefreshCw size={14} />} />
+                  <TableSettings
+                    label="刷新角色列表"
+                    loading={roles.reloading}
+                    onRefresh={() => {
+                      setSelectedRoleBindings([])
+                      roles.refresh()
+                    }}
+                  />
                 </div>
               </div>
               <ReadStatus state={roles} />
-              <Table label={roleLabel} columns={[
+              <Table label={roleLabel} loading={roles.reloading} columns={[
                 <input type="checkbox" aria-label={'全选' + roleLabel} checked={allRolesChecked} disabled={!boundRoles.length}
                   onChange={e => setSelectedRoleBindings(e.target.checked ? boundRoles.map(item => item.binding.id) : [])} />,
                 '序号', '角色编码', '角色名称', '角色说明',
@@ -406,7 +461,7 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
                   role.description || '—',
                 ],
               }))} />
-            </>}
+            </TableScope>}
       </section>
     </div>
 
@@ -849,6 +904,7 @@ function OrganizationForm({ api, tenant, editing, defaultParentId, items, saved,
   api: Partial<OperationsApi>; tenant: string; editing?: Organization; defaultParentId?: string; items: Organization[]
   saved(id: string): void; close(): void; onError(error: unknown): void
 }) {
+  const orgCodeId = useId()
   const excluded = editing ? collectSubtreeIds(items, editing.id) : new Set<string>()
   const availableParents = items.filter(item => !excluded.has(item.id))
   const parentTreeNodes = toOrganizationTreeNodes(items, editing?.id)
@@ -867,7 +923,7 @@ function OrganizationForm({ api, tenant, editing, defaultParentId, items, saved,
       parentId: parent || null,
       orgType: type,
       name: field(data, 'name'),
-      code: field(data, 'code'),
+      code: editing ? editing.code : field(data, 'code'),
       sortOrder: Number(field(data, 'sortOrder') || '0'),
       ...(desc ? { description: desc } : {}),
     }
@@ -892,7 +948,23 @@ function OrganizationForm({ api, tenant, editing, defaultParentId, items, saved,
       />
       <SelectField label="组织类型" items={allowed.map(id => ({ id, name: orgTypeLabels[id] }))} value={type} change={id => setType(id as OrgType)} required />
       <label><span className="jx-h-label" data-required>组织名称</span><input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入" /></label>
-      <label><span className="jx-h-label">组织编码</span><input name="code" defaultValue={editing?.code ?? ''} placeholder="选填，留空自动生成" /></label>
+      <div className="jx-field">
+        <label htmlFor={orgCodeId} className="jx-h-label jx-label-with-help">
+          <span>{type === 'dept' ? '部门 ID' : '组织编码'}</span>
+          <HelpTip
+            label="部门 ID"
+            text="可填写已有的部门 ID，作为组织内该部门的唯一标识。如不填写，则由系统自动生成。填写后，该 ID 将无法修改"
+          />
+        </label>
+        <input
+          id={orgCodeId}
+          name="code"
+          aria-label="组织编码"
+          defaultValue={editing?.code ?? ''}
+          disabled={Boolean(editing)}
+          placeholder={editing ? '系统唯一标识，创建后不可修改' : '选填，如不填写则由系统自动生成'}
+        />
+      </div>
       <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} required /></label>
       <label><span className="jx-h-label">说明</span><textarea name="description" defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
     </div>

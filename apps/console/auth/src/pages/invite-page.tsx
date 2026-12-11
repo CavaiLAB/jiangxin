@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AuthLayout, ViewHeading } from '../components/auth-layout.tsx'
 import { BusyLine, ErrorAlert } from '../components/feedback.tsx'
@@ -6,26 +6,124 @@ import { InviteForm } from '../components/invite-form.tsx'
 import { useDocumentTitle, useI18n } from '../i18n/i18n.tsx'
 import { IdentityApiError, invitationEventsPath, type InvitationSummary, type SubmittedInvitation } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
-import { LOGIN_PATH, loginPageUrl, parseAuthorizeEntry, parseInvitationToken } from '../lib/entry.ts'
+import { LOGIN_PATH, hasInvitationTokenParameter, loginPageUrl, parseAuthorizeEntry, parseInvitationCode, parseInvitationToken } from '../lib/entry.ts'
 import { describeError, isAbort } from '../lib/errors.ts'
 
 const EMPTY_INVITATION: InvitationSummary = { status: 'invalid', tenantName: null, organizationName: null, positionName: null, lockedEmail: null, application: null }
 
+function formatInviteCodeInput(raw: string): string {
+  const cleaned = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)
+  return cleaned.length > 4 ? `${cleaned.slice(0, 4)} ${cleaned.slice(4)}` : cleaned
+}
+
 export function InvitePage() {
   const { t } = useI18n()
   const { search, origin } = window.location
-  const token = parseInvitationToken(search)
+  const urlToken = parseInvitationToken(search)
+  const hasTokenParam = hasInvitationTokenParameter(search)
+  const initialCode = parseInvitationCode(search)
+  const [resolvedToken, setResolvedToken] = useState<string | null>(null)
+  const activeToken = urlToken ?? resolvedToken
   const entry = parseAuthorizeEntry(search, origin)
   useDocumentTitle('invite.title')
   return (
     <AuthLayout width="focused" compact="web">
-      {token ? <InvitationFlow key={token} token={token} loginUrl={entry ? loginPageUrl(entry.returnUrl) : null} /> : (
+      {activeToken ? (
+        <InvitationFlow key={activeToken} token={activeToken} loginUrl={entry ? loginPageUrl(entry.returnUrl) : null} />
+      ) : hasTokenParam ? (
         <section className="jx-invite jx-stack-sm" aria-labelledby="invite-heading">
           <ViewHeading id="invite-heading">{t('invite.invalid')}</ViewHeading>
           <p className="jx-invite-hint">{t('invite.askAgain')}</p>
         </section>
+      ) : (
+        <InviteCodeEntry initialCode={initialCode} onResolved={setResolvedToken} />
       )}
     </AuthLayout>
+  )
+}
+
+function InviteCodeEntry({ initialCode, onResolved }: { initialCode: string | null; onResolved: (token: string) => void }) {
+  const { t } = useI18n()
+  const { resolveInvitationCode } = useApi()
+  const [code, setCode] = useState(() => initialCode ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const inflight = useRef<AbortController | null>(null)
+  const autoResolved = useRef(false)
+
+  const lookup = useCallback(async (raw: string) => {
+    const cleaned = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+    if (!resolveInvitationCode || inflight.current || cleaned.length !== 8) return
+    const controller = new AbortController()
+    inflight.current = controller
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await resolveInvitationCode(cleaned, controller.signal)
+      if (!controller.signal.aborted) onResolved(result.token)
+    } catch (err) {
+      if (controller.signal.aborted || isAbort(err)) return
+      if (err instanceof IdentityApiError && (err.status === 404 || err.status === 410)) {
+        setError(t('invite.codeEntryInvalid'))
+      } else {
+        setError(describeError(err, t))
+      }
+    } finally {
+      if (inflight.current === controller) {
+        inflight.current = null
+        setBusy(false)
+      }
+    }
+  }, [onResolved, resolveInvitationCode, t])
+
+  useEffect(() => {
+    if (initialCode && !autoResolved.current) {
+      autoResolved.current = true
+      void lookup(initialCode)
+    }
+    return () => inflight.current?.abort()
+  }, [initialCode, lookup])
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void lookup(code)
+  }
+
+  const normalizedLen = code.replace(/[^A-Za-z0-9]/g, '').length
+
+  return (
+    <section className="jx-invite jx-stack-md" aria-labelledby="invite-heading">
+      <div className="jx-stack-sm">
+        <ViewHeading id="invite-heading">{t('invite.codeEntryHeading')}</ViewHeading>
+        <p className="jx-invite-hint">{t('invite.codeEntryHint')}</p>
+      </div>
+      {!resolveInvitationCode ? (
+        <ErrorAlert message={t('invite.unavailable')} />
+      ) : (
+        <form className="jx-invite-form" onSubmit={submit}>
+          <div className="jx-invite-field">
+            <input
+              className="jx-invite-code-input"
+              type="text"
+              required
+              maxLength={9}
+              aria-label={t('invite.codeEntryLabel')}
+              placeholder={t('invite.codeEntryPlaceholder')}
+              value={code}
+              readOnly={busy}
+              onChange={event => {
+                setCode(formatInviteCodeInput(event.currentTarget.value))
+                setError(null)
+              }}
+            />
+          </div>
+          {error && <ErrorAlert message={error} />}
+          <Button type="submit" variant="primary" className="jx-cc-primary" disabled={busy || normalizedLen !== 8}>
+            {t(busy ? 'invite.codeEntryChecking' : 'invite.codeEntrySubmit')}
+          </Button>
+        </form>
+      )}
+    </section>
   )
 }
 
@@ -33,10 +131,14 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
   const { t } = useI18n()
   const { getInvitation, sendInvitationCode, submitInvitationApplication } = useApi()
   const [summary, setSummary] = useState<InvitationSummary | null>(null)
+  const [selectedDeptNames, setSelectedDeptNames] = useState<readonly string[]>([])
   const [loadError, setLoadError] = useState<unknown>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [connected, setConnected] = useState(false)
   const inflight = useRef<AbortController | null>(null)
+  const trackedAppId = summary?.kind === 'link' ? summary.application?.id ?? null : null
+  const trackedAppIdRef = useRef<string | null>(null)
+  trackedAppIdRef.current = trackedAppId
 
   const refresh = useCallback(async (quiet = false) => {
     if (!getInvitation || inflight.current) return
@@ -47,12 +149,15 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
       setLoadError(null)
     }
     try {
-      const next = await getInvitation(token, controller.signal)
+      const appId = trackedAppIdRef.current
+      const next = appId
+        ? await getInvitation(token, controller.signal, appId)
+        : await getInvitation(token, controller.signal)
       if (controller.signal.aborted) return
       setLoadError(null)
       setSummary(current => {
-        if (current?.status !== 'pending_approval') return next
-        // 审批处理中，摘要可能暂未同步已提交的申请。保留已确认的提交结果与详情。
+        if (!current || (current.status !== 'pending_approval' && current.status !== 'approved' && current.status !== 'rejected')) return next
+        // 审批处理中或链接邀请已产生明确结论时，可复用链接的无参数摘要可能仍为 ready，保留当前提交结果与详情。
         if (next.status === 'ready') return current
         return { ...next, application: next.application ?? current.application }
       })
@@ -82,7 +187,7 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
   const pending = summary?.status === 'pending_approval'
   useEffect(() => {
     if (!pending || typeof globalThis.EventSource !== 'function') return
-    const events = new EventSource(invitationEventsPath(token))
+    const events = new EventSource(invitationEventsPath(token, trackedAppId))
     events.onopen = () => {
       setConnected(true)
       // 连接建立或重连时补读摘要，覆盖尚未订阅期间发生的审批。
@@ -109,7 +214,7 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
       events.onerror = null
       events.close()
     }
-  }, [pending, token, refresh, cancelRefresh])
+  }, [pending, token, trackedAppId, refresh, cancelRefresh])
 
   const submitted = (result: SubmittedInvitation) => {
     setSummary(current => current && {
@@ -136,9 +241,12 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
     )
   }
 
-  const { status, tenantName, organizationName, positionName, application, lockedEmail } = summary
+  const { status, tenantName, organizationId, organizationName, positionName, application, lockedEmail, selectableDepartments, requireApproval } = summary
   const email = application?.email ?? lockedEmail
   const heading = status === 'ready' ? 'invite.heading' : status === 'pending_approval' ? 'invite.pending' : `invite.${status}` as const
+  const departmentSummary = selectedDeptNames.length > 0
+    ? [organizationName, ...selectedDeptNames].filter(Boolean).join(' › ')
+    : organizationName
   return (
     <section className="jx-invite jx-stack-md" aria-labelledby="invite-heading">
       <div className="jx-stack-sm">
@@ -151,11 +259,16 @@ function InvitationFlow({ token, loginUrl }: { token: string; loginUrl: string |
         <>
           <dl className="jx-invite-summary">
             {tenantName && <><dt>{t('organization.tenant')}</dt><dd>{tenantName}</dd></>}
-            {organizationName && <><dt>{t('invite.department')}</dt><dd>{organizationName}</dd></>}
+            {departmentSummary && <><dt>{t('invite.department')}</dt><dd>{departmentSummary}</dd></>}
             {positionName && <><dt>{t('invite.position')}</dt><dd>{positionName}</dd></>}
           </dl>
           <InviteForm
             lockedEmail={lockedEmail}
+            rootOrganizationId={organizationId ?? null}
+            rootOrganizationName={organizationName}
+            selectableDepartments={selectableDepartments}
+            requireApproval={requireApproval ?? true}
+            onDepartmentChange={setSelectedDeptNames}
             sendCode={(address, signal) => sendInvitationCode(token, address, signal)}
             apply={(input, signal) => submitInvitationApplication(token, input, signal)}
             onSubmitted={submitted}

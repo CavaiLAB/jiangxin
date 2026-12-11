@@ -172,6 +172,8 @@ export function AuthorizeMatrixPanel({
   busy = false,
   notice = '',
   error = '',
+  leading,
+  trailing,
   onSave,
 }: {
   subjectLabel: string
@@ -186,6 +188,8 @@ export function AuthorizeMatrixPanel({
   busy?: boolean
   notice?: string
   error?: string
+  leading?: ReactNode
+  trailing?: ReactNode
   onSave?(draft: GrantSet): Promise<void> | void
 }) {
   const [topTab, setTopTab] = useState<'menu' | 'extension'>('menu')
@@ -437,6 +441,7 @@ export function AuthorizeMatrixPanel({
   return <div className="jx-auth-matrix">
     <div className="jx-work-toolbar jx-underline-toolbar">
       <div className="jx-tools">
+        {leading}
         <Segments underline label="权限大类" options={TOP_TABS} value={topTab} change={setTopTab} />
         <span className="jx-muted">当前对象：{subjectLabel}</span>
         {maxPermissions != null && (
@@ -446,6 +451,7 @@ export function AuthorizeMatrixPanel({
         )}
       </div>
       <div className="jx-tools">
+        {trailing}
         <Button type="button" size="sm" variant="ghost" onClick={() => setClosedIds([])}>展开全部</Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setClosedIds(collectBranchIds(currentNodes))}>折叠全部</Button>
         {!readOnly && <>

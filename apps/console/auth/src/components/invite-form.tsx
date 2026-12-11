@@ -1,12 +1,66 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useI18n } from '../i18n/i18n.tsx'
-import { IdentityApiError, type CodeChallenge, type InvitationApplicationInput, type SubmittedInvitation } from '../lib/api.ts'
+import { IdentityApiError, type CodeChallenge, type InvitationApplicationInput, type InviteeDepartmentOption, type SubmittedInvitation } from '../lib/api.ts'
 import { describeError, isAbort } from '../lib/errors.ts'
 import { ErrorAlert } from './feedback.tsx'
 
-export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
+interface DepartmentCascadeLevel {
+  parentName: string | null
+  options: readonly InviteeDepartmentOption[]
+  selectedId: string
+}
+
+function buildCascadingLevels(
+  departments: readonly InviteeDepartmentOption[],
+  rootOrganizationId: string | null,
+  selectedIds: readonly string[],
+): DepartmentCascadeLevel[] {
+  if (departments.length === 0) return []
+  const byId = new Map(departments.map(item => [item.id, item]))
+  const topFallback = () => departments.filter(item => item.parentId === null || !byId.has(item.parentId))
+  const directRootChildren = rootOrganizationId ? departments.filter(item => item.parentId === rootOrganizationId) : topFallback()
+  const rootOptions = directRootChildren.length > 0 ? directRootChildren : topFallback()
+  if (rootOptions.length === 0) return []
+
+  const levels: DepartmentCascadeLevel[] = []
+  let currentOptions: readonly InviteeDepartmentOption[] = rootOptions
+  let parentName: string | null = null
+  let levelIndex = 0
+
+  while (currentOptions.length > 0) {
+    const candidate = selectedIds[levelIndex] ?? ''
+    const validSelected = currentOptions.some(item => item.id === candidate) ? candidate : ''
+    levels.push({ parentName, options: currentOptions, selectedId: validSelected })
+    if (!validSelected) break
+    const chosen = byId.get(validSelected)
+    if (!chosen) break
+    parentName = chosen.name
+    currentOptions = departments.filter(item => item.parentId === validSelected)
+    levelIndex += 1
+  }
+  return levels
+}
+
+const EMPTY_DEPARTMENTS: readonly InviteeDepartmentOption[] = []
+
+export function InviteForm({
+  lockedEmail,
+  rootOrganizationId = null,
+  rootOrganizationName = null,
+  selectableDepartments = EMPTY_DEPARTMENTS,
+  requireApproval = true,
+  onDepartmentChange,
+  sendCode,
+  apply,
+  onSubmitted,
+}: {
   lockedEmail: string | null
+  rootOrganizationId?: string | null
+  rootOrganizationName?: string | null
+  selectableDepartments?: readonly InviteeDepartmentOption[]
+  requireApproval?: boolean
+  onDepartmentChange?: (pathNames: readonly string[]) => void
   sendCode: (email: string, signal: AbortSignal) => Promise<CodeChallenge>
   apply: (input: InvitationApplicationInput, signal: AbortSignal) => Promise<SubmittedInvitation>
   onSubmitted: (result: SubmittedInvitation) => void
@@ -17,6 +71,7 @@ export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [remark, setRemark] = useState('')
+  const [selectedDeptPath, setSelectedDeptPath] = useState<string[]>([])
   const [challenge, setChallenge] = useState<{ id: string; expiresAt: number } | null>(null)
   const [retryAt, setRetryAt] = useState(0)
   const [now, setNow] = useState(Date.now)
@@ -26,6 +81,19 @@ export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
   const inflight = useRef<AbortController | null>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const codeInput = useRef<HTMLInputElement>(null)
+
+  const cascadeLevels = useMemo(
+    () => buildCascadingLevels(selectableDepartments, rootOrganizationId, selectedDeptPath),
+    [selectableDepartments, rootOrganizationId, selectedDeptPath],
+  )
+
+  const chosenOrganizationId = useMemo(() => {
+    for (let index = cascadeLevels.length - 1; index >= 0; index -= 1) {
+      const id = cascadeLevels[index]?.selectedId
+      if (id) return id
+    }
+    return undefined
+  }, [cascadeLevels])
 
   useEffect(() => () => inflight.current?.abort(), [])
   const retryIn = Math.max(0, Math.ceil((retryAt - now) / 1000))
@@ -81,7 +149,16 @@ export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
     setError(null)
     setInvalidFields(false)
     try {
-      const result = await apply({ email: email.trim(), challengeId: challenge.id, code, displayName: displayName.trim(), password, remark: remark.trim() || undefined }, controller.signal)
+      const payload: InvitationApplicationInput = {
+        email: email.trim(),
+        challengeId: challenge.id,
+        code,
+        displayName: displayName.trim(),
+        password,
+        remark: remark.trim() || undefined,
+        ...(chosenOrganizationId ? { organizationId: chosenOrganizationId } : {}),
+      }
+      const result = await apply(payload, controller.signal)
       if (!controller.signal.aborted) onSubmitted(result)
     } catch (error) {
       if (!controller.signal.aborted && !isAbort(error)) setError(error)
@@ -91,8 +168,47 @@ export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
     }
   }
 
+  const updateDepartmentLevel = (levelIndex: number, value: string) => {
+    const prefix = selectedDeptPath.slice(0, levelIndex)
+    const nextPath = value ? [...prefix, value] : prefix
+    setSelectedDeptPath(nextPath)
+    if (onDepartmentChange) {
+      const nextLevels = buildCascadingLevels(selectableDepartments, rootOrganizationId, nextPath)
+      const byId = new Map(selectableDepartments.map(item => [item.id, item.name]))
+      const names = nextLevels
+        .map(level => (level.selectedId ? byId.get(level.selectedId) : null))
+        .filter((name): name is string => Boolean(name))
+      onDepartmentChange(names)
+    }
+  }
+
   return (
     <form className="jx-invite-form" onSubmit={event => void submit(event)}>
+      {cascadeLevels.map((level, index) => {
+        const label = index === 0
+          ? t('invite.selectDepartment')
+          : cascadeLevels.length > 2
+            ? `${t('invite.selectSubDepartment')} ${index}`
+            : t('invite.selectSubDepartment')
+        const defaultOptionLabel = index === 0
+          ? (rootOrganizationName ? t('invite.keepRootDepartment', { name: rootOrganizationName }) : t('invite.selectDepartmentPlaceholder'))
+          : (level.parentName ? t('invite.keepParentDepartment', { name: level.parentName }) : t('invite.selectDepartmentPlaceholder'))
+        return (
+          <div key={level.parentName ?? 'root'} className="jx-invite-field">
+            <select
+              aria-label={label}
+              value={level.selectedId}
+              disabled={busy !== null}
+              onChange={event => updateDepartmentLevel(index, event.currentTarget.value)}
+            >
+              <option value="">{defaultOptionLabel}</option>
+              {level.options.map(option => (
+                <option key={option.id} value={option.id}>{option.name}</option>
+              ))}
+            </select>
+          </div>
+        )
+      })}
       <div className="jx-invite-field" data-locked={lockedEmail !== null}>
         <input ref={emailInput} type="email" required autoComplete="email" aria-label={t('invite.email')} placeholder={t('invite.email')} value={email} readOnly={lockedEmail !== null || busy !== null} onChange={event => {
           setEmail(event.currentTarget.value)
@@ -118,7 +234,9 @@ export function InviteForm({ lockedEmail, sendCode, apply, onSubmitted }: {
       </div>
       {invalidFields && <ErrorAlert message={t('invite.nameRequired')} />}
       {error !== null && <ErrorAlert message={describeError(error, t)} />}
-      <Button type="submit" variant="primary" className="jx-cc-primary" disabled={busy !== null || !challenge || expiresAt <= now}>{t(busy === 'apply' ? 'invite.submitting' : 'invite.submit')}</Button>
+      <Button type="submit" variant="primary" className="jx-cc-primary" disabled={busy !== null || !challenge || expiresAt <= now}>
+        {t(busy === 'apply' ? 'invite.submitting' : requireApproval ? 'invite.submit' : 'invite.submitDirect')}
+      </Button>
     </form>
   )
 }

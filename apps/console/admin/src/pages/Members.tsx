@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { FileX2, RefreshCw } from 'lucide-react'
+import { FileX2 } from 'lucide-react'
 import type { Member, MemberQuery, OperationsApi, OrganizationDirectory } from '../api'
-import { Badge, field, genderLabels, PagingBar, ReadStatus, required, SelectField, Table, TreeSelectField, useRead, WorkbenchForm, type TreeOptionNode } from './workbench'
+import { Badge, field, genderLabels, PagingBar, ReadStatus, required, Table, TableScope, TableSettings, TreeSelectField, useRead, WorkbenchForm, type TreeOptionNode } from './workbench'
 
 const pageSize = 50
 const memberStatusText: Record<Member['status'], string> = { active: '启用', locked: '锁定', disabled: '禁用' }
@@ -39,7 +39,7 @@ export function MemberTable({ api, tenant, filter, onError, tools, externalSearc
   const allSelected = items.length > 0 && selected.length === items.length
   const targetScopeLabel = nodeContext?.positionName ? `岗位「${nodeContext.positionName}」` : nodeContext?.orgName ? `组织「${nodeContext.orgName}」` : '当前节点'
 
-  return <>
+  return <TableScope>
     <div className="jx-work-toolbar jx-table-action-bar">
       <div className="jx-tools">
         {tools}
@@ -50,11 +50,18 @@ export function MemberTable({ api, tenant, filter, onError, tools, externalSearc
         {selected.length > 0 && <span className="jx-muted">已选 {selected.length} 人</span>}
       </div>
       <div className="jx-tools">
-        <Button size="sm" variant="ghost" aria-label="刷新列表" title="刷新列表" onClick={result.refresh} icon={<RefreshCw size={14} />} />
+        <TableSettings
+          label="刷新列表"
+          loading={result.reloading}
+          onRefresh={() => {
+            setSelection([])
+            result.refresh()
+          }}
+        />
       </div>
     </div>
     <ReadStatus state={result} />
-    <Table label="用户列表" columns={[
+    <Table label="用户列表" loading={result.reloading} columns={[
       <input type="checkbox" aria-label="全选本页用户" checked={allSelected} disabled={!items.length} onChange={e => setSelection(e.target.checked ? items.map(m => m.membershipId) : [])} />,
       '序号', '账号', '姓名', '性别', '手机', '所属岗位', '状态', '操作',
     ]} rows={items.map((member, index) => {
@@ -137,7 +144,7 @@ export function MemberTable({ api, tenant, filter, onError, tools, externalSearc
         <p>确定{isDuty ? '取消' : '将'}「{leader.displayName}」{isDuty ? '的责任人身份' : `设为「${nodeContext?.positionName || leader.primaryOrgName || nodeContext?.orgName || ''}」责任人`}？</p>
       </WorkbenchForm>
     })()}
-  </>
+  </TableScope>
 }
 
 function orgsToTreeNodes(directory: OrganizationDirectory): TreeOptionNode[] {

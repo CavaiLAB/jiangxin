@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { ActionItem, OperationsApi } from '../api'
+import type { ActionItem, EnterpriseSpace, OperationsApi } from '../api'
 import {
-  Badge, EmptyBox, field, PagingBar, PermissionSpaceBar, ReadStatus, renderRequiredLabel,
-  required, SelectBox, Table, useRead, useSpace, WorkbenchForm, Workspace,
+  Badge, EmptyBox, field, PagingBar, ReadStatus, renderRequiredLabel,
+  required, SelectBox, SpacePicker, Table, TableScope, TableSettings, useRead, useSpace, WorkbenchForm, Workspace,
 } from './workbench'
 
 const pageSize = 50
@@ -13,14 +13,26 @@ const pageSize = 50
 export function ActionsManagement({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
   return <Workspace title="动作管理">
-    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
-    {tenant ? <ActionsWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} /> : !spaces.pending && <EmptyBox label="暂无企业空间" />}
+    {tenant ? (
+      <ActionsWorkbench
+        key={tenant}
+        tenant={tenant}
+        spaces={items}
+        locked={locked}
+        selectSpace={select}
+        api={api}
+        onError={onAccessError}
+      />
+    ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function ActionsWorkbench({ tenant, api, onError }: {
+function ActionsWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
@@ -69,21 +81,25 @@ function ActionsWorkbench({ tenant, api, onError }: {
           ]}
         />
       </div>
+      {(!locked || spaces.length > 1) && (
+        <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+      )}
       <Button type="submit" variant="primary" size="sm">查询</Button>
       <Button type="reset" size="sm" variant="outline">重置</Button>
     </form>
 
-    <div className="jx-work-toolbar jx-table-action-bar">
+    <TableScope>
+    <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
       <div className="jx-tools">
         <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor('new')}>新建</Button>
       </div>
       <div className="jx-tools">
-        <Button size="sm" variant="ghost" aria-label="刷新动作列表" title="刷新动作列表" onClick={state.refresh} icon={<RefreshCw size={14} />} />
+        <TableSettings label="刷新动作列表" loading={state.reloading} onRefresh={state.refresh} />
       </div>
     </div>
 
     <ReadStatus state={state} />
-    <Table label="标准动作列表" columns={[
+    <Table label="标准动作列表" loading={state.reloading} columns={[
       '序号', '动作名称', '动作编码', '来源', '排序', '说明', '操作',
     ]} rows={items.map((item, idx) => ({
       id: item.id,
@@ -100,6 +116,7 @@ function ActionsWorkbench({ tenant, api, onError }: {
         </div>,
       ],
     }))} />
+    </TableScope>
     <PagingBar total={state.data?.total ?? 0} offset={query.offset} limit={pageSize} change={offset => setQuery(prev => ({ ...prev, offset }))} />
 
     {editor && (

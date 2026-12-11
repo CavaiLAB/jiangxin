@@ -1,8 +1,8 @@
 import { useContext, useId, useState } from 'react'
 import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  ArrowRightLeft, Download, Eye, KeyRound, Link2, LockOpen, Mail, MoreHorizontal,
-  Pencil, Plus, RefreshCw, Share2, Trash2, Upload, UserCheck, UsersRound,
+  AlignJustify, ArrowRightLeft, Download, Eye, KeyRound, LockOpen, MoreHorizontal,
+  PanelLeftOpen, Pencil, Plus, Search, Share2, Trash2, Upload, UserCheck, UserPlus, UsersRound,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
@@ -10,7 +10,7 @@ import type {
   OrganizationDirectory, UserGroup,
 } from '../api'
 import { useNotifications } from '../notifications'
-import { Approvals, InvitationList, InviteDrawer } from './Invitations'
+import { Approvals, InvitationList, InvitationManagerView, InviteDrawer } from './Invitations'
 import { UserSelectModal } from './OrganizationDirectory'
 import { BatchImportModal, FieldExportModal } from './permission-import-export'
 import {
@@ -18,8 +18,8 @@ import {
   UserFormDrawer, UserPermissionDrawer, WorkHandoverModal,
 } from './user-drawers'
 import {
-  Badge, EmptyBox, field, formatDate, genderLabels, PagingBar, PermissionSpaceBar,
-  ReadStatus, required, SelectBox, statusLabels, Table, useRead, useSpace,
+  Badge, EmptyBox, field, formatDate, genderLabels, PagingBar,
+  ReadStatus, required, SelectBox, SpacePicker, statusLabels, Table, TableScope, TableSettings, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
@@ -71,11 +71,13 @@ function UsersWorkbench({
   const statusSelectId = useId()
   const feed = useNotifications()
   const workspace = useContext(WorkbenchContext)
+  const [leftHidden, setLeftHidden] = useState(false)
   const [groupId, setGroupId] = useState('')
   const [groupSearch, setGroupSearch] = useState('')
   const [groupEditor, setGroupEditor] = useState<UserGroup | 'new' | null>(null)
   const [deleteGroup, setDeleteGroup] = useState<UserGroup | null>(null)
   const [invite, setInvite] = useState<Invitation['kind'] | null>(null)
+  const [inviteTargetOrgId, setInviteTargetOrgId] = useState<string | undefined>(undefined)
   const [revoking, setRevoking] = useState<Invitation | null>(null)
 
   const [query, setQuery] = useState<{ q: string; gender: string; status: MemberQuery['status']; offset: number }>({
@@ -97,8 +99,14 @@ function UsersWorkbench({
   const [permMember, setPermMember] = useState<Member | null>(null)
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null)
 
-  const mode = route === 'join-approvals' ? 'approvals' : route === 'invitation-history' ? 'links' : 'users'
-  const baseRoute = route === 'invitations' || route === 'join-approvals' || route === 'invitation-history' || route === 'send-invitation'
+  const mode = route === 'manager-invitation'
+    ? 'invite'
+    : route === 'join-approvals'
+      ? 'approvals'
+      : route === 'invitation-history'
+        ? 'links'
+        : 'users'
+  const baseRoute = route === 'invitations' || route === 'manager-invitation' || route === 'join-approvals' || route === 'invitation-history' || route === 'send-invitation'
     ? 'invitations'
     : 'users'
 
@@ -132,11 +140,21 @@ function UsersWorkbench({
     setGroupId(group)
     setSelection([])
     setQuery(prev => ({ ...prev, offset: 0 }))
-    navigate(next === 'approvals' ? 'join-approvals' : next === 'links' ? 'invitation-history' : baseRoute)
+    navigate(
+      next === 'invite'
+        ? 'manager-invitation'
+        : next === 'approvals'
+          ? 'join-approvals'
+          : next === 'links'
+            ? 'invitation-history'
+            : baseRoute,
+    )
   }
 
   const drawerKind = route === 'send-invitation' ? invite ?? 'email' : invite
-  const target = route === 'send-invitation' && workspace?.invitationTarget?.tenantId === tenant ? workspace.invitationTarget : undefined
+  const target = inviteTargetOrgId
+    ? { tenantId: tenant, organizationId: inviteTargetOrgId }
+    : (workspace?.invitationTarget?.tenantId === tenant ? workspace.invitationTarget : undefined)
 
   const refreshAllUsers = () => {
     setSelection([])
@@ -144,56 +162,116 @@ function UsersWorkbench({
     directory.refresh()
   }
 
+  const inviteActionTools = (
+    <Button size="sm" variant="outline" onClick={() => selectView('invite')} disabled={!data.organizations.length} icon={<UserPlus size={14} />}>邀请成员</Button>
+  )
+  const expandBtn = leftHidden ? (
+    <button
+      type="button"
+      className="jx-plugin-expand-tree-btn"
+      aria-label="展开左侧分类"
+      title="展开左侧用户组栏"
+      onClick={() => setLeftHidden(false)}
+    >
+      <PanelLeftOpen size={15} />
+      <span>用户组</span>
+    </button>
+  ) : undefined
+  const spaceNode = (!locked || spaces.length > 1)
+    ? <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+    : undefined
+
   return <>
-    <PermissionSpaceBar
-      items={spaces}
-      tenant={tenant}
-      locked={locked}
-      select={selectSpace}
-      actions={<>
-        <Button size="sm" variant="outline" onClick={() => setInvite('link')} disabled={!data.organizations.length} icon={<Link2 size={15} />}>生成部门邀请链接</Button>
-        <Button variant="primary" size="sm" onClick={() => setInvite('email')} disabled={!data.organizations.length} icon={<Mail size={15} />}>发送邮件邀请</Button>
-        <Button size="sm" variant="outline" onClick={() => navigate('auth-apps')} icon={<Share2 size={14} />}>第三方同步</Button>
-      </>}
-    />
     <ReadStatus state={directory} /><ReadStatus state={rbac} /><ReadStatus state={invites} />
 
-    <div className="jx-two-split">
-      <aside className="jx-tree-pane" aria-label="用户目录与分组">
-        <header className="jx-tree-header">
-          <strong>用户组</strong>
-          <Button size="sm" variant="ghost" aria-label="新建用户组" title="新建用户组" icon={<Plus size={14} />} onClick={() => setGroupEditor('new')} />
-        </header>
-        <input className="jx-tree-search" type="search" aria-label="搜索用户组" placeholder="搜索用户组名称 / 编码…" value={groupSearch} onChange={e => setGroupSearch(e.target.value)} />
-        <div className="jx-group-items">
-          <button className="jx-tree-item" type="button" aria-pressed={mode === 'users' && !groupId} onClick={() => selectView('users')}>
-            <UsersRound size={14} /><span>全部用户</span>
-          </button>
-          <button className="jx-tree-item" type="button" aria-pressed={mode === 'approvals'} onClick={() => selectView('approvals')}>
-            <span>待审批入组申请</span><Badge tone="amber">{pendingApps.length} 待审</Badge>
-          </button>
-          <button className="jx-tree-item" type="button" aria-pressed={mode === 'links'} onClick={() => selectView('links')}>
-            <span>已发邮件与邀请链接</span><Badge>{invites.data?.invitations.length ?? 0}</Badge>
-          </button>
-          <h2>用户分组</h2>
-          {data.groups
-            .filter(group => (group.name + ' ' + (group.code ?? '')).toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase()))
-            .map(group => (
-              <div className="jx-tree-row jx-group-row" key={group.id}>
-                <button className="jx-tree-item" type="button" aria-pressed={mode === 'users' && groupId === group.id} onClick={() => selectView('users', group.id)}>
-                  <span>{group.name}</span><Badge tone="neutral">{group.memberCount}</Badge>
-                </button>
-                <div className="jx-tools">
-                  <Button size="sm" variant="ghost" aria-label={'编辑用户组 ' + group.name} icon={<Pencil size={12} />} onClick={() => setGroupEditor(group)} />
-                  <Button size="sm" variant="ghost" aria-label={'删除用户组 ' + group.name} icon={<Trash2 size={13} />} onClick={() => setDeleteGroup(group)} />
-                </div>
-              </div>
-            ))}
-        </div>
-      </aside>
+    <div className="jx-two-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="用户目录与分组">
+          <header className="jx-tree-header">
+            <strong>用户组</strong>
+            <div className="jx-tools jx-tree-header-tools">
+              <button type="button" className="jx-tree-header-btn" aria-label="新建用户组" title="新建用户组" onClick={() => setGroupEditor('new')}>
+                <Plus size={16} />
+              </button>
+              <button type="button" className="jx-tree-header-btn" aria-label="隐藏左侧分类" title="隐藏左侧用户组栏" onClick={() => setLeftHidden(true)}>
+                <AlignJustify size={15} />
+              </button>
+            </div>
+          </header>
+          <div className="jx-plugin-tree-search">
+            <input type="search" aria-label="搜索用户组" placeholder="搜索用户组名称 / 编码…" value={groupSearch} onChange={e => setGroupSearch(e.target.value)} />
+            <Search size={14} aria-hidden />
+          </div>
+          <div className="jx-group-items">
+            <div className="jx-tree-row" data-selected={(mode === 'users' && !groupId) || undefined}>
+              <button className="jx-tree-item" type="button" aria-pressed={mode === 'users' && !groupId} onClick={() => selectView('users')}>
+                <span className="jx-tree-node-icon" aria-hidden><UsersRound size={14} /></span>
+                <span className="jx-tree-node-name">全部用户</span>
+              </button>
+            </div>
+            <div className="jx-tree-row" data-selected={(mode === 'invite') || undefined}>
+              <button className="jx-tree-item" type="button" aria-pressed={mode === 'invite'} onClick={() => selectView('invite')}>
+                <span className="jx-tree-node-icon" aria-hidden><UserPlus size={14} /></span>
+                <span className="jx-tree-node-name">邀请成员</span>
+              </button>
+            </div>
+            <div className="jx-tree-row" data-selected={(mode === 'approvals') || undefined}>
+              <button className="jx-tree-item" type="button" aria-pressed={mode === 'approvals'} onClick={() => selectView('approvals')}>
+                <span className="jx-tree-node-icon" aria-hidden><UserCheck size={14} /></span>
+                <span className="jx-tree-node-name">待审批入组申请</span><Badge tone="amber">{pendingApps.length} 待审</Badge>
+              </button>
+            </div>
+            <h2>用户分组</h2>
+            {data.groups
+              .filter(group => (group.name + ' ' + (group.code ?? '')).toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase()))
+              .map(group => {
+                const selectedGroup = mode === 'users' && groupId === group.id
+                return (
+                  <div className="jx-tree-row jx-group-row" key={group.id} data-selected={selectedGroup || undefined}>
+                    <button className="jx-tree-item" type="button" aria-pressed={selectedGroup} onClick={() => selectView('users', group.id)}>
+                      <span className="jx-tree-node-name">{group.name}</span><Badge tone="neutral">{group.memberCount}</Badge>
+                    </button>
+                    <div className="jx-tree-row-actions">
+                      <button type="button" className="jx-tree-mini-btn" aria-label={'编辑用户组 ' + group.name} title="编辑用户组" onClick={() => setGroupEditor(group)}>
+                        <Pencil size={12} />
+                      </button>
+                      <button type="button" className="jx-tree-mini-btn danger" aria-label={'删除用户组 ' + group.name} title="删除用户组" onClick={() => setDeleteGroup(group)}>
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+          </div>
+        </aside>
+      )}
 
       <section className="jx-work-center" aria-label="用户与邀请列表">
-        {mode === 'users' && <>
+        {mode === 'invite' && (
+          <InvitationManagerView
+            api={api}
+            tenant={tenant}
+            spaceName={spaceName}
+            currentUserName={workspace?.session.displayName}
+            directory={data}
+            roles={rbac.data?.roles ?? []}
+            invitesData={invites.data}
+            reloading={invites.reloading}
+            initialOrgId={workspace?.invitationTarget?.tenantId === tenant ? workspace.invitationTarget.organizationId : undefined}
+            onBack={() => {
+              workspace?.setInvitationTarget(null)
+              selectView('users')
+            }}
+            onOpenEmailInvite={orgId => {
+              setInviteTargetOrgId(orgId)
+              setInvite('email')
+            }}
+            onRefresh={invites.refresh}
+            onError={onError}
+          />
+        )}
+
+        {mode === 'users' && <TableScope>
           <form className="jx-work-toolbar jx-search-header" onSubmit={event => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
@@ -208,6 +286,7 @@ function UsersWorkbench({
             setSelection([])
             setQuery({ q: '', gender: '', status: '', offset: 0 })
           }}>
+            {expandBtn}
             <label>关键词<input name="q" placeholder="账号、姓名、手机或邮箱" /></label>
             <div className="jx-inline-select-field">
               <label htmlFor={genderSelectId}>性别</label>
@@ -239,11 +318,12 @@ function UsersWorkbench({
                 ]}
               />
             </div>
+            {spaceNode}
             <Button type="submit" variant="primary" size="sm">查询</Button>
             <Button type="reset" size="sm" variant="outline">重置</Button>
           </form>
 
-          <div className="jx-work-toolbar jx-table-action-bar">
+          <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
             <div className="jx-tools">
               {groupId ? (
                 <>
@@ -272,12 +352,20 @@ function UsersWorkbench({
               {selected.length > 0 && <span className="jx-muted">已选 {selected.length} 人</span>}
             </div>
             <div className="jx-tools">
-              <Button size="sm" variant="ghost" aria-label="刷新列表" title="刷新列表" onClick={membersState.refresh} icon={<RefreshCw size={14} />}>刷新列表</Button>
+              {inviteActionTools}
+              <TableSettings
+                label="刷新列表"
+                loading={membersState.reloading}
+                onRefresh={() => {
+                  setSelection([])
+                  membersState.refresh()
+                }}
+              />
             </div>
           </div>
 
           <ReadStatus state={membersState} />
-          <Table label="用户列表" columns={[
+          <Table label="用户列表" loading={membersState.reloading} columns={[
             <input type="checkbox" aria-label="全选本页用户" checked={allSelected} disabled={!selectableItems.length}
               onChange={e => setSelection(e.target.checked ? selectableItems.map(m => m.membershipId) : [])} />,
             '序号', '账号', '姓名', '性别', '手机 / 邮箱', '所属岗位', '角色', '创建时间', '状态', '操作',
@@ -358,11 +446,40 @@ function UsersWorkbench({
             setQuery(prev => ({ ...prev, offset }))
             setSelection([])
           }} />
-        </>}
+        </TableScope>}
 
-        {mode === 'approvals' && <Approvals items={invites.data?.applications ?? []} api={api} tenant={tenant} directory={data}
-          roles={rbac.data?.roles ?? []} onError={onError} refresh={invites.refresh} />}
-        {mode === 'links' && <InvitationList title="已发邮件与邀请链接" items={invites.data?.invitations ?? []} revoke={setRevoking} />}
+        {mode === 'approvals' && (
+          <>
+            <Approvals
+              items={invites.data?.applications ?? []}
+              api={api}
+              tenant={tenant}
+              directory={data}
+              roles={rbac.data?.roles ?? []}
+              leading={expandBtn}
+              trailing={<>{spaceNode}{inviteActionTools}</>}
+              loading={invites.reloading}
+              onError={onError}
+              refresh={invites.refresh}
+            />
+          </>
+        )}
+        {mode === 'links' && (
+          <TableScope>
+            <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+              <div className="jx-tools">
+                {expandBtn}
+                <h2 className="jx-inline-entity-heading">已发邮件与邀请链接</h2>
+              </div>
+              <div className="jx-tools">
+                {spaceNode}
+                {inviteActionTools}
+                <TableSettings label="刷新邀请列表" loading={invites.reloading} onRefresh={invites.refresh} />
+              </div>
+            </div>
+            <InvitationList title="已发邮件与邀请链接" items={invites.data?.invitations ?? []} loading={invites.reloading} revoke={setRevoking} />
+          </TableScope>
+        )}
       </section>
     </div>
 
@@ -530,9 +647,10 @@ function UsersWorkbench({
     {handoverMember && <WorkHandoverModal api={api} tenant={tenant} member={handoverMember} close={() => setHandoverMember(null)} saved={refreshAllUsers} onError={onError} />}
     {permMember && <UserPermissionDrawer api={api} tenant={tenant} member={permMember} close={() => setPermMember(null)} onError={onError} />}
 
-    {drawerKind && <InviteDrawer key={drawerKind} api={api} tenant={tenant} spaceName={spaceName} kind={drawerKind} directory={data} roles={rbac.data?.roles ?? []}
+    {drawerKind && <InviteDrawer key={drawerKind + ':' + (inviteTargetOrgId ?? '')} api={api} tenant={tenant} spaceName={spaceName} kind={drawerKind} directory={data} roles={rbac.data?.roles ?? []}
       initial={target} onError={onError} close={() => {
         setInvite(null)
+        setInviteTargetOrgId(undefined)
         if (route === 'send-invitation') { workspace?.setInvitationTarget(null); selectView('links') }
       }}
       onCreated={invites.refresh} />}
