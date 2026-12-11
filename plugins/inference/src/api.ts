@@ -15,6 +15,7 @@ export interface Node {
 }
 export interface Accelerator {
   uuid: string; index: number; name: string; node_uuid: string; node_name: string; schedulable: boolean
+  vendor?: string
   available_bytes?: number; allocated_bytes?: number; foreign_bytes?: number; memory_total_bytes?: number
   load?: { memory_used_bytes?: number; utilization_pct?: number }; health_status?: string
 }
@@ -27,6 +28,7 @@ export interface Instance {
 export interface DeployInput {
   name: string; servedName: string; modelId: number; templateId: number; templateSource: string; templateSpec: string
   engine: string; nodeId: string; gpuIndexes: number[]; replicas: number
+  vramLimitMiB?: number
 }
 export interface InferenceModel { id: number; name: string; source_id?: string; weight_gib?: number }
 export interface TemplateSpec { name: string; source: string; engine: string }
