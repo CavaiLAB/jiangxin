@@ -254,3 +254,143 @@ it('邀请接口沿用同源和防伪规则，读摘要用 camelCase，写申请
   expect(JSON.parse(String(calls[2]?.request?.body))).toEqual({ email: ownEmail })
   expect(JSON.parse(String(calls[4]?.request?.body))).toEqual({ email: ownEmail, challenge_id: 'invite-challenge', code: '582914', display_name: '陈宇', password: 'password-example-1' })
 })
+
+describe('邀请码接入与动态级联选下级部门', () => {
+  it('下方无子部门时不展示部门选择器；有子部门时支持逐级选择并在叶子节点自动停止，免审批直接入组', async () => {
+    // 1. 叶子部门（selectableDepartments 为空）：不渲染任何部门下拉框
+    const leafView = renderAt(inviteUrl, fakeApi({
+      getInvitation: async () => invitation({
+        lockedEmail: null,
+        organizationId: 'org-leaf',
+        organizationName: '市场部',
+        selectableDepartments: [],
+      }),
+    }))
+    await screen.findByLabelText('邮箱地址')
+    expect(screen.queryByLabelText('选择所属部门')).toBeNull()
+    expect(screen.queryByLabelText('选择下级部门')).toBeNull()
+    leafView.unmount()
+
+    // 2. 公司级邀请（包含「研发中心 -> 芯片架构组」与无下级的「市场部」），且免管理员审批
+    const api = fakeApi({
+      getInvitation: async () => invitation({
+        kind: 'link',
+        lockedEmail: null,
+        organizationId: 'org-company',
+        organizationName: '英伟达',
+        positionName: null,
+        requireApproval: false,
+        selectableDepartments: [
+          { id: 'org-rd', parentId: 'org-company', name: '研发中心', orgType: 'dept' },
+          { id: 'org-mkt', parentId: 'org-company', name: '市场部', orgType: 'dept' },
+          { id: 'org-chip', parentId: 'org-rd', name: '芯片架构组', orgType: 'dept' },
+        ],
+      }),
+      submitInvitationApplication: async (_token, input) => ({
+        status: 'approved',
+        tenantName: '甲方科技',
+        organizationName: input.organizationId === 'org-chip' ? '芯片架构组' : '英伟达',
+        positionName: null,
+        application: { id: 'app-direct-1', email: input.email, displayName: input.displayName },
+      }),
+    })
+
+    const { user } = renderAt(inviteUrl, api)
+    const firstSelect = await screen.findByLabelText('选择所属部门')
+    expect(screen.queryByLabelText('选择下级部门')).toBeNull()
+
+    // 选择下方没有子部门的「市场部」-> 不再展示第二级下拉框
+    await user.selectOptions(firstSelect, 'org-mkt')
+    expect(screen.getByText('英伟达 › 市场部')).toBeTruthy()
+    expect(screen.queryByLabelText('选择下级部门')).toBeNull()
+
+    // 切换为下方有子部门的「研发中心」-> 动态出现第二级「选择下级部门」
+    await user.selectOptions(firstSelect, 'org-rd')
+    const secondSelect = await screen.findByLabelText('选择下级部门')
+    await user.selectOptions(secondSelect, 'org-chip')
+    expect(screen.getByText('英伟达 › 研发中心 › 芯片架构组')).toBeTruthy()
+
+    await user.type(screen.getByLabelText('邮箱地址'), 'chip@example.test')
+    await user.click(screen.getByRole('button', { name: '发送验证码' }))
+    await user.type(screen.getByLabelText('六位邮箱验证码'), '654321')
+    await user.type(screen.getByLabelText('真实姓名'), '林架构')
+    await user.type(screen.getByLabelText('设置登录密码'), 'password-example-1')
+    await user.click(screen.getByRole('button', { name: '验证邮箱并立即加入' }))
+
+    expect(api.submitInvitationApplication).toHaveBeenCalledWith(token, expect.objectContaining({
+      email: 'chip@example.test',
+      organizationId: 'org-chip',
+    }), expect.any(AbortSignal))
+    expect(await screen.findByRole('heading', { name: '入组审批已通过' })).toBeTruthy()
+  })
+
+  it('未带 token 时展示 8 位邀请码输入页，支持手动核验与 URL code 参数自动解析', async () => {
+    const api = fakeApi({
+      resolveInvitationCode: async code => {
+        if (code === 'BADCODE1') throw apiError(404, 'NOT_FOUND')
+        return { token, inviteCode: 'RGBG MLLZ', tenantName: '甲方科技', organizationName: '工业智能体工程部' }
+      },
+    })
+    const { user, unmount } = renderAt('/login/invite', api)
+    expect(await screen.findByRole('heading', { name: '输入邀请码加入组织' })).toBeTruthy()
+    const input = screen.getByLabelText('组织邀请码')
+    await user.type(input, 'badc-ode1')
+    expect((input as HTMLInputElement).value).toBe('BADC ODE1')
+    await user.click(screen.getByRole('button', { name: '下一步' }))
+    expect(await screen.findByText('邀请码无效或已过期，请核对后重试。')).toBeTruthy()
+
+    await user.clear(input)
+    await user.type(input, 'rgbgmllz')
+    expect((input as HTMLInputElement).value).toBe('RGBG MLLZ')
+    await user.click(screen.getByRole('button', { name: '下一步' }))
+    expect(await screen.findByRole('heading', { name: '验证邮箱并提交入组申请' })).toBeTruthy()
+    unmount()
+
+    // 带 ?code=RGBGMLLZ 访问时自动解析进入受邀表单
+    renderAt('/login/invite?code=RGBG-MLLZ', api)
+    expect(await screen.findByRole('heading', { name: '验证邮箱并提交入组申请' })).toBeTruthy()
+  })
+
+  it('createIdentityApi 支持 resolveInvitationCode、selectableDepartments 解析与免审批 organization_id 提交', async () => {
+    const calls: Array<{ url: string; body?: unknown }> = []
+    const client = createIdentityApi({
+      fetch: async (url, init) => {
+        calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        if (url === '/api/identity/invitations/by-code/RGBGMLLZ') {
+          return Response.json({ token: 'inv_code_tok', inviteCode: 'RGBG MLLZ', tenantName: '甲方科技', organizationName: '英伟达' })
+        }
+        if (url === '/api/identity/invitations/inv_code_tok?applicationId=app-9') {
+          return Response.json({
+            valid: true,
+            status: 'ready',
+            kind: 'link',
+            tenantName: '甲方科技',
+            organizationId: 'org-co',
+            organizationName: '英伟达',
+            positionName: null,
+            lockedEmail: null,
+            requireApproval: false,
+            inviteCode: 'RGBG MLLZ',
+            selectableDepartments: [{ id: 'org-sub', parentId: 'org-co', name: '芯片部', orgType: 'dept' }],
+            application: null,
+          })
+        }
+        if (url === '/api/identity/csrf') return Response.json({ header: 'RequestVerificationToken', token: 'csrf-1' })
+        if (url === '/api/identity/invitations/inv_code_tok/apply') {
+          return Response.json({ status: 'approved', application_id: 'app-9', tenant_name: '甲方科技', organization_name: '芯片部', position_name: null, display_name: '林工', email: 'lin@example.test' })
+        }
+        return new Response(null, { status: 404 })
+      },
+    })
+    const resolved = await client.resolveInvitationCode!('rgbg mllz')
+    expect(resolved.token).toBe('inv_code_tok')
+    const summary = await client.getInvitation('inv_code_tok', undefined, 'app-9')
+    expect(summary.requireApproval).toBe(false)
+    expect(summary.selectableDepartments).toHaveLength(1)
+    const submitted = await client.submitInvitationApplication('inv_code_tok', {
+      email: 'lin@example.test', challengeId: 'ch-1', code: '123456', displayName: '林工', password: 'password-example-1', organizationId: 'org-sub',
+    })
+    expect(submitted.status).toBe('approved')
+    expect(calls.at(-1)?.body).toMatchObject({ organization_id: 'org-sub' })
+  })
+})

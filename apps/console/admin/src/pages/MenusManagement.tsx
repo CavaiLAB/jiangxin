@@ -2,17 +2,17 @@ import { useContext, useEffect, useId, useState, type CSSProperties } from 'reac
 import { Button, Menu, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
-  ChevronDown, ChevronRight, Download, MoreHorizontal,
-  Plus, RefreshCw, SlidersHorizontal, Trash2,
+  AlignJustify, AppWindow, ChevronDown, ChevronRight, Download, MoreHorizontal,
+  PanelLeftOpen, Plus, RefreshCw, Search, SlidersHorizontal, Trash2,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { MenuItem, OperationsApi } from '../api'
+import type { EnterpriseSpace, MenuItem, OperationsApi } from '../api'
 import { MenuResourceConfigPanel } from './menu-resources'
 import { triggerJsonDownload } from './permission-import-export'
 import {
-  Badge, collectSubtreeIds, EmptyBox, field, FormValidationError, IconPickerBox, PermissionSpaceBar,
+  Badge, collectSubtreeIds, EmptyBox, field, FormValidationError, IconPickerBox,
   ReadStatus, renderMenuIcon, required, Segments, SelectBox,
-  SelectField, Table, TreeSelectField, useAction, useRead, useSpace,
+  SelectField, SpacePicker, Table, TableScope, TableSettings, TreeSelectField, useAction, useRead, useSpace,
   WorkbenchContext, WorkbenchForm, Workspace, type TreeOptionNode,
 } from './workbench'
 
@@ -43,21 +43,25 @@ export function MenusManagement({ api, onAccessError }: JxPageProps & { api: Par
   const { spaces, items, tenant, locked, select } = useSpace(api, onAccessError)
 
   return <Workspace title="菜单管理">
-    <PermissionSpaceBar items={items} tenant={tenant} locked={locked} select={select} />
     <ReadStatus state={spaces} />
     {tenant ? (
-      <MenusWorkbench key={tenant} tenant={tenant} api={api} onError={onAccessError} />
+      <MenusWorkbench key={tenant} tenant={tenant} spaces={items} locked={locked} selectSpace={select} api={api} onError={onAccessError} />
     ) : !spaces.pending && <EmptyBox label="暂无企业空间" />}
   </Workspace>
 }
 
-function MenusWorkbench({ tenant, api, onError }: {
+function MenusWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
   tenant: string
+  spaces: EnterpriseSpace[]
+  locked: boolean
+  selectSpace(id: string): void
   api: Partial<OperationsApi>
   onError(error: unknown): void
 }) {
   const ctx = useContext(WorkbenchContext)
   const statusSelectId = useId()
+  const [leftHidden, setLeftHidden] = useState(false)
+  const [appQuery, setAppQuery] = useState('')
   const [selectedAppCode, setSelectedAppCode] = useState<string>(() => {
     if (ctx?.focusedAppCode) return ctx.focusedAppCode
     const urlApp = new URLSearchParams(location.search).get('app')
@@ -175,82 +179,134 @@ function MenusWorkbench({ tenant, api, onError }: {
     })
   }
 
-  return <>
-    <div className="jx-work-toolbar jx-menus-app-bar" role="region" aria-label="所属应用切换">
-      <div className="jx-tools jx-menus-app-tabs">
-        <span className="jx-menus-app-label">所属应用</span>
-        {appOptions.map(app => (
-          <button
-            key={app.code}
-            type="button"
-            className="jx-app-switch-pill"
-            data-active={app.code === selectedAppCode || undefined}
-            aria-pressed={app.code === selectedAppCode}
-            onClick={() => {
-              setSelectedAppCode(app.code)
-              if (app.code === 'mainSystem') setCategory('Web')
-            }}
-          >
-            <span>{app.name}</span>
-            {!app.enabled && <Badge tone="neutral">未开通</Badge>}
-          </button>
-        ))}
-      </div>
-      {!isMainSystem && (
-        <div className="jx-tools">
-          <Segments
-            label="终端分类"
-            options={[
-              { id: 'Web', label: 'WEB 菜单' },
-              { id: 'App', label: '移动端菜单' },
-            ]}
-            value={category}
-            change={setCategory}
-          />
-        </div>
+  const appKw = appQuery.trim().toLocaleLowerCase()
+  const visibleApps = appOptions.filter(a => !appKw || (a.name + ' ' + a.code).toLocaleLowerCase().includes(appKw))
+
+  return (
+    <div className="jx-directory-split jx-plugin-jnpf-split">
+      {!leftHidden && (
+        <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" role="region" aria-label="所属应用切换">
+          <header className="jx-tree-header">
+            <strong>所属应用</strong>
+            <button
+              type="button"
+              className="jx-tree-header-btn"
+              aria-label="隐藏左侧分类"
+              title="隐藏左侧应用栏"
+              onClick={() => setLeftHidden(true)}
+            >
+              <AlignJustify size={15} />
+            </button>
+          </header>
+
+          <div className="jx-plugin-tree-search">
+            <input
+              type="search"
+              aria-label="搜索所属应用"
+              placeholder="请输入关键词"
+              value={appQuery}
+              onChange={e => setAppQuery(e.target.value)}
+            />
+            <Search size={14} aria-hidden />
+          </div>
+
+          <ul className="jx-org-tree-list jx-plugin-tree-list" aria-label="应用菜单列表">
+            {visibleApps.map(app => {
+              const active = app.code === selectedAppCode
+              return (
+                <li key={app.code}>
+                  <div className="jx-tree-row" data-selected={active || undefined} style={{ '--tree-depth': 0 } as CSSProperties}>
+                    <span className="jx-tree-expander" aria-hidden />
+                    <button
+                      type="button"
+                      className="jx-tree-item"
+                      aria-label={app.name}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSelectedAppCode(app.code)
+                        if (app.code === 'mainSystem') setCategory('Web')
+                      }}
+                    >
+                      <span className="jx-tree-node-icon" aria-hidden><AppWindow size={14} /></span>
+                      <span className="jx-tree-node-name">{app.name}</span>
+                      {!app.enabled && <Badge tone="neutral">未开通</Badge>}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
       )}
-    </div>
 
-    <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
-      e.preventDefault()
-      const form = new FormData(e.currentTarget)
-      setFilter({
-        q: field(form, 'q'),
-        enabled: field(form, 'enabled') as '' | 'true' | 'false',
-      })
-    }} onReset={() => setFilter({ q: '', enabled: '' })}>
-      <label>关键词<input name="q" placeholder="请输入关键词" /></label>
-      <div className="jx-inline-select-field">
-        <label htmlFor={statusSelectId}>状态</label>
-        <SelectBox
-          id={statusSelectId}
-          name="enabled"
-          defaultValue=""
-          placeholder="请选择"
-          items={[
-            { id: '', name: '全部' },
-            { id: 'true', name: '启用' },
-            { id: 'false', name: '禁用' },
-          ]}
-        />
-      </div>
-      <Button type="submit" variant="primary" size="sm">查询</Button>
-      <Button type="reset" size="sm" variant="outline">重置</Button>
-    </form>
+      <section className="jx-work-center" aria-label="菜单树工作区">
+        <form className="jx-work-toolbar jx-search-header" onSubmit={e => {
+          e.preventDefault()
+          const form = new FormData(e.currentTarget)
+          setFilter({
+            q: field(form, 'q'),
+            enabled: field(form, 'enabled') as '' | 'true' | 'false',
+          })
+        }} onReset={() => setFilter({ q: '', enabled: '' })}>
+          {leftHidden && (
+            <button
+              type="button"
+              className="jx-plugin-expand-tree-btn"
+              aria-label="展开左侧分类"
+              title="展开左侧应用栏"
+              onClick={() => setLeftHidden(false)}
+            >
+              <PanelLeftOpen size={15} />
+              <span>应用</span>
+            </button>
+          )}
+          <label>关键词<input name="q" placeholder="请输入关键词" /></label>
+          <div className="jx-inline-select-field">
+            <label htmlFor={statusSelectId}>状态</label>
+            <SelectBox
+              id={statusSelectId}
+              name="enabled"
+              defaultValue=""
+              placeholder="请选择"
+              items={[
+                { id: '', name: '全部' },
+                { id: 'true', name: '启用' },
+                { id: 'false', name: '禁用' },
+              ]}
+            />
+          </div>
+          {(!locked || spaces.length > 1) && (
+            <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
+          )}
+          <Button type="submit" variant="primary" size="sm">查询</Button>
+          <Button type="reset" size="sm" variant="outline">重置</Button>
+        </form>
 
-    <div className="jx-work-toolbar jx-table-action-bar">
-      <div className="jx-tools">
-        <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setEditor({ mode: 'create', parentId: null })}>新建菜单</Button>
-      </div>
-      <div className="jx-tools">
-        <Button size="sm" variant="ghost" aria-label="刷新菜单树" title="刷新菜单树" onClick={menusState.refresh} icon={<RefreshCw size={14} />} />
-      </div>
-    </div>
+        <TableScope>
+        <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+          <div className="jx-tools">
+            <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={() => setEditor({ mode: 'create', parentId: null })}>新建菜单</Button>
+            {!isMainSystem && (
+              <Segments
+                label="终端分类"
+                options={[
+                  { id: 'Web', label: 'WEB 菜单' },
+                  { id: 'App', label: '移动端菜单' },
+                ]}
+                value={category}
+                change={setCategory}
+              />
+            )}
+          </div>
+          <div className="jx-tools">
+            <TableSettings label="刷新菜单树" loading={menusState.reloading} onRefresh={menusState.refresh} />
+          </div>
+        </div>
 
-    <ReadStatus state={menusState} />
-    {exportAction.error && <p className="jx-work-status" role="alert">{exportAction.error}</p>}
+        <ReadStatus state={menusState} />
+        {exportAction.error && <p className="jx-work-status" role="alert">{exportAction.error}</p>}
 
-    <Table label="菜单树表格" columns={[
+    <Table label="菜单树表格" loading={menusState.reloading} columns={[
       '菜单名称', '编码', '菜单地址', '是否隐藏', '图标', '类型', '排序', '状态', '操作',
     ]} rows={flatRows.map(({ item, depth, hasChildren }) => {
       const open = !closedIds.includes(item.id)
@@ -315,6 +371,7 @@ function MenusWorkbench({ tenant, api, onError }: {
         ],
       }
     })} />
+        </TableScope>
 
     {editor && (
       <MenuFormModal
@@ -351,7 +408,9 @@ function MenusWorkbench({ tenant, api, onError }: {
         <p>确认删除菜单「{deleting.name} ({deleting.code})」？（挂载的权限资源将一并移除）</p>
       </WorkbenchForm>
     )}
-  </>
+      </section>
+    </div>
+  )
 }
 
 function MenuResourceDrawer({ api, tenant, menu, close, onChanged, onError }: {

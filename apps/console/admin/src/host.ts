@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import {
   AppWindow, BellRing, Bot, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
-  Network, Plug, Puzzle, ShieldCheck, UserCog, UserRound,
+  Network, Puzzle, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
 import { authPasswordPlugin } from '@jx/auth-password'
@@ -20,7 +20,6 @@ import { AgentServices } from './pages/AgentServices'
 import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
 import { IdentitiesManagement } from './pages/IdentitiesManagement'
-import { McpServices } from './pages/McpServices'
 import { MenusManagement } from './pages/MenusManagement'
 import { OrganizationDirectory } from './pages/OrganizationDirectory'
 import { PermissionGroups } from './pages/PermissionGroups'
@@ -32,10 +31,9 @@ import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
   { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
-  { id: 'mcp-services', routes: ['mcp-services'], label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
-  { id: 'plugins', routes: ['plugins'], label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
+  { id: 'plugins', routes: ['plugins', 'mcp-services'], label: '插件中心', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 42 },
   { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
-  { id: 'users', routes: ['users', 'invitations', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
+  { id: 'users', routes: ['users', 'invitations', 'manager-invitation', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
   { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },
   { id: 'identities', routes: ['identities'], label: '身份管理', group: '系统权限', Icon: IdCard, View: IdentitiesManagement, order: 53 },
   { id: 'permissions', routes: ['permissions'], label: '权限管理', group: '系统权限', Icon: LockKeyhole, View: PermissionsManagement, order: 54 },

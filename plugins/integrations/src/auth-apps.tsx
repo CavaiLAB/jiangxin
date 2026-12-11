@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import {
   AppWindow, ArrowLeft, Boxes, Building2, Check, CheckCircle2, CircleAlert,
-  Code2, Copy, ExternalLink, Globe, KeyRound, Laptop, Mail, Play, Plus, QrCode,
-  RefreshCw, RotateCw, ShieldCheck, Smartphone, Terminal, Trash2, User,
+  Code2, Copy, ExternalLink, Globe, KeyRound, Laptop, Mail, PanelLeftClose, PanelLeftOpen, Play, Plus, QrCode,
+  RefreshCw, RotateCw, Search, ShieldCheck, Smartphone, Terminal, Trash2, User,
 } from 'lucide-react'
 import { Button, Input, Modal, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
@@ -340,6 +340,8 @@ export function AuthApplicationsManager({
 }) {
   const [creating, setCreating] = useState(() => overview.applications.length === 0)
   const [selectedId, setSelectedId] = useState<string | null>(() => overview.applications[0]?.clientId ?? null)
+  const [leftHidden, setLeftHidden] = useState(false)
+  const [appSearch, setAppSearch] = useState('')
   const [detailTab, setDetailTab] = useState<DetailTab>('quickstart')
   const [framework, setFramework] = useState<FrameworkId>('nextjs')
   const [revealedSecret, setRevealedSecret] = useState<{ clientId: string; secret: string } | null>(null)
@@ -678,52 +680,51 @@ export function AuthApplicationsManager({
     ]
 
     return (
-      <section className="model-page integration-page auth-apps-page">
-        <header className="model-heading">
-          <div>
-            <div className="heading-with-tag">
-              <h1>创建接入应用</h1>
-              <Tag tone="info">第 {step} / 3 步</Tag>
-            </div>
-            <p>左侧按步骤配置应用架构、开放的登录方式与多组织空间策略，右侧实时预览客户端卡片与网页双栏登录布局。</p>
+      <section className="jx-content-wrapper vertical integration-page auth-apps-page">
+        <h1 className="jx-visually-hidden">创建接入应用</h1>
+        <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+          <div className="jx-toolbar-group">
+            <strong className="jx-inline-entity-heading">创建接入应用</strong>
+            <Tag tone="info">第 {step} / 3 步</Tag>
           </div>
           {overview.applications.length > 0 && (
-            <div className="row-actions">
-              <Button variant="outline" disabled={busy} onClick={() => setCreating(false)} icon={<ArrowLeft size={14} />}>
+            <div className="jx-toolbar-group">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setCreating(false)} icon={<ArrowLeft size={14} />}>
                 返回应用列表
               </Button>
             </div>
           )}
-        </header>
+        </div>
 
-        <nav className="console-step-bar" aria-label="创建接入应用步骤">
-          {wizardSteps.map(item => {
-            const done = step > item.num
-            const active = step === item.num
-            return (
-              <button
-                key={item.num}
-                type="button"
-                disabled={!done}
-                aria-current={active ? 'step' : undefined}
-                className={'console-step-item' + (active ? ' is-active' : '') + (done ? ' is-done' : '')}
-                onClick={() => { if (done) setStep(item.num) }}
-              >
-                <span className="console-step-badge">{done ? <Check size={12} aria-hidden="true" /> : item.num}</span>
-                <span className="console-step-label">{item.title}</span>
-              </button>
-            )
-          })}
-        </nav>
+        <div className="jx-plugin-catalog-scroll jx-settings-scroll">
+          <nav className="console-step-bar" aria-label="创建接入应用步骤">
+            {wizardSteps.map(item => {
+              const done = step > item.num
+              const active = step === item.num
+              return (
+                <button
+                  key={item.num}
+                  type="button"
+                  disabled={!done}
+                  aria-current={active ? 'step' : undefined}
+                  className={'console-step-item' + (active ? ' is-active' : '') + (done ? ' is-done' : '')}
+                  onClick={() => { if (done) setStep(item.num) }}
+                >
+                  <span className="console-step-badge">{done ? <Check size={12} aria-hidden="true" /> : item.num}</span>
+                  <span className="console-step-label">{item.title}</span>
+                </button>
+              )
+            })}
+          </nav>
 
-        {wizError && (
-          <Notice tone="danger" role="alert">
-            <CircleAlert aria-hidden="true" />
-            <NoticeDescription>{wizError}</NoticeDescription>
-          </Notice>
-        )}
+          {wizError && (
+            <Notice tone="danger" role="alert">
+              <CircleAlert aria-hidden="true" />
+              <NoticeDescription>{wizError}</NoticeDescription>
+            </Notice>
+          )}
 
-        <div className="login-builder-workspace">
+          <div className="login-builder-workspace">
           <div className="login-builder-left">
             {step === 1 && (
               <>
@@ -955,6 +956,7 @@ export function AuthApplicationsManager({
               </div>
             </section>
           </aside>
+          </div>
         </div>
       </section>
     )
@@ -976,139 +978,184 @@ export function AuthApplicationsManager({
 
   const activeSecret = selectedApp && revealedSecret?.clientId === selectedApp.clientId ? revealedSecret.secret : null
   const snippet = selectedApp ? buildFrameworkSnippet(framework, overview, selectedApp, activeSecret) : null
+  const keyword = appSearch.trim().toLowerCase()
+  const filteredApps = overview.applications.filter(app =>
+    !keyword || app.displayName.toLowerCase().includes(keyword) || app.clientId.toLowerCase().includes(keyword),
+  )
+  const filteredBuiltIn = overview.builtIn.filter(c =>
+    !keyword || c.displayName.toLowerCase().includes(keyword) || c.clientId.toLowerCase().includes(keyword),
+  )
 
   return (
-    <section className="model-page integration-page auth-apps-page">
-      <header className="model-heading">
-        <div>
-          <h1>应用接入</h1>
-          <p>将本平台的统一登录与多组织身份能力开放给其他 Web 应用、单页前端或本地工具，几分钟内完成标准 OIDC 认证接入。</p>
-        </div>
-        <div className="row-actions">
-          {onNavigateLoginMethods && (
-            <Button variant="outline" disabled={busy} onClick={onNavigateLoginMethods}>
-              全局登录方式
-            </Button>
-          )}
-          <Button variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button>
-          <Button variant="primary" disabled={busy} onClick={openWizard} icon={<Plus size={15} />}>创建接入应用</Button>
-        </div>
-      </header>
-
-      {error && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{error}</NoticeDescription></Notice>}
-      {notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
-
-      <div className="auth-apps-layout">
-        <aside className="auth-apps-sidebar" aria-label="已接入的应用列表">
-          <div className="auth-apps-group-title">自定义接入应用 ({overview.applications.length})</div>
-          <div className="auth-apps-list">
-            {overview.applications.map(app => (
+    <section className="jx-content-wrapper vertical integration-page auth-apps-page">
+      <h1 className="jx-visually-hidden">应用接入</h1>
+      <div className="jx-directory-split jx-plugin-jnpf-split">
+        {!leftHidden && (
+          <aside className="jx-tree-pane jx-org-tree-pane jx-plugin-tree-pane" aria-label="已接入的应用列表">
+            <div className="jx-tree-header jx-plugin-tree-header">
+              <strong>已接入应用</strong>
               <button
-                key={app.clientId}
                 type="button"
-                className={'auth-app-item' + (selectedApp?.clientId === app.clientId ? ' is-active' : '')}
-                onClick={() => { setSelectedId(app.clientId); setSandboxResult(null) }}
+                className="jx-tree-collapse-btn"
+                aria-label="隐藏左侧分类"
+                title="隐藏左侧分类"
+                onClick={() => setLeftHidden(true)}
               >
-                <div className="auth-app-item-head">
-                  <strong>{app.displayName}</strong>
-                  <Tag tone={app.enabled ? 'success' : 'neutral'}>{app.enabled ? '已启用' : '已停用'}</Tag>
-                </div>
-                <small>{appKindMeta[app.appKind].label} · <code>{app.clientId}</code></small>
+                <PanelLeftClose size={15} />
               </button>
-            ))}
-          </div>
-
-          <div className="auth-apps-group-title">平台内置系统客户端 ({overview.builtIn.length})</div>
-          <div className="auth-apps-builtin-list">
-            {overview.builtIn.map(c => (
-              <div key={c.clientId} className="auth-app-builtin-item">
-                <div className="auth-app-item-head">
-                  <span>{c.displayName}</span>
-                  <Tag tone="info">内置</Tag>
-                </div>
-                <small><code>{c.clientId}</code> · {c.clientType === 'public' ? '公开 PKCE' : '机密 BFF'}</small>
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        {selectedApp && (
-          <div className="auth-app-detail">
-            <section className="integration-panel auth-app-hero-card">
-              <div className="auth-app-hero-main">
-                <div className="heading-with-tag">
-                  <h2>{selectedApp.displayName}</h2>
-                  <Tag tone="info">{appKindMeta[selectedApp.appKind].label}</Tag>
-                  <Tag tone={selectedApp.audienceMode === 'b2b' ? 'info' : 'neutral'}>
-                    {selectedApp.audienceMode === 'b2b' ? 'B2B 多工作空间' : '个人单账号'}
-                  </Tag>
-                  {!selectedApp.enabled && <Tag tone="warning">已停用</Tag>}
-                </div>
-                <div className="auth-app-meta-row">
-                  <span>Client ID：<code>{selectedApp.clientId}</code></span>
-                  <span>Issuer：<code>{overview.issuer}</code></span>
-                  {selectedApp.secretHint && <span>密钥摘要：<code>{selectedApp.secretHint}</code></span>}
-                </div>
-              </div>
-              <div className="row-actions">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={busy || !selectedApp.enabled}
-                  onClick={() => void launchLiveTestSignIn(selectedApp, false)}
-                  icon={<ExternalLink size={14} />}
-                >
-                  打开登录页预览
-                </Button>
-                {selectedApp.appKind === 'spa' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy || !selectedApp.enabled}
-                    onClick={() => void launchLiveTestSignIn(selectedApp, true)}
-                    icon={<Play size={14} />}
-                  >
-                    页内闭环试登
-                  </Button>
-                )}
-              </div>
-            </section>
-
-            {activeSecret && (
-              <Notice tone="warning" role="status">
-                <KeyRound aria-hidden="true" />
-                <NoticeDescription>
-                  <strong>请立即复制并妥善保存 Client Secret（仅本次展示明文）：</strong>{' '}
-                  <code className="secret-once-code">{activeSecret}</code>{' '}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => { void navigator.clipboard?.writeText(activeSecret) }}
-                    icon={<Copy size={12} />}
-                  >
-                    复制密钥
-                  </Button>
-                </NoticeDescription>
-              </Notice>
-            )}
-
-            {sandboxResult && (
-              <Notice tone={sandboxResult.ok ? 'success' : 'danger'} role="status">
-                {sandboxResult.ok ? <CheckCircle2 aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
-                <NoticeDescription>
-                  <strong>{sandboxResult.summary}</strong>
-                  {sandboxResult.payload && (
-                    <pre className="sandbox-json-pre">{JSON.stringify(sandboxResult.payload, null, 2)}</pre>
-                  )}
-                </NoticeDescription>
-              </Notice>
-            )}
-
-            <div className="integration-tabs">
-              <SegmentedTabs size="sm" label="应用接入面板切换" items={detailTabs} value={detailTab} onChange={setDetailTab} />
             </div>
+            <div className="jx-tree-search">
+              <div className="jx-search-input jx-search-input-compact">
+                <Search size={13} aria-hidden="true" />
+                <Input
+                  value={appSearch}
+                  onChange={e => setAppSearch(e.target.value)}
+                  placeholder="搜索应用名称或 Client ID"
+                  aria-label="搜索接入应用"
+                />
+              </div>
+            </div>
+            <div className="jx-tree-scroll jx-plugin-tree-list">
+              <div className="auth-apps-group-title">自定义接入应用 ({filteredApps.length})</div>
+              <div className="auth-apps-list">
+                {filteredApps.map(app => (
+                  <button
+                    key={app.clientId}
+                    type="button"
+                    className={'auth-app-item' + (selectedApp?.clientId === app.clientId ? ' is-active' : '')}
+                    onClick={() => { setSelectedId(app.clientId); setSandboxResult(null) }}
+                  >
+                    <div className="auth-app-item-head">
+                      <strong>{app.displayName}</strong>
+                      <Tag tone={app.enabled ? 'success' : 'neutral'}>{app.enabled ? '已启用' : '已停用'}</Tag>
+                    </div>
+                    <small>{appKindMeta[app.appKind].label} · <code>{app.clientId}</code></small>
+                  </button>
+                ))}
+              </div>
 
-            <div id="app-detail-panel">
+              <div className="auth-apps-group-title">平台内置系统客户端 ({filteredBuiltIn.length})</div>
+              <div className="auth-apps-builtin-list">
+                {filteredBuiltIn.map(c => (
+                  <div key={c.clientId} className="auth-app-builtin-item">
+                    <div className="auth-app-item-head">
+                      <span>{c.displayName}</span>
+                      <Tag tone="info">内置</Tag>
+                    </div>
+                    <small><code>{c.clientId}</code> · {c.clientType === 'public' ? '公开 PKCE' : '机密 BFF'}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </aside>
+        )}
+
+        <div className="jx-work-center">
+          <div className="jx-work-toolbar jx-table-action-bar jx-plugin-action-bar">
+            <div className="jx-toolbar-group">
+              {leftHidden && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<PanelLeftOpen size={14} />}
+                  aria-label="展开左侧分类"
+                  onClick={() => setLeftHidden(false)}
+                >
+                  应用列表
+                </Button>
+              )}
+              <Button size="sm" variant="primary" disabled={busy} onClick={openWizard} icon={<Plus size={14} />}>创建接入应用</Button>
+              {selectedApp && (
+                <SegmentedTabs size="sm" label="应用接入面板切换" items={detailTabs} value={detailTab} onChange={setDetailTab} />
+              )}
+            </div>
+            <div className="jx-toolbar-group">
+              {onNavigateLoginMethods && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={onNavigateLoginMethods}>
+                  全局登录方式
+                </Button>
+              )}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void reload()} icon={<RefreshCw size={14} />}>刷新</Button>
+            </div>
+          </div>
+
+          <div className="jx-plugin-catalog-scroll jx-settings-scroll">
+            {error && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{error}</NoticeDescription></Notice>}
+            {notice && <Notice tone="neutral" role="status"><CheckCircle2 aria-hidden="true" /><NoticeDescription>{notice}</NoticeDescription></Notice>}
+
+            {selectedApp && (
+              <div className="auth-app-detail">
+                <section className="integration-panel auth-app-hero-card">
+                  <div className="auth-app-hero-main">
+                    <div className="heading-with-tag">
+                      <h2>{selectedApp.displayName}</h2>
+                      <Tag tone="info">{appKindMeta[selectedApp.appKind].label}</Tag>
+                      <Tag tone={selectedApp.audienceMode === 'b2b' ? 'info' : 'neutral'}>
+                        {selectedApp.audienceMode === 'b2b' ? 'B2B 多工作空间' : '个人单账号'}
+                      </Tag>
+                      {!selectedApp.enabled && <Tag tone="warning">已停用</Tag>}
+                    </div>
+                    <div className="auth-app-meta-row">
+                      <span>Client ID：<code>{selectedApp.clientId}</code></span>
+                      <span>Issuer：<code>{overview.issuer}</code></span>
+                      {selectedApp.secretHint && <span>密钥摘要：<code>{selectedApp.secretHint}</code></span>}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={busy || !selectedApp.enabled}
+                      onClick={() => void launchLiveTestSignIn(selectedApp, false)}
+                      icon={<ExternalLink size={14} />}
+                    >
+                      打开登录页预览
+                    </Button>
+                    {selectedApp.appKind === 'spa' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || !selectedApp.enabled}
+                        onClick={() => void launchLiveTestSignIn(selectedApp, true)}
+                        icon={<Play size={14} />}
+                      >
+                        页内闭环试登
+                      </Button>
+                    )}
+                  </div>
+                </section>
+
+                {activeSecret && (
+                  <Notice tone="warning" role="status">
+                    <KeyRound aria-hidden="true" />
+                    <NoticeDescription>
+                      <strong>请立即复制并妥善保存 Client Secret（仅本次展示明文）：</strong>{' '}
+                      <code className="secret-once-code">{activeSecret}</code>{' '}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { void navigator.clipboard?.writeText(activeSecret) }}
+                        icon={<Copy size={12} />}
+                      >
+                        复制密钥
+                      </Button>
+                    </NoticeDescription>
+                  </Notice>
+                )}
+
+                {sandboxResult && (
+                  <Notice tone={sandboxResult.ok ? 'success' : 'danger'} role="status">
+                    {sandboxResult.ok ? <CheckCircle2 aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
+                    <NoticeDescription>
+                      <strong>{sandboxResult.summary}</strong>
+                      {sandboxResult.payload && (
+                        <pre className="sandbox-json-pre">{JSON.stringify(sandboxResult.payload, null, 2)}</pre>
+                      )}
+                    </NoticeDescription>
+                  </Notice>
+                )}
+
+                <div id="app-detail-panel">
               {detailTab === 'quickstart' && snippet ? (
                 <div className="quickstart-stack">
                   <section className="integration-panel">
@@ -1118,11 +1165,13 @@ export function AuthApplicationsManager({
                         <p>复制以下配置至你项目的 <code>.env.local</code> 或服务端密钥管理器中：</p>
                       </div>
                     </div>
-                    <CopyCodeBlock
-                      title=".env.local"
-                      code={buildEnvSnippet(overview, selectedApp, activeSecret)}
-                      label="复制环境变量"
-                    />
+                    <div className="quickstart-panel-body">
+                      <CopyCodeBlock
+                        title=".env.local"
+                        code={buildEnvSnippet(overview, selectedApp, activeSecret)}
+                        label="复制环境变量"
+                      />
+                    </div>
                   </section>
 
                   <section className="integration-panel">
@@ -1132,11 +1181,13 @@ export function AuthApplicationsManager({
                         <p>基于标准 OpenID Connect + S256 PKCE 协议，无需绑定私有闭源 SDK，任何标准 OIDC 客户端均可直接接入。</p>
                       </div>
                     </div>
-                    <div className="quickstart-fw-bar">
-                      <SegmentedTabs size="sm" label="选择开发框架" items={frameworkTabs} value={framework} onChange={setFramework} />
-                    </div>
-                    <div id="fw-code-panel">
-                      <CopyCodeBlock title={`${snippet.title} · ${snippet.filename}`} code={snippet.code} />
+                    <div className="quickstart-panel-body">
+                      <div className="quickstart-fw-bar">
+                        <SegmentedTabs size="sm" label="选择开发框架" items={frameworkTabs} value={framework} onChange={setFramework} />
+                      </div>
+                      <div id="fw-code-panel">
+                        <CopyCodeBlock title={`${snippet.title} · ${snippet.filename}`} code={snippet.code} />
+                      </div>
                     </div>
                   </section>
 
@@ -1144,16 +1195,18 @@ export function AuthApplicationsManager({
                     <div className="section-heading">
                       <div>
                         <h2 className="panel-title-inline"><Globe size={18} aria-hidden="true" />标准 OIDC 服务端点清单</h2>
-                        <p>如需对接飞书、网关、移动 App 或其他第三方系统，可直接使用自动发现地址。</p>
+                        <p>如需对接企业办公端、API 网关、移动 App 或其他第三方系统，可直接使用自动发现地址。</p>
                       </div>
                     </div>
-                    <div className="oidc-endpoints-grid">
-                      <div><small>OIDC 自动发现 (Discovery)</small><code>{overview.endpoints.discovery}</code></div>
-                      <div><small>公钥集 (JWKS)</small><code>{overview.endpoints.jwks}</code></div>
-                      <div><small>授权端点 (Authorize)</small><code>{overview.endpoints.authorize}</code></div>
-                      <div><small>令牌端点 (Token)</small><code>{overview.endpoints.token}</code></div>
-                      <div><small>用户信息 (UserInfo)</small><code>{overview.endpoints.userinfo}</code></div>
-                      <div><small>登出端点 (End Session)</small><code>{overview.endpoints.endSession}</code></div>
+                    <div className="quickstart-panel-body">
+                      <div className="oidc-endpoints-grid">
+                        <div><small>OIDC 自动发现 (Discovery)</small><code>{overview.endpoints.discovery}</code></div>
+                        <div><small>公钥集 (JWKS)</small><code>{overview.endpoints.jwks}</code></div>
+                        <div><small>授权端点 (Authorize)</small><code>{overview.endpoints.authorize}</code></div>
+                        <div><small>令牌端点 (Token)</small><code>{overview.endpoints.token}</code></div>
+                        <div><small>用户信息 (UserInfo)</small><code>{overview.endpoints.userinfo}</code></div>
+                        <div><small>登出端点 (End Session)</small><code>{overview.endpoints.endSession}</code></div>
+                      </div>
                     </div>
                   </section>
                 </div>
@@ -1270,8 +1323,10 @@ export function AuthApplicationsManager({
                 </div>
               )}
             </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       <Modal

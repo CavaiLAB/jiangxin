@@ -665,6 +665,9 @@ export interface Invitation {
   positionName: string | null
   roleId: string | null
   inviteUrl: string
+  inviteCode?: string | null
+  requireApproval?: boolean
+  createdBy?: string | null
   status: 'active' | 'accepted' | 'revoked' | 'expired'
   emailDelivered: boolean
   emailError: string | null
@@ -693,8 +696,33 @@ export interface JoinApplication {
   reviewedAt: string | null
   reviewedBy: string | null
   reviewNote: string | null
+  createdBy?: string | null
 }
-export interface InvitationDirectory { invitations: Invitation[]; applications: JoinApplication[] }
+export interface GlobalInvitationSettings {
+  enabled: boolean
+  allowAllMembers: boolean
+  nonAdminScope: 'own_dept' | 'specified'
+  specifiedOrgIds?: string[]
+  nonAdminExpiresDays: number
+  nonAdminRequireApproval: boolean
+}
+export interface DepartmentInvitationSettings {
+  organizationId: string
+  enabled: boolean
+  expiresDays: number
+  requireApproval: boolean
+  activeInvitationId?: string | null
+  inviteUrl?: string | null
+  inviteCode?: string | null
+  expiresAt?: string | null
+  updatedAt?: string | null
+}
+export interface InvitationDirectory {
+  invitations: Invitation[]
+  applications: JoinApplication[]
+  globalSettings?: GlobalInvitationSettings
+  departmentSettings?: DepartmentInvitationSettings[]
+}
 export interface ReviewInput { organizationId?: string; positionId?: string | null; roleId?: string | null; reviewNote?: string }
 
 export interface AuditOverview {
@@ -876,7 +904,7 @@ export interface McpServiceInput {
   summary?: string
   origin: MarketplaceOrigin
   resourceUrl?: string
-  authMode?: McpAuthMode
+  authMode?: McpAuthMode | 'auto'
   credentialHeader?: string | null
   credentialPrefix?: string | null
   secret?: string | null
@@ -893,6 +921,46 @@ export interface McpServiceInput {
   mcpServersJson?: string | null
   apiSpec?: ApiMcpSpec | null
   autoEnableForTenant?: boolean
+  rawInput?: string | null
+  brandColor?: string | null
+  category?: string | null
+  tags?: string[]
+  publisher?: string | null
+  deliveryMode?: 'mandatory_push' | 'catalog_optional'
+  scopeMode?: 'all_members' | 'scoped'
+  allowedOrgIds?: string[]
+  includeSubOrgs?: boolean
+  allowedRoleIds?: string[]
+}
+
+export interface McpDiscoverInput {
+  rawInput: string
+  allowedInternalIps?: string[]
+}
+
+export interface McpDiscoverResult {
+  suggestedId: string
+  suggestedName: string
+  suggestedSummary: string
+  suggestedBrandColor: string
+  suggestedCategory: string
+  suggestedTags: string[]
+  suggestedPublisher: string
+  installKind: McpInstallKind
+  resourceUrl: string
+  normalizedMcpServersJson: string
+  hasEmbeddedSecret: boolean
+  recommendedAuthMode: McpAuthMode
+  oauthSupported: boolean
+  dynamicRegistrationSupported: boolean
+  manualClientIdRequired: boolean
+  discoveredIssuer: string | null
+  discoveredScopes: string[]
+  callbackPath: string
+  callbackUrl: string
+  reachabilityStatus: string
+  statusMessage: string
+  toolsPreview: McpToolPolicy[]
 }
 
 export interface McpProbeInput {
@@ -964,7 +1032,7 @@ export interface MarketplaceScanReport {
 export interface MarketplaceSource {
   id: string
   displayName: string
-  sourceType: MarketplaceOrigin
+  sourceType: MarketplaceOrigin | string
   location: string | null
   defaultTrustLevel: string
   enabled: boolean
@@ -976,7 +1044,7 @@ export interface MarketplaceSource {
 export interface MarketplaceSourceInput {
   id?: string
   displayName: string
-  sourceType: MarketplaceOrigin
+  sourceType: MarketplaceOrigin | string
   location?: string | null
   defaultTrustLevel: string
   enabled: boolean
@@ -1031,6 +1099,9 @@ export interface MarketplacePackage {
   tenantPolicy: TenantPluginPolicy | null
   revision: number
   updatedAt: string
+  category?: string
+  tags?: string[]
+  publisher?: string
 }
 
 export interface MarketplaceImportInput {
@@ -1047,6 +1118,17 @@ export interface MarketplaceImportInput {
   verified?: boolean
   autoEnableForTenant?: boolean
   files: MarketplaceImportFile[]
+  category?: string
+  tags?: string[]
+  publisher?: string
+  connectorAuthMode?: McpAuthMode | 'auto'
+  connectorSecret?: string | null
+  allowedInternalIps?: string[]
+  deliveryMode?: 'mandatory_push' | 'catalog_optional'
+  scopeMode?: 'all_members' | 'scoped'
+  allowedOrgIds?: string[]
+  includeSubOrgs?: boolean
+  allowedRoleIds?: string[]
 }
 
 export interface MarketplacePackageUpdateInput {
@@ -1057,6 +1139,9 @@ export interface MarketplacePackageUpdateInput {
   status?: 'listed' | 'unlisted' | 'suspended'
   verified?: boolean
   expectedRevision: number
+  category?: string
+  tags?: string[]
+  publisher?: string
 }
 
 export interface MarketplaceSubmission {
@@ -1081,6 +1166,8 @@ export interface MarketplaceSubmission {
   reviewedAt: string | null
   reviewNote: string | null
   createdAt: string
+  category?: string
+  tags?: string[]
 }
 
 export interface MarketplaceSubmissionInput {
@@ -1094,6 +1181,8 @@ export interface MarketplaceSubmissionInput {
   brandColor?: string
   connectorId?: string | null
   files: MarketplaceImportFile[]
+  category?: string
+  tags?: string[]
 }
 
 export interface MarketplaceOverview {
@@ -1179,6 +1268,14 @@ export interface OperationsApi {
   deleteMenuDataScheme(tenant: string, menuId: string, id: string): Promise<void>
   invitations(tenant: string, signal?: AbortSignal): Promise<InvitationDirectory>
   createInvitations(tenant: string, input: InvitationInput): Promise<Items<Invitation>>
+  saveGlobalInvitationSettings(tenant: string, input: Partial<GlobalInvitationSettings>): Promise<GlobalInvitationSettings>
+  saveDepartmentInvitationSettings(tenant: string, input: {
+    organizationId: string
+    enabled?: boolean
+    expiresDays?: number
+    requireApproval?: boolean
+    rotate?: boolean
+  }): Promise<DepartmentInvitationSettings>
   revokeInvitation(tenant: string, id: string): Promise<void>
   approveApplication(tenant: string, id: string, input: ReviewInput): Promise<{ membershipId: string; status: 'approved' }>
   rejectApplication(tenant: string, id: string, input: Pick<ReviewInput, 'reviewNote'>): Promise<{ status: 'rejected' }>
@@ -1194,6 +1291,7 @@ export interface OperationsApi {
   saveAgentService(input: AgentServiceInput, id?: string): Promise<AgentService>
   deleteAgentService(id: string): Promise<void>
   mcpServices(tenantId?: string, signal?: AbortSignal): Promise<Items<McpService>>
+  discoverMcpService(input: McpDiscoverInput): Promise<McpDiscoverResult>
   saveMcpService(input: McpServiceInput, id?: string): Promise<McpService>
   deleteMcpService(id: string): Promise<void>
   probeMcpService(id: string, input?: McpProbeInput): Promise<McpProbeResult>
@@ -1205,6 +1303,7 @@ export interface OperationsApi {
   scanMarketplacePackage(input: { files: MarketplaceImportFile[] }): Promise<MarketplaceScanReport>
   importMarketplacePackage(input: MarketplaceImportInput): Promise<MarketplacePackage>
   updateMarketplacePackage(id: string, input: MarketplacePackageUpdateInput): Promise<MarketplacePackage>
+  deleteMarketplacePackage(id: string): Promise<void>
   saveTenantPluginPolicy(tenantId: string, packageId: string, input: TenantPluginPolicyInput): Promise<TenantPluginPolicy>
   createMarketplaceSubmission(input: MarketplaceSubmissionInput): Promise<MarketplaceSubmission>
   reviewMarketplaceSubmission(id: string, approve: boolean, reviewNote?: string): Promise<MarketplaceSubmission>

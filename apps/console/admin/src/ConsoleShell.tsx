@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
+import { AppWindow, ArrowLeft, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Cpu, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
 import { Button, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
 import { isInferenceRoute } from '@jx/inference'
@@ -18,7 +18,8 @@ const coreModules = [
   { id: 'home', label: '控制台', en: 'Console', Icon: House },
   { id: 'apps', label: '应用中心', en: 'App Center', Icon: AppWindow },
   { id: 'intelligence', label: '智能中心', en: 'Intelligence', Icon: Bot },
-  { id: 'integrations', label: '集成与门户', en: 'Integrations', Icon: Layers3 },
+  { id: 'inference', label: '算力与推理', en: 'Compute & Inference', Icon: Cpu },
+  { id: 'integrations', label: '集成中心', en: 'Integrations', Icon: Layers3 },
   { id: 'system', label: '系统管理', en: 'Administration', Icon: ShieldCheck },
 ] as const
 type Module = string
@@ -26,14 +27,16 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (page?.appCode && page.appCode !== 'mainSystem') return 'app:' + page.appCode
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
-  if (isInferenceRoute(page.id)) return 'intelligence'
+  if (isInferenceRoute(page.id)) return 'inference'
   if (['agent-services', 'models', 'models-playground', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
-  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'agent-services': 'Agent services',
-  'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
+  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'models-playground': 'Playground', 'agent-services': 'Agent services',
+  'mcp-services': 'Plugins', plugins: 'Plugins',
+  'inference-overview': 'Overview', 'inference-monitor': 'Monitoring', 'inference-usage': 'Usage analytics',
+  'inference-compute': 'Compute resources', 'inference-files': 'Model files', 'inference-deployments': 'Inference services', 'inference-limits': 'Credit limits',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
   'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
@@ -428,6 +431,8 @@ function groupIcon(name: string, size = 16) {
   if (name === '收藏菜单') return <Star size={size} />
   if (name === '工作台') return <LayoutDashboard size={size} />
   if (name === '智能中心' || name === '模型与智能体') return <Bot size={size} />
+  if (name === '算力与推理') return <Cpu size={size} />
+  if (name === '集成中心') return <Layers3 size={size} />
   if (name === '服务管理') return <Boxes size={size} />
   if (name === '系统权限') return <ShieldCheck size={size} />
   if (name === '系统设置') return <Settings size={size} />
@@ -443,7 +448,7 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
   const groupFor = (page: JxPageDescriptor) => {
     if (isInferenceRoute(page.id)) return page.group
     if (contextual && moduleFor(page) === 'intelligence') return '模型与智能体'
-    if (contextual && moduleFor(page) === 'integrations') return '企业与认证门户'
+    if (contextual && moduleFor(page) === 'integrations') return '集成中心'
     return page.group
   }
   const active = pages.find(page => page.id === activePage?.id) ?? pages[0]

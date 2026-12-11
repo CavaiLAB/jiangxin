@@ -270,7 +270,7 @@ function stripRedundantTopFolder(files: MarketplaceImportFile[]): { files: Marke
   }
   if (firstSegments.size !== 1) return { files, stripped: false }
   const top = Array.from(firstSegments)[0]!
-  const standardRoots = new Set(['.qian-plugin', 'skills', 'ui', 'references', 'scripts'])
+  const standardRoots = new Set(['.qian-plugin', '.claude-plugin', 'skills', 'ui', 'references', 'scripts'])
   if (standardRoots.has(top)) return { files, stripped: false }
 
   return {
@@ -311,8 +311,10 @@ export function normalizeUploadedSkillFiles(
   }
 
   const hasStandardSkillPath = files.some(f => /^skills\/[a-z0-9-]+\/SKILL\.md$/.test(f.path))
-  const hasMcpJson = files.some(f => f.path === '.mcp.json')
-  const hasManifest = files.some(f => f.path === '.qian-plugin/plugin.json' || f.path === 'plugin.json')
+  const hasMcpJson = files.some(f => f.path === '.mcp.json' || f.path === 'mcp.json' || f.path === 'mcp_config.json')
+  const hasManifest = files.some(f =>
+    f.path === '.qian-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
+  )
 
   // 场景 A：用户只拖入了一个裸 Markdown（如「设备点检规范.md」或顶层「SKILL.md」）加若干参考资料
   if (!hasStandardSkillPath && !hasMcpJson) {
@@ -398,15 +400,22 @@ export function normalizeUploadedSkillFiles(
   let detectedVersion = '1.0.0'
   let primaryKind: MarketplaceKind = hasMcpJson ? 'connector' : 'skill'
 
-  const manifestFile = files.find(f => f.path === '.qian-plugin/plugin.json' || f.path === 'plugin.json')
+  const manifestFile = files.find(f =>
+    f.path === '.qian-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
+  )
   if (manifestFile) {
     try {
       const m = JSON.parse(manifestFile.content) as Record<string, unknown>
-      if (typeof m.id === 'string') detectedSlug = deriveSkillSlug(m.id)
-      if (typeof m.name === 'string') detectedName = m.name.trim()
+      const rawId = typeof m.id === 'string' ? m.id : (typeof m.name === 'string' ? m.name : '')
+      if (rawId) detectedSlug = SLUG_RE.test(rawId.trim()) ? rawId.trim() : deriveSkillSlug(rawId)
+      const rawDisplay = typeof m.displayName === 'string'
+        ? m.displayName
+        : (typeof m.title === 'string' ? m.title : (typeof m.name === 'string' ? m.name : ''))
+      if (rawDisplay) detectedName = rawDisplay.trim()
       if (typeof m.description === 'string') detectedSummary = m.description.trim()
       if (typeof m.version === 'string' && m.version.trim()) detectedVersion = m.version.trim()
       if (Array.isArray(m.pages) && m.pages.length > 0) primaryKind = 'app'
+      if (Array.isArray(m.uiPages) && m.uiPages.length > 0) primaryKind = 'app'
     } catch {
       // 清单语法问题交由后端扫描门禁精确提示
     }
@@ -440,7 +449,7 @@ export function normalizeUploadedSkillFiles(
     }
   }
 
-  const finalSlug = detectedSlug || deriveSkillSlug(fallbackFileName?.replace(/\.zip$/i, '') || 'custom-plugin')
+  const finalSlug = detectedSlug || deriveSkillSlug(fallbackFileName?.replace(/\.(zip|plugin|skill)$/i, '') || 'custom-plugin')
   const finalName = detectedName || finalSlug
   const finalSummary = detectedSummary || `${finalName} 企业扩展包`
 

@@ -52,6 +52,7 @@ export type ConsoleRoute =
   | InferenceRoute
   | WorkbenchRoute
   | PluginAppRoute
+  | 'manager-invitation'
   | 'join-approvals'
   | 'invitation-history'
   | 'send-invitation'
@@ -70,6 +71,7 @@ export function currentRoute(): ConsoleRoute {
   const section = query.get('section')
   if (section === 'invitations' || section === 'users') {
     const view = query.get('view')
+    if (view === 'invite') return 'manager-invitation'
     if (view === 'history') return 'invitation-history'
     if (view === 'approvals') return 'join-approvals'
     if (view === 'send') return 'send-invitation'
@@ -117,6 +119,7 @@ export function routePath(route: ConsoleRoute) {
       ? `/admin/?app=${encodeURIComponent(standalone)}&section=${encodeURIComponent(route)}`
       : `/admin/?section=${encodeURIComponent(route)}`
   }
+  if (route === 'manager-invitation') return '/admin/?section=invitations&view=invite'
   if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
   if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
   if (route === 'send-invitation') return '/admin/?section=invitations&view=send'

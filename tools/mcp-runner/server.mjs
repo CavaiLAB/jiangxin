@@ -1,10 +1,58 @@
 #!/usr/bin/env node
 import { timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { McpRunnerPool, RunnerValidationError } from './runner-pool.mjs';
 
 const MAX_BODY_BYTES = 512 * 1024;
+const BLOCKED_METADATA_IPS = new Set([
+  '169.254.169.254',
+  '169.254.170.2',
+  '169.254.170.23',
+  '169.254.0.23',
+  '100.100.100.200',
+  '168.63.129.16',
+  '192.0.0.192',
+  '100.96.0.96',
+  'fd00:ec2::254',
+  'fd00:ec2::23',
+]);
+
+/**
+ * 解析 HTTP CONNECT 隧道目标：仅接受 ConnectorEgress 已解析并核验过的数字 IP 字面量与端口，
+ * 严禁在代理内二次 DNS 解析（防 DNS 重绑定），并无条件拦截云元数据地址与自身回环端口。
+ */
+export function parseConnectTarget(authority, selfPort = 0) {
+  if (typeof authority !== 'string') return null;
+  const raw = authority.trim();
+  let ip = '';
+  let portStr = '';
+  if (raw.startsWith('[')) {
+    const closeIdx = raw.indexOf(']:');
+    if (closeIdx <= 1) return null;
+    ip = raw.slice(1, closeIdx).toLowerCase();
+    portStr = raw.slice(closeIdx + 2);
+  } else {
+    const colonIdx = raw.lastIndexOf(':');
+    if (colonIdx <= 0) return null;
+    ip = raw.slice(0, colonIdx).toLowerCase();
+    portStr = raw.slice(colonIdx + 1);
+  }
+  if (!/^\d{1,5}$/.test(portStr)) return null;
+  const port = Number(portStr);
+  if (port < 1 || port > 65535) return null;
+  if (ip.startsWith('::ffff:')) {
+    const mapped = ip.slice('::ffff:'.length);
+    if (net.isIPv4(mapped)) ip = mapped;
+  }
+  const family = net.isIP(ip);
+  if (family === 0) return null;
+  if (BLOCKED_METADATA_IPS.has(ip)) return null;
+  const isLoopback = ip === '127.0.0.1' || ip.startsWith('127.') || ip === '::1';
+  if (isLoopback && selfPort > 0 && port === selfPort) return null;
+  return { ip, port, family };
+}
 
 function checkBearerToken(authHeader, expectedToken) {
   if (!expectedToken) {
@@ -171,6 +219,52 @@ export function createMcpRunnerServer(options = {}) {
         detail: err instanceof Error ? err.message : 'MCP 代码包执行失败。',
       });
     }
+  });
+
+  // 兼任本机开发环境的受控 HTTP CONNECT 出站隧道（供 Kun ConnectorEgress 访问 Notion 等公网 HTTPS 连接器）。
+  server.on('connect', (req, clientSocket, head) => {
+    const addr = server.address();
+    const selfPort = typeof addr === 'object' && addr ? addr.port : 0;
+    const candidate =
+      typeof req.headers.host === 'string' && req.headers.host.trim()
+        ? req.headers.host
+        : (req.url ?? '');
+    const target = parseConnectTarget(candidate, selfPort);
+    if (!target) {
+      clientSocket.write('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+      clientSocket.destroy();
+      return;
+    }
+
+    const upstream = net.connect({ host: target.ip, port: target.port });
+    let connected = false;
+    upstream.setTimeout(10_000, () => {
+      if (!connected) {
+        clientSocket.write('HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+        upstream.destroy();
+        clientSocket.destroy();
+      }
+    });
+
+    upstream.once('connect', () => {
+      connected = true;
+      upstream.setTimeout(0);
+      clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head && head.length > 0) upstream.write(head);
+      upstream.pipe(clientSocket);
+      clientSocket.pipe(upstream);
+    });
+
+    upstream.on('error', () => {
+      if (!connected && !clientSocket.destroyed) {
+        clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+      }
+      clientSocket.destroy();
+    });
+
+    clientSocket.on('error', () => {
+      upstream.destroy();
+    });
   });
 
   return {
