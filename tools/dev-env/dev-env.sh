@@ -379,7 +379,7 @@ psql_admin() { docker exec -i "${PG_CONTAINER}" psql -X -q -v ON_ERROR_STOP=1 -U
 # 部署侧建角色（迁移 Job 之前做的事）：迁移属主可建 schema；两个平台登录与网关审计登录是独立的 NOINHERIT 受限登录；审计函数属主是 NOLOGIN 角色；
 # 库的 CONNECT 收回 PUBLIC 后逐个授予。口令来自状态目录，经标准输入交给 psql，不出现在命令行里。
 create_roles() {
-  if [ "$(printf "SELECT count(*) FROM pg_roles WHERE rolname = '%s';\n" "${MIGRATOR_ROLE}" | docker exec -i "${PG_CONTAINER}" psql -X -tA -U "${PG_ADMIN}" -d "${PG_DATABASE}")" = 1 ]; then
+  if [ "$(printf "SELECT count(*) FROM pg_roles WHERE rolname IN ('%s', 'qian_migrator');\n" "${MIGRATOR_ROLE}" | docker exec -i "${PG_CONTAINER}" psql -X -tA -U "${PG_ADMIN}" -d "${PG_DATABASE}")" != 0 ]; then
     return 0
   fi
   info "建数据库角色"
@@ -420,7 +420,7 @@ write_secret() { # 文件 内容
 
 prepare_secrets() {
   (umask 077 && mkdir -p "${STATE}" "${SECRETS}" "${CONFIG}" "${DATA}/identity-keys" "${DATA}/gateway-keys" "${RUN}" "${LOGS}/jobs" \
-    "${SECRETS}/platform-mount/jiangxin/trust-platform" "${SECRETS}/gateway-mount/jiangxin/identity" "${SECRETS}/gateway-s2s")
+    "${SECRETS}/platform-mount/kun/trust-platform" "${SECRETS}/gateway-mount/kun/identity" "${SECRETS}/gateway-s2s")
   chmod 700 "${STATE}" "${SECRETS}"
   if [ ! -f "${SECRETS}/passwords.env" ]; then
     if docker volume inspect "${PG_VOLUME}" >/dev/null 2>&1; then
@@ -454,8 +454,8 @@ POSTGRES_PASSWORD=${PW_ADMIN}
   write_secret "${SECRETS}/pg-gateway-audit-tenant" "${base};Username=${GW_TENANT_ROLE};Password=${PW_GW_TENANT}"
   write_secret "${SECRETS}/pg-gateway-audit-platform" "${base};Username=${GW_PLATFORM_ROLE};Password=${PW_GW_PLATFORM}"
   write_secret "${SECRETS}/redis" "127.0.0.1:${REDIS_PORT}"
-  cp "${SECRETS}/gateway-client-secret" "${SECRETS}/gateway-mount/jiangxin/identity/client-secret"
-  chmod 600 "${SECRETS}/gateway-mount/jiangxin/identity/client-secret"
+  cp "${SECRETS}/gateway-client-secret" "${SECRETS}/gateway-mount/kun/identity/client-secret"
+  chmod 600 "${SECRETS}/gateway-mount/kun/identity/client-secret"
   if [ "${instance}" = aspire ] && [ ! -f "${SECRETS}/mcp-runner-token" ]; then
     write_secret "${SECRETS}/mcp-runner-token" "$(random_hex 24)"
   fi
@@ -670,19 +670,22 @@ gateway_args() {
     "--Shell:Root=${STATE}/shell"
   )
   if [ -n "${OTA_PORT:-}" ]; then
+    local ota_idx platform_idx
+    ota_idx="$(node -e 'const c=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));const r=c.Gateway?.Routes??[];const i=r.findIndex(x=>x.Id==="platform");console.log(i>=0?i:r.length)' "${KUN_ROOT}/hosts/Kun.Gateway.Host/appsettings.json")"
+    platform_idx="$((ota_idx + 1))"
     GATEWAY_ARGS+=(
       "--Gateway:Clusters:2:Id=ota-market"
       "--Gateway:Clusters:2:Address=http://127.0.0.1:${OTA_PORT}/"
-      "--Gateway:Routes:11:Id=ota-apps"
-      "--Gateway:Routes:11:Path=/api/apps/ota/{**rest}"
-      "--Gateway:Routes:11:Cluster=ota-market"
-      "--Gateway:Routes:11:RateLimiterPolicy=user"
-      "--Gateway:Routes:11:Streaming=true"
-      "--Gateway:Routes:11:ActivityTimeoutSeconds=1800"
-      "--Gateway:Routes:12:Id=platform"
-      "--Gateway:Routes:12:Path=/api/{**rest}"
-      "--Gateway:Routes:12:Cluster=jiangxin-platform"
-      "--Gateway:Routes:12:RateLimiterPolicy=tenant"
+      "--Gateway:Routes:${ota_idx}:Id=ota-apps"
+      "--Gateway:Routes:${ota_idx}:Path=/api/apps/ota/{**rest}"
+      "--Gateway:Routes:${ota_idx}:Cluster=ota-market"
+      "--Gateway:Routes:${ota_idx}:RateLimiterPolicy=user"
+      "--Gateway:Routes:${ota_idx}:Streaming=true"
+      "--Gateway:Routes:${ota_idx}:ActivityTimeoutSeconds=1800"
+      "--Gateway:Routes:${platform_idx}:Id=platform"
+      "--Gateway:Routes:${platform_idx}:Path=/api/{**rest}"
+      "--Gateway:Routes:${platform_idx}:Cluster=jiangxin-platform"
+      "--Gateway:Routes:${platform_idx}:RateLimiterPolicy=tenant"
     )
   fi
 }
@@ -786,7 +789,7 @@ prepare_environment() {
 prepare_kun_build() {
   build_kun
   node "${HERE}/lib/sign-system-revisions.mjs" "${KUN_ROOT}/plugins" "${SECRETS}/system-revisions.key" "${CONFIG}/system-revisions.json" \
-    "${SECRETS}/platform-mount/jiangxin/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
+    "${SECRETS}/platform-mount/kun/trust-platform/public-key" >"${LOGS}/jobs/sign-system-revisions.log" 2>&1 \
     || { cat "${LOGS}/jobs/sign-system-revisions.log" >&2; die "生成系统组件修订的签名清单失败"; }
 }
 
