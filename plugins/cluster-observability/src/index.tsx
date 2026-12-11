@@ -1,3 +1,4 @@
+import manifest from '../application.json'
 import { useCallback, useState, type ComponentType } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -38,20 +39,20 @@ export {
   type ClusterObservabilityApi,
 }
 
-export const clusterObservabilityPages: readonly {
-  id: string
-  menuCode: ClusterObsMenuCode
-  label: string
-  Icon: LucideIcon
-  View: ComponentType<ObsViewProps>
-}[] = [
-  { id: 'obs-overview', menuCode: 'obs.overview', label: '运行总览', Icon: LayoutDashboard, View: ObsOverviewView },
-  { id: 'obs-nodes', menuCode: 'obs.nodes', label: '节点与服务器', Icon: Server, View: ObsNodesView },
-  { id: 'obs-metrics', menuCode: 'obs.metrics', label: '指标监控', Icon: Activity, View: ObsMetricsView },
-  { id: 'obs-logs', menuCode: 'obs.logs', label: '日志中心', Icon: FileSearch, View: ObsLogsView },
-  { id: 'obs-traces', menuCode: 'obs.traces', label: '全链路追踪', Icon: GitBranch, View: ObsTracesView },
-  { id: 'obs-settings', menuCode: 'obs.settings', label: '监控配置', Icon: Settings2, View: ObsSettingsView },
-]
+const views: Record<ClusterObsMenuCode, { Icon: LucideIcon; View: ComponentType<ObsViewProps> }> = {
+  'obs.overview': { Icon: LayoutDashboard, View: ObsOverviewView },
+  'obs.nodes': { Icon: Server, View: ObsNodesView },
+  'obs.metrics': { Icon: Activity, View: ObsMetricsView },
+  'obs.logs': { Icon: FileSearch, View: ObsLogsView },
+  'obs.traces': { Icon: GitBranch, View: ObsTracesView },
+  'obs.settings': { Icon: Settings2, View: ObsSettingsView },
+}
+
+export const clusterObservabilityPages = manifest.menus.map(({ id, code, name }) => {
+  const menuCode = code as ClusterObsMenuCode
+  if (!Object.hasOwn(views, menuCode)) throw new Error('清单缺少对应视图 ' + code)
+  return { id, menuCode, label: name, ...views[menuCode] }
+})
 
 // 跨页签共享选中的 TraceId，便于从日志一键跳到调用链瀑布图或反向检索
 let sharedFocusTraceId = ''
@@ -145,7 +146,7 @@ export const clusterObservabilityPlugin = {
             routes: [id],
             appCode: CLUSTER_OBS_APP_CODE,
             menuCode,
-            group: '节点与可观测中心',
+            group: manifest.name,
             label,
             order: 220 + index,
             icon: () => <Icon aria-hidden="true" />,

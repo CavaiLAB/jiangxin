@@ -1,3 +1,4 @@
+import { applicationRoutes } from './applications'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, ArrowLeft, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Cpu, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
@@ -43,11 +44,7 @@ const english: Record<string, string> = {
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
   identities: 'Identities', permissions: 'Permissions', 'permission-groups': 'Permission groups',
   actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',
-  'ota-overview': 'Overview', 'ota-apps': 'Apps & releases', 'ota-bundles': 'Release bundles',
-  'ota-groups': 'Groups & deployments', 'ota-devices': 'Devices', 'ota-operations': 'Operations',
-  'ota-settings': 'System & audit',
-  'obs-overview': 'Overview', 'obs-nodes': 'Nodes & servers', 'obs-metrics': 'Metrics',
-  'obs-logs': 'Log center', 'obs-traces': 'Distributed tracing', 'obs-settings': 'Monitoring settings',
+  ...Object.fromEntries(applicationRoutes),
 }
 
 export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, api, enterprise, systemName, systemCopyright,

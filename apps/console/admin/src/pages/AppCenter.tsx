@@ -1,3 +1,4 @@
+import { applicationManifests } from '../applications'
 import { useContext, useEffect, useId, useMemo, useState } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
@@ -43,8 +44,8 @@ const CARD_TONES = ['blue', 'emerald', 'indigo', 'cyan', 'amber', 'orange', 'cor
 type CardTone = typeof CARD_TONES[number]
 
 function pickCardTone(app: Pick<AppCenterItem, 'code' | 'kind'>): CardTone {
-  if (app.code === 'ota_market') return 'blue'
-  if (app.code === 'k3s_observability') return 'emerald'
+  const tone = applicationManifests.get(app.code)?.tone
+  if (tone && CARD_TONES.includes(tone as CardTone)) return tone as CardTone
   if (app.code === 'dsh_client' || app.kind === 'client') return 'navy'
   let hash = 0
   for (let i = 0; i < app.code.length; i++) {
@@ -64,7 +65,7 @@ function resolveDeliveryMode(app: Pick<AppCenterItem, 'code' | 'deliveryMode'>):
   if (app.deliveryMode === 'builtin_plugin' || app.deliveryMode === 'remote_plugin' || app.deliveryMode === 'external_sso') {
     return app.deliveryMode
   }
-  return app.code === 'ota_market' || app.code === 'k3s_observability' || app.code === 'mainSystem' ? 'builtin_plugin' : 'external_sso'
+  return applicationManifests.has(app.code) || app.code === 'mainSystem' ? 'builtin_plugin' : 'external_sso'
 }
 
 function resolveOpenMode(app: Pick<AppCenterItem, 'code' | 'deliveryMode' | 'openMode'>): ApplicationOpenMode {

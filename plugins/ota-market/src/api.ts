@@ -1,3 +1,4 @@
+import manifest from '../application.json'
 import type {} from '@deepseek-ai/cordis'
 import { RequestError } from '@jx/platform/contracts'
 import type {
@@ -22,7 +23,7 @@ export class OtaApiError extends Error {
   }
 }
 
-export const OTA_API_BASE = '/api/apps/ota/v1'
+export const OTA_API_BASE = manifest.gateway.path + '/v1'
 
 interface CsrfTokenReply {
   token: string
@@ -226,6 +227,7 @@ export function createOtaMarketApi(send: typeof fetch = fetch): OtaMarketApi {
       if (body.channel) form.append('channel', body.channel)
       if (body.createApp) form.append('createApp', 'true')
       for (const file of body.files) form.append('files', file, file.name)
+      for (const { platform, file } of body.installers ?? []) form.append('installer:' + platform, file, file.name)
       return request<ImportResult>('POST', '/releases/upload', form)
     },
     publishRelease: (key, version, channel) =>

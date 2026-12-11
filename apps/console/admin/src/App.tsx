@@ -1,3 +1,4 @@
+import { applicationManifests } from './applications'
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
@@ -290,14 +291,9 @@ export function App({
   const standaloneApp = standaloneAppCode
     ? effectiveApps.find(a => a.code === standaloneAppCode) ?? {
         code: standaloneAppCode,
-        name:
-          standaloneAppCode === 'ota_market'
-            ? 'OTA 软件市场'
-            : standaloneAppCode === 'k3s_observability'
-              ? '节点与可观测中心'
-              : standaloneAppCode,
+        name: applicationManifests.get(standaloneAppCode)?.name ?? standaloneAppCode,
         kind: 'official' as const,
-        icon: standaloneAppCode === 'k3s_observability' ? 'bi:hdd-network-fill' : 'bi:cloud-arrow-up-fill',
+        icon: applicationManifests.get(standaloneAppCode)?.icon ?? 'bi:app',
         entryUrl: null,
         description: '',
         deliveryMode: 'builtin_plugin' as const,
@@ -323,7 +319,7 @@ export function App({
       }
 
       const app = effectiveApps.find(a => a.code === page.appCode && a.enabled !== false)
-      if (!app && standaloneAppCode !== page.appCode) continue
+      if (!app && (auth.mode !== 'ready' || auth.session.tenantId || standaloneAppCode !== page.appCode)) continue
       if (standaloneAppCode && standaloneAppCode !== page.appCode) continue
       if (!standaloneAppCode && app?.openMode === 'new_tab' && !page.routes.includes(route)) continue
 

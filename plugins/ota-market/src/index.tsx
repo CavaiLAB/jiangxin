@@ -1,3 +1,4 @@
+import manifest from '../application.json'
 import { useCallback, useState, type ComponentType } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -20,23 +21,23 @@ import './ota-market.css'
 export * from './types'
 export { createOtaMarketApi, OtaApiError, OTA_API_BASE, type OtaMarketApi } from './api'
 
-export const OTA_MARKET_APP_CODE = 'ota_market'
+export const OTA_MARKET_APP_CODE = manifest.code
 
-export const otaMarketPages: readonly {
-  id: string
-  menuCode: OtaMenuCode
-  label: string
-  Icon: LucideIcon
-  View: ComponentType<OtaViewProps>
-}[] = [
-  { id: 'ota-overview', menuCode: 'ota.overview', label: '总览', Icon: LayoutDashboard, View: OtaOverviewView },
-  { id: 'ota-apps', menuCode: 'ota.apps', label: '应用与版本', Icon: Boxes, View: OtaAppsView },
-  { id: 'ota-bundles', menuCode: 'ota.bundles', label: '发布单', Icon: Layers, View: OtaBundlesView },
-  { id: 'ota-groups', menuCode: 'ota.groups', label: '分组与部署', Icon: FolderGit2, View: OtaGroupsView },
-  { id: 'ota-devices', menuCode: 'ota.devices', label: '设备管理', Icon: Cpu, View: OtaDevicesView },
-  { id: 'ota-operations', menuCode: 'ota.operations', label: '操作记录', Icon: History, View: OtaOperationsView },
-  { id: 'ota-settings', menuCode: 'ota.settings', label: '系统与审计', Icon: ShieldCheck, View: OtaSettingsView },
-]
+const views: Record<OtaMenuCode, { Icon: LucideIcon; View: ComponentType<OtaViewProps> }> = {
+  'ota.overview': { Icon: LayoutDashboard, View: OtaOverviewView },
+  'ota.apps': { Icon: Boxes, View: OtaAppsView },
+  'ota.bundles': { Icon: Layers, View: OtaBundlesView },
+  'ota.groups': { Icon: FolderGit2, View: OtaGroupsView },
+  'ota.devices': { Icon: Cpu, View: OtaDevicesView },
+  'ota.operations': { Icon: History, View: OtaOperationsView },
+  'ota.settings': { Icon: ShieldCheck, View: OtaSettingsView },
+}
+
+export const otaMarketPages = manifest.menus.map(({ id, code, name }) => {
+  const menuCode = code as OtaMenuCode
+  if (!Object.hasOwn(views, menuCode)) throw new Error('清单缺少对应视图 ' + code)
+  return { id, menuCode, label: name, ...views[menuCode] }
+})
 
 export function makeOtaMarketPage(
   api: OtaMarketApi,
@@ -107,7 +108,7 @@ export const otaMarketPlugin = {
             routes: [id],
             appCode: OTA_MARKET_APP_CODE,
             menuCode,
-            group: 'OTA 软件市场',
+            group: manifest.name,
             label,
             order: 200 + index,
             icon: () => <Icon aria-hidden="true" />,

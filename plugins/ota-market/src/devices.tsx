@@ -338,11 +338,15 @@ export function OtaDevicesView({ api, can, onAccessError }: OtaViewProps) {
                   const validHours = Number(form.get('validHours') || '72')
                   const groupId = String(form.get('groupId') ?? '') || null
                   if (!name) throw new Error('请输入令牌备注名称。')
+                  const base = sysInfo?.publicBaseUrl?.trim()
+                  if (!base || !URL.canParse(base) || !/^https?:\/\/[a-z0-9.:[\]-]+\/?$/i.test(base)) {
+                    throw new Error('请先在 OTA 服务配置设备可访问的 PublicBaseUrl。')
+                  }
                   const created = await api.createEnrollToken(name, maxUses, validHours, groupId)
                   setRevealedToken({
                     name: created.token.name,
                     secret: created.secret,
-                    serverUrl: sysInfo?.publicBaseUrl || location.origin,
+                    serverUrl: new URL(base).origin,
                   })
                   setTab('tokens')
                   state.reload()

@@ -1,3 +1,4 @@
+import manifest from '../application.json'
 import type {} from '@deepseek-ai/cordis'
 import { RequestError } from '@jx/platform/contracts'
 import type {
@@ -15,7 +16,7 @@ import type {
   NodeScheduleUpdateResult,
 } from './types'
 
-export const CLUSTER_OBS_APP_CODE = 'k3s_observability'
+export const CLUSTER_OBS_APP_CODE = manifest.code
 export const CLUSTER_OBS_API_BASE = '/api/integrations/cluster-observability'
 
 export class ClusterObsApiError extends Error {

@@ -1,3 +1,4 @@
+import { applicationManifests, applicationRoutes } from './applications'
 import { isInferenceRoute, type InferenceRoute } from '@jx/inference'
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 
@@ -30,10 +31,10 @@ function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)
 }
 
-export type PluginAppRoute = `ota-${string}` | `obs-${string}` | `app:${string}`
+export type PluginAppRoute = string & { readonly __applicationRoute: unique symbol }
 
 export function isPluginAppRoute(section: string | null): section is PluginAppRoute {
-  return typeof section === 'string' && /^(?:ota-[a-z0-9_-]+|obs-[a-z0-9_-]+|app:[a-z0-9._-]+:[a-z0-9._-]+)$/.test(section)
+  return typeof section === 'string' && (applicationRoutes.has(section) || /^app:[a-z0-9._-]+:[a-z0-9._-]+$/.test(section))
 }
 
 export function currentStandaloneApp(): string | null {
@@ -43,9 +44,7 @@ export function currentStandaloneApp(): string | null {
 }
 
 export function defaultPluginRouteForApp(appCode: string): string {
-  if (appCode === 'ota_market') return 'ota-overview'
-  if (appCode === 'k3s_observability') return 'obs-overview'
-  return `app:${appCode}:overview`
+  return applicationManifests.get(appCode)?.entryRoute ?? 'app:' + appCode + ':overview'
 }
 
 export function standaloneAppUrl(appCode: string, section?: string): string {
