@@ -1,7 +1,7 @@
 ---
 id: JX-ADM-038
 title: 模型供应商最新目录同步、保存前实时拉取模型与配置保险库工作台
-status: review
+status: done
 stage: MX
 area: ADM
 wave: 6
@@ -30,3 +30,4 @@ updated: 2026-12-11
 - 2026-12-11 antigravity：创建任务
 - 2026-12-11 antigravity：认领并开始实现模型目录实时同步与配置保险库工作台
 - 2026-12-11 antigravity：完成公开参考目录实时同步、保存前上游模型探测、配置保险库双入口工作台及模型服务双向引用联动，全量类型检查、单测与覆盖率检查通过
+- 2026-12-11 antigravity：通过全量门禁复核，提交 PR 合并
