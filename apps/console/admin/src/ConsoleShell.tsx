@@ -6,12 +6,12 @@ import type { JxPageDescriptor } from '@jx/platform/contracts'
 import { isInferenceRoute } from '@jx/inference'
 import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
-import type { AuthorizedClientApp, ConsoleNotification, Session } from './api'
+import type { AuthorizedClientApp, ConsoleApi, ConsoleNotification, Session } from './api'
 import { schemes, type Appearance } from './appearance'
 import { routePath, type ConsoleRoute } from './console-route'
 import { MessageDrawer, notificationRoute, NotificationToast, useNotifications } from './notifications'
 import { renderMenuIcon } from './pages/form-controls'
-import { PreferencesDrawer, ProfilePreferences } from './Preferences'
+import { PreferencesDrawer, ProfilePreferences, type ProfileSection } from './Preferences'
 import { WorkspaceBar, type TabsController } from './workspace-tabs'
 
 const coreModules = [
@@ -27,12 +27,12 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
   if (isInferenceRoute(page.id)) return 'intelligence'
-  if (['agent-services', 'models', 'models-playground', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas'].includes(page.id)) return 'intelligence'
+  if (['agent-services', 'models', 'models-playground', 'vault', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
-  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'agent-services': 'Agent services',
+  home: 'Overview', 'app-center': 'App center', models: 'Model services', vault: 'Vault', 'agent-services': 'Agent services',
   'mcp-services': 'MCP services', plugins: 'Plugin marketplace',
   'dsh-runtime': 'DSH runtime & plugins', 'usage-quotas': 'Usage & quota tiers',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
@@ -45,7 +45,7 @@ const english: Record<string, string> = {
   'ota-settings': 'System & audit',
 }
 
-export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, enterprise, systemName, systemCopyright,
+export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, api, enterprise, systemName, systemCopyright,
   installedApps, standaloneApp, hasConsoleMenus = true, loggingOut, logout, switchWorkspace, children,
   appearance, change, tabs, onAccessError }: {
   pages: readonly JxPageDescriptor[]
@@ -53,6 +53,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   activeRoute: ConsoleRoute
   navigate(route: ConsoleRoute, event?: MouseEvent<HTMLAnchorElement>): void
   session: Session
+  api?: ConsoleApi
   enterprise?: EnterpriseProfile | null
   systemName?: string
   systemCopyright?: string
@@ -69,7 +70,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   onAccessError(error: unknown): void
 }) {
   const [settings, setSettings] = useState(false)
-  const [profile, setProfile] = useState<'个人资料' | '偏好设置' | null>(null)
+  const [profile, setProfile] = useState<ProfileSection | null>(null)
   const [account, setAccount] = useState(false)
   const [theme, setTheme] = useState(false)
   const [message, setMessage] = useState(false)
@@ -225,6 +226,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     { type: 'separator', id: 'account-sep' },
     { id: 'profile', label: '个人中心', icon: <Building2 size={15} /> },
     { id: 'settings', label: '个人中心 · 偏好设置', icon: <Settings size={15} /> },
+    { id: 'vault', label: '个人中心 · 保险库', icon: <LockKeyhole size={15} /> },
     { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} />, disabled: loggingOut },
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
@@ -362,6 +364,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
             if (id === 'workspace') switchWorkspace()
             if (id === 'profile') setProfile('个人资料')
             if (id === 'settings') setProfile('偏好设置')
+            if (id === 'vault') setProfile('保险库')
             if (id === 'logout') logout()
           }} />
       </div>
@@ -398,9 +401,14 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
       <Button variant="primary" className="jx-pref-floating" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={17} />} />}
     <PreferencesDrawer open={settings} close={() => setSettings(false)} value={appearance} update={change} />
-    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} close={() => setProfile(null)} save={change}
+    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} api={api} close={() => setProfile(null)} save={change}
       lock={() => { setProfile(null); setLockPrompt(true) }} switchWorkspace={() => { setProfile(null); switchWorkspace() }}
-      openLogs={() => { setProfile(null); navigate('audit-notify') }} openMessages={() => { setProfile(null); setMessage(true) }} />}
+      openLogs={() => { setProfile(null); navigate('audit-notify') }} openMessages={() => { setProfile(null); setMessage(true) }}
+      onUseVaultInModel={item => {
+        setProfile(null)
+        history.pushState(null, '', `/admin/?section=models&vault=${encodeURIComponent(item.id)}#add-provider`)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }} />}
     <MessageDrawer open={message} close={() => setMessage(false)} openItem={openNotification} onError={onAccessError} />
     {!lockCode && <NotificationToast openItem={openNotification} />}
     {search && <SearchPalette pages={pages} label={pageLabel} favorites={tabs.favorites} close={() => setSearch(false)}

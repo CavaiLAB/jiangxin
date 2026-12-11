@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
-  ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
+  ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, LockKeyhole, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
 } from 'lucide-react'
 import {
   Button, Input, Menu, Modal, SegmentedTabs, Tag, type MenuEntry, type SegmentedTab,
@@ -11,14 +11,20 @@ import {
   Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner,
 } from '@jx/ui-kit'
 import {
-  message, RequestError, type Catalog, type Directory, type Model, type ModelGatewayApi, type Probe, type Upstream,
+  message, RequestError,
+  type Catalog, type Directory, type DirectoryProvider, type Model, type ModelGatewayApi,
+  type Probe, type Upstream, type VaultUpstreamOption,
 } from './api.ts'
 import { ModelForm, ProviderForm } from './Forms.tsx'
 import { BatchForm, batchBody, creditSummary } from './model-config.tsx'
 import { createPlayground } from './playground'
 import { useProviderDirectory } from './use-provider-directory.ts'
+import { createVaultRoute } from './vault-page.tsx'
 import workshop from './assets/model-workshop.webp'
-import { Brand, isSelfHostedProvider, kindFor, modalities, presetFor, providers, rowsFor, type ModelRow, type Preset } from './providers.tsx'
+import {
+  Brand, isSelfHostedProvider, kindFor, mergeDynamicProviders, modalities, presetFor, providers, rowsFor,
+  type ModelRow, type Preset,
+} from './providers.tsx'
 
 export interface PageProps {
   api: ModelGatewayApi
@@ -96,8 +102,15 @@ function ActionMenu({ label, variant = 'ghost', items, onSelect }: {
 
 export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canLinkDeployment = true }: PageProps) {
   const [selected, setSelected] = useState('')
+  const [dynamicProviders, setDynamicProviders] = useState<DirectoryProvider[]>()
+  const [vaultOptions, setVaultOptions] = useState<VaultUpstreamOption[] | undefined>(() => api.vaultUpstreamOptions ? [] : undefined)
+  const [initialVaultId, setInitialVaultId] = useState<string | null>(() => {
+    if (typeof location === 'undefined') return null
+    return new URLSearchParams(location.search).get('vault')
+  })
+  const allProviders = useMemo(() => mergeDynamicProviders(dynamicProviders), [dynamicProviders])
   const supplier = catalog.upstreams.find(s => s.id === selected) ?? catalog.upstreams[0]
-  const preset = supplier && presetFor(supplier)
+  const preset = supplier && presetFor(supplier, allProviders)
   const [editor, setEditor] = useState<Editor | undefined>(() =>
     location.hash === '#add-provider' ? { type: 'provider', preset: defaultAddPreset } : undefined)
   const [query, setQuery] = useState('')
@@ -111,7 +124,39 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
   const [error, setError] = useState('')
   const add = useRef<HTMLButtonElement>(null)
   const dirId = !preset || preset.id === 'gpuworks' || preset.id === 'custom' ? undefined : preset.id
-  const currentDirectory = useProviderDirectory(api.directory, dirId)
+  const currentDirectory = useProviderDirectory(api.directory, dirId, api.refreshProviderCatalog)
+
+  useEffect(() => {
+    if (!api.providerCatalog) return
+    const abort = new AbortController()
+    api.providerCatalog(abort.signal).then(
+      res => { if (!abort.signal.aborted) setDynamicProviders(res.providers) },
+      () => {},
+    )
+    return () => abort.abort()
+  }, [api])
+
+  useEffect(() => {
+    if (!api.vaultUpstreamOptions) return
+    const abort = new AbortController()
+    api.vaultUpstreamOptions(abort.signal).then(
+      opts => {
+        if (abort.signal.aborted) return
+        setVaultOptions(opts)
+        if (initialVaultId) {
+          const matchedVault = opts.find(v => v.id === initialVaultId)
+          if (matchedVault?.providerPreset) {
+            const matchedPreset = allProviders.find(p => p.id === matchedVault.providerPreset)
+            if (matchedPreset) {
+              setEditor(prev => prev?.type === 'provider' && !prev.item ? { ...prev, preset: matchedPreset } : prev)
+            }
+          }
+        }
+      },
+      () => {},
+    )
+    return () => abort.abort()
+  }, [api, editor?.type, initialVaultId, allProviders])
   const references = currentDirectory?.data?.models ?? emptyModels
   const rows = useMemo(() => supplier ? rowsFor(supplier, catalog.models, references) : [], [supplier, catalog.models, references])
   const needle = query.trim().toLowerCase()
@@ -145,7 +190,13 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
     setEditor(undefined)
     setModelTitle(null)
     setError('')
-    if (location.hash === '#add-provider') history.replaceState(null, '', location.pathname + location.search)
+    if (location.hash === '#add-provider' || initialVaultId) {
+      const params = new URLSearchParams(location.search)
+      params.delete('vault')
+      const qs = params.toString()
+      setInitialVaultId(null)
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''))
+    }
   }
   async function update(action: () => Promise<void>, success: string, after?: (c: Catalog) => void) {
     if (busy) return
@@ -167,7 +218,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
   }
 
   const hasConfig = rows.filter(x => x.registered).length
-  const editingPreset = editor?.type === 'provider' ? (editor.item ? presetFor(editor.item) : editor.preset) : undefined
+  const editingPreset = editor?.type === 'provider' ? (editor.item ? presetFor(editor.item, allProviders) : editor.preset) : undefined
   const isSheet = editor?.type === 'model' || editor?.type === 'batch' || (editor?.type === 'provider' && !!editingPreset)
   const batchTargets = rows.flatMap(row => row.registered && picked.includes(row.registered.name)
     ? [{ name: row.registered.name, revision: row.registered.revision }] : [])
@@ -193,9 +244,19 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
           connections={catalog.upstreams}
           models={catalog.models}
           preset={editingPreset}
+          allProviders={allProviders}
           onTitle={setModelTitle}
           choose={next => { setModelTitle(null); setEditor({ ...editor, preset: next }) }}
           readDirectory={api.directory}
+          refreshDirectory={api.refreshProviderCatalog}
+          discoverPreview={api.discoverPreview}
+          vaultOptions={vaultOptions}
+          initialVaultId={!editor.item ? initialVaultId : null}
+          onOpenVault={api.vaultItems ? () => {
+            close()
+            history.pushState(null, '', '/admin/?section=vault')
+            window.dispatchEvent(new PopStateEvent('popstate'))
+          } : undefined}
           busy={busy}
           close={close}
           save={input => void update(
@@ -258,15 +319,30 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
           </dl>
         </div>
         <img className="workshop-art" src={workshop} alt="" />
-        <Button
-          ref={add}
-          variant="primary"
-          onClick={() => open({ type: 'provider', preset: defaultAddPreset })}
-          disabled={busy}
-          icon={<Plus size={16} />}
-        >
-          添加供应商
-        </Button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {api.vaultItems && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              icon={<LockKeyhole size={15} />}
+              onClick={() => {
+                history.pushState(null, '', '/admin/?section=vault')
+                window.dispatchEvent(new PopStateEvent('popstate'))
+              }}
+            >
+              保险库
+            </Button>
+          )}
+          <Button
+            ref={add}
+            variant="primary"
+            onClick={() => open({ type: 'provider', preset: defaultAddPreset })}
+            disabled={busy}
+            icon={<Plus size={16} />}
+          >
+            添加供应商
+          </Button>
+        </div>
       </header>
       {!editor && (error || notice) && <Feedback error={!!error} text={error || notice} />}
       <div className="provider-workbench">
@@ -290,7 +366,12 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
                   <div className="supplier-title-line">
                     <h2>{supplier.label}</h2>
                     <Tag tone="info">{isSelfHostedProvider(supplier.provider) ? '自托管' : '公网直连'}</Tag>
-                    {keyCount > 0 ? (
+                    {supplier.vaultItemId ? (
+                      <Tag tone="success">
+                        <LockKeyhole size={12} aria-hidden="true" /> 保险库 · {supplier.vaultItemName || supplier.vaultItemId}
+                        {supplier.vaultVersion ? ` (v${supplier.vaultVersion})` : ''}
+                      </Tag>
+                    ) : keyCount > 0 ? (
                       <Tag tone="success"><KeyRound size={12} aria-hidden="true" /> 已托管 {keyCount} 组密钥</Tag>
                     ) : supplier.credentialRef ? (
                       <Tag tone="info">部署挂载凭据</Tag>
@@ -373,12 +454,25 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
               <Button size="sm" variant="outline" disabled={busy || !batchTargets.length} onClick={() => open({ type: 'batch' })}>批量配置</Button>
             </div>
             {dirId && (
-              <div className="directory-caption">
-                {currentDirectory?.error
-                  ? '公开目录暂不可用，可同步账号或手动配置。'
-                  : !currentDirectory?.data
-                    ? '正在读取 Models.dev 参考目录…'
-                    : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '') + '，账号可用性以供应商同步或测试调用结果为准。'}
+              <div className="directory-caption" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>
+                  {currentDirectory?.error
+                    ? '公开目录暂不可用，可同步账号或手动配置。'
+                    : !currentDirectory?.data
+                      ? '正在读取 Models.dev 参考目录…'
+                      : '规格来自 Models.dev' + (currentDirectory.data.stale ? '（缓存）' : '')
+                        + (currentDirectory.data.fetchedAt ? ' · ' + new Date(currentDirectory.data.fetchedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+                        + '，账号可用性以供应商同步或测试调用结果为准。'}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={currentDirectory.loading || currentDirectory.refreshing}
+                  icon={<RefreshCw size={12} />}
+                  onClick={() => void currentDirectory.forceRefresh()}
+                >
+                  {currentDirectory.refreshing ? '正在同步…' : '刷新公开目录'}
+                </Button>
               </div>
             )}
             <div className="console-table-wrap">
@@ -651,6 +745,12 @@ export const modelServicesPlugin = {
         id: 'models-playground', routes: ['models-playground'], group: '服务管理', label: '试验场',
         audience: 'workspace', order: 11, icon: () => <Radio aria-hidden="true" />, Component: createPlayground(api),
       }), 'jx.model-services: playground')
+    }
+    if (api.vaultItems) {
+      ctx.effect(() => ctx['jx.pages'].register({
+        id: 'vault', routes: ['vault'], group: '服务管理', label: '保险库',
+        order: 12, icon: () => <LockKeyhole aria-hidden="true" />, Component: createVaultRoute(api),
+      }), 'jx.model-services: vault')
     }
   },
 }

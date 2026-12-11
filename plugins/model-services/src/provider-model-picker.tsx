@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search } from 'lucide-react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Capabilities, Directory, DirectoryModel } from './api.ts'
 import { creditSummary, referenceCredits } from './model-config.tsx'
@@ -10,11 +10,17 @@ interface Props {
   preset: Preset
   directory?: Directory
   loading: boolean
+  refreshingDirectory?: boolean
   error?: string
   retry(): void
+  onRefreshDirectory?(): void
   selected: string[]
   onChange(next: string[]): void
   discovered?: string[]
+  discoveringUpstream?: boolean
+  discoverNotice?: string
+  discoverError?: string
+  onDiscoverUpstream?(): void
   configurations?: Record<string, Capabilities | null | undefined>
   onConfigure?(id: string): void
   onBatch?(): void
@@ -49,11 +55,17 @@ export function ProviderModelPicker({
   preset,
   directory,
   loading,
+  refreshingDirectory = false,
   error,
   retry,
+  onRefreshDirectory,
   selected,
   onChange,
   discovered = emptyIds,
+  discoveringUpstream = false,
+  discoverNotice,
+  discoverError,
+  onDiscoverUpstream,
   configurations = emptyConfigurations,
   onConfigure,
   onBatch,
@@ -105,16 +117,16 @@ export function ProviderModelPicker({
     setPage(0)
   }
 
-  const date = directory?.fetchedAt ? new Date(directory.fetchedAt).toLocaleDateString('zh-CN') : ''
+  const date = directory?.fetchedAt ? new Date(directory.fetchedAt).toLocaleString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
   let source = ''
-  if (noCatalog) source = accountIds.size ? '模型来自本部署的同步结果，也可以手动添加 ID。' : '可手动添加模型 ID，或在保存连接后一键同步。'
+  if (noCatalog) source = accountIds.size ? '模型来自本部署的同步结果，也可以手动添加 ID。' : '可从接口直接拉取最新模型，也可手动添加模型 ID。'
   else if (error) source = '公开目录读取失败，可手动添加模型 ID。' + error
   else if (loading) source = '正在读取公开模型目录…'
-  else if (directory) source = 'Models.dev' + (directory.stale ? ' · 目录缓存' : ' · 参考目录') + (date ? ' · ' + date : '')
+  else if (directory) source = 'Models.dev' + (directory.stale ? ' · 目录缓存' : ' · 实时参考目录') + (date ? ' · ' + date : '')
   let empty = '暂无目录模型，请在下方输入供应商模型 ID 添加。'
   if (onlySelected) empty = '没有符合条件的已选模型。'
   else if (needle) empty = '没有匹配的模型。'
-  else if (noCatalog) empty = '暂无已同步的模型，可在下方输入模型 ID 直接添加并启用。'
+  else if (noCatalog) empty = '暂无已同步的模型，可点上方「从接口获取最新模型」或在下方输入模型 ID 直接添加。'
   else if (loading) empty = '正在加载模型…'
 
   return (
@@ -126,6 +138,18 @@ export function ProviderModelPicker({
       <div className="picker-tools">
         {onBatch && <Button type="button" variant="outline" size="sm" disabled={!chosen.size} onClick={onBatch}>批量配置</Button>}
         <Button type="button" variant="outline" size="sm" aria-pressed={onlySelected} onClick={() => { setOnlySelected(!onlySelected); setPage(0) }}>仅看已选</Button>
+        {onDiscoverUpstream && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={discoveringUpstream}
+            icon={<RefreshCw size={13} />}
+            onClick={() => { setPage(0); onDiscoverUpstream() }}
+          >
+            {discoveringUpstream ? '正在获取…' : '从接口获取最新模型'}
+          </Button>
+        )}
         <div className="model-search">
           <Input
             type="search"
@@ -138,6 +162,11 @@ export function ProviderModelPicker({
           />
         </div>
       </div>
+      {(discoverError || discoverNotice) && (
+        <p className="picker-discover-feedback" data-error={Boolean(discoverError)}>
+          {discoverError || discoverNotice}
+        </p>
+      )}
       <div className="picker-grid">
         <div className="picker-table-scroll">
           <table aria-label="供应商模型配置">
@@ -256,7 +285,23 @@ export function ProviderModelPicker({
       {source && (
         <div className="picker-source">
           <span role="status">{source}</span>
-          {!noCatalog && (error || directory?.stale) && <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={retry}>重试</Button>}
+          {!noCatalog && (error || directory?.stale) && (
+            <Button type="button" size="sm" variant="ghost" disabled={loading || refreshingDirectory} onClick={onRefreshDirectory ?? retry}>
+              重试
+            </Button>
+          )}
+          {!noCatalog && !error && !directory?.stale && onRefreshDirectory && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={loading || refreshingDirectory}
+              icon={<RefreshCw size={12} />}
+              onClick={onRefreshDirectory}
+            >
+              {refreshingDirectory ? '正在同步…' : '刷新公开目录'}
+            </Button>
+          )}
         </div>
       )}
     </section>

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import { Check, Clipboard, RotateCcw } from 'lucide-react'
-import type { Session } from './api'
+import { VaultWorkbench } from '@jx/model-services'
+import type { ConsoleApi, Session, VaultItem } from './api'
 import { backgrounds, colors, defaults, layouts, schemes, tabStyles, type Appearance, type BooleanPreference } from './appearance'
 import { formatDate, Segments } from './pages/workbench'
 import { useNotifications } from './notifications'
@@ -96,10 +97,11 @@ export function PreferencesDrawer({ open, close, value, update }: { open: boolea
   </Drawer>
 }
 
-const profileSections = ['个人资料', '账号安全', '偏好设置', '我的身份', '我的组织', '消息接收', '登录日志'] as const
-export function ProfilePreferences({ initial, value, session, workspace, close, save, lock, switchWorkspace, openLogs, openMessages }: {
-  initial: typeof profileSections[number]; value: Appearance; session: Session; workspace: string; close(): void; save: Update
-  lock(): void; switchWorkspace(): void; openLogs(): void; openMessages(): void
+const profileSections = ['个人资料', '账号安全', '偏好设置', '保险库', '我的身份', '我的组织', '消息接收', '登录日志'] as const
+export type ProfileSection = typeof profileSections[number]
+export function ProfilePreferences({ initial, value, session, workspace, api, close, save, lock, switchWorkspace, openLogs, openMessages, onUseVaultInModel }: {
+  initial: ProfileSection; value: Appearance; session: Session; workspace: string; api?: ConsoleApi; close(): void; save: Update
+  lock(): void; switchWorkspace(): void; openLogs(): void; openMessages(): void; onUseVaultInModel?(item: VaultItem): void
 }) {
   const [section, setSection] = useState(initial)
   const [draft, setDraft] = useState(value)
@@ -125,7 +127,11 @@ export function ProfilePreferences({ initial, value, session, workspace, close, 
         <div className="jx-profile-scroll">
           {section === '偏好设置' ? sections.map(item => <section key={item.id} className="jx-profile-section">
             <h3>{item.label}</h3><PreferencesFields section={item.id} value={draft} update={patch => setDraft(previous => ({ ...previous, ...patch }))} />
-          </section>) : <section className="jx-profile-section">{summary[section]}</section>}
+          </section>) : section === '保险库' && api ? (
+            <section className="jx-profile-section">
+              <VaultWorkbench api={api} embedded onUseInModelService={onUseVaultInModel} />
+            </section>
+          ) : <section className="jx-profile-section">{summary[section]}</section>}
         </div>
       </section>
     </div>
