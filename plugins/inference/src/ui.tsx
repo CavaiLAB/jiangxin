@@ -96,7 +96,7 @@ export function InputField({ label, description, error, ...input }: ComponentPro
 export function SearchBox({ value, onChange, label = '搜索', placeholder = '搜索名称、模型、路由或节点' }: {
   value: string; onChange(value: string): void; label?: string; placeholder?: string
 }) {
-  return <div className="inference-search"><Search size={15} aria-hidden /><Input aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} /></div>
+  return <div className="inference-search"><Input icon={<Search size={15} aria-hidden />} aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} /></div>
 }
 export function EmptyBox({ label = '暂无数据', description = '调整筛选条件，或在上方添加资源。' }: { label?: string; description?: string }) {
   return <div className="inference-empty" role="status"><svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden>
