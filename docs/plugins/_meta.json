@@ -12,6 +12,7 @@
   "integrations",
   "connections",
   "ota-market",
+  "cluster-observability",
   {"type": "section-header", "label": "工作区"},
   "brand-theme",
   "user-profile",

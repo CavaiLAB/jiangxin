@@ -46,6 +46,8 @@ const english: Record<string, string> = {
   'ota-overview': 'Overview', 'ota-apps': 'Apps & releases', 'ota-bundles': 'Release bundles',
   'ota-groups': 'Groups & deployments', 'ota-devices': 'Devices', 'ota-operations': 'Operations',
   'ota-settings': 'System & audit',
+  'obs-overview': 'Overview', 'obs-nodes': 'Nodes & servers', 'obs-metrics': 'Metrics',
+  'obs-logs': 'Log center', 'obs-traces': 'Distributed tracing', 'obs-settings': 'Monitoring settings',
 }
 
 export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, api, enterprise, systemName, systemCopyright,

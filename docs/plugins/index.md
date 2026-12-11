@@ -22,6 +22,7 @@
 | [集成中心与登录方式](integrations.md) | 配置短信、邮件投递，调整网页和客户端的登录入口。 |
 | [连接器账号与管理](connections.md) | 成员授权自己的第三方账号，工作空间管理员管理开放范围。 |
 | [OTA 软件市场](ota-market.md) | 在应用中心一键启用，免二次登录管理软件版本、发布包、灰度投放与终端队列。 |
+| [节点与可观测中心](cluster-observability.md) | 查看 K3s 节点与单机服务器运行状态、执行节点 Cordon/Uncordon 调度控制，并联动 ELK、Prometheus、Grafana、OTel 全链路追踪与单机 Aspire 面板。 |
 
 ## 工作区
 
