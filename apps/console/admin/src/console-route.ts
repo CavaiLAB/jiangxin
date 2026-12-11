@@ -28,10 +28,10 @@ function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)
 }
 
-export type PluginAppRoute = `ota-${string}` | `app:${string}`
+export type PluginAppRoute = `ota-${string}` | `obs-${string}` | `app:${string}`
 
 export function isPluginAppRoute(section: string | null): section is PluginAppRoute {
-  return typeof section === 'string' && /^(?:ota-[a-z0-9_-]+|app:[a-z0-9._-]+:[a-z0-9._-]+)$/.test(section)
+  return typeof section === 'string' && /^(?:ota-[a-z0-9_-]+|obs-[a-z0-9_-]+|app:[a-z0-9._-]+:[a-z0-9._-]+)$/.test(section)
 }
 
 export function currentStandaloneApp(): string | null {
@@ -42,6 +42,7 @@ export function currentStandaloneApp(): string | null {
 
 export function defaultPluginRouteForApp(appCode: string): string {
   if (appCode === 'ota_market') return 'ota-overview'
+  if (appCode === 'k3s_observability') return 'obs-overview'
   return `app:${appCode}:overview`
 }
 

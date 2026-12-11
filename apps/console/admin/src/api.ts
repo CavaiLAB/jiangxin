@@ -11,6 +11,7 @@ import type {
   VaultItemInput, VaultOverview, VaultRevealResult, VaultUpstreamOption, VaultVersionHistory,
 } from '@jx/model-services'
 import type { InferenceApi } from '@jx/inference'
+import { type ClusterObservabilityApi } from '@jx/cluster-observability'
 import { createOtaMarketApi, type OtaMarketApi } from '@jx/ota-market'
 import { RequestError } from '@jx/platform/contracts'
 
@@ -89,6 +90,7 @@ export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorA
   operations?: Partial<OperationsApi>
   inference?: InferenceApi
   otaMarket?: OtaMarketApi
+  clusterObservability?: ClusterObservabilityApi
   session(signal?: AbortSignal): Promise<Session>
   consoleAccess?(signal?: AbortSignal, tenantId?: string): Promise<ConsoleAccessStatus>
   appPermissions?(appCode: string, signal?: AbortSignal): Promise<AppPermissionsSnapshot>

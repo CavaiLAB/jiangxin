@@ -290,9 +290,14 @@ export function App({
   const standaloneApp = standaloneAppCode
     ? effectiveApps.find(a => a.code === standaloneAppCode) ?? {
         code: standaloneAppCode,
-        name: standaloneAppCode === 'ota_market' ? 'OTA 软件市场' : standaloneAppCode,
+        name:
+          standaloneAppCode === 'ota_market'
+            ? 'OTA 软件市场'
+            : standaloneAppCode === 'k3s_observability'
+              ? '节点与可观测中心'
+              : standaloneAppCode,
         kind: 'official' as const,
-        icon: 'bi:cloud-arrow-up-fill',
+        icon: standaloneAppCode === 'k3s_observability' ? 'bi:hdd-network-fill' : 'bi:cloud-arrow-up-fill',
         entryUrl: null,
         description: '',
         deliveryMode: 'builtin_plugin' as const,

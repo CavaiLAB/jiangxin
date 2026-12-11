@@ -1,0 +1,15 @@
+# 单机版按需叠加的轻量 Aspire Dashboard 可观测容器
+# 用法：docker compose --env-file deploy/standalone/observability/.env.example \
+#         -f <主 compose.yaml> -f deploy/standalone/observability/compose.observability.aspire.yaml up -d
+services:
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
+    restart: unless-stopped
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "${JX_ASPIRE_ALLOW_ANONYMOUS:-false}"
+      DASHBOARD__FRONTEND__AUTHMODE: "${JX_ASPIRE_AUTH_MODE:-BrowserToken}"
+      DASHBOARD__FRONTEND__BROWSERTOKEN: "${JX_ASPIRE_BROWSER_TOKEN:-}"
+      DASHBOARD__OTLP__AUTHMODE: "${JX_ASPIRE_OTLP_AUTH_MODE:-Unsecured}"
+    ports:
+      - "${JX_ASPIRE_BIND_HOST:-127.0.0.1}:${JX_ASPIRE_UI_PORT:-18888}:18888"
+      - "${JX_ASPIRE_BIND_HOST:-127.0.0.1}:${JX_ASPIRE_OTLP_PORT:-18889}:18889"

@@ -18,6 +18,7 @@
 | [`connections/`](connections/README.md) | `@jx/connections` | 账号与管理页面插件（纯浏览器） | 成员连接、重新授权与断开，工作空间管理员开放、收回与查询合计 |
 | [`integrations/`](integrations/README.md) | `@jx/integrations` | 管理端页面插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「集成中心」页面：云供应商账号、短信与邮件模板、投递场景绑定 |
 | [`ota-market/`](ota-market/README.md) | `@jx/ota-market` | 管理端应用插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「OTA 软件市场」七大原生模块（运行概览、应用与发布、发布包、群组与投放、终端与队列、运维中心、系统与审计），支持嵌入菜单与独立新标签页双模式及网关同源免二次登录调用 |
+| [`cluster-observability/`](cluster-observability/README.md) | `@jx/cluster-observability` | 管理端应用插件（纯浏览器） | 通过 `ctx['jx.pages']` 注册「节点与可观测中心」六大原生模块（运行总览、节点与服务器含 Cordon/Uncordon、指标监控、日志中心、全链路追踪、监控配置与探测），按 K3s 集群版与单机 Aspire 形态自动适配，支持双打开模式与部署预置开箱即用 |
 | [`auth-password/`](auth-password/README.md) | `@jx/auth-password` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册账号密码登录页签，同时导出 `PasswordForm` 供单点登录绑定核验复用 |
 | [`auth-code/`](auth-code/README.md) | `@jx/auth-code` | 认证渠道插件（纯浏览器） | 通过 `ctx['jx.auth.channels']` 注册短信登录页签、邮箱验证码登录入口与邮箱注册入口 |
 | [`auth-wechat/`](auth-wechat/README.md) | `@jx/auth-wechat` | 认证渠道插件 + 小程序 | 通过 `ctx['jx.auth.channels']` 注册微信小程序扫码登录入口；同目录 [`miniprogram/`](auth-wechat/miniprogram/README.md) 为扫码确认小程序源码 |

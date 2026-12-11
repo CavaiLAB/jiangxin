@@ -86,6 +86,9 @@ if (endpoints.McpRunner is { } mcpRunner && File.Exists(runnerTokenPath))
         .WithHttpHealthCheck("/healthz");
 }
 var platform = KunResource("platform")
+    .WithOtlpExporter()
+    .WithEnvironment("QIAN_Observability__Edition", "standalone-aspire")
+    .WithEnvironment("QIAN_Observability__ServiceName", "kun-platform")
     .WithHttpEndpoint(port: endpoints.Issuer.Port, isProxied: false)
     .WithHttpHealthCheck("/readyz")
     .WaitForCompletion(migrate)
@@ -93,11 +96,15 @@ var platform = KunResource("platform")
 if (endpoints.Ota is { } otaService)
 {
     KunResource("ota")
+        .WithOtlpExporter()
         .WithHttpEndpoint(port: otaService.BaseUrl.Port, isProxied: false)
         .WithHttpHealthCheck("/healthz")
         .WaitFor(platform);
 }
 var gateway = KunResource("gateway")
+    .WithOtlpExporter()
+    .WithEnvironment("QIAN_Observability__Edition", "standalone-aspire")
+    .WithEnvironment("QIAN_Observability__ServiceName", "kun-gateway")
     .WithHttpEndpoint(port: endpoints.Gateway.Port, isProxied: false)
     .WithHttpsEndpoint(port: endpoints.GatewayTls.Port, isProxied: false)
     .WithHttpHealthCheck("/readyz", endpointName: "http")

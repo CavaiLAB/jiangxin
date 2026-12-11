@@ -114,7 +114,7 @@ pnpm --filter @jx/console dev:auth
 | [`versions.json`](versions.json) 与 [`tools/check-versions.mjs`](tools/check-versions.mjs) | 版本矩阵与它的核对脚本：这一版匠心配哪一版 Kun、DSH 与工具链，说明见[版本矩阵](docs/17-versions.md) | 已有。核对是 `pnpm run check` 的第一步，CI 的 `contracts` 工作流也跑 |
 | [`brand/`](brand/README.md) | 匠心 logo 的原图，不在任何代码许可之内 | 已有 |
 | [`design/`](design/README.md) | 界面设计的静态 HTML 样张（客户端整体外壳 20 张画板、桌面欢迎页与浏览器登录样张、界面用色样张）及本机预览脚本，供前端实现对照结构与样式取值，不进构建产物 | 已有 |
-| `deploy/` | 产品的部署清单 | 规划：目录还没有建 |
+| [`deploy/`](deploy/README.md) | 部署与可观测配置清单：K3s 集群版观测栈（OTel Collector、ELK、Prometheus、Grafana、链路追踪、最小权限节点调度 RBAC 与 Kun 预置 ConfigMap）及单机版按需 Aspire Dashboard Compose 叠加清单 | 已有可观测与节点监控清单；完整的两套产品部署清单仍在规划 |
 | [`website/`](website/README.md) | 官网与开发文档，分别构建、独立发布 | 已有 |
 | `.github/workflows/` | CI：`docs-site`、`frontend`、`workspace`、`contracts`、`pm`、`desktop`、`distribution`、`vendor`、`egress`、`licenses`、`checks`、`codeql` 十二个工作流 | 已有。各管什么、哪些检查只在本机跑，见 [AGENTS.md](AGENTS.md) 的「产品的代码」 |
 | `docs/` | 平台的文档，见下面的[文档](#文档) | — |
