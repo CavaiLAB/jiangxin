@@ -11,6 +11,7 @@
   "inference",
   "integrations",
   "connections",
+  "ota-market",
   {"type": "section-header", "label": "工作区"},
   "brand-theme",
   "user-profile",

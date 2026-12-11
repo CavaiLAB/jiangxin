@@ -12,7 +12,9 @@ const demoSpace: EnterpriseSpace = {
   code: 'demo',
   name: '匠心示范工厂',
   status: 'active',
-  identityEnabled: true,
+  memberCount: 12,
+  pendingApprovalCount: 0,
+  createdAt: '2026-12-01T00:00:00Z',
 }
 
 const ALL_OTA_BUTTONS: OtaButtonCode[] = [
@@ -21,6 +23,16 @@ const ALL_OTA_BUTTONS: OtaButtonCode[] = [
   'device.enroll', 'device.operate', 'operations.export',
   'apikey.manage', 'notify.manage', 'audit.read',
 ]
+
+const otaMenu = (code: string, name: string, sortOrder: number) => ({
+  id: code,
+  parentId: null,
+  code,
+  name,
+  icon: 'bi:grid',
+  type: 2,
+  sortOrder,
+})
 
 function buildMockOtaFetch() {
   const calls: { url: string; method: string; headers: Record<string, string> }[] = []
@@ -158,8 +170,8 @@ function buildMockOtaFetch() {
       id: 'bnd-1',
       name: '2026Q4 边缘采集套件',
       notes: '整套产线升级单',
-      status: 'draft' as const,
-      channel: null,
+      status: 'draft' as 'draft' | 'published',
+      channel: null as string | null,
       members: [
         {
           id: 'bm-1',
@@ -308,7 +320,7 @@ function buildMockOtaFetch() {
     }
     if (path === '/api/apps/ota/v1/bundles' && method === 'GET') return json(bundles)
     if (path.startsWith('/api/apps/ota/v1/bundles/') && path.endsWith('/publish')) {
-      bundles[0] = { ...bundles[0]!, status: 'published' as unknown as 'draft', channel: 'stable' }
+      bundles[0] = { ...bundles[0]!, status: 'published', channel: 'stable' }
       return json(bundles[0])
     }
     if (path === '/api/apps/ota/v1/groups' && method === 'GET') return json(groups)
@@ -513,6 +525,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
       consoleAccess: async () => ({
         allowed: true,
         hasConsoleMenus: true,
+        consoleMenuIds: [],
         isPlatform: true,
         isAdministrator: true,
         tenantId: demoSpace.tenantId,
@@ -520,6 +533,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',
@@ -527,13 +541,13 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
             deliveryMode: 'builtin_plugin',
             openMode: 'embed_menu',
             menus: [
-              { code: 'ota.overview', name: '总览', sortOrder: 1 },
-              { code: 'ota.apps', name: '应用与版本', sortOrder: 2 },
-              { code: 'ota.bundles', name: '发布单', sortOrder: 3 },
-              { code: 'ota.groups', name: '分组与部署', sortOrder: 4 },
-              { code: 'ota.devices', name: '设备管理', sortOrder: 5 },
-              { code: 'ota.operations', name: '操作记录', sortOrder: 6 },
-              { code: 'ota.settings', name: '系统与审计', sortOrder: 7 },
+              otaMenu('ota.overview', '总览', 1),
+              otaMenu('ota.apps', '应用与版本', 2),
+              otaMenu('ota.bundles', '发布单', 3),
+              otaMenu('ota.groups', '分组与部署', 4),
+              otaMenu('ota.devices', '设备管理', 5),
+              otaMenu('ota.operations', '操作记录', 6),
+              otaMenu('ota.settings', '系统与审计', 7),
             ],
             buttons: ALL_OTA_BUTTONS,
           },
@@ -622,6 +636,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
       consoleAccess: async () => ({
         allowed: true,
         hasConsoleMenus: true,
+        consoleMenuIds: [],
         isPlatform: true,
         isAdministrator: true,
         tenantId: demoSpace.tenantId,
@@ -629,6 +644,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',
@@ -636,8 +652,8 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
             deliveryMode: 'builtin_plugin',
             openMode: 'new_tab',
             menus: [
-              { code: 'ota.overview', name: '总览', sortOrder: 1 },
-              { code: 'ota.apps', name: '应用与版本', sortOrder: 2 },
+              otaMenu('ota.overview', '总览', 1),
+              otaMenu('ota.apps', '应用与版本', 2),
             ],
             buttons: ['release.publish'],
           },
@@ -662,6 +678,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
       consoleAccess: async () => ({
         allowed: true,
         hasConsoleMenus: false,
+        consoleMenuIds: [],
         isPlatform: false,
         isAdministrator: false,
         tenantId: demoSpace.tenantId,
@@ -669,6 +686,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',
@@ -676,8 +694,8 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
             deliveryMode: 'builtin_plugin',
             openMode: 'embed_menu',
             menus: [
-              { code: 'ota.overview', name: '总览', sortOrder: 1 },
-              { code: 'ota.apps', name: '应用与版本', sortOrder: 2 },
+              otaMenu('ota.overview', '总览', 1),
+              otaMenu('ota.apps', '应用与版本', 2),
             ],
             buttons: ['release.publish'],
           },
