@@ -438,6 +438,41 @@ export function SpacePicker({ items, tenant, change, disabled }: { items: Enterp
   </div>
 }
 
+/**
+ * 查询栏里的一个筛选项（参照 JNPF 行内查询表单：标签在左、控件在右，控件统一宽度与高度）。
+ * 一律使用平台的 SelectBox，不再直接放原生 select，避免同一栏里出现高矮、样式不一的控件。
+ */
+export function QuerySelect({ label, ariaLabel, value, change, items, empty, disabled }: {
+  label: string
+  ariaLabel?: string
+  value: string
+  change(value: string): void
+  items: readonly SelectOption[]
+  empty?: string
+  disabled?: boolean
+}) {
+  const id = useId()
+  return <div className="jx-inline-select-field jx-query-field">
+    <label htmlFor={id}>{label}</label>
+    <SelectBox id={id} ariaLabel={ariaLabel ?? label} items={items} empty={empty} value={value} change={change} disabled={disabled} />
+  </div>
+}
+
+/** 查询栏里的日期筛选项，使用平台的 DatePickerBox，和下拉框同高同宽。 */
+export function QueryDate({ label, ariaLabel, value, change, placeholder = '不限（今天）' }: {
+  label: string
+  ariaLabel?: string
+  value: string
+  change(value: string): void
+  placeholder?: string
+}) {
+  const id = useId()
+  return <div className="jx-inline-select-field jx-query-field">
+    <label htmlFor={id}>{label}</label>
+    <DatePickerBox id={id} ariaLabel={ariaLabel ?? label} value={value} change={change} placeholder={placeholder} />
+  </div>
+}
+
 export function PermissionSpaceBar({ items, tenant, locked, select, left, actions }: {
   items: EnterpriseSpace[]
   tenant: string

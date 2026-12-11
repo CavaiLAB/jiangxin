@@ -49,15 +49,17 @@
   font-variant-numeric: tabular-nums;
 }
 .inference-detail, .inference-form { display: grid; gap: 12px; }
-.inference-form label { display: grid; gap: 5px; font-size: 13px; color: var(--dsw-alias-label-primary); }
-.inference-form select, .inference-form input, .inference-upstream select, .inference-toolbar input[type='date'] {
-  min-height: 32px;
-  border: 1px solid var(--dsw-alias-border-l2, #dce1ea);
-  border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
+.inference-form label { display: grid; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-primary); }
+:where(.inference-form, .inference-upstream, .inference-toolbar) :where(select:not([data-slot]), input:not([type='checkbox'], [type='radio'], [data-slot], [class*="_input_"])) {
+  box-sizing: border-box;
+  min-height: var(--jx-control-height, 34px);
+  border: 1px solid var(--jx-border, var(--dsw-alias-border-l2, #dce1ea));
+  border-radius: var(--jx-control-radius, 6px);
+  background: var(--jx-surface, var(--dsw-alias-bg-layer-1, #ffffff));
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  padding-inline: 10px;
+  font-size: var(--jx-control-font-size, 13px);
+  padding: 5px var(--jx-control-padding-x, 11px);
+  outline: none;
 }
 .inference-series {
   display: grid;

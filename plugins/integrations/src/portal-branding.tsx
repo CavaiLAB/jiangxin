@@ -3,9 +3,9 @@ import {
   ArrowRight, Boxes, Building2, CheckCircle2, CircleAlert, ImagePlus, KeyRound,
   Laptop, LayoutDashboard, Mail, Monitor, QrCode, RefreshCw, Smartphone, Trash2,
 } from 'lucide-react'
-import { Button, Input, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import {
   emptyEnterpriseProfile, ENTERPRISE_UPDATED_EVENT, enterpriseError, EnterpriseLogoCanvas,
   MAX_LOGO_BYTES, toEnterpriseDraft, toEnterpriseInput, type EnterpriseDraft,
@@ -291,10 +291,10 @@ export function PortalBrandingSettings({
                   <FieldLabel htmlFor={titleId}>
                     <span className="portal-field-label-line">
                       <SpotBadge num="②" active={activeSpot === 'title'} />
-                      <span>客户端与登录页展示名称 *</span>
+                      <span>客户端与登录页展示名称<span className="jx-req-star"> *</span></span>
                     </span>
                   </FieldLabel>
-                  <Input
+                  <FormInput
                     id={titleId}
                     value={draft.portalTitle}
                     disabled={busy}

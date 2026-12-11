@@ -24,6 +24,12 @@
   --jx-form-label-width: 90px;
   --jx-form-label-gap: 12px;
   --jx-form-control-height: 34px;
+  /* 统一输入类控件外框令牌：原生控件、DSH Input 外壳、下拉/日期触发器、多行输入全部引用同一组变量 */
+  --jx-control-height: var(--jx-form-control-height);
+  --jx-control-radius: max(4px, calc(var(--jx-radius, 8px) - 2px));
+  --jx-control-padding-x: 11px;
+  --jx-control-font-size: 13px;
+  --jx-query-control-width: 168px;
 }
 
 .jx-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -60,30 +66,117 @@
 .jx-work-title div:has(> h2) { margin-inline-end: auto; }
 .jx-work-title code { color: var(--jx-muted); font-size: 12px; }
 .jx-justify-end { justify-content: flex-end; }
-.jx-content-wrapper :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select),
-.jx-work-form :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea),
-.jx-pref-row select {
-  min-height: 34px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--jx-border);
-  border-radius: max(4px, calc(var(--jx-radius, 8px) - 2px));
-  background: var(--jx-surface); color: var(--jx-ink); font-size: 13px;
+/* ── 统一表单控件外观（参照 JNPF form-ui / Input.vue：一个控件只由唯一一层“外框”绘制边框/高度/圆角/焦点光晕）──
+ * 1. 纯文本单行输入优先使用 @jx/ui-kit 的 <FormInput>（单层 <input data-slot="form-input">），无多余 span 包裹；
+ * 2. 裸原生控件（未加 data-slot 的 input/select/textarea）在此用 :where() 元素级特异性（0,0,1）统一绘制外框；
+ * 3. 任何复合控件（FormInput 复合态、DSH Input 的 span 外壳、搜索胶囊、前后缀组合框）仅由外壳画框，内部 input 永久零边框、零 outline。 */
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) input:where(:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color], [type=hidden], [data-slot], [class*="_input_"])),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) select:where(:not([data-slot])),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) textarea:where(:not([data-slot])),
+:where(.jx-pref-row) select {
+  box-sizing: border-box;
+  min-height: var(--jx-control-height); max-width: 100%; padding: 5px var(--jx-control-padding-x); border: 1px solid var(--jx-border);
+  border-radius: var(--jx-control-radius);
+  background: var(--jx-surface); color: var(--jx-ink); font-size: var(--jx-control-font-size);
+  outline: none;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
-.jx-content-wrapper :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select)::placeholder,
-.jx-work-form :is(input, textarea)::placeholder {
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) :where(input, select, textarea)::placeholder {
   color: color-mix(in srgb, var(--jx-muted) 68%, transparent);
 }
-.jx-content-wrapper :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not(:disabled), select:not(:disabled)):hover,
-.jx-work-form :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not(:disabled), select:not(:disabled), textarea:not(:disabled)):hover {
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) input:where(:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color], [type=hidden], [data-slot], [class*="_input_"]):not(:disabled):not(:read-only):hover),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) select:where(:not([data-slot]):not(:disabled):hover),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) textarea:where(:not([data-slot]):not(:disabled):not(:read-only):hover) {
   border-color: color-mix(in srgb, var(--brand) 48%, var(--jx-border));
 }
-.jx-work-form :is(textarea, input:not([type=checkbox]):not([type=radio]), select):focus-visible,
-.jx-content-wrapper :is(input:not([type=checkbox]):not([type=radio]), select):focus-visible {
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) input:where(:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color], [type=hidden], [data-slot], [class*="_input_"]):focus-visible),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) select:where(:not([data-slot]):focus-visible),
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) textarea:where(:not([data-slot]):focus-visible) {
   outline: none; border-color: var(--brand);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 15%, transparent);
 }
 .jx-content-wrapper input[type=checkbox], .jx-work-form input[type=checkbox], .jx-pref-fields input { accent-color: var(--jx-accent); }
 .jx-content-wrapper textarea, .jx-work-form textarea { min-height: 68px; }
-.jx-content-wrapper .jx-work-toolbar input:not([type=checkbox]) { width: 180px; }
+.jx-content-wrapper .jx-work-toolbar input:not([type=checkbox]):not([data-slot]) { width: 180px; }
+
+/* ── 管理端内的 @jx/ui-kit Base UI 控件（SelectTrigger / DatePicker / Textarea）统一对齐 --jx-control-* 令牌 ── */
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) :is([data-slot=select-trigger], [data-slot=date-picker-trigger]) {
+  box-sizing: border-box; min-height: var(--jx-control-height); padding: 5px var(--jx-control-padding-x);
+  border: 1px solid var(--jx-border); border-radius: var(--jx-control-radius);
+  background: var(--jx-surface); color: var(--jx-ink); font-size: var(--jx-control-font-size);
+  outline: none; transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) [data-slot=textarea] {
+  box-sizing: border-box; padding: 8px var(--jx-control-padding-x);
+  border: 1px solid var(--jx-border); border-radius: var(--jx-control-radius);
+  background: var(--jx-surface); color: var(--jx-ink); font-size: var(--jx-control-font-size);
+  outline: none; transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) :is([data-slot=select-trigger], [data-slot=date-picker-trigger], [data-slot=textarea]):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--jx-border));
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) :is([data-slot=select-trigger], [data-slot=date-picker-trigger], [data-slot=textarea]):is(:focus-visible, [data-open]:not([data-open='false'])) {
+  outline: none; border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 15%, transparent);
+}
+
+/* ── 复合输入框外壳兜底（DSH primitives <Input> 的 span.wrap > input.input 与各类复合搜索/前后缀框）──
+ * 外壳承担唯一的一层外框，内部 input 在常态、悬停、聚焦、focus-visible 下强制清空边框、内边距与 outline。 */
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input) {
+  box-sizing: border-box; height: auto; min-height: var(--jx-control-height);
+  padding: 0 var(--jx-control-padding-x);
+  border: 1px solid var(--jx-border); border-radius: var(--jx-control-radius);
+  background: var(--jx-surface);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) [data-slot=password-input] span[class*="_wrap_"]:has(> input) {
+  display: flex; width: 100%; padding-inline-end: 36px;
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input:not(:disabled)):hover {
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--jx-border));
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input):focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 15%, transparent);
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input:disabled) {
+  background: var(--jx-subtle); cursor: not-allowed;
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input[aria-invalid=true]) {
+  border-color: var(--dsw-alias-state-danger, #dc2626);
+}
+:where(.jx-content-wrapper, .jx-work-form, .jx-work-modal, [data-jx-drawer]) span[class*="_wrap_"]:has(> input) > input {
+  min-height: 0; height: 32px; padding: 0; margin: 0;
+  border: 0; border-radius: 0; box-shadow: none; outline: none; background: transparent;
+  color: var(--jx-ink); font-size: var(--jx-control-font-size); line-height: 22px;
+}
+.console-shell :is(
+  span[class*="_wrap_"]:has(> input) > input,
+  [data-slot='form-input-group'] > input,
+  [data-slot='input-group'] input,
+  .jx-input-addon-group > input,
+  .jx-pill-search input,
+  .jx-select-search input,
+  .jx-icon-header-search input,
+  .jx-appcenter-search-pill input,
+  .jx-appcenter-tag-input-wrap input,
+  .jx-plugin-tag-input-wrap input,
+  .ota-search-box input,
+  .obs-search-box input
+):is(:focus, :focus-visible) {
+  border: 0; outline: none; box-shadow: none;
+}
+/* 表单项里的输入框占满整列（JNPF：控件 w-full），工具栏里的保持自身宽度 */
+:where([data-slot=field], .jx-form-col, .jx-field, .jx-work-form label, .inference-form label, .industry-combobox, .sys-number-unit-row, .jx-validated-control, .jx-search-input-compact) > span[class*="_wrap_"]:has(> input) {
+  display: flex; width: 100%;
+}
+
+/* ── 行内查询栏（参照 JNPF inline form：flex-wrap + 标签在左、控件统一宽高） ── */
+.jx-query-field .jx-select-trigger,
+.jx-report-filters .jx-inline-select-field .jx-select-trigger {
+  width: var(--jx-query-control-width); min-width: var(--jx-query-control-width);
+  min-height: var(--jx-control-height); padding: 5px 10px; font-size: var(--jx-control-font-size);
+}
 /* ── 标准表单载体（普通弹窗 Modal / 右侧抽屉 Drawer / 全屏弹层 FullScreen）与 24 栅格间距规范 ── */
 .jx-work-modal[role='dialog'] {
   --jx-modal-width: var(--jx-form-modal-sm);
@@ -718,8 +811,9 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
 }
 .jx-skill-dropzone[data-dragging=true] { background: var(--brand-tint); }
 .jx-kpi-strip {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
 }
+.jx-content-wrapper > .jx-kpi-strip { padding: 16px 20px 4px; }
 .jx-kpi-card {
   display: grid; gap: 4px; padding: 14px 16px; border-radius: 12px;
   border: 1px solid var(--jx-border); background: var(--jx-surface);
@@ -730,6 +824,7 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
 .jx-split-panels {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
 }
+.jx-content-wrapper > .jx-split-panels { padding: 0 16px 16px; }
 .jx-code-preview {
   margin: 0; padding: 12px 14px; border-radius: 10px; max-height: 320px; overflow: auto;
   border: 1px solid var(--jx-border); background: var(--jx-subtle);
@@ -744,7 +839,6 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
 .jx-user-drilldown { display: grid; gap: 14px; }
 @media (max-width: 980px) {
   .jx-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .jx-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jx-split-panels { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1030px) {
@@ -765,10 +859,10 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
 
 /* ── 自定义美化下拉框、下拉框树结构与日历时间选择框 ── */
 .jx-select-trigger {
-  width: 100%; min-height: 34px; padding: 5px 10px;
+  box-sizing: border-box; width: 100%; min-height: var(--jx-control-height); padding: 5px 10px;
   display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-  border: 1px solid var(--jx-border); border-radius: max(4px, calc(var(--jx-radius, 8px) - 2px));
-  background: var(--jx-surface); color: var(--jx-ink); font-size: 13px; text-align: start;
+  border: 1px solid var(--jx-border); border-radius: var(--jx-control-radius);
+  background: var(--jx-surface); color: var(--jx-ink); font-size: var(--jx-control-font-size); text-align: start;
   cursor: pointer; user-select: none;
   transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
@@ -1058,8 +1152,8 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
 .jx-icon-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .jx-input-addon-group {
-  display: flex; align-items: stretch; min-height: 34px; border: 1px solid var(--jx-border);
-  border-radius: max(4px, calc(var(--jx-radius, 8px) - 2px)); background: var(--jx-surface); overflow: hidden;
+  box-sizing: border-box; display: flex; align-items: stretch; min-height: var(--jx-control-height); border: 1px solid var(--jx-border);
+  border-radius: var(--jx-control-radius); background: var(--jx-surface); overflow: hidden;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .jx-input-addon-group:hover { border-color: color-mix(in srgb, var(--brand) 48%, var(--jx-border)); }
@@ -1865,13 +1959,20 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
   color: var(--jx-muted);
   pointer-events: none;
 }
-.jx-search-input-compact input {
+.jx-search-input-compact > input:not([data-slot='form-input-inner']) {
   width: 100%;
   min-height: 32px !important;
   height: 32px !important;
   padding-inline: 30px 10px !important;
-  border-radius: 6px !important;
+  border-radius: var(--jx-control-radius) !important;
   font-size: 12.5px !important;
+}
+.jx-search-input-compact > [data-slot='form-input-group'] {
+  min-height: 32px;
+}
+.jx-search-input-compact > [data-slot='form-input-group'] > [data-slot='form-input-inner'] {
+  height: 30px;
+  font-size: 12.5px;
 }
 .jx-plugin-tree-item {
   display: flex;
@@ -2944,7 +3045,7 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 10px 20px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--jx-border);
   background: var(--jx-surface);

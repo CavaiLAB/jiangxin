@@ -4,11 +4,11 @@ import {
   AlignJustify, ArrowLeft, ArrowRight, Blocks, Boxes, CheckCircle2, CircleAlert, Ellipsis, KeyRound, LockKeyhole, PanelLeftOpen, Plus, Radio, RefreshCw, Search, Server, Settings2, Trash2,
 } from 'lucide-react'
 import {
-  Button, Input, Menu, Modal, SegmentedTabs, Tag, type MenuEntry, type SegmentedTab,
+  Button, Menu, Modal, SegmentedTabs, Tag, type MenuEntry, type SegmentedTab,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import {
-  Drawer, Notice, NoticeDescription, PortalContainerProvider, Spinner,
+  Drawer, FormInput, Notice, NoticeDescription, PortalContainerProvider, Spinner,
 } from '@jx/ui-kit'
 import {
   message, RequestError,
@@ -665,7 +665,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canL
                 if (id) open({ type: 'model', supplier, row: rows.find(r => r.remote === id) ?? { remote: id } })
               }}
             >
-              <Input
+              <FormInput
                 aria-label="手动输入供应商模型 ID"
                 placeholder="手动输入供应商模型 ID（例如 deepseek-chat、qwen2.5-72b-instruct）"
                 value={manual}

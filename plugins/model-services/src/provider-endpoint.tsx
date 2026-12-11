@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Field, FieldDescription, FieldLabel } from '@jx/ui-kit'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Field, FieldDescription, FieldLabel, FormInput } from '@jx/ui-kit'
 import type { Preset } from './providers.tsx'
 
 /** 去掉末尾的斜杠：从末尾往前数有几个斜杠，再截掉。 */
@@ -18,7 +18,7 @@ export function ProviderEndpoint({ preset, value, change }: { preset: Preset; va
     <div className="endpoint-heading"><FieldLabel htmlFor={id}>Base URL（API 基础地址）</FieldLabel>
       {preset.url && <Button type="button" size="sm" variant="ghost" disabled={isDefault} onClick={() => change(preset.url)}>使用供应商默认地址</Button>}
     </div>
-    <Input id={id} name="url" type="url" required value={value} dir="ltr" autoComplete="off" spellCheck={false}
+    <FormInput id={id} name="url" type="url" required value={value} dir="ltr" autoComplete="off" spellCheck={false}
       aria-describedby={help} onChange={e => change(e.target.value)}
       placeholder={preset.group === '自托管' ? '输入部署环境的模型 API 地址' : 'https://…'} />
     <FieldDescription id={help}>

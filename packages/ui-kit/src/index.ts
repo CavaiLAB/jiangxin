@@ -27,6 +27,7 @@ export {
   FieldLabel,
   FieldSeparator,
 } from './field/Field.tsx'
+export { FormInput, type FormInputProps } from './form-input/FormInput.tsx'
 export {
   Notice,
   NoticeDescription,

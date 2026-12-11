@@ -274,8 +274,10 @@ body[data-ds-dark-theme] .jx-collapsed-entry > a[aria-current=page] {
 @keyframes jx-down { from { opacity: 0; transform: translateY(-10px); } }
 .jx-watermark { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 .jx-watermark text { fill: var(--jx-muted); opacity: .19; font-size: 13px; }
-.console-shell :is(a, button, input, select):focus-visible,
-.jx-pref-fields :is(button, input, select):focus-visible { outline: 2px solid var(--jx-accent); outline-offset: 2px; }
+/* 导航链接、动作按钮与原生开关保留外扩焦点环；输入类控件（input / select / textarea / 下拉触发器）统一由表单外框绘制内敛焦点光晕，
+ * 绝不给复合输入框内部 input 叠加矩形 outline（彻底杜绝「外层圆角框 + 内层方角蓝线框」的双框冲突）。 */
+.console-shell :is(a, button:not(.jx-select-trigger, [data-slot='select-trigger'], [data-slot='date-picker-trigger']), input[type=checkbox], input[type=radio], input[type=range]):focus-visible,
+.jx-pref-fields :is(button:not(.jx-select-trigger, [data-slot='select-trigger'], [data-slot='date-picker-trigger']), input[type=checkbox], input[type=radio], input[type=range]):focus-visible { outline: 2px solid var(--jx-accent); outline-offset: 2px; }
 
 .jx-tabbar {
   display: flex; flex: none; min-height: 40px; align-items: center; gap: 3px; padding-inline: 9px;

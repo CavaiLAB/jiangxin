@@ -1,8 +1,8 @@
 import { useId, useState, type ComponentProps, type FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, ExternalLink, KeyRound, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Field, FieldDescription, FieldError, FieldLabel, PasswordInput, Select, SelectContent,
+  Field, FieldDescription, FieldError, FieldLabel, FormInput, PasswordInput, Select, SelectContent,
   SelectItem, SelectTrigger, SelectValue, Textarea,
 } from '@jx/ui-kit'
 import { ProviderModelPicker } from './provider-model-picker.tsx'
@@ -24,12 +24,12 @@ const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
 const tenantId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 function value(data: FormData, name: string) { return String(data.get(name) ?? '').trim() }
 
-export function TextField({ label, hint, ...props }: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+export function TextField({ label, hint, ...props }: ComponentProps<typeof FormInput> & { label: string; hint?: string }) {
   const id = useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} {...props} />
+      <FormInput id={id} {...props} />
       {hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   )
@@ -181,9 +181,9 @@ export function ProviderForm({
     return (
       <div className="supplier-picker">
         <div className="model-search">
-          <Input
+          <FormInput
             type="search"
-            icon={<Search size={15} />}
+            leadingIcon={<Search size={15} />}
             aria-label="搜索供应商"
             placeholder="搜索名称，例如 DeepSeek、百炼"
             value={query}
@@ -598,7 +598,7 @@ export function ProviderForm({
                 <div className="api-key-rows">
                   {keyRows.map((row, index) => (
                     <div className="api-key-row" key={row.rowKey}>
-                      <Input
+                      <FormInput
                         aria-label={'密钥名称 ' + (index + 1)}
                         placeholder="名称"
                         maxLength={64}
@@ -657,14 +657,14 @@ export function ProviderForm({
                     </label>
                     {draft.saveToVault && (
                       <div className="vault-save-inline">
-                        <Input
+                        <FormInput
                           aria-label="保险库项目名称"
                           placeholder="保险库项目名称"
                           maxLength={100}
                           value={draft.saveVaultName ?? `${draft.label ?? item?.label ?? preset.label} 凭据`}
                           onChange={e => patch({ saveVaultName: e.target.value })}
                         />
-                        <Input
+                        <FormInput
                           aria-label="保险库项目编号"
                           placeholder="项目编号（如 deepseek-prod）"
                           pattern={idPattern}

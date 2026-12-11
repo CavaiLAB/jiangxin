@@ -17,7 +17,8 @@
 
 .jx-vault-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .jx-vault-search { width:260px; max-width:100%; }
-.jx-vault-env-select { height:32px; padding:0 10px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font-size:12px; }
+.jx-vault-env-select { height:var(--jx-control-height, 34px); padding:0 10px; border-radius:var(--jx-control-radius, 6px); border:1px solid var(--jx-border, var(--dsw-alias-border-l2)); background:var(--jx-surface, var(--dsw-alias-bg-base)); color:var(--dsw-alias-label-primary); font-size:var(--jx-control-font-size, 13px); outline:none; }
+.jx-vault-env-select:focus-visible { border-color:var(--brand, var(--dsw-alias-brand-primary)); box-shadow:0 0 0 2px color-mix(in srgb, var(--brand, var(--dsw-alias-brand-primary)) 15%, transparent); }
 
 .jx-vault-list { display:grid; gap:10px; }
 .jx-vault-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 18px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-base); transition:border-color 0.15s,background 0.15s; cursor:pointer; text-align:left; width:100%; }

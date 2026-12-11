@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   Activity, ArrowRight, Bot, Boxes, Download, Layers, MessageSquareText,
@@ -13,7 +13,7 @@ import type {
   Organization,
 } from '../api'
 import {
-  Badge, ReadStatus, Segments, SpacePicker, Table,
+  Badge, QueryDate, QuerySelect, ReadStatus, Segments, SpacePicker, Table,
   useRead, useSpace, Workspace,
 } from './workbench'
 import { SessionTrajectoryModal } from './AiUsageAnalytics'
@@ -33,6 +33,11 @@ const dayOptions = [
   { id: '30', label: '近 30 天' },
   { id: '90', label: '近 90 天' },
 ] as const
+
+const RUNTIME_HOST_OPTIONS = [
+  { id: 'desktop', name: '桌面客户端（Desktop）' },
+  { id: 'jx-sandbox', name: '云端沙箱（Jx-Sandbox）' },
+]
 
 const employeeStateFilterOptions = [
   { id: 'all', label: '全部员工' },
@@ -143,6 +148,10 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
   )
 
   const report = reportState.data
+  // 切换筛选条件时报表会重新加载，筛选项沿用上一次的可选值，避免下拉框在加载期间变空。
+  const lastFilterOptions = useRef<DataReportsOverview['filterOptions'] | null>(null)
+  if (report) lastFilterOptions.current = report.filterOptions
+  const filterOptions = report?.filterOptions ?? lastFilterOptions.current
 
   const reportMemberMap = useMemo(() => {
     const map = new Map<string, DataReportsMemberRow>()
@@ -366,55 +375,45 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
 
       <div className="jx-report-filters" role="region" aria-label="数据报表四维筛选栏">
         <Segments label="统计周期" options={dayOptions} value={days} change={setDays} />
-        <label>
-          截止日期
-          <input
-            type="date"
-            aria-label="报表截止日期"
-            value={cutoffDate}
-            onChange={e => setCutoffDate(e.target.value)}
-          />
-        </label>
+        <QueryDate label="截止日期" ariaLabel="报表截止日期" value={cutoffDate} change={setCutoffDate} />
         <SpacePicker items={space.items} tenant={space.tenant} change={id => { space.select(id); setOrgFilter('') }} disabled={space.locked} />
         {orgs.length > 0 && (
-          <label>
-            组织部门
-            <select aria-label="按组织部门筛选" value={orgFilter} onChange={e => setOrgFilter(e.target.value)}>
-              <option value="">全部组织（{rosterMembers.length} 人）</option>
-              {orgs.slice().sort((a, b) => a.depth - b.depth || a.sortOrder - b.sortOrder).map(o => (
-                <option key={o.id} value={o.id}>
-                  {'　'.repeat(Math.max(0, o.depth))}{o.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <QuerySelect
+            label="组织部门"
+            ariaLabel="按组织部门筛选"
+            value={orgFilter}
+            change={setOrgFilter}
+            empty={`全部组织（${rosterMembers.length} 人）`}
+            items={orgs.slice().sort((a, b) => a.depth - b.depth || a.sortOrder - b.sortOrder).map(o => ({
+              id: o.id,
+              name: `${'　'.repeat(Math.max(0, o.depth))}${o.name}`,
+            }))}
+          />
         )}
-        <label>
-          产品版本
-          <select aria-label="全部产品版本" value={versionFilter} onChange={e => setVersionFilter(e.target.value)}>
-            <option value="">全部产品版本</option>
-            {(report?.filterOptions.dshVersions ?? []).map(v => (
-              <option key={v} value={v}>DSH {v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          运行载体
-          <select aria-label="全部运行载体" value={hostFilter} onChange={e => setHostFilter(e.target.value)}>
-            <option value="">全部载体</option>
-            <option value="desktop">桌面客户端（Desktop）</option>
-            <option value="jx-sandbox">云端沙箱（Jx-Sandbox）</option>
-          </select>
-        </label>
-        <label>
-          额度档位
-          <select aria-label="全部额度档位" value={tierFilter} onChange={e => setTierFilter(e.target.value)}>
-            <option value="">全部额度档位</option>
-            {(report?.filterOptions.tiers ?? []).map(t => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </label>
+        <QuerySelect
+          label="产品版本"
+          ariaLabel="全部产品版本"
+          value={versionFilter}
+          change={setVersionFilter}
+          empty="全部产品版本"
+          items={(filterOptions?.dshVersions ?? []).map(v => ({ id: v, name: `DSH ${v}` }))}
+        />
+        <QuerySelect
+          label="运行载体"
+          ariaLabel="全部运行载体"
+          value={hostFilter}
+          change={setHostFilter}
+          empty="全部载体"
+          items={RUNTIME_HOST_OPTIONS}
+        />
+        <QuerySelect
+          label="额度档位"
+          ariaLabel="全部额度档位"
+          value={tierFilter}
+          change={setTierFilter}
+          empty="全部额度档位"
+          items={(filterOptions?.tiers ?? []).map(t => ({ id: t.id, name: t.name }))}
+        />
       </div>
 
       <ReadStatus state={reportState} />

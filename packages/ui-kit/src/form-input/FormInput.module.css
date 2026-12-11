@@ -1,0 +1,195 @@
+.input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--jx-control-height, 34px);
+  min-height: var(--jx-control-height, 34px);
+  padding: 5px var(--jx-control-padding-x, 11px);
+  border: 1px solid var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb));
+  border-radius: var(--jx-control-radius, 6px);
+  background: var(--jx-surface, var(--dsw-alias-bg-layer-1, #ffffff));
+  color: var(--jx-ink, var(--dsw-alias-label-primary, #1f2329));
+  font: inherit;
+  font-size: var(--jx-control-font-size, 13px);
+  line-height: 22px;
+  outline: none;
+  box-shadow: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.input::placeholder,
+.inner::placeholder {
+  color: color-mix(in srgb, var(--jx-muted, var(--dsw-alias-label-tertiary, #64748b)) 68%, transparent);
+}
+
+.input:not(:disabled):not(:read-only):hover {
+  border-color: color-mix(
+    in srgb,
+    var(--brand, var(--dsw-alias-brand-primary, #1664ff)) 48%,
+    var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb))
+  );
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  border-color: var(--brand, var(--dsw-alias-brand-primary, #1664ff));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand, var(--dsw-alias-brand-primary, #1664ff)) 15%, transparent);
+}
+
+.input:read-only:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--jx-subtle, var(--dsw-alias-bg-base, #f8fafc)) 68%,
+    var(--jx-surface, var(--dsw-alias-bg-layer-1, #ffffff))
+  );
+  color: var(--jx-muted, var(--dsw-alias-label-secondary, #475569));
+}
+
+.input:disabled {
+  background: var(--jx-subtle, var(--dsw-alias-bg-base, #f8fafc));
+  color: var(--jx-muted, var(--dsw-alias-label-tertiary, #94a3b8));
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, #ef4444);
+}
+
+.input[aria-invalid="true"]:focus,
+.input[aria-invalid="true"]:focus-visible {
+  outline: none;
+  border-color: var(--dsw-alias-state-error-primary, #ef4444);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 14%, transparent);
+}
+
+/* ── JNPF 风格一体式复合输入框（前后缀图标 / 单位段 / 右侧动作按钮）──
+ * 唯一外框由 .group 绘制，内部 .inner 永久零边框、零 outline、零 box-shadow。 */
+.group {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--jx-control-height, 34px);
+  border: 1px solid var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb));
+  border-radius: var(--jx-control-radius, 6px);
+  background: var(--jx-surface, var(--dsw-alias-bg-layer-1, #ffffff));
+  color: var(--jx-ink, var(--dsw-alias-label-primary, #1f2329));
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.group:not([data-disabled="true"]):hover {
+  border-color: color-mix(
+    in srgb,
+    var(--brand, var(--dsw-alias-brand-primary, #1664ff)) 48%,
+    var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb))
+  );
+}
+
+.group:focus-within {
+  border-color: var(--brand, var(--dsw-alias-brand-primary, #1664ff));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand, var(--dsw-alias-brand-primary, #1664ff)) 15%, transparent);
+}
+
+.group[data-disabled="true"] {
+  background: var(--jx-subtle, var(--dsw-alias-bg-base, #f8fafc));
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.group[data-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, #ef4444);
+}
+
+.group[data-invalid="true"]:focus-within {
+  border-color: var(--dsw-alias-state-error-primary, #ef4444);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 14%, transparent);
+}
+
+.leadingIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding-inline-start: 10px;
+  color: var(--jx-muted, var(--dsw-alias-label-tertiary, #64748b));
+  pointer-events: none;
+}
+
+.inner {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: calc(var(--jx-control-height, 34px) - 2px);
+  padding: 0 var(--jx-control-padding-x, 11px);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--jx-control-font-size, 13px);
+  line-height: 22px;
+}
+
+.leadingIcon + .inner {
+  padding-inline-start: 7px;
+}
+
+.inner:has(+ .trailingAction) {
+  padding-inline-end: 4px;
+}
+
+.inner:focus,
+.inner:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.inner:disabled {
+  cursor: not-allowed;
+}
+
+.trailingAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding-inline-end: 4px;
+}
+
+.addonBefore,
+.addonAfter {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0 11px;
+  background: var(--jx-subtle, var(--dsw-alias-bg-base, #f8fafc));
+  color: var(--jx-muted, var(--dsw-alias-label-secondary, #475569));
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.addonBefore {
+  border-inline-end: 1px solid var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb));
+  border-start-start-radius: calc(var(--jx-control-radius, 6px) - 1px);
+  border-end-start-radius: calc(var(--jx-control-radius, 6px) - 1px);
+}
+
+.addonAfter {
+  border-inline-start: 1px solid var(--jx-border, var(--dsw-alias-border-l2, #e5e7eb));
+  border-start-end-radius: calc(var(--jx-control-radius, 6px) - 1px);
+  border-end-end-radius: calc(var(--jx-control-radius, 6px) - 1px);
+}

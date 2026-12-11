@@ -3,9 +3,9 @@ import {
   AlignJustify, Boxes, Building2, CalendarDays, CheckCircle2, CircleAlert,
   FileClock, ImagePlus, Network, Palette, PanelLeftOpen, RefreshCw, Search, ShieldCheck, Trash2,
 } from 'lucide-react'
-import { Button, Input, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import {
   emptyEnterpriseProfile, ENTERPRISE_UPDATED_EVENT, enterpriseError, EnterpriseLogoCanvas,
   IndustryComboboxField, MAX_LOGO_BYTES, toEnterpriseDraft, toEnterpriseInput, type EnterpriseDraft,
@@ -85,8 +85,11 @@ function ParamTextField({
   const id = useId()
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{label}{required ? ' *' : ''}</FieldLabel>
-      <Input
+      <FieldLabel htmlFor={id}>
+        {label}
+        {required ? <span className="jx-req-star"> *</span> : null}
+      </FieldLabel>
+      <FormInput
         id={id}
         value={value}
         readOnly={readOnly}
@@ -123,29 +126,27 @@ function NumberUnitField({
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="sys-number-unit-row">
-        <Input
-          id={id}
-          type="number"
-          min={min}
-          max={max}
-          disabled={disabled}
-          value={raw}
-          aria-invalid={error ? true : undefined}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const nextText = e.target.value
-            setRaw(nextText)
-            const trimmed = nextText.trim()
-            if (!trimmed) {
-              onChange(Number.NaN)
-              return
-            }
-            const parsed = Number(trimmed)
-            onChange(Number.isFinite(parsed) ? parsed : Number.NaN)
-          }}
-        />
-        <span className="sys-unit-addon" aria-hidden="true">{unit}</span>
-      </div>
+      <FormInput
+        id={id}
+        type="number"
+        min={min}
+        max={max}
+        disabled={disabled}
+        value={raw}
+        addonAfter={unit}
+        aria-invalid={error ? true : undefined}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          const nextText = e.target.value
+          setRaw(nextText)
+          const trimmed = nextText.trim()
+          if (!trimmed) {
+            onChange(Number.NaN)
+            return
+          }
+          const parsed = Number(trimmed)
+          onChange(Number.isFinite(parsed) ? parsed : Number.NaN)
+        }}
+      />
       {hint && <FieldDescription>{hint}</FieldDescription>}
       <FieldError>{error}</FieldError>
     </Field>

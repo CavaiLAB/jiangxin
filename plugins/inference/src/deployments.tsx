@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { FormInput } from '@jx/ui-kit'
 import { ArrowLeft, Plus, RefreshCw } from 'lucide-react'
 import { PlacementDetails } from './analysis'
 import type { DeployInput, Deployment, Estimate, Permission } from './api'
@@ -92,7 +93,7 @@ export function DeploymentsView(props: ViewProps) {
                 wait(desired > 0 ? row.id : undefined)
               }, '已更新副本数。')
             }}>
-              <Input aria-label="副本数" type="number" min={0} max={1024} required value={replicas} onChange={event => setReplicas(event.target.value)} />
+              <FormInput aria-label="副本数" type="number" min={0} max={1024} required value={replicas} onChange={event => setReplicas(event.target.value)} />
               <Button variant="outline" type="submit" disabled={pending}>调整副本</Button>
             </form>}
             {allowed('model:write') && <Button variant="outline" disabled={pending || !row.readyReplicas}
@@ -207,14 +208,14 @@ function DeploymentForm({ api, upstream, onClose, onCreated, onAccessError }: Vi
       }
 
       return <form className="inference-form" onSubmit={event => void action(event)}>
-        <label>部署名称<Input required value={name} onChange={event => setName(event.target.value)} /></label>
-        <label>推理路由名<Input required value={served} onChange={event => setServed(event.target.value)} /></label>
+        <label>部署名称<FormInput required value={name} onChange={event => setName(event.target.value)} /></label>
+        <label>推理路由名<FormInput required value={served} onChange={event => setServed(event.target.value)} /></label>
         <label>模型<select required value={model} onChange={event => setModel(event.target.value)}>
           <option value="">选择已登记的模型</option>
           {data.models.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
         <div className="inference-toolbar">
-          <Input aria-label="搜索推理模板" placeholder="搜索推理模板" value={filter} onChange={event => setFilter(event.target.value)} />
+          <FormInput aria-label="搜索推理模板" placeholder="搜索推理模板" value={filter} onChange={event => setFilter(event.target.value)} />
           <Button type="button" variant="outline" onClick={() => { search(filter.trim()); setPage(1); setSpec('') }}>搜索</Button>
           <Button type="button" variant="ghost" disabled={page <= 1} onClick={() => { setPage(p => p - 1); setSpec('') }}>上一页</Button>
           <Button type="button" variant="ghost" disabled={page * data.templates.pageSize >= data.templates.total} onClick={() => { setPage(p => p + 1); setSpec('') }}>下一页</Button>
@@ -227,9 +228,9 @@ function DeploymentForm({ api, upstream, onClose, onCreated, onAccessError }: Vi
           <option value="">选择可调度加速卡</option>
           {data.cards.map(item => <option key={item.uuid} value={item.uuid}>{item.node_name} · GPU {item.index} · {item.name} · 可用 {gib(item.available_bytes)}</option>)}
         </select></label>
-        {gpu?.vendor === 'nvidia' && <label>dGPU 显存上限（MiB）<Input type="number" min={1} step={1}
+        {gpu?.vendor === 'nvidia' && <label>dGPU 显存上限（MiB）<FormInput type="number" min={1} step={1}
           value={vramLimit} onChange={event => setVramLimit(event.target.value)} /></label>}
-        <label>副本数<Input type="number" min={1} max={1024} required value={replicas} onChange={event => setReplicas(event.target.value)} /></label>
+        <label>副本数<FormInput type="number" min={1} max={1024} required value={replicas} onChange={event => setReplicas(event.target.value)} /></label>
         {report && <Feedback danger={!report.ok}>
           {report.ok ? '部署评估通过。' : '部署评估未通过。'}
           {!!report.model_weight_bytes && <> 权重 {gib(report.model_weight_bytes)}。</>}
