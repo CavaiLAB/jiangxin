@@ -133,10 +133,15 @@ test('弹窗内选择器支持键盘切换和独立关闭弹层', async () => {
   await waitFor(() => expect(document.activeElement?.textContent).toContain('ModelScope'))
   await user.keyboard('{Enter}')
   await waitFor(() => expect(select.textContent).toContain('ModelScope'))
-  await user.click(select)
+  select.focus()
+  await user.keyboard('{ArrowDown}')
+  const popup = await screen.findByRole('listbox')
+  expect(screen.getByRole('dialog', { name: '下载模型' }).contains(popup)).toBe(true)
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(screen.getByRole('dialog', { name: '下载模型' })).toBeTruthy()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '下载模型' })).toBeNull())
 })
 
 test('资源表格排序分页和复制反馈可操作，缺失采样不画虚假零值', async () => {

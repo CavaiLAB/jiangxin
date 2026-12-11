@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Check, Copy, Search, PackageOpen, Cpu } from 'lucide-react'
 import { FormInput as Input, DataTable, Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, type DataTableColumn, type DataTableSort } from '@jx/ui-kit'
@@ -82,10 +82,16 @@ export function SelectField({ label, value, onChange, options, name, placeholder
   name?: string; placeholder?: string; disabled?: boolean
 }) {
   const id = useId()
+  const [open, setOpen] = useState(false)
+  const closePopup = (event: KeyboardEvent) => {
+    if (!open || event.key !== 'Escape' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+    // DSH 弹窗在 document 上监听 Escape；选择层先关闭，避免监听器注册顺序影响弹窗。
+    event.preventDefault(); event.stopPropagation(); setOpen(false)
+  }
   return <Field className="inference-select-field"><FieldLabel htmlFor={id}>{label}</FieldLabel>
-    <Select name={name} value={value || null} onValueChange={next => onChange(next ?? '')} disabled={disabled} items={options}>
-      <SelectTrigger id={id} aria-label={label}><SelectValue placeholder={placeholder} /></SelectTrigger>
-      <SelectContent>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+    <Select name={name} value={value || null} onValueChange={next => onChange(next ?? '')} disabled={disabled} items={options} open={open} onOpenChange={setOpen}>
+      <SelectTrigger id={id} aria-label={label} onKeyDownCapture={closePopup}><SelectValue placeholder={placeholder} /></SelectTrigger>
+      <SelectContent onKeyDownCapture={closePopup}>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
     </Select></Field>
 }
 export function InputField({ label, description, error, ...input }: ComponentProps<typeof Input> & { label: string; description?: string; error?: string }) {
