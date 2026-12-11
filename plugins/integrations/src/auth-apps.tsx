@@ -4,9 +4,9 @@ import {
   Code2, Copy, ExternalLink, Globe, KeyRound, Laptop, Mail, PanelLeftClose, PanelLeftOpen, Play, Plus, QrCode,
   RefreshCw, RotateCw, Search, ShieldCheck, Smartphone, Terminal, Trash2, User,
 } from 'lucide-react'
-import { Button, Input, Modal, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Spinner, Textarea } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner, Textarea } from '@jx/ui-kit'
 import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
   loginMethodNames,
@@ -777,7 +777,7 @@ export function AuthApplicationsManager({
                   <div className="settings-body">
                     <Field>
                       <FieldLabel htmlFor={wizNameId}>应用名称</FieldLabel>
-                      <Input
+                      <FormInput
                         id={wizNameId}
                         value={wizName}
                         maxLength={80}
@@ -805,7 +805,7 @@ export function AuthApplicationsManager({
 
                     <Field>
                       <FieldLabel htmlFor={wizRedirectId}>授权回调地址 (Redirect URI)</FieldLabel>
-                      <Input
+                      <FormInput
                         id={wizRedirectId}
                         value={wizRedirect}
                         placeholder={appKindMeta[wizKind].defaultRedirect}
@@ -1006,8 +1006,8 @@ export function AuthApplicationsManager({
             </div>
             <div className="jx-tree-search">
               <div className="jx-search-input jx-search-input-compact">
-                <Search size={13} aria-hidden="true" />
-                <Input
+                <FormInput
+                  leadingIcon={<Search size={13} />}
                   value={appSearch}
                   onChange={e => setAppSearch(e.target.value)}
                   placeholder="搜索应用名称或 Client ID"
@@ -1248,7 +1248,7 @@ export function AuthApplicationsManager({
                       <div className="integration-grid">
                         <Field>
                           <FieldLabel htmlFor={editNameId}>应用名称</FieldLabel>
-                          <Input id={editNameId} value={editName} maxLength={80} disabled={busy} onChange={e => setEditName(e.target.value)} />
+                          <FormInput id={editNameId} value={editName} maxLength={80} disabled={busy} onChange={e => setEditName(e.target.value)} />
                         </Field>
                         <Field>
                           <FieldLabel>多组织工作空间模式</FieldLabel>

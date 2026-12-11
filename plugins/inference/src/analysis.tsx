@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Button, Input, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
+import { FormInput } from '@jx/ui-kit'
 import type { FileRecord, ModelDownload, UsageReceipt } from './api'
 import { count, dashboardState, errorText, Feedback, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
 
@@ -76,9 +77,9 @@ function FileForm({ api, upstream, action, close, saved, onAccessError }: ViewPr
       {action === 'download' && <label>模型仓库<select value={provider} onChange={event => setProvider(event.target.value as ModelDownload['provider'])}>
         <option value="huggingface">Hugging Face</option><option value="modelscope">ModelScope</option>
       </select></label>}
-      <label>显示名称<Input name="name" required /></label>
-      <label>{action === 'download' ? '仓库编号' : '来源标识'}<Input name="source" placeholder="组织/模型" required /></label>
-      {action === 'register' && <label>节点目录<Input name="path" placeholder="/data/models/..." required /></label>}
+      <label>显示名称<FormInput name="name" required /></label>
+      <label>{action === 'download' ? '仓库编号' : '来源标识'}<FormInput name="source" placeholder="组织/模型" required /></label>
+      {action === 'register' && <label>节点目录<FormInput name="path" placeholder="/data/models/..." required /></label>}
       <label>计算节点<select name="node" required>
         <option value="">选择在线节点</option>
         {nodes.items.filter(node => node.state === 'online').map(node => <option key={node.uuid} value={node.uuid}>{node.name}</option>)}

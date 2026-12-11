@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Activity, ArrowRight, Coins, Eye, HelpCircle, Layers, RefreshCw, Search } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
@@ -11,7 +11,7 @@ import type {
   SessionTrajectoryDetail,
 } from '../api'
 import {
-  Badge, PagingBar, ReadStatus, Segments, SpacePicker, Table,
+  Badge, PagingBar, QuerySelect, ReadStatus, Segments, SpacePicker, Table,
   useRead, useSpace, Workspace,
 } from './workbench'
 import { formatCredits, formatDurationCn, formatTokensCn } from './UsageQuotas'
@@ -27,6 +27,31 @@ const dayWindows = [
   { id: '30', label: '近 30 天' },
   { id: '90', label: '近 90 天' },
 ] as const
+
+const RUNTIME_HOST_OPTIONS = [
+  { id: 'desktop', name: '桌面客户端（Desktop）' },
+  { id: 'jx-sandbox', name: '云端沙箱（Jx-Sandbox）' },
+]
+
+const CALL_STATUS_OPTIONS = [
+  { id: 'ok', name: '200 成功' },
+  { id: 'rate_limited', name: '429 额度/速率拦截' },
+  { id: 'error', name: '上游异常' },
+  { id: 'cancelled', name: '客户端取消' },
+]
+
+const CALL_ROLE_OPTIONS = [
+  { id: 'main', name: '主智能体（main）' },
+  { id: 'subagent', name: '子智能体（subagent）' },
+  { id: 'compaction', name: '上下文压缩' },
+  { id: 'title', name: '标题生成' },
+]
+
+const CALL_TTFT_OPTIONS = [
+  { id: '1000', name: 'TTFT ≥ 1,000 ms' },
+  { id: '3000', name: 'TTFT ≥ 3,000 ms' },
+  { id: '8000', name: 'TTFT ≥ 8,000 ms' },
+]
 
 const ledgerFilterTabs = [
   { id: 'all', label: '全部收支' },
@@ -146,6 +171,10 @@ export function AiUsageAnalytics({ api, navigate, onAccessError }: JxPageProps &
   }, [membersState.data])
 
   const analytics = analyticsState.data
+  // 筛选条件变化重新加载期间，模型下拉沿用上一次的可选值，避免选项闪空。
+  const lastModelOptions = useRef<{ id: string; name: string }[]>([])
+  if (analytics) lastModelOptions.current = [...new Set(analytics.models.map(m => m.model))].map(m => ({ id: m, name: m }))
+  const modelOptions = lastModelOptions.current
   const usersList = analytics?.users ?? []
   const effectiveSubject = selectedSubject || usersList[0]?.subject || membersState.data?.items[0]?.personId || ''
 
@@ -249,23 +278,22 @@ export function AiUsageAnalytics({ api, navigate, onAccessError }: JxPageProps &
           <SpacePicker items={space.items} tenant={space.tenant} change={space.select} disabled={space.locked} />
         )}
         <Segments label="时间窗口" options={dayWindows} value={windowDays} change={setWindowDays} />
-        <label>
-          运行载体
-          <select aria-label="运行载体筛选" value={hostFilter} onChange={e => { setHostFilter(e.target.value); setCallOffset(0) }}>
-            <option value="">全部载体（桌面 + 沙箱）</option>
-            <option value="desktop">桌面客户端（Desktop）</option>
-            <option value="jx-sandbox">云端沙箱（Jx-Sandbox）</option>
-          </select>
-        </label>
-        <label>
-          逻辑模型
-          <select aria-label="逻辑模型筛选" value={modelFilter} onChange={e => { setModelFilter(e.target.value); setCallOffset(0) }}>
-            <option value="">全部模型</option>
-            {(analytics?.models ?? []).map(m => (
-              <option key={`${m.model}:${m.upstreamId}`} value={m.model}>{m.model}</option>
-            ))}
-          </select>
-        </label>
+        <QuerySelect
+          label="运行载体"
+          ariaLabel="运行载体筛选"
+          value={hostFilter}
+          change={v => { setHostFilter(v); setCallOffset(0) }}
+          empty="全部载体"
+          items={RUNTIME_HOST_OPTIONS}
+        />
+        <QuerySelect
+          label="逻辑模型"
+          ariaLabel="逻辑模型筛选"
+          value={modelFilter}
+          change={v => { setModelFilter(v); setCallOffset(0) }}
+          empty="全部模型"
+          items={modelOptions}
+        />
       </div>
 
       <div className="jx-kpi-strip" role="region" aria-label="AI 用量深度指标卡">
@@ -482,28 +510,22 @@ export function AiUsageAnalytics({ api, navigate, onAccessError }: JxPageProps &
         <>
           <div className="jx-work-toolbar">
             <div className="jx-tools">
-              <label>
-                选择员工：
-                <select
-                  aria-label="选择分析员工"
-                  value={effectiveSubject}
-                  onChange={e => setSelectedSubject(e.target.value)}
-                >
-                  {usersList.length === 0 && (membersState.data?.items.length ?? 0) === 0 && (
-                    <option value="">暂无成员记录</option>
-                  )}
-                  {usersList.map(u => {
+              <QuerySelect
+                label="选择员工"
+                ariaLabel="选择分析员工"
+                value={effectiveSubject}
+                change={setSelectedSubject}
+                empty={usersList.length === 0 && (membersState.data?.items.length ?? 0) === 0 ? '暂无成员记录' : undefined}
+                items={[
+                  ...usersList.map(u => {
                     const m = memberMap.get(u.subject)
-                    const label = u.displayName || m?.displayName || u.subject
-                    return <option key={u.subject} value={u.subject}>{label}（{u.subject}）</option>
-                  })}
-                  {(membersState.data?.items ?? [])
+                    return { id: u.subject, name: `${u.displayName || m?.displayName || u.subject}（${u.subject}）` }
+                  }),
+                  ...(membersState.data?.items ?? [])
                     .filter(m => !usersList.some(u => u.subject === m.personId))
-                    .map(m => (
-                      <option key={m.personId} value={m.personId}>{m.displayName}（{m.personId}）</option>
-                    ))}
-                </select>
-              </label>
+                    .map(m => ({ id: m.personId, name: `${m.displayName}（${m.personId}）` })),
+                ]}
+              />
               <Segments label="积分收支类型" options={ledgerFilterTabs} value={ledgerKind} change={setLedgerKind} />
             </div>
             <label className="jx-pill-search">
@@ -649,35 +671,27 @@ export function AiUsageAnalytics({ api, navigate, onAccessError }: JxPageProps &
         <>
           <div className="jx-work-toolbar">
             <div className="jx-tools">
-              <label>
-                状态
-                <select value={callStatus} onChange={e => { setCallStatus(e.target.value); setCallOffset(0) }}>
-                  <option value="">全部状态</option>
-                  <option value="ok">200 成功</option>
-                  <option value="rate_limited">429 额度/速率拦截</option>
-                  <option value="error">上游异常</option>
-                  <option value="cancelled">客户端取消</option>
-                </select>
-              </label>
-              <label>
-                智能体角色
-                <select value={callRole} onChange={e => { setCallRole(e.target.value); setCallOffset(0) }}>
-                  <option value="">全部角色</option>
-                  <option value="main">主智能体（main）</option>
-                  <option value="subagent">子智能体（subagent）</option>
-                  <option value="compaction">上下文压缩</option>
-                  <option value="title">标题生成</option>
-                </select>
-              </label>
-              <label>
-                慢首字过滤
-                <select value={callMinTtft} onChange={e => { setCallMinTtft(e.target.value); setCallOffset(0) }}>
-                  <option value="">不限 TTFT</option>
-                  <option value="1000">TTFT ≥ 1,000 ms</option>
-                  <option value="3000">TTFT ≥ 3,000 ms</option>
-                  <option value="8000">TTFT ≥ 8,000 ms</option>
-                </select>
-              </label>
+              <QuerySelect
+                label="状态"
+                value={callStatus}
+                change={v => { setCallStatus(v); setCallOffset(0) }}
+                empty="全部状态"
+                items={CALL_STATUS_OPTIONS}
+              />
+              <QuerySelect
+                label="智能体角色"
+                value={callRole}
+                change={v => { setCallRole(v); setCallOffset(0) }}
+                empty="全部角色"
+                items={CALL_ROLE_OPTIONS}
+              />
+              <QuerySelect
+                label="慢首字过滤"
+                value={callMinTtft}
+                change={v => { setCallMinTtft(v); setCallOffset(0) }}
+                empty="不限 TTFT"
+                items={CALL_TTFT_OPTIONS}
+              />
             </div>
             <label className="jx-pill-search">
               <Search size={15} aria-hidden />

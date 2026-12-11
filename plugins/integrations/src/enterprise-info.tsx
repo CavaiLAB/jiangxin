@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { ArrowRight, Boxes, Check, CheckCircle2, ChevronDown, CircleAlert, ImagePlus, Palette, RefreshCw, Trash2 } from 'lucide-react'
-import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import type { EnterpriseProfile, EnterpriseProfileInput, IntegrationsApi } from './integration-types.ts'
 
 export const ENTERPRISE_UPDATED_EVENT = 'jx:enterprise-updated'
@@ -206,8 +206,11 @@ function TextInputField({
   const id = useId()
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{label}{required ? ' *' : ''}</FieldLabel>
-      <Input
+      <FieldLabel htmlFor={id}>
+        {label}
+        {required ? <span className="jx-req-star"> *</span> : null}
+      </FieldLabel>
+      <FormInput
         id={id}
         value={value}
         aria-invalid={error ? true : undefined}
@@ -272,7 +275,7 @@ export function IndustryComboboxField({
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id}>所属行业</FieldLabel>
       <div ref={wrapRef} className="industry-combobox">
-        <Input
+        <FormInput
           id={id}
           role="combobox"
           aria-expanded={open}
@@ -294,20 +297,22 @@ export function IndustryComboboxField({
             setFilterMode(true)
           }}
           onKeyDown={handleKeyDown}
+          trailingAction={
+            <button
+              type="button"
+              className="industry-combobox-toggle"
+              aria-label="展开预设行业列表"
+              aria-expanded={open}
+              disabled={disabled}
+              onClick={() => {
+                setOpen(prev => !prev)
+                setFilterMode(false)
+              }}
+            >
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+          }
         />
-        <button
-          type="button"
-          className="industry-combobox-toggle"
-          aria-label="展开预设行业列表"
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={() => {
-            setOpen(prev => !prev)
-            setFilterMode(false)
-          }}
-        >
-          <ChevronDown size={15} aria-hidden="true" />
-        </button>
         {open && !disabled && (
           <ul id={listboxId} role="listbox" aria-label="预设行业列表" className="industry-combobox-menu">
             {isCustom && (

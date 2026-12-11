@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Laptop, Mail, QrCode, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, UserPlus } from 'lucide-react'
-import { Button, Input, Modal, SegmentedTabs, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, SegmentedTabs, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
   loginMethodNames, sceneNames, surfaceNames,
@@ -233,7 +233,7 @@ function SettingField({ label, hint, error, value, change, ...props }: {
 }) {
   const id = useId()
   return <Field data-invalid={error ? true : undefined}><FieldLabel htmlFor={id}>{label}</FieldLabel>
-    <Input id={id} value={value} aria-invalid={error ? true : undefined} onChange={(e: ChangeEvent<HTMLInputElement>) => change(e.target.value)} {...props} />
+    <FormInput id={id} value={value} aria-invalid={error ? true : undefined} onChange={(e: ChangeEvent<HTMLInputElement>) => change(e.target.value)} {...props} />
     {hint && <FieldDescription>{hint}</FieldDescription>}<FieldError>{error}</FieldError></Field>
 }
 
