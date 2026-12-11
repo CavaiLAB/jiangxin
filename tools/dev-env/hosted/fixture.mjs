@@ -23,8 +23,8 @@ export async function prepareHosted({ root, state, runner, run, docker, waitUnti
     caKey = join(secretDir, 'acceptance-root.key'),
     ext = join(secretDir, 'loopback.ext')
   const mount = join(secretDir, 'workspace-mount')
-  await mkdir(join(mount, 'qian/identity'), { recursive: true, mode: 0o700 })
-  await secret(join(mount, 'qian/identity/client-secret'), randomBytes(32).toString('base64url'))
+  await mkdir(join(mount, 'jiangxin/identity'), { recursive: true, mode: 0o700 })
+  await secret(join(mount, 'jiangxin/identity/client-secret'), randomBytes(32).toString('base64url'))
   await run('openssl', [
     'req',
     '-x509',
@@ -374,7 +374,7 @@ export async function prepareHosted({ root, state, runner, run, docker, waitUnti
     async retryReady(actor) {
       await waitUntil(async () => {
         const sql =
-          "SELECT refresh_retry_after IS NOT NULL AND refresh_retry_after <= now() FROM plugin_qian_identity.connection_grants WHERE tenant_id=:'tenant' AND membership_id=:'member'::uuid AND connector_id='work-orders' AND status='active';"
+          "SELECT refresh_retry_after IS NOT NULL AND refresh_retry_after <= now() FROM plugin_kun_identity.connection_grants WHERE tenant_id=:'tenant' AND membership_id=:'member'::uuid AND connector_id='work-orders' AND status='active';"
         return (
           (await docker(
             [
@@ -442,7 +442,7 @@ export async function prepareHosted({ root, state, runner, run, docker, waitUnti
         '工作区真实会话不足'
       )
       for (const [i, sid] of cookies.entries()) {
-        const k = 'qian:workspace:{sessions}:s:' + digest(sid).toUpperCase()
+        const k = 'kun:workspace:{sessions}:s:' + digest(sid).toUpperCase()
         const payload = await docker(['exec', redis, 'redis-cli', '--raw', 'hget', k, 'payload'], { capture: true })
         const doc = JSON.parse(payload),
           access = doc.AccessToken ?? doc.accessToken

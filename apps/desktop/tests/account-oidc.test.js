@@ -111,12 +111,12 @@ const metadata = {
 test('授权地址：该带的参数都带，不带密钥，也不带 resource', () => {
   const url = new URL(buildAuthorizeUrl({
     metadata, clientId: 'jiangxin-desktop', redirectUri: 'http://127.0.0.1:51731/callback',
-    scopes: ['openid', 'offline_access', 'qian.api'], state: 'S', nonce: 'N', challenge: 'C',
+    scopes: ['openid', 'offline_access', 'kun.api'], state: 'S', nonce: 'N', challenge: 'C',
   }));
   assert.equal(url.origin + url.pathname, 'https://id.example.com/connect/authorize');
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     response_type: 'code', client_id: 'jiangxin-desktop', redirect_uri: 'http://127.0.0.1:51731/callback',
-    scope: 'openid offline_access qian.api', state: 'S', nonce: 'N',
+    scope: 'openid offline_access kun.api', state: 'S', nonce: 'N',
     code_challenge: 'C', code_challenge_method: 'S256',
   });
 });
@@ -124,7 +124,7 @@ test('授权地址：该带的参数都带，不带密钥，也不带 resource',
 test('授权地址：display 可省略或指定 OIDC 规定的值', () => {
   const base = {
     metadata, clientId: 'jiangxin-desktop', redirectUri: 'http://127.0.0.1:51731/callback',
-    scopes: ['openid', 'offline_access', 'qian.api'], state: 'S', nonce: 'N', challenge: 'C',
+    scopes: ['openid', 'offline_access', 'kun.api'], state: 'S', nonce: 'N', challenge: 'C',
   };
   const popup = new URL(buildAuthorizeUrl({ ...base, display: 'popup' }));
   assert.equal(popup.searchParams.get('display'), 'popup');

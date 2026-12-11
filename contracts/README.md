@@ -25,7 +25,7 @@
 
 `openapi-typescript` `7.13.0`，和 Kun 自己生成前端类型用的是同一版，选项都用默认值。它只认 TypeScript 5，所以这个包另装一份 `typescript` `5.9.3` 给它用；别的包照旧用工作区的 TypeScript 6，生成的类型也在那里做类型检查。两个都是开发依赖，钉死版本。
 
-生成前只有一步加工：契约里按 `$id` 引用的 JSON Schema 并进 `components.schemas`，以它的 `title` 为名，它的 `$defs` 各项改名为「title.名字」（比如 `ErrorDetail.Code`），引用跟着改。Kun 的 `$id` 是 `https://qian.dev/contracts/…` 这样的标识符，不是要去打开的地址；这样加工以后生成器不去网上取，也不会把 `$defs` 当成属性写进类型。加工只在内存里做，原件不动。
+生成前只有一步加工：契约里按 `$id` 引用的 JSON Schema 并进 `components.schemas`，以它的 `title` 为名，它的 `$defs` 各项改名为「title.名字」（比如 `ErrorDetail.Code`），引用跟着改。Kun 的 `$id` 是 `https://kun.dev/contracts/…` 这样的标识符，不是要去打开的地址；这样加工以后生成器不去网上取，也不会把 `$defs` 当成属性写进类型。加工只在内存里做，原件不动。
 
 ## 命令
 
@@ -33,7 +33,7 @@
 
 | 命令 | 做什么 |
 |---|---|
-| `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>` | 重新同步。从本机的 Kun 检出按标签取契约原件（`git cat-file blob <标签>:<路径>`），连同它们按 `$id` 引用的 Schema，写进 `kun/vendor/`，更新 `kun/source.json`，再重新生成。只读那个检出：不切分支、不拉取、不构建。检出目录也可以用环境变量 `KUN_CHECKOUT` 给。只认标签，不认分支和提交 |
+| `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>` | 从本机的 Kun 检出读取标签对应的契约及其 `$id` 引用的 Schema，写进 `kun/vendor/`，更新 `kun/source.json`，再重新生成。发布前从 Kun 主干同步时使用 `--commit <完整提交 SHA>`。也可用环境变量 `KUN_CHECKOUT` 指定检出目录。同步只读取该检出。 |
 | `pnpm --filter @jx/contracts generate` | 只从 `kun/vendor/` 重新生成 `kun/generated/` |
 | `pnpm --filter @jx/contracts test` | 核对：原件和来源记录里的 git 对象一致；重新生成的结果和提交的生成物逐字相同；两个目录里没有多余的文件。根上的 `pnpm run test`、`pnpm run check` 和 CI 的 `contracts` 工作流都跑它 |
 
@@ -43,7 +43,7 @@
 
 1. 在本机的 Kun 检出里取到要用的标签，发布标签优先。
 2. 跑上面的同步命令。
-3. 改版本矩阵里 Kun 契约那两项：仓库根的 [`versions.json`](../versions.json)，和 [`docs/17-versions.md`](../docs/17-versions.md) 里的两张表。
+从主干的确定提交同步时使用 --commit 及完整提交号。更新版本矩阵中 Kun 契约的来源记录：仓库根的 [`versions.json`](../versions.json)，和 [`docs/17-versions.md`](../docs/17-versions.md) 里的两张表。
 4. 在仓库根跑 `pnpm run check`。类型检查报错的地方，按下一节处理。
 
 ## 让手写的类型对得上契约

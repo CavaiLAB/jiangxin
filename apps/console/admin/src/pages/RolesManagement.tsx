@@ -67,7 +67,7 @@ function PlatformInferenceRoles({ api, onError }: { api: Partial<OperationsApi>;
           <legend>算力与推理权限</legend>
           {result.data.permissions.map(code => <label key={code}>
             <input type="checkbox" name="permission" value={code} defaultChecked={edit !== 'new' && edit.permissions.includes(code)} />
-            {platformPermissionLabels[code.replace(/^qian\.model-gateway:/, '')] ?? code}
+            {platformPermissionLabels[code.replace(/^kun\.model-gateway:/, '')] ?? code}
           </label>)}
         </fieldset>
       </WorkbenchForm>}

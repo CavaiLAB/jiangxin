@@ -150,7 +150,7 @@ test('正常登录：浏览器回到本机回调，换到令牌，看得到是�
     const request = env.platform.record.authorizeRequests[0];
     assert.equal(request.response_type, 'code');
     assert.equal(request.client_id, 'jiangxin-desktop');
-    assert.equal(request.scope, 'openid offline_access qian.api');
+    assert.equal(request.scope, 'openid offline_access kun.api');
     assert.equal(request.resource, undefined);
     assert.equal(request.code_challenge_method, 'S256');
     assert.match(request.code_challenge, /^[A-Za-z0-9_-]{43}$/);

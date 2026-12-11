@@ -8,7 +8,7 @@
 
 ## 构建
 
-从项目根目录运行。构建机需要 .NET 10，以及和网关配套的 Kun 源码检出。当前接口基线是 Kun 主干提交 `c0981ec117799a3451736f9dbc4679ae8e2125cf`。工作区使用其中的身份客户端和配置组件。
+从项目根目录运行。构建机需要 .NET 10，以及和网关配套的 Kun 源码检出。当前接口基线是 Kun 主干提交 `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0`。工作区使用其中的身份客户端和配置组件。
 
 直接引用 Kun 的源码来构建，和「两个仓库之间不做跨仓库的源码引用」（已定）不合，是临时做法：要用的这几个 Kun 包还没有发版。Kun 发版以后改回按钉住的版本装发布的包，见[协作约定](../../docs/14-governance.md)第 1 节。
 
@@ -22,7 +22,7 @@ docker build -f apps/web/managed/Dockerfile -t jx-workspace-dsh .
 ## 配置与数据流
 
 1. 为工作区登记独立的 OIDC 客户端，回调为工作区源地址的 `/auth/callback`，资源受众为 Kun 网关源地址。浏览器使用 HTTPS。门户通过可信边缘代理接收原始协议。
-2. 在门户 `appsettings.json` 的 `Workspace` 节配置 `Origin`、`Issuer`、`Gateway`、`ClientId`、`EdgeAddress`、`SecretsRoot`、`RedisFile` 和 `ProtectionKeys`。在 `SecretsRoot/qian/identity/client-secret` 挂载客户端密钥的原始字节。为门户单独分配 Redis 用户，键前缀为 `qian:workspace:`，数据保护密钥持久化。
+2. 在门户 `appsettings.json` 的 `Workspace` 节配置 `Origin`、`Issuer`、`Gateway`、`ClientId`、`EdgeAddress`、`SecretsRoot`、`RedisFile` 和 `ProtectionKeys`。在 `SecretsRoot/jiangxin/identity/client-secret` 挂载客户端密钥的原始字节。为门户单独分配 Redis 用户，键前缀为 `kun:workspace:`，数据保护密钥持久化。
 3. `Instances` 是预先分配的实例清单，每项包含 `Tenant`、`Subject`、`Address`、`TokenFile` 和 `TicketFile`。前两项来自 Kun 的成员身份。每项使用独立的 DSH 容器、私有网络、`/state` 数据卷和随机模型票据。门户与实例共享可读取启动令牌的目录，DSH 将令牌写入 `/run/instance/startup-token`。票据文件与启动令牌分开挂载。
 4. 门户监听两个端口。边缘代理只转发浏览器入口及 WebSocket 到 8080。DSH 在自己的私有网络中访问 8081 的 `/model/`。实例设置 `JX_WORKSPACE_URL`、`JX_MODEL_BROKER` 和 `JX_MODEL_TICKET_FILE`。其私有网络内只有自己的实例与门户。
 5. 浏览器登录时门户核对租户、成员和实例归属，在服务端交换 DSH 启动令牌。DSH 拉取目录和发起对话时，门户再次核对实例票据和仍然有效的成员会话，使用该会话的访问令牌请求 Kun。Kun 在转发前复查开放范围与逻辑模型名。平台凭据只挂载在 Kun。

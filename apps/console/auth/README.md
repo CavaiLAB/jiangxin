@@ -108,7 +108,7 @@ pnpm --filter @jx/console check
 pnpm --filter @jx/console build:auth
 ```
 
-`build:auth` 的产物输出在 `apps/console/dist/auth/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `apps/console/scripts/verify-auth-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/qian-*`），没有本机路径与回环地址，也没有管理端接口或插件代码（`/api/model-gateway/`、`/api/integrations/`）。有一条不满足就失败。
+`build:auth` 的产物输出在 `apps/console/dist/auth/`（不入库）：根上是 `index.html`，别的文件都在 `assets/` 下，引用都以 `/login/` 为基路径。构建完 `apps/console/scripts/verify-auth-dist.mjs` 核对一遍：meta CSP 在、在所有脚本和样式之前；没有内联脚本、内联样式和 `style` 属性；没有 source map 和 `data:` 图片；产物里没有已归档前端框架的包（`@cavailab/kun-*`），没有本机路径与回环地址，也没有管理端接口或插件代码（`/api/model-gateway/`、`/api/integrations/`）。有一条不满足就失败。
 
 CI 的 `frontend` 工作流在仓库根对 `packages/`、`plugins/` 与 `apps/console/` 跑全量类型检查、单测与构建，单测之后查覆盖率阈值。单测里的 `tests/a11y.test.tsx` 在 jsdom 里用 axe 扫十一个场景（登录页的中英文、照后台配置排且带协议的登录页、登录入口无效、选择工作空间、确认登录、首次初始化，以及紧凑排版的手机号、企业 SSO、账号密码、切换工作空间），要求零 serious、零 critical；颜色对比度这类要真实画面的规则关掉，仍由下面的浏览器流程查。
 
@@ -129,16 +129,7 @@ pnpm --filter @jx/console dev:auth
 
 ## 交给 Kun 的身份服务托管
 
-更省事的是用本仓库的[本机联调环境](../../../tools/dev-env/README.md)：它起的平台宿主直接托管 `apps/console/dist/auth/`，改了以后 `build:auth`、刷新页面即可，不用往 Kun 的检出里拷文件。下面是用 Kun 自己的联调环境的办法。
-
-身份服务有一个配置项指向认证页的构建产物目录，在 `/login` 下托管，见 Kun [身份服务的说明](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Identity.Server/README.md)。在 Kun 的本机联调环境里这样换成这份产物（Kun 一侧怎么装、要哪些工具，见 Kun 仓库里 `scripts/dev-shell.sh` 的说明）：
-
-1. 在仓库根目录执行 `pnpm --filter @jx/console build:auth`。
-2. 把 `apps/console/dist/auth/` 里的内容放进 Kun 检出里联调宿主托管的目录 `packages/qian-identity-ui/dist/`，整个替换。
-3. 在 Kun 的检出里设 `QIAN_DEV_SHELL_SKIP_UI_BUILD=1` 再起联调环境（`scripts/dev-shell.sh up`），它就不重建 Kun 自己的那一套。
-4. 浏览器打开网关的地址（缺省 `https://localhost:5443/`，自签名证书），会跳到身份服务域名下的新登录页。
-
-Kun 的联调宿主现在把托管目录写死在那个路径，所以第 2 步要放进去；正式的平台宿主可以用配置项把托管目录指到别处，本机联调环境就是这样做的。
+[本机联调环境](../../../tools/dev-env/README.md) 启动 Kun 身份宿主。运行 pnpm --filter @jx/console build:auth 后，身份服务在 /login/ 托管 apps/console/dist/auth/ 的构建产物，浏览器从管理端发起登录。部署可通过 Identity:PagesRoot 指定产物目录。 [Kun 身份服务文档](https://github.com/CavaiLAB/kun/blob/main/src/Kun.Identity.Server/README.md)
 
 ## 验收
 
@@ -147,12 +138,12 @@ Kun 的联调宿主现在把托管目录写死在那个路径，所以第 2 步�
 先照上一节起好 Kun 的联调环境，再在这里跑：
 
 ```bash
-JX_AUTH_E2E_KUN_ROOT=<Kun 的检出目录> pnpm e2e
+JX_AUTH_E2E_SEED_FILE=/path/to/test-accounts.json pnpm e2e
 ```
 
 | 环境变量 | 是什么 |
 |---|---|
-| `JX_AUTH_E2E_KUN_ROOT` | Kun 的检出目录，必填。种子账号和上游 Dex 的用户在运行时从那里读，口令不抄进本仓库 |
+| `JX_AUTH_E2E_SEED_FILE` | 联调环境的受保护 JSON 文件，包含 persons、tenants 和 dexUser，对应当前测试实例的种子账号、已授权工作空间和 Dex 用户 |
 | `JX_AUTH_E2E_RP` | 依赖方（网关）的地址，缺省 `https://localhost:5443` |
 | `JX_AUTH_E2E_IDENTITY` | 身份服务的地址，缺省 `http://127.0.0.1:5090` |
 | `JX_AUTH_E2E_SHOTS` | 截图的输出目录，只有 `pnpm shots` 用，缺省 `test-results/shots` |
@@ -176,11 +167,9 @@ JX_AUTH_E2E_KUN_ROOT=<Kun 的检出目录> pnpm e2e
 ### 截图
 
 ```bash
-JX_AUTH_E2E_KUN_ROOT=<Kun 的检出目录> JX_AUTH_E2E_SHOTS=<输出目录> pnpm shots
+JX_AUTH_E2E_SEED_FILE=/path/to/test-accounts.json JX_AUTH_E2E_SHOTS=<输出目录> pnpm shots
 ```
 
 各个状态在宽屏（1440）与 375 宽、浅色与深色下各截一张，中文全套（入口无效、登录、单点登录面板、账号或密码不正确、锁定、选择工作空间、设新密码、确认绑定、落点出错），英文有登录、账号或密码不正确、选择工作空间。文件名是 `页面_语言_宽度_配色.png`。截图前在同一配色下扫一次 axe。强制改密和确认绑定停在那一步不提交，所以能反复进同一个状态。截图不入库。
 
 ### Kun 的外壳验收
-
-Kun 的 `pnpm shell:auth` 运行前会重新构建 Kun 自带的认证页。验证这里的产品卡片时，用本节的浏览器流程或从本地 Aspire 管理端发起登录，身份服务直接托管本仓库的 `dist/auth`。

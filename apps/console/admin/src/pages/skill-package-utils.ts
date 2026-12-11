@@ -270,7 +270,7 @@ function stripRedundantTopFolder(files: MarketplaceImportFile[]): { files: Marke
   }
   if (firstSegments.size !== 1) return { files, stripped: false }
   const top = Array.from(firstSegments)[0]!
-  const standardRoots = new Set(['.qian-plugin', '.claude-plugin', 'skills', 'ui', 'references', 'scripts'])
+  const standardRoots = new Set(['.kun-plugin', '.claude-plugin', 'skills', 'ui', 'references', 'scripts'])
   if (standardRoots.has(top)) return { files, stripped: false }
 
   return {
@@ -281,7 +281,7 @@ function stripRedundantTopFolder(files: MarketplaceImportFile[]): { files: Marke
 
 /**
  * 智能纠偏任意拖入的文件集合（裸 .md、套了多层文件夹的 .zip、标准社区技能目录），
- * 自动补齐缺失的 YAML Frontmatter、标准 skills/<slug>/SKILL.md 路径与 .qian-plugin/plugin.json。
+ * 自动补齐缺失的 YAML Frontmatter、标准 skills/<slug>/SKILL.md 路径与 .kun-plugin/plugin.json。
  */
 export function normalizeUploadedSkillFiles(
   rawFiles: MarketplaceImportFile[],
@@ -313,7 +313,7 @@ export function normalizeUploadedSkillFiles(
   const hasStandardSkillPath = files.some(f => /^skills\/[a-z0-9-]+\/SKILL\.md$/.test(f.path))
   const hasMcpJson = files.some(f => f.path === '.mcp.json' || f.path === 'mcp.json' || f.path === 'mcp_config.json')
   const hasManifest = files.some(f =>
-    f.path === '.qian-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
+    f.path === '.kun-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
   )
 
   // 场景 A：用户只拖入了一个裸 Markdown（如「设备点检规范.md」或顶层「SKILL.md」）加若干参考资料
@@ -354,7 +354,7 @@ export function normalizeUploadedSkillFiles(
 
       const rebuilt: MarketplaceImportFile[] = [
         {
-          path: '.qian-plugin/plugin.json',
+          path: '.kun-plugin/plugin.json',
           content: JSON.stringify(
             { id: slug, name: displayName, version: '1.0.0', description: summary },
             null,
@@ -369,7 +369,7 @@ export function normalizeUploadedSkillFiles(
 
       files.forEach((other, idx) => {
         if (idx === rootSkillIdx) return
-        if (other.path === '.qian-plugin/plugin.json' || other.path === 'plugin.json') return
+        if (other.path === '.kun-plugin/plugin.json' || other.path === 'plugin.json') return
         const subPath = other.path.startsWith('references/') || other.path.startsWith('scripts/')
           ? `skills/${slug}/${other.path}`
           : `skills/${slug}/references/${other.path.split('/').pop()}`
@@ -401,7 +401,7 @@ export function normalizeUploadedSkillFiles(
   let primaryKind: MarketplaceKind = hasMcpJson ? 'connector' : 'skill'
 
   const manifestFile = files.find(f =>
-    f.path === '.qian-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
+    f.path === '.kun-plugin/plugin.json' || f.path === '.claude-plugin/plugin.json' || f.path === 'plugin.json',
   )
   if (manifestFile) {
     try {
@@ -456,7 +456,7 @@ export function normalizeUploadedSkillFiles(
   if (!hasManifest) {
     files = [
       {
-        path: '.qian-plugin/plugin.json',
+        path: '.kun-plugin/plugin.json',
         content: JSON.stringify(
           { id: finalSlug, name: finalName, version: detectedVersion, description: finalSummary },
           null,
@@ -465,7 +465,7 @@ export function normalizeUploadedSkillFiles(
       },
       ...files,
     ]
-    notes.push('已自动生成标准 .qian-plugin/plugin.json 清单')
+    notes.push('已自动生成标准 .kun-plugin/plugin.json 清单')
   }
 
   return {
@@ -512,7 +512,7 @@ export function synthesizeQuickSkillPackage(input: {
 
   const files: MarketplaceImportFile[] = [
     {
-      path: '.qian-plugin/plugin.json',
+      path: '.kun-plugin/plugin.json',
       content: JSON.stringify(
         { id: slug, name: displayName, version, description: summary },
         null,

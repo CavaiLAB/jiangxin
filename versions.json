@@ -4,20 +4,20 @@
   "items": [
     {
       "id": "kun-contracts",
-      "name": "Kun：契约取自的标签",
-      "value": "v2026.12.2",
+      "name": "Kun：契约来源",
+      "value": "dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0",
       "source": { "file": "contracts/kun/source.json", "json": "/tag" }
     },
     {
       "id": "kun-contracts-commit",
-      "name": "Kun：契约标签对应的提交",
-      "value": "ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f",
+      "name": "Kun：契约对应的提交",
+      "value": "dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0",
       "source": { "file": "contracts/kun/source.json", "json": "/commit" }
     },
     {
       "id": "kun-workspace",
       "name": "Kun：工作区服务构建时用的提交",
-      "value": "c0981ec117799a3451736f9dbc4679ae8e2125cf",
+      "value": "dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0",
       "source": { "file": ".github/workflows/workspace.yml", "checkout": "CavaiLAB/kun" },
       "also": [
         { "file": "services/workspace/README.md", "contains": true }

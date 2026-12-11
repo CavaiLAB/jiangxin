@@ -92,7 +92,7 @@ tools/dev-env/dev-env.sh down --purge
 
 | 客户端编号 | 类型 | 回调 | 用途 |
 |---|---|---|---|
-| `qian-gateway` | 带密钥 | `https://localhost:47912/auth/callback` | 网关替浏览器登录（管理端） |
+| `jiangxin-gateway` | 带密钥 | `https://localhost:47912/auth/callback` | 网关替浏览器登录（管理端） |
 | `jiangxin-desktop` | 公开客户端 | `http://127.0.0.1/callback`，任意端口 | 桌面端，确认页上显示「匠心工业智能体平台桌面端」 |
 | `jx-devenv-seed` | 公开客户端 | `http://127.0.0.1/callback`，任意端口 | 种子脚本 |
 

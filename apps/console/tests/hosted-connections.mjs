@@ -101,7 +101,7 @@ export async function checkHosted(fixture, estate) {
     }
     console.log('已通过三个独立浏览器的身份服务登录、门户回调和托管实例分配。')
     const sessionCookies = await Promise.all(
-      contexts.map(async (ctx) => (await ctx.cookies(estate.origin)).find((c) => c.name === 'qian.sid')?.value)
+      contexts.map(async (ctx) => (await ctx.cookies(estate.origin)).find((c) => c.name === 'kun.sid')?.value)
     )
     await estate.collectSessions(actors, sessionCookies, gateway)
     async function rpc(i, method, payload) {

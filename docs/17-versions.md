@@ -6,13 +6,13 @@
 
 | 匠心 | Kun（契约） | Kun（工作区服务构建） | DSH | Node | pnpm | Electron | .NET |
 |---|---|---|---|---|---|---|---|
-| 未发布（主干） | `v2026.12.2` | 主干提交 `c0981ec` | `0.2.2-rc.5` | 发行目录与前端工作区 `>=24.9.0`；文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
+| 未发布（主干） | `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0` | 主干提交 `dcc863ab7` | `0.2.2-rc.5` | 发行目录与前端工作区 `>=24.9.0`；文档站 `>=22.18.0`；托管实例镜像 `24` | 仓库根 `11.5.3`；文档站 `12.9.1` | `44.11.5` | 目标框架 `net10.0`；CI 的 SDK `10.0.x` |
 
 匠心还没有发布过，表里只有主干这一行，写的是主干现在钉的版本。
 
 下面两处版本彼此不一致，照现状写：
 
-- **工作区服务使用 Kun 的已验签会话接口。** 契约取自发布标签 `v2026.12.2`。工作区服务钉在含有成员验签与连接器代发的后续主干提交。Kun 发布对应软件包后改为引用发布包。见[包与应用的去向](15-packages.md)第 2.1 节。
+- **工作区服务使用 Kun 的已验签会话接口。** 契约取自主干提交 `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0`。工作区服务钉在含有成员验签与连接器代发的后续主干提交。Kun 发布对应软件包后改为引用发布包。见[包与应用的去向](15-packages.md)第 2.1 节。
 - **两个 pnpm 工作区的 pnpm 不是同一版。** 仓库根的前端工作区是 `11.5.3`，文档站是 `12.9.1`，各自写在自己的 `package.json` 里。
 
 ## 2 每一项从哪来
@@ -21,9 +21,9 @@
 
 | 项 | 现在的值 | 真正的来源 | 跟着写的地方 |
 |---|---|---|---|
-| Kun：契约取自的标签 | `v2026.12.2` | `contracts/kun/source.json` 的 `tag`，由同步命令写入 | 生成的类型的文件头 |
-| Kun：契约标签对应的提交 | `ba8c1c53f9b4d0982f7743f13ed4506ff4a7de7f` | `contracts/kun/source.json` 的 `commit` | 生成的类型的文件头 |
-| Kun：工作区服务构建时用的提交 | `c0981ec117799a3451736f9dbc4679ae8e2125cf` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
+| Kun：契约来源 | `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0` | `contracts/kun/source.json` 的 `tag`，由同步命令写入 | 生成的类型的文件头 |
+| Kun：契约对应的提交 | `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0` | `contracts/kun/source.json` 的 `commit` | 生成的类型的文件头 |
+| Kun：工作区服务构建时用的提交 | `dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0` | `.github/workflows/workspace.yml` 里取 `CavaiLAB/kun` 那一步的 `ref` | `services/workspace/README.md` |
 | DSH | `0.2.2-rc.5` | `distribution/package.json` 的 `@deepseek-ai/dsh` | `distribution/package-lock.json`；`pnpm-workspace.yaml` 的 catalog 里 `@deepseek-ai/dsh-*` 各项；`plugins/brand-theme`、`plugins/enterprise-workbench`、`examples/hello-plugin` 的 `engines.dsh`；`packages/ui-kit` 对 `@deepseek-ai/dsh-client-ui-primitives` 的对等依赖 |
 | Node：发行目录（运行 DSH）要求的版本 | `>=24.9.0` | `distribution/package.json` 的 `engines.node` | 发行目录的锁文件里 DSH 自己声明的 `engines.node` |
 | Node：前端工作区要求的版本 | `>=24.9.0` | 仓库根 `package.json` 的 `engines.node` | `apps/console/package.json` 的 `engines.node` |
@@ -49,7 +49,7 @@
 | 升级什么 | 要动哪里 |
 |---|---|
 | DSH | 照 [DSH 更新之后做什么](10-dsh-upgrade.md)第 5 节改各处，过第 6 节的检查。跟着写的那几处漏改了，核对会报出来；矩阵以外跟着 DSH 版本走的地方（源码、夹具、测试脚本、说明），由第 5 节说的核对脚本 `distribution/scripts/check-dsh-version.mjs` 逐处核对 |
-| Kun 的契约 | 在仓库根跑同步命令 `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>`：从本机的 Kun 检出按标签取契约原件，更新来源记录，重新生成类型。手写的类型对不上的地方，类型检查会报出来，处理办法见 [contracts 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md) |
+| Kun 的契约 | 在仓库根运行 `pnpm --filter @jx/contracts sync:kun --kun <Kun 的检出目录> --tag <标签>`。使用未发布的 Kun 主干版本时传入 `--commit <完整提交 SHA>`。同步会更新来源记录并重新生成类型，详见 [contracts 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/contracts/README.md)。 |
 | 工作区服务用的 Kun | 改 `.github/workflows/workspace.yml` 里的 `ref`，连同 `services/workspace/README.md` 里写的提交。构建见[工作区服务的说明](https://github.com/CavaiLAB/jiangxin/blob/main/services/workspace/README.md) |
 | Node | 改对应的 `engines.node` 或镜像标签。发行目录的要求和 DSH 自己声明的比，升级 DSH 时它提高了要求，核对会报出来 |
 | pnpm | 改对应 `package.json` 的 `packageManager`，在那个工作区里重跑 `pnpm install` 刷新锁文件 |

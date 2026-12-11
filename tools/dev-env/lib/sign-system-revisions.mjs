@@ -14,8 +14,8 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const FORMAT = 'qian.system-revisions.signatures/v1'
-const MANIFEST = join('.qian-plugin', 'plugin.json')
+const FORMAT = 'kun.system-revisions.signatures/v1'
+const MANIFEST = join('.kun-plugin', 'plugin.json')
 // 不属于制品的构建产物与依赖目录，和 Kun 的签名脚本、平台宿主算摘要时的口径相同。
 const EXCLUDED = new Set(['bin', 'obj', 'node_modules', 'dist'])
 

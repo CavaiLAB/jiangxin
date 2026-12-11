@@ -19,7 +19,7 @@ import type {
   AuthChannelApi, AuthCodeChallenge, AuthLoginMethods, AuthWechatChallenge, AuthWorkspaceChoice,
 } from '@jx/platform/contracts'
 import type {
-  CodeChallenge, CodeChannel, CodePurpose, CodeRequest, IdentityApi, LoginMethods, WechatChallenge, WorkspaceChoice,
+  CodeChallenge, CodeChannel, CodePurpose, CodeRequest, IdentityApi, LoginDirectory, LoginMethodId, LoginMethods, WechatChallenge, WorkspaceChoice,
 } from './api.ts'
 
 /** 方法的第一个参数。 */
@@ -27,15 +27,16 @@ type Input<F extends (...args: never[]) => unknown> = Parameters<F>[0]
 /** 渠道插件拿到的接口不带 clientId：认证流程内核替它补上。 */
 type WithoutClient<T> = Omit<T, 'clientId'>
 
-// GET /api/identity/login-methods：登录方式的四个开关，页面和渠道插件原样用。
-// 紧凑排版另读的 methods、sso、terms 照契约 1.1.0 手写在 api.ts（LoginDirectory）；收进来的契约还是旧版，
-// 同步到 1.1.0 以后这组会因为新加的必给字段报错，到时给 LoginDirectory 也补上对应。
+// GET /api/identity/login-methods：渠道插件只接收四个开关，顺序由目录解析器提供。
 type LoginMethodsBody = JsonResponseBody<paths['/api/identity/login-methods']['get'], 200>
+type LoginFlags = Pick<LoginMethodsBody, 'registration' | 'email' | 'sms' | 'wechat'>
 export type LoginMethodsMatches = [
-  AssignableTo<LoginMethodsBody, LoginMethods>,
-  AssignableTo<LoginMethods, LoginMethodsBody>,
-  AssignableTo<LoginMethodsBody, AuthLoginMethods>,
-  AssignableTo<AuthLoginMethods, LoginMethodsBody>,
+  AssignableTo<LoginFlags, LoginMethods>,
+  AssignableTo<LoginMethods, LoginFlags>,
+  AssignableTo<LoginFlags, AuthLoginMethods>,
+  AssignableTo<AuthLoginMethods, LoginFlags>,
+  Expect<Equal<LoginMethodId, LoginMethodsBody['methods'][number]>>,
+  Expect<Equal<NonNullable<LoginDirectory['methods']>[number], LoginMethodsBody['methods'][number]>>,
 ]
 
 // POST /api/identity/codes：发验证码。

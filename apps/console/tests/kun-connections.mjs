@@ -97,7 +97,7 @@ async function driveUsage(context, count, expectedSubject) {
   try {
     // 用相应成员的真实身份会话确认授权。浏览器 Cookie 只在身份域使用；
     // 收到平台实际签发的重定向后，以没有 Cookie 的客户端交给本机接收器。
-    const ask = oidc.buildAuthorizeUrl({ metadata, clientId, redirectUri: receiver.redirectUri, scopes: ['openid', 'qian.api'], state, nonce, challenge: keys.challenge })
+    const ask = oidc.buildAuthorizeUrl({ metadata, clientId, redirectUri: receiver.redirectUri, scopes: ['openid', 'kun.api'], state, nonce, challenge: keys.challenge })
     const requested = await context.request.get(ask, { maxRedirects: 0 })
     const consent = new URL(requested.headers().location ?? '', identity)
     verify(requested.status() === 302 && consent.origin === identity && consent.pathname === '/login/consent', '没有进入身份服务的确认页')

@@ -1,10 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// 认证页对真实的 Kun 身份服务跑浏览器流程（README「验收」）：Kun 的联调环境（scripts/dev-shell.sh up）先起好，身份服务托管本应用的构建产物；
-// 这里不起服务器。地址与 Kun 检出的位置都从环境变量读，缺省是联调环境的缺省端口：
+// 认证页对真实的 Kun 身份服务跑浏览器流程（README「验收」）：先起联调环境，身份服务托管本应用的构建产物；
+// 这里不起服务器。地址与临时种子配置从环境变量读，缺省是联调环境的缺省端口：
 //   JX_AUTH_E2E_RP        依赖方（网关 BFF）的地址，缺省 https://localhost:5443（自签名证书）；
 //   JX_AUTH_E2E_IDENTITY  身份服务的地址，缺省 http://127.0.0.1:5090；
-//   JX_AUTH_E2E_KUN_ROOT  Kun 的检出目录，运行时从那里读种子账号（口令不抄进本仓库）；
+//   JX_AUTH_E2E_SEED_FILE  联调环境提供的种子账号配置，口令留在该环境。
 //   JX_AUTH_E2E_SHOTS     截图输出目录（只有 shots 用），缺省 test-results/shots。
 // 口令不外露（种子账号的口令和现场生成的临时口令都只在内存里）：
 //   - 不录 trace 和视频：里面会有填进表单的口令（trace 里填表那一步的标题就是 Fill "值"）；

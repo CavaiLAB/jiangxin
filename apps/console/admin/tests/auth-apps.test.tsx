@@ -35,7 +35,7 @@ function makeOverview(applications: OidcApplication[] = []): OidcApplicationsOve
     },
     builtIn: [
       {
-        clientId: 'qian-gateway',
+        clientId: 'jiangxin-gateway',
         displayName: '管理端网关',
         clientType: 'confidential',
         deviceType: 'pc',
@@ -59,7 +59,7 @@ describe('应用接入 3 步可视化向导与多框架快速接入面板', () =
       redirectUris: ['http://localhost:3000/api/auth/callback'],
       postLogoutRedirectUris: [],
       allowedOrigins: ['http://localhost:3000'],
-      scopes: ['email', 'offline_access', 'openid', 'profile', 'qian.api'],
+      scopes: ['email', 'offline_access', 'openid', 'profile', 'kun.api'],
       resource: 'urn:jx:app:app_order_hub',
       secretHint: 'jx_sec_abc••••9f12',
       enabled: true,

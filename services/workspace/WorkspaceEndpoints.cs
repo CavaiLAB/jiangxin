@@ -38,7 +38,7 @@ internal static class WorkspaceEndpoints
             }
             if (h.Request.Query.ContainsKey("token") || (h.WebSockets.IsWebSocketRequest || !HttpMethods.IsGet(h.Request.Method) && !HttpMethods.IsHead(h.Request.Method)) &&
                 h.Request.Headers.Origin.ToString() != origin.GetLeftPart(UriPartial.Authority)) { h.Response.StatusCode = 403; return; }
-            if (h.Request.Cookies["qian.sid"] is not { Length: > 0 } sid) { h.Response.StatusCode = 401; return; }
+            if (h.Request.Cookies["kun.sid"] is not { Length: > 0 } sid) { h.Response.StatusCode = 401; return; }
             var principal = h.RequestServices.GetRequiredService<ICurrentUser>().Principal;
             var signed = await h.RequestServices.GetRequiredService<IdentitySessionTokens>().GetValidatedAccessAsync(h, h.RequestAborted);
             if (signed == null || principal == null || WorkspaceMember.From(signed.Principal) is not { } member || member != WorkspaceMember.From(principal))

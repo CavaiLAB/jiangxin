@@ -211,7 +211,7 @@ internal sealed class WorkspaceInstance
     {
         if (!IsCurrent(binding)) return null;
         var owner = new DefaultHttpContext { RequestServices = services, RequestAborted = ct };
-        owner.Request.Headers.Cookie = "qian.sid=" + binding.BrowserSession;
+        owner.Request.Headers.Cookie = "kun.sid=" + binding.BrowserSession;
         try
         {
             var access = await services.GetRequiredService<IdentitySessionTokens>().GetValidatedAccessAsync(owner, ct);

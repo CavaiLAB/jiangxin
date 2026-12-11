@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 从 Kun 发布的接口契约生成 TypeScript 类型。三个子命令，都不联网：
 //
-//   sync      从本机的 Kun 检出按标签取契约原件（git cat-file blob <标签>:<路径>），写进 kun/vendor/，
+//   sync      从本机的 Kun 检出按发布标签或固定提交提取契约原件，写进 kun/vendor/，
 //             更新来源记录 kun/source.json，再重新生成。只读那个检出：不切分支、不拉取、不构建。
 //             契约按 $id 引用的 JSON Schema（比如结构化错误）一并取来。
 //   generate  从 kun/vendor/ 下的原件重新生成 kun/generated/ 下的类型。
@@ -32,7 +32,7 @@ const repoRoot = dirname(contractsDir.replace(/[\\/]+$/, ''))
 const REPOSITORY = 'CavaiLAB/kun'
 // Kun 的 JSON Schema 以这个前缀作 $id，后面接仓库里 contracts/ 下的路径；契约之间按 $id 互相引用。
 // 这是标识符，不要求能打开；生成时换成收进来的原件，不去网上取。
-const KUN_SCHEMA_ID = /^https:\/\/qian\.dev\/(contracts\/[A-Za-z0-9._/-]+\.json)$/
+const KUN_SCHEMA_ID = /^https:\/\/kun\.dev\/(contracts\/[A-Za-z0-9._/-]+\.json)$/
 const OPENAPI_FILE = /^contracts\/[A-Za-z0-9._/-]+\.openapi\.json$/
 const COMMIT = /^[0-9a-f]{40}$/
 const TAG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -287,24 +287,24 @@ function git(kun, args, options = {}) {
 async function sync(argv) {
   const { values } = parseArgs({
     args: argv,
-    options: { kun: { type: 'string' }, tag: { type: 'string' }, add: { type: 'string', multiple: true, default: [] } },
+    options: { kun: { type: 'string' }, tag: { type: 'string' }, commit: { type: 'string' }, add: { type: 'string', multiple: true, default: [] } },
   })
   const given = values.kun ?? process.env.KUN_CHECKOUT
   if (!given) throw new ContractError('要给 Kun 的检出目录：--kun <目录>，或者设 KUN_CHECKOUT')
   // pnpm 在包目录里跑脚本；相对路径按敲命令时所在的目录算。
   const kun = resolve(process.env.INIT_CWD ?? process.cwd(), given)
-  const tag = values.tag
-  if (!tag || !TAG.test(tag)) throw new ContractError('要给一个 Kun 的标签：--tag <标签>，比如 --tag v2026.12.2')
-  git(kun, ['rev-parse', '--git-dir'])
-  let ref
-  try {
-    ref = git(kun, ['rev-parse', '--verify', `refs/tags/${tag}`]).toString().trim()
-  } catch {
-    throw new ContractError(`Kun 的检出里没有标签 ${tag}（只认标签，不认分支和提交）`)
+  if (Boolean(values.tag) === Boolean(values.commit)) throw new ContractError('请指定一个已发布标签或完整的 Kun 提交号')
+  if (values.tag && !TAG.test(values.tag) || values.commit && !COMMIT.test(values.commit)) {
+    throw new ContractError('标签不合法，或提交号不是 40 位对象号')
   }
-  const commit = git(kun, ['rev-parse', '--verify', `refs/tags/${tag}^{commit}`]).toString().trim()
-  if (!COMMIT.test(ref) || !COMMIT.test(commit)) throw new ContractError(`标签 ${tag} 解析出来的对象号不对`)
-  const annotated = git(kun, ['cat-file', '-t', `refs/tags/${tag}`]).toString().trim() === 'tag'
+  const sourceRef = values.tag ? 'refs/tags/' + values.tag : values.commit
+  const object = git(kun, ['rev-parse', '--verify', sourceRef]).toString().trim()
+  const commit = git(kun, ['rev-parse', '--verify', sourceRef + '^{commit}']).toString().trim()
+  if (!COMMIT.test(object) || !COMMIT.test(commit) || values.commit && commit !== values.commit) {
+    throw new ContractError('来源没有解析到指定的提交')
+  }
+  const tag = values.tag ?? commit
+  const annotated = values.tag && git(kun, ['cat-file', '-t', object]).toString().trim() === 'tag'
 
   const previous = existsSync(sourceFile) ? readSource() : { files: [] }
   const entries = [...new Set([...previous.files.map((file) => file.path).filter((path) => OPENAPI_FILE.test(path)), ...values.add])]
@@ -319,8 +319,8 @@ async function sync(argv) {
   while (queue.length > 0) {
     const { path, id } = queue.shift()
     if (fetched.has(path)) continue
-    const bytes = git(kun, ['cat-file', 'blob', `refs/tags/${tag}:${path}`])
-    const blob = git(kun, ['rev-parse', `refs/tags/${tag}:${path}`]).toString().trim()
+    const bytes = git(kun, ['cat-file', 'blob', `${commit}:${path}`])
+    const blob = git(kun, ['rev-parse', `${commit}:${path}`]).toString().trim()
     if (blob !== blobId(bytes)) throw new ContractError(`${path} 取出来的内容和 git 对象对不上`)
     const json = parseJson(bytes.toString('utf8'), path)
     if (id !== null && json.$id !== id) throw new ContractError(`${path} 的 $id 是 ${json.$id}，不是引用它的 ${id}`)
@@ -357,7 +357,7 @@ try {
   if (command === 'sync') await sync(rest)
   else if (command === 'generate') await generate()
   else if (command === 'check') await check()
-  else throw new ContractError('用法：kun-contracts.mjs sync --kun <Kun 的检出目录> --tag <标签> | generate | check')
+  else throw new ContractError('用法：kun-contracts.mjs sync --kun <Kun 的检出目录> (--tag <标签> 或 --commit <提交>) | generate | check')
 } catch (error) {
   if (!(error instanceof ContractError)) throw error
   console.error(error.message)

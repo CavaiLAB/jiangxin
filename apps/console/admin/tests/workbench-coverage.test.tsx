@@ -116,8 +116,8 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
 
 it('平台推理角色可绑定菜单读权限和操作权限，并提交指定成员', async () => {
   const user = userEvent.setup()
-  const view = 'qian.model-gateway:compute:read'
-  const manage = 'qian.model-gateway:deployment:write'
+  const view = 'kun.model-gateway:compute:read'
+  const manage = 'kun.model-gateway:deployment:write'
   const savePlatformModelRole = vi.fn<OperationsApi['savePlatformModelRole']>(async () => {})
   await mount('?section=roles-permissions', {
     platformModelRoles: async () => ({ roles: [], permissions: [view, manage] }),

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://qian.dev/contracts/v0/error-detail.schema.json",
+  "$id": "https://kun.dev/contracts/v0/error-detail.schema.json",
   "title": "ErrorDetail",
   "description": "Kun 的 RFC 9457 problem+json 错误响应体。媒体类型 application/problem+json。type 区分协议错误与业务错误；code 为错误码目录中登记的稳定错误码；字段错误给出 JSON Pointer。规则见 contracts/v0/README.md「ErrorDetail」。",
   "x-status": "frozen",
@@ -9,9 +9,9 @@
   "required": ["type", "title", "status", "code", "message", "trace_id"],
   "properties": {
     "type": {
-      "description": "问题类型 URI：https://kun.zcclaw.cn/problems/<kind>/<code>；kind 为 protocol 或 business，末段与 code 相同。旧版使用 qian.dev，读取历史记录时也有效。该 URI 是标识符，不要求可解引用。",
+      "description": "问题类型 URI：https://kun.zcclaw.cn/problems/<kind>/<code>；kind 为 protocol 或 business，末段与 code 相同。旧版使用 kun.dev，读取历史记录时也有效。该 URI 是标识符，不要求可解引用。",
       "type": "string",
-      "pattern": "^https://(?:kun\\.zcclaw\\.cn|qian\\.dev)/problems/(protocol|business)/[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+      "pattern": "^https://(?:kun\\.zcclaw\\.cn|kun\\.dev)/problems/(protocol|business)/[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
     },
     "title": {
       "description": "问题类型的简短摘要（按请求语言本地化），同一 code 不随出现而变。",
@@ -61,7 +61,7 @@
     {
       "if": {
         "required": ["type"],
-        "properties": { "type": { "pattern": "^https://(?:kun\\.zcclaw\\.cn|qian\\.dev)/problems/business/" } }
+        "properties": { "type": { "pattern": "^https://(?:kun\\.zcclaw\\.cn|kun\\.dev)/problems/business/" } }
       },
       "then": { "properties": { "status": { "enum": [409, 422] } } },
       "else": { "properties": { "status": { "not": { "enum": [409, 422] } } } }
@@ -84,7 +84,7 @@
       "pattern": "^[0-9a-f]{32}$"
     },
     "Pointer": {
-      "description": "RFC 6901 JSON Pointer 的 URI 片段形式，可带文档前缀：请求输入写 #/items/0/qty；文件写 <相对路径>#/<pointer>，如 .qian-plugin/plugin.json#/runtime/nuget/0。",
+      "description": "RFC 6901 JSON Pointer 的 URI 片段形式，可带文档前缀：请求输入写 #/items/0/qty；文件写 <相对路径>#/<pointer>，如 .kun-plugin/plugin.json#/runtime/nuget/0。",
       "type": "string",
       "maxLength": 1024,
       "pattern": "^[^#\\s]*#(/([^~/]|~[01])*)*$"
