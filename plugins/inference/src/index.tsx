@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { Activity, BarChart3, Cpu, Files, Layers3, LayoutDashboard, RefreshCw, Wallet } from 'lucide-react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
 import { permissionName, type InferenceApi, type Permission } from './api'
 import { FilesView } from './analysis'
 import { DeploymentsView } from './deployments'
 import { ComputeView, MonitoringView, OverviewView, UsageView } from './views'
 import { LimitsView } from './limits'
-import { Feedback, ReadPanel, useRead, type ViewProps } from './ui'
+import { ConnectionContext, Feedback, ReadPanel, RefreshContext, SelectField, useRead, type ViewProps } from './ui'
 import './inference.css'
 
 export type * from './api'
@@ -30,9 +30,10 @@ export function isInferenceRoute(route: unknown): route is InferenceRoute {
 }
 
 export function makeInferencePage(api: InferenceApi, label: string, permission: Permission, View: React.ComponentType<ViewProps>, needsUpstream = true) {
-  return function InferencePage({ onAccessError }: JxPageProps) {
+  return function InferencePage({ onAccessError, navigate }: JxPageProps) {
     const [revision, refresh] = useState(0)
     const [upstream, select] = useState(() => new URLSearchParams(location.search).get('upstream') ?? '')
+    const [connected, setConnected] = useState<boolean>()
     const load = useCallback((signal: AbortSignal) => api.access(signal), [api])
     const access = useRead(load, revision)
     const readyData = access.kind === 'ready' ? access.data : null
@@ -46,15 +47,15 @@ export function makeInferencePage(api: InferenceApi, label: string, permission: 
         <div className="jx-toolbar-group">
           <strong className="jx-inline-entity-heading">{label}</strong>
           {readyData && canRead && activeUpstream && permission !== 'limit:read' && (
-            <div className="inference-toolbar inference-upstream">
-              <label>推理上游<select value={activeUpstream} onChange={event => select(event.target.value)}>
-                {readyData.upstreams.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select></label>
+            <div className="inference-toolbar inference-upstream"><SelectField label="推理上游" value={activeUpstream}
+              onChange={value => { select(value); setConnected(undefined) }}
+              options={readyData.upstreams.map(item => ({ value: item.id, label: item.label }))} />
+              <Tag tone={connected ? 'success' : 'neutral'}>{connected === undefined ? '正在连接' : connected ? '连接正常' : '连接异常'}</Tag>
             </div>
           )}
         </div>
         <div className="jx-toolbar-group">
-          <Button variant="outline" size="sm" onClick={() => refresh(value => value + 1)} icon={<RefreshCw size={14} />}>重新加载</Button>
+          <Button variant="outline" size="sm" onClick={() => refresh(value => value + 1)} icon={<RefreshCw size={14} />}>刷新</Button>
         </div>
       </div>
       <div className="jx-plugin-catalog-scroll inference-body">
@@ -63,7 +64,10 @@ export function makeInferencePage(api: InferenceApi, label: string, permission: 
           if (!allowed(permission)) return <Feedback danger>缺少权限 {permissionName(permission)}</Feedback>
           const active = data.upstreams.some(row => row.id === upstream) ? upstream : data.upstreams[0]?.id
           if (!active && needsUpstream) return <Feedback>请在模型服务中登记 GPUWorks 管理连接。</Feedback>
-          return <View key={active} api={api} upstream={active ?? ''} allowed={allowed} onAccessError={onAccessError} />
+          return <RefreshContext.Provider value={revision}><ConnectionContext.Provider value={setConnected}>
+            <View key={active} api={api} upstream={active ?? ''} upstreamLabel={data.upstreams.find(row => row.id === active)?.label}
+              navigate={navigate} allowed={allowed} onAccessError={onAccessError} />
+          </ConnectionContext.Provider></RefreshContext.Provider>
         }}</ReadPanel>
       </div>
     </section>
