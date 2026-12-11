@@ -1,7 +1,7 @@
 ---
 id: JX-QA-018
 title: Linux CI 接入隔离共享运行器
-status: doing
+status: review
 stage: MX
 area: QA
 wave: 10
@@ -28,3 +28,4 @@ updated: 2026-12-11
 
 - 2026-12-11 Kimi：创建任务
 - 2026-12-11 Kimi：开始独立分支的 Linux CI 路由适配与结构验证。
+- 2026-12-11 Kimi：十二个工作流路由和 actionlint 结构校验通过，提交 PR 运行实际检查并等待独立验收。
