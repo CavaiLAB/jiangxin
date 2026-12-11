@@ -12,7 +12,7 @@ const demoSpace: EnterpriseSpace = {
   code: 'demo',
   name: '匠心示范工厂',
   status: 'active',
-  memberCount: 1,
+  memberCount: 12,
   pendingApprovalCount: 0,
   createdAt: '2026-12-01T00:00:00Z',
 }
@@ -29,8 +29,8 @@ const otaMenu = (code: string, name: string, sortOrder: number) => ({
   parentId: null,
   code,
   name,
-  icon: '',
-  type: 1,
+  icon: 'bi:grid',
+  type: 2,
   sortOrder,
 })
 
@@ -170,7 +170,7 @@ function buildMockOtaFetch() {
       id: 'bnd-1',
       name: '2026Q4 边缘采集套件',
       notes: '整套产线升级单',
-      status: 'draft' as const,
+      status: 'draft' as 'draft' | 'published',
       channel: null as string | null,
       members: [
         {
@@ -320,7 +320,7 @@ function buildMockOtaFetch() {
     }
     if (path === '/api/apps/ota/v1/bundles' && method === 'GET') return json(bundles)
     if (path.startsWith('/api/apps/ota/v1/bundles/') && path.endsWith('/publish')) {
-      bundles[0] = { ...bundles[0]!, status: 'published' as unknown as 'draft', channel: 'stable' }
+      bundles[0] = { ...bundles[0]!, status: 'published', channel: 'stable' }
       return json(bundles[0])
     }
     if (path === '/api/apps/ota/v1/groups' && method === 'GET') return json(groups)
@@ -533,7 +533,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
-            description: 'OTA 软件分发市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',
@@ -644,7 +644,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
-            description: 'OTA 软件分发市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',
@@ -686,7 +686,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
           {
             code: 'ota_market',
             name: 'OTA 软件市场',
-            description: 'OTA 软件分发市场',
+            description: '终端与边缘软件版本分发市场',
             kind: 'official',
             icon: 'bi:cloud-arrow-up-fill',
             entryUrl: '/admin/?app=ota_market&section=ota-overview',

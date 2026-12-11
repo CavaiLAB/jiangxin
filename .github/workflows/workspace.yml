@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CavaiLAB/kun
-          ref: d3fb7d144cd49ed2cdccd43eb91a21df2f3d0078
+          ref: c0981ec117799a3451736f9dbc4679ae8e2125cf
           path: kun-src
       - uses: actions/setup-dotnet@v4
         with:

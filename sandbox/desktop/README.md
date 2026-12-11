@@ -78,6 +78,18 @@ node cube/open-preview.mjs "${jx_preview_dir}/viewer.json" 55115 --dsh
 
 专用入口允许 DSH 桌面外壳 `dsh-app://app` 嵌入验证页，标签页需启用 iframe 的全屏权限。CubeSandbox 流量令牌与实例口令仍由本机代理提供。可从 DSH 右栏工具栏放大显示，也可在沙箱画面内切换全屏。
 
+### 在 Jx-Sandbox 内运行 DSH 并应用平台默认插件策略
+
+当把 `distribution/` 一并挂入或打入 `Jx-Sandbox` 工作桌面容器（默认路径 `/opt/jx/distribution`）时，可使用 [start-dsh-in-sandbox.sh](start-dsh-in-sandbox.sh) 免用户配置直接拉起 DSH Web 工作台（默认监听 `127.0.0.1:3180`，工作区 `/home/user/workspace`）：
+
+```sh
+JX_MODEL_BASE_URL="https://<平台域名>/api/models/v1" \
+JX_MODEL_TICKET_FILE="/run/instance/model-ticket" \
+./start-dsh-in-sandbox.sh
+```
+
+启动器在进入 `jx-preflight` 之前自动请求平台的 `/api/models/dsh-runtime/effective` 接口，核对当前 DSH 版本与最低兼容版本，并将管理端「智能中心 -> DSH 运行时与插件」配置的默认插件启停与参数补丁写入沙箱状态目录叠加生效（包括默认启用的 `@jx/user-profile` 个人资料面板与 `@jx/context-insights` 上下文洞察面板），无需终端用户在沙箱内手动安装或配置插件。
+
 ## 本机启动
 
 需要本机 Docker、Compose 和 Bash。桌面镜像的平台是 `linux/amd64`，Apple 芯片使用 Docker Desktop 的模拟。以下命令均在本目录执行。

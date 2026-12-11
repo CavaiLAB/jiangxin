@@ -28,13 +28,14 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
   if (isInferenceRoute(page.id)) return 'inference'
-  if (['agent-services', 'models', 'models-playground', 'mcp-services', 'plugins'].includes(page.id)) return 'intelligence'
+  if (['agent-services', 'models', 'models-playground', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
   home: 'Overview', 'app-center': 'App center', models: 'Model services', 'models-playground': 'Playground', 'agent-services': 'Agent services',
   'mcp-services': 'Plugins', plugins: 'Plugins',
+  'dsh-runtime': 'DSH runtime & plugins', 'usage-quotas': 'Usage & quota tiers',
   'inference-overview': 'Overview', 'inference-monitor': 'Monitoring', 'inference-usage': 'Usage analytics',
   'inference-compute': 'Compute resources', 'inference-files': 'Model files', 'inference-deployments': 'Inference services', 'inference-limits': 'Credit limits',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',

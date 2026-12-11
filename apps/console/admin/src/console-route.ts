@@ -9,6 +9,8 @@ export const workbenchRoutes = [
   'agent-services',
   'mcp-services',
   'plugins',
+  'dsh-runtime',
+  'usage-quotas',
   'org-directory',
   'users',
   'invitations',

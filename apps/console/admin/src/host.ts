@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import {
-  AppWindow, BellRing, Bot, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  AppWindow, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
   Network, Puzzle, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
@@ -19,6 +19,7 @@ import { ActionsManagement } from './pages/ActionsManagement'
 import { AgentServices } from './pages/AgentServices'
 import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
+import { DshRuntime } from './pages/DshRuntime'
 import { IdentitiesManagement } from './pages/IdentitiesManagement'
 import { MenusManagement } from './pages/MenusManagement'
 import { OrganizationDirectory } from './pages/OrganizationDirectory'
@@ -26,12 +27,15 @@ import { PermissionGroups } from './pages/PermissionGroups'
 import { PermissionsManagement } from './pages/PermissionsManagement'
 import { PluginMarketplace } from './pages/PluginMarketplace'
 import { RolesManagement } from './pages/RolesManagement'
+import { UsageQuotas } from './pages/UsageQuotas'
 import { UsersManagement } from './pages/UsersManagement'
 import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
   { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
+  { id: 'dsh-runtime', routes: ['dsh-runtime'], label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
   { id: 'plugins', routes: ['plugins', 'mcp-services'], label: '插件中心', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 42 },
+  { id: 'usage-quotas', routes: ['usage-quotas'], label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 44 },
   { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
   { id: 'users', routes: ['users', 'invitations', 'manager-invitation', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
   { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },

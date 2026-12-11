@@ -89,7 +89,7 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
       items: [{ id: 1, modelId: 'qwen/qwen3', label: 'Qwen3', specs: [{ name: 'cuda', engine: 'vllm', source: 'upstream' }] }],
     })
     if (url === provider + '/accelerators') return response({
-      items: [{ uuid: 'gpu-unit', index: 0, name: '测试卡', node_uuid: node, node_name: '测试节点', schedulable: true, available_bytes: 8589934592 }],
+      items: [{ uuid: 'gpu-unit', index: 0, name: '测试卡', vendor: 'nvidia', node_uuid: node, node_name: '测试节点', schedulable: true, available_bytes: 8589934592 }],
     })
     if (url === provider + '/deployments/42/scheduling') return response({
       status: { node_names: ['测试节点'] },
@@ -118,10 +118,11 @@ function fixture(permissions = all.map(name => 'qian.model-gateway:' + name), ov
       }
       if (url.endsWith(':evaluate')) {
         actions.push('evaluate')
-        expect(payload).toMatchObject({ servedName: 'fixture-model', modelId: 5, templateSpec: 'cuda', gpuIndexes: [0] })
+        expect(payload).toMatchObject({ servedName: 'fixture-model', modelId: 5, templateSpec: 'cuda', gpuIndexes: [0], vramLimitMiB: 512 })
         return response({ ok: true, model_weight_bytes: 2147483648 })
       }
       if (url === provider + '/deployments') {
+        expect(payload.vramLimitMiB).toBe(512)
         actions.push('deploy')
         current = { ...deployment, state: 'starting', readyReplicas: 0, health: 'degraded' }
         starting = true
@@ -160,6 +161,7 @@ test('用同源假接口部署，等待就绪，缩到零、恢复、发布、�
     await user.selectOptions(form.getByLabelText('模型'), '5')
     await user.selectOptions(form.getByLabelText('推理模板'), '1:upstream:cuda')
     await user.selectOptions(form.getByLabelText('部署 GPU'), 'gpu-unit')
+    await user.type(form.getByLabelText('dGPU 显存上限（MiB）'), '512')
     await user.click(form.getByRole('button', { name: '评估显存与部署' }))
     await user.click(await form.findByRole('button', { name: '确认部署' }))
     await screen.findByText('启动中')

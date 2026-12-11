@@ -1357,6 +1357,21 @@
 # == <发行目录>/patches/76-jx-desktop-account.yml
 - id: jx-desktop-account
   name: file://<发行目录>/node_modules/@jx/desktop-account/lib/index.js
+# == <发行目录>/patches/77-jx-user-profile.yml
+- id: jx-user-profile
+  name: file://<发行目录>/node_modules/@jx/user-profile/lib/index.js
+  config:
+    visibilityDefault: private
+    showQuotaCard: true
+    enableFeaturedWorks: true
+# == <发行目录>/patches/78-jx-context-insights.yml
+- id: jx-context-insights
+  name: file://<发行目录>/node_modules/@jx/context-insights/lib/index.js
+  config:
+    defaultPlacement: tab
+    showOverviewPanel: false
+    showFleetTab: true
+    defaultRangeDays: 30
 # == <发行目录>/patches/80-sample-jx-enterprise-workbench.yml
 - id: jx-enterprise-workbench
   name: file://<发行目录>/node_modules/@jx/enterprise-workbench/lib/index.js

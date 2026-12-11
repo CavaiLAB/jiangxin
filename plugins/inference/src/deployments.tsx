@@ -163,6 +163,7 @@ function DeploymentForm({ api, upstream, onClose, onCreated, onAccessError }: Vi
   const [page, setPage] = useState(1)
   const [selectedSpec, setSpec] = useState('')
   const [card, setCard] = useState('')
+  const [vramLimit, setVramLimit] = useState('')
   const [replicas, setReplicas] = useState('1')
   const [estimate, setEstimate] = useState<{ key: string; report: Estimate }>()
   const [error, showError] = useState<unknown>(null)
@@ -185,6 +186,7 @@ function DeploymentForm({ api, upstream, onClose, onCreated, onAccessError }: Vi
         name: name.trim(), servedName: served.trim(), modelId: Number(model), templateId: spec.template.id,
         templateSource: spec.spec.source, templateSpec: spec.spec.name, engine: spec.spec.engine,
         nodeId: gpu.node_uuid, gpuIndexes: [gpu.index], replicas: Number(replicas),
+        vramLimitMiB: gpu.vendor === 'nvidia' && vramLimit !== '' ? Number(vramLimit) : undefined,
       } : undefined
       const key = input ? JSON.stringify(input) : ''
       const report = estimate && estimate.key === key ? estimate.report : undefined
@@ -221,10 +223,12 @@ function DeploymentForm({ api, upstream, onClose, onCreated, onAccessError }: Vi
           <option value="">选择模板规格</option>
           {specs.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
         </select></label>
-        <label>部署 GPU<select required value={card} onChange={event => setCard(event.target.value)}>
+        <label>部署 GPU<select required value={card} onChange={event => { setCard(event.target.value); setVramLimit('') }}>
           <option value="">选择可调度加速卡</option>
           {data.cards.map(item => <option key={item.uuid} value={item.uuid}>{item.node_name} · GPU {item.index} · {item.name} · 可用 {gib(item.available_bytes)}</option>)}
         </select></label>
+        {gpu?.vendor === 'nvidia' && <label>dGPU 显存上限（MiB）<Input type="number" min={1} step={1}
+          value={vramLimit} onChange={event => setVramLimit(event.target.value)} /></label>}
         <label>副本数<Input type="number" min={1} max={1024} required value={replicas} onChange={event => setReplicas(event.target.value)} /></label>
         {report && <Feedback danger={!report.ok}>
           {report.ok ? '部署评估通过。' : '部署评估未通过。'}

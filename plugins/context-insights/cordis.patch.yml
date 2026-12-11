@@ -1,0 +1,9 @@
+# @jx/context-insights 的默认装配补丁：全局大盘已整合进「个人资料」，此处默认仅在会话顶栏启用「上下文 / 编队」页签。
+- insert:
+    - id: jx-context-insights
+      name: '@jx/context-insights'
+      config:
+        defaultPlacement: 'tab'
+        showOverviewPanel: false
+        showFleetTab: true
+        defaultRangeDays: 30
