@@ -1,154 +1,123 @@
 import { useCallback, useState } from 'react'
 import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { GpuDetails, RequestReceipts } from './analysis'
-import type { Metrics, Series, UsageGroup } from './api'
-import { count, dashboardState, errorText, Feedback, formatCredits, gib, ReadPanel, segmentedTab, Table, useRead, type ViewProps } from './ui'
+import { Activity, ArrowUpRight, Download, Layers3, Plus, Server, Zap } from 'lucide-react'
+import type { Accelerator, Metrics, Series } from './api'
+import { TimeSeriesChart, latest, seriesValues } from './charts'
+import { Card, count, EmptyBox, gib, MemoryBar, Metric, ProgressBar, ReadPanel, segmentedTab, SelectField, Status, useRead, type ViewProps } from './ui'
+export { ComputeView } from './compute'
+export { UsageView } from './usage'
 
-export function OverviewView({ api, upstream, onAccessError }: ViewProps) {
-  const load = useCallback((signal: AbortSignal) => api.overview(upstream, signal), [api, upstream])
-  const state = useRead(load)
+const sum = (cards: Accelerator[], value: (row: Accelerator) => number | null | undefined) => cards.reduce((total, row) => total + (value(row) ?? 0), 0)
+
+export function OverviewView({ api, upstream, upstreamLabel, allowed, navigate, onAccessError }: ViewProps) {
+  const state = useRead(useCallback((signal: AbortSignal) => api.overview(upstream, signal), [api, upstream]))
+  const signals = useRead(useCallback((signal: AbortSignal) => api.metrics(upstream, '1h', signal), [api, upstream]))
   return <ReadPanel state={state} permission="compute:read" onAccessError={onAccessError}>{data => {
-    const warnings = data.deployments.filter(deployment => deployment.health !== 'healthy')
+    const cards = data.accelerators.items
+    const nodes = data.nodes.items
+    const online = nodes.filter(row => row.state === 'online').length
+    const available = nodes.filter(row => row.state === 'online' && row.scheduling === 'schedulable').length
+    const healthy = data.deployments.filter(row => row.health === 'healthy').length
+    const affected = nodes.filter(row => row.state !== 'online' || row.scheduling === 'cordoned').length + data.deployments.length - healthy
+    const total = sum(cards, row => row.memory_total_bytes)
+    const used = sum(cards, row => row.load?.memory_used_bytes)
+    const utilization = cards.flatMap(row => row.load?.utilization_pct == null ? [] : [row.load.utilization_pct])
+    const average = utilization.length ? utilization.reduce((a, b) => a + b, 0) / utilization.length : null
     return <>
-      <dl className="inference-summary">
-        <div><dt>在线节点</dt><dd>{data.nodes.items.filter(row => row.state === 'online').length} / {data.nodes.items.length}</dd></div>
-        <div><dt>可调度加速卡</dt><dd>{data.accelerators.items.filter(row => row.schedulable).length} / {data.accelerators.items.length}</dd></div>
-        <div><dt>推理服务</dt><dd>{data.deployments.length}</dd></div>
-      </dl>
-      <h2>需要关注</h2>
-      <Table title="需要关注的推理服务" columns={['服务', '状态', '就绪副本']} empty={warnings.length ? undefined : '没有需要关注的推理服务。'}>
-        {warnings.map(row => <tr key={row.id}><td>{row.name}</td><td>{dashboardState(row.state)}</td><td>{row.readyReplicas} / {row.desiredReplicas}</td></tr>)}
-      </Table>
+      <section className="inference-banner">
+        <div><div className="inference-inline"><span className="inference-eyebrow">算力与推理</span><Tag tone="success">GPUWorks 控制面在线</Tag></div>
+          <h2>{upstreamLabel || upstream}</h2><p className="inference-muted">计算资源、实时信号与推理服务健康态势</p></div>
+        <div className="inference-inline">
+          {allowed('deployment:write') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => navigate?.('inference-deployments')}>发起推理部署</Button>}
+          {allowed('model-file:write') && <Button variant="outline" icon={<Download size={14} />} onClick={() => navigate?.('inference-files')}>下载模型</Button>}
+          <Button variant="outline" icon={<Activity size={14} />} onClick={() => navigate?.('inference-monitor')}>查看实时监控</Button>
+        </div>
+      </section>
+      {!!affected && <div className="inference-alert" role="status"><span>{affected} 项资源需要关注，包含离线、暂停调度节点或未就绪服务</span>
+        <Button size="sm" variant="ghost" onClick={() => navigate?.('inference-compute')}>查看计算资源 <ArrowUpRight size={13} /></Button></div>}
+      <div className="inference-kpis">
+        <Metric label="在线节点" value={online + ' / ' + nodes.length} detail={available + ' 可调度 · ' + (nodes.length - available) + ' 暂停或离线'} icon={<Server size={18} />}><ProgressBar label="在线节点比例" value={nodes.length ? online / nodes.length * 100 : 0} /></Metric>
+        <Metric label="加速卡池" value={cards.filter(row => row.schedulable).length + ' / ' + cards.length} detail={Array.from(new Set(cards.map(row => row.name))).join(' · ') || '暂无加速卡'}><ProgressBar label="平均 GPU 利用率" value={average} /></Metric>
+        <Metric label="集群显存水位" value={gib(used)} detail={'总显存 ' + gib(total)}><MemoryBar total={total} allocated={sum(cards, row => row.allocated_bytes)} foreign={sum(cards, row => row.foreign_bytes)} used={used} /></Metric>
+        <Metric label="运行中的推理服务" value={healthy + ' / ' + data.deployments.length} detail={data.deployments.reduce((total, row) => total + row.readyReplicas, 0) + ' 个就绪副本'} icon={<Layers3 size={18} />}><ProgressBar label="推理服务健康比例" value={data.deployments.length ? healthy / data.deployments.length * 100 : 0} /></Metric>
+      </div>
+      <ReadPanel state={signals} permission="compute:read" onAccessError={onAccessError}>{metrics => <Card title="实时推理黄金信号 · 最近 1 小时"
+        action={<Button variant="ghost" size="sm" onClick={() => navigate?.('inference-monitor')}>查看监控 <ArrowUpRight size={14} /></Button>}>
+        <GoldenSignals data={metrics} compact />
+      </Card>}</ReadPanel>
+      <div className="inference-two-col">
+        <Card title="各节点算力与显存水位">{!nodes.length && <EmptyBox label="暂无计算节点" />}
+          {nodes.map(node => {
+            const selected = cards.filter(card => card.node_uuid === node.uuid)
+            return <div className="inference-node-summary" key={node.uuid}><div className="inference-split"><strong>{node.name}</strong><div className="inference-inline"><Status value={node.state} /><Status value={node.scheduling} /></div></div>
+              <p className="inference-muted">{node.hostname || node.name} · {selected.length} 张加速卡</p>
+              <MemoryBar total={sum(selected, row => row.memory_total_bytes)} allocated={sum(selected, row => row.allocated_bytes)} foreign={sum(selected, row => row.foreign_bytes)} used={sum(selected, row => row.load?.memory_used_bytes)} /></div>
+          })}
+        </Card>
+        <Card title="活跃推理服务与健康态势">{!data.deployments.length && <EmptyBox label="暂无推理服务" />}
+          {[...data.deployments].sort((a, b) => Number(a.health === 'healthy') - Number(b.health === 'healthy')).map(row => <div className={'inference-service-summary ' + (row.health !== 'healthy' ? 'inference-attention' : '')} key={row.id}>
+            <div className="inference-split"><strong>{row.name}</strong><Status value={row.state} healthy={row.health === 'healthy'} /></div>
+            <div className="inference-split"><span className="inference-muted">{row.engine || '引擎未提供'} · <code>{row.servedName}</code></span><strong>{row.readyReplicas} / {row.desiredReplicas}</strong></div>
+          </div>)}
+        </Card>
+      </div>
     </>
   }}</ReadPanel>
 }
 
-const ranges = [
-  segmentedTab('15m', '15 分钟'), segmentedTab('1h', '1 小时'), segmentedTab('6h', '6 小时'),
-  segmentedTab('24h', '24 小时'), segmentedTab('168h', '7 天'),
-] as const
-
-function SeriesCard({ label, series, format = count }: { label: string; series: Series[]; format?(number: number): string }) {
-  return <section className="inference-metric">
-    <h2>{label}</h2>
-    {series.length === 0 && <p>此时间范围暂无采样。</p>}
-    {series.slice(0, 12).map((row, index) => {
-      const values = (row.points ?? []).flatMap(point => {
-        const value = Array.isArray(point) ? point[1] : point.value
-        return typeof value === 'number' && Number.isFinite(value) ? [value] : []
-      })
-      const recent = values.slice(-32)
-      const highest = Math.max(1, ...recent)
-      const name = Object.values(row.labels ?? {}).filter(Boolean).join(' · ') || '汇总'
-      return <div key={name + index} className="inference-series">
-        <span className="inference-ellipsis" title={name}>{name}</span>
-        <span className="inference-sparkline" aria-hidden>{recent.map((value, i) => <i key={i} style={{ height: Math.max(4, value / highest * 100) + '%' }} />)}</span>
-        <strong>{recent.length ? format(recent[recent.length - 1]!) : '—'}</strong>
-      </div>
-    })}
-  </section>
+export function GoldenSignals({ data, compact = false }: { data: Metrics; compact?: boolean }) {
+  const latencyValues = data.latency.items.flatMap(row => { const value = latest([row]); return value == null ? [] : [value] })
+  const kvValues = data.kv.items.flatMap(row => { const value = latest([row]); return value == null ? [] : [value] })
+  const latency = latencyValues.length ? Math.max(...latencyValues) : null
+  const kv = kvValues.length ? kvValues.reduce((a, b) => a + b, 0) / kvValues.length : null
+  const utilization = seriesValues(data.gpuUtilization.items)
+  const tokenRate = data.monitor.signals?.find(signal => signal.key === 'token_rate' && signal.collected)?.value
+  return <div className={'inference-kpis ' + (compact ? 'inference-signals' : 'inference-kpis-five')}>
+    <Metric label="首字延迟 P95" value={count(latency == null ? null : latency * 1000) + ' ms'} detail="当前采样" icon={<Zap size={16} />} />
+    <Metric label="并发请求" value={count(latest(data.running.items))} detail="当前在途请求" />
+    <Metric label="KV Cache 命中率" value={count(kv == null ? null : kv * 100) + '%'} detail="当前采样" />
+    {compact ? <Metric label="Token 吞吐" value={count(tokenRate) + ' /s'} detail="近期输入与输出" /> : <>
+      <Metric label="GPU 利用率" value={count(utilization.length ? Math.max(...utilization) : null) + '%'} detail={'均值 ' + count(utilization.length ? utilization.reduce((a, b) => a + b, 0) / utilization.length : null) + '%'} />
+      <Metric label="GPU 已用显存" value={gib(latest(data.gpuMemory.items))} detail="当前集群采样" />
+    </>}
+  </div>
 }
 
+const ranges = [segmentedTab('15m', '15 分钟'), segmentedTab('1h', '1 小时'), segmentedTab('6h', '6 小时'), segmentedTab('24h', '24 小时'), segmentedTab('168h', '7 天')] as const
 export function MonitoringView({ api, upstream, onAccessError }: ViewProps) {
   const [range, setRange] = useState('1h')
-  const load = useCallback((signal: AbortSignal) => api.metrics(upstream, range, signal), [api, upstream, range])
-  const state = useRead(load)
+  const [deployment, setDeployment] = useState('all')
+  const state = useRead(useCallback((signal: AbortSignal) => api.metrics(upstream, range, signal), [api, upstream, range]))
+  const deployments = useRead(useCallback((signal: AbortSignal) => api.deployments(upstream, signal), [api, upstream]))
+  const filter = (rows: Series[]) => deployment === 'all' ? rows : rows.filter(row => {
+    const labels = row.labels ?? {}
+    const service = deployments.kind === 'ready' ? deployments.data.find(row => String(row.id) === deployment) : undefined
+    return Object.values(labels).some(value => value === deployment || value === service?.servedName || value === service?.name)
+  })
   return <>
-    <SegmentedTabs label="监控时间范围" items={ranges} value={range} onChange={setRange} />
-    <ReadPanel state={state} permission="compute:read" onAccessError={onAccessError}>{(data: Metrics) => <>
-      {data.monitor.stale && <Feedback>当前监控数据已过采集周期。</Feedback>}
-      <div className="inference-metrics">
-        <SeriesCard label="首字延迟 P95（ms）" series={data.latency.items} format={seconds => count(seconds * 1000)} />
-        <SeriesCard label="并发请求" series={data.running.items} />
-        <SeriesCard label="KV Cache 命中率" series={data.kv.items} />
-        <SeriesCard label="GPU 利用率" series={data.gpuUtilization.items} />
-        <SeriesCard label="GPU 显存" series={data.gpuMemory.items} format={gib} />
-      </div>
-      <h2>请求分布</h2>
-      <Table title="输入与输出 Token 分布" columns={['输入区间', '输出区间', '请求数']} empty={data.distribution.input_output?.length ? undefined : '此时间范围暂无完成的请求。'}>
-        {data.distribution.input_output?.map(row => <tr key={row.x + ':' + row.y}><td>{row.x + 1}</td><td>{row.y + 1}</td><td>{count(row.n)}</td></tr>)}
-      </Table>
-    </>}</ReadPanel>
-  </>
-}
-
-const usageTabs = [segmentedTab('model', '按模型'), segmentedTab('workspace', '按工作空间'), segmentedTab('member', '按成员')] as const
-const upstreamTabs = [...usageTabs, segmentedTab('deployment', '按部署对账')] as const
-export function UsageView(props: ViewProps) {
-  const { api, upstream, onAccessError } = props
-  const [tab, setTab] = useState('model')
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10))
-  const local = useCallback((signal: AbortSignal) => tab === 'deployment'
-    ? Promise.resolve({ items: [] }) : api.usage(tab as UsageGroup, day, signal), [api, tab, day])
-  const comparison = useCallback((signal: AbortSignal) => tab === 'deployment'
-    ? api.reconciledUsage(upstream, day, signal) : Promise.resolve({ rows: [] }), [api, upstream, tab, day])
-  const localState = useRead(local)
-  const comparisonState = useRead(comparison)
-  return <>
-    <div className="inference-toolbar">
-      <SegmentedTabs label="用量分组" items={upstream ? upstreamTabs : usageTabs} value={tab} onChange={setTab} />
-      <label>日期 <input type="date" value={day} onChange={event => { if (event.target.value) setDay(event.target.value) }} /></label>
+    <div className="inference-filter-bar"><SegmentedTabs label="监控时间范围" items={ranges} value={range} onChange={setRange} />
+      <SelectField label="部署服务" value={deployment} onChange={setDeployment} options={[{ value: 'all', label: '全部服务' }, ...(deployments.kind === 'ready' ? deployments.data.map(row => ({ value: String(row.id), label: row.name })) : [])]} />
     </div>
-    {tab === 'deployment'
-      ? <ReadPanel state={comparisonState} permission="usage:read" onAccessError={onAccessError}>{value =>
-        <Table title="部署用量对账" columns={['模型路由', 'Kun 请求数', '推理服务请求数', 'Kun Token', '推理服务 Token']} empty={value.rows.length ? undefined : '所选日期暂无用量记录。'}>
-          {value.rows.map(row => <tr key={row.servedName}>
-            <td>{row.servedName}</td><td>{count(row.kun.requests)}</td><td>{count(row.gpuWorks.requests)}</td>
-            <td>{count(row.kun.inputTokens + row.kun.outputTokens)}</td><td>{count(row.gpuWorks.inputTokens + row.gpuWorks.outputTokens)}</td>
-          </tr>)}
-        </Table>
-      }</ReadPanel>
-      : <ReadPanel state={localState} permission="usage:read" onAccessError={onAccessError}>{value =>
-        <Table title="Kun 用量" columns={['名称或编号', '请求数', '输入 Token', '输出 Token', '积分']} empty={value.items.length ? undefined : '所选日期暂无用量记录。'}>
-          {value.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{count(row.requests)}</td><td>{count(row.inputTokens)}</td><td>{count(row.outputTokens)}</td><td>{row.credits == null ? '未计量' : formatCredits(row.credits)}</td></tr>)}
-        </Table>
-      }</ReadPanel>}
-    {upstream && <RequestReceipts {...props} day={day} />}
-  </>
-}
-
-export function ComputeView(props: ViewProps) {
-  const { api, upstream, allowed, onAccessError } = props
-  const [gpu, selectGpu] = useState<string>()
-  const [tab, setTab] = useState('nodes')
-  const [revision, refresh] = useState(0)
-  const [pending, busy] = useState('')
-  const [error, setError] = useState<unknown>(null)
-  const nodes = useRead(useCallback((signal: AbortSignal) => api.nodes(upstream, signal), [api, upstream]), revision)
-  const cards = useRead(useCallback((signal: AbortSignal) => api.accelerators(upstream, signal), [api, upstream]), revision)
-  async function change(node: string, cordon: boolean) {
-    busy(node); setError(null)
-    try {
-      await api.setScheduling(upstream, node, cordon)
-      refresh(n => n + 1)
-    } catch (err) {
-      setError(err); onAccessError(err)
-    } finally { busy('') }
-  }
-  return <>
-    <SegmentedTabs label="计算资源类型" items={[segmentedTab('nodes', '节点'), segmentedTab('cards', '加速卡')]} value={tab} onChange={setTab} />
-    {error !== null && <Feedback danger>{errorText(error, 'compute:manage')}</Feedback>}
-    {tab === 'nodes' ? <ReadPanel state={nodes} permission="compute:read" onAccessError={onAccessError}>{data =>
-      <Table title="节点" columns={['节点', '状态', '调度', '运行时', '操作']} empty={data.items.length ? undefined : '暂无节点。'}>
-        {data.items.map(row => <tr key={row.uuid}>
-          <td>{row.name}</td><td><Tag tone={row.state === 'online' ? 'success' : 'neutral'}>{dashboardState(row.state)}</Tag></td>
-          <td>{dashboardState(row.scheduling)}</td><td>{row.runtime_driver ?? '—'}</td>
-          <td>{allowed('compute:manage') && <Button size="sm" variant="outline" disabled={Boolean(pending) || row.state !== 'online'}
-            onClick={() => void change(row.uuid, row.scheduling === 'schedulable')}>
-            {row.scheduling === 'schedulable' ? '停止调度' : '恢复调度'}
-          </Button>}</td>
-        </tr>)}
-      </Table>
-    }</ReadPanel> : <ReadPanel state={cards} permission="compute:read" onAccessError={onAccessError}>{data =>
-      <Table title="加速卡" columns={['加速卡', '节点', '调度', '利用率', '显存', '外部占用', '详情']} empty={data.items.length ? undefined : '暂无加速卡。'}>
-        {data.items.map(row => <tr key={row.node_uuid + ':' + row.uuid}>
-          <td>{row.name} · {row.index}</td><td>{row.node_name}</td><td>{row.schedulable ? '可调度' : '停止调度'}</td>
-          <td>{row.load?.utilization_pct === undefined ? '—' : count(row.load.utilization_pct) + '%'}</td>
-          <td title={'可分配 ' + gib(row.available_bytes)}>{gib(row.load?.memory_used_bytes ?? row.allocated_bytes)} / {gib(row.memory_total_bytes)}</td>
-          <td>{gib(row.foreign_bytes)}</td><td><Button variant="ghost" size="sm" onClick={() => selectGpu(row.uuid)}>详情</Button></td>
-        </tr>)}
-      </Table>
-    }</ReadPanel>}
-    {tab === 'cards' && gpu && <GpuDetails key={gpu} {...props} gpu={gpu} close={() => selectGpu(undefined)} />}
+    <ReadPanel state={state} permission="compute:read" onAccessError={onAccessError}>{data => {
+      const filtered = { ...data, latency: { items: filter(data.latency.items) }, running: { items: filter(data.running.items) }, kv: { items: filter(data.kv.items) } }
+      const distribution = data.distribution.input_output ?? []
+      const total = distribution.reduce((sum, row) => sum + row.n, 0)
+      return <>
+        <div className="inference-split"><Tag tone={data.monitor.stale ? 'neutral' : 'success'}>{data.monitor.stale ? '数据已过采集周期' : '实时采样'}</Tag>
+          <span className="inference-muted">采集时间 {data.monitor.as_of ? new Date(data.monitor.as_of).toLocaleString('zh-CN') : '未提供'}</span></div>
+        <GoldenSignals data={filtered} />
+        <div className="inference-two-col">
+          <TimeSeriesChart title="首字延迟 P95（ms）" series={filtered.latency.items} format={value => count(value * 1000)} />
+          <TimeSeriesChart title="并发请求" series={filtered.running.items} />
+          <TimeSeriesChart title="KV Cache 命中率" series={filtered.kv.items} format={value => count(value * 100) + '%'} />
+          <TimeSeriesChart title="GPU 利用率" series={data.gpuUtilization.items} format={value => count(value) + '%'} />
+          <TimeSeriesChart title="GPU 显存（GiB）" series={data.gpuMemory.items} format={gib} />
+          <Card title="输入与输出 Token 请求分布">{!distribution.length ? <EmptyBox label="此时间范围暂无完成的请求" /> :
+            distribution.map((row, index) => <div className="inference-distribution-row" key={index}>
+              <span>输入区间 {row.x + 1} · 输出区间 {row.y + 1}</span><ProgressBar label={'请求区间 ' + (index + 1)} value={total ? row.n / total * 100 : 0} /><strong>{count(row.n)} 次 · {count(total ? row.n / total * 100 : 0)}%</strong>
+            </div>)}</Card>
+        </div>
+      </>
+    }}</ReadPanel>
   </>
 }

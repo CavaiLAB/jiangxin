@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { permissionName, type Deployment } from '@jx/inference'
@@ -11,6 +11,12 @@ const all = ['compute:read', 'compute:manage', 'deployment:read', 'deployment:wr
 const upstream = { id: 'factory-gpu', label: '匠心模型服务' }
 const node = '0906d17d2e0d42fc89481b5a7dfbb450'
 const deployment = { id: 42, name: '回归部署', servedName: 'fixture-model', desiredReplicas: 1, readyReplicas: 1, state: 'running', health: 'healthy' }
+
+async function chooseOption(user: ReturnType<typeof userEvent.setup>, scope: Pick<typeof screen, 'getByRole'>, label: string, option: string | RegExp) {
+  await user.click(scope.getByRole('combobox', { name: label }))
+  await user.click(await screen.findByRole('option', { name: option }))
+}
+
 
 afterEach(() => {
   cleanup()
@@ -158,15 +164,18 @@ test('用同源假接口部署，等待就绪，缩到零、恢复、发布、�
     const form = within(dialog)
     await user.type(await form.findByLabelText('部署名称'), '回归部署')
     await user.type(form.getByLabelText('推理路由名'), 'fixture-model')
-    await user.selectOptions(form.getByLabelText('模型'), '5')
-    await user.selectOptions(form.getByLabelText('推理模板'), '1:upstream:cuda')
-    await user.selectOptions(form.getByLabelText('部署 GPU'), 'gpu-unit')
+    await chooseOption(user, form, '模型', 'Qwen3')
+    await chooseOption(user, form, '推理模板', 'Qwen3 · cuda')
+    await chooseOption(user, form, '部署 GPU', /测试节点 · GPU 0/)
     await user.type(form.getByLabelText('dGPU 显存上限（MiB）'), '512')
-    await user.click(form.getByRole('button', { name: '评估显存与部署' }))
+    await user.click(form.getByRole('button', { name: '资源预检' }))
     await user.click(await form.findByRole('button', { name: '确认部署' }))
-    await screen.findByText('启动中')
+    await screen.findAllByText('启动中')
+    await user.click(screen.getByRole('button', { name: '关闭部署详情' }))
+    expect(screen.getAllByRole('button', { name: '刷新' })).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: '刷新' }))
     await screen.findAllByText('运行中')
+    await user.click(screen.getByRole('button', { name: '查看详情' }))
     await user.click(screen.getByRole('tab', { name: '调度分析' }))
     expect(await screen.findByText('节点标签与部署要求不匹配')).toBeTruthy()
     expect(screen.getByText('未满足调度条件')).toBeTruthy()
@@ -174,7 +183,7 @@ test('用同源假接口部署，等待就绪，缩到零、恢复、发布、�
     await user.clear(copies)
     await user.type(copies, '0')
     await user.click(screen.getByRole('button', { name: '调整副本' }))
-    await screen.findByText('已停止')
+    await screen.findAllByText('已停止')
     const restored = screen.getByRole('spinbutton', { name: '副本数' })
     await user.clear(restored)
     await user.type(restored, '1')
@@ -185,11 +194,11 @@ test('用同源假接口部署，等待就绪，缩到零、恢复、发布、�
     await user.click(screen.getByRole('button', { name: '停止' }))
     expect(prepared.actions).not.toContain('stop')
     await user.click(within(screen.getByRole('dialog', { name: /停止部署/ })).getByRole('button', { name: '确认停止' }))
-    await screen.findByText('已停止')
+    await screen.findAllByText('已停止')
     await user.click(screen.getByRole('button', { name: '删除' }))
     expect(prepared.actions).not.toContain('delete')
     await user.click(within(screen.getByRole('dialog', { name: /删除部署/ })).getByRole('button', { name: '确认删除' }))
-    await screen.findByText('暂无推理服务。')
+    await screen.findAllByText('暂无匹配的推理服务')
     expect(prepared.actions).toEqual(['evaluate', 'deploy', 'replicas:0', 'replicas:1', 'publish', 'stop', 'delete'])
   } finally { await host.dispose() }
 })
@@ -237,12 +246,12 @@ test('模型文件用 Kun 管理面下载与登记，显示节点副本', async 
     expect(await copies.findByText('测试节点')).toBeTruthy()
     expect(copies.getByText('已登记')).toBeTruthy()
     expect(copies.getByText('2 GiB')).toBeTruthy()
-    await user.click(copies.getByRole('button', { name: '关闭' }))
+    await user.click(copies.getByRole('button', { name: '关闭副本详情' }))
     await user.click(screen.getByRole('button', { name: '下载模型' }))
     const download = within(await screen.findByRole('dialog', { name: '下载模型' }))
     await user.type(await download.findByLabelText('显示名称'), '新增权重')
     await user.type(download.getByLabelText('仓库编号'), 'Qwen/new')
-    await user.selectOptions(download.getByLabelText('计算节点'), node)
+    await chooseOption(user, download, '计算节点', '测试节点')
     await user.click(download.getByRole('button', { name: '提交下载' }))
     await screen.findByText('预置权重')
     await user.click(screen.getByRole('button', { name: '登记现有目录' }))
@@ -250,7 +259,7 @@ test('模型文件用 Kun 管理面下载与登记，显示节点副本', async 
     await user.type(await register.findByLabelText('显示名称'), '已下载权重')
     await user.type(register.getByLabelText('来源标识'), 'Qwen/local')
     await user.type(register.getByLabelText('节点目录'), '/data/models/local')
-    await user.selectOptions(register.getByLabelText('计算节点'), node)
+    await chooseOption(user, register, '计算节点', '测试节点')
     await user.click(register.getByRole('button', { name: '登记目录' }))
     await screen.findByText('预置权重')
     expect(actions).toEqual(['download', 'register'])
@@ -264,9 +273,9 @@ test('加速卡详情显示调度占用，用量记录跳到此请求的追踪',
   try {
     const Compute = host.pages.findByRoute('inference-compute')!.Component
     const view = render(<Compute route="inference-compute" navigate={vi.fn()} onAccessError={vi.fn()} />)
-    await user.click(await screen.findByRole('tab', { name: '加速卡' }))
+    await user.click(await screen.findByRole('tab', { name: '物理加速卡' }))
     await user.click(await screen.findByRole('button', { name: '详情' }))
-    await user.click(await screen.findByRole('tab', { name: '调度分析' }))
+    expect(await screen.findByRole('dialog', { name: '加速卡详情' })).toBeTruthy()
     expect(await screen.findByText('调度中的模型')).toBeTruthy()
     expect(await screen.findByText('外部推理进程')).toBeTruthy()
     const Usage = host.pages.findByRoute('inference-usage')!.Component
@@ -304,15 +313,15 @@ test('用量准确显示小数积分，额度配置提交真实字段', async ()
     const Limits = host.pages.findByRoute('inference-limits')!.Component
     const props = { navigate: vi.fn(), onAccessError: vi.fn() }
     const view = render(<Usage {...props} route="inference-usage" />)
-    expect(await screen.findByText('0.000125')).toBeTruthy()
+    expect((await screen.findAllByText('0.000125')).length).toBeGreaterThan(0)
     view.rerender(<Limits {...props} route="inference-limits" />)
     await user.click(await screen.findByRole('button', { name: '配置额度' }))
-    await user.selectOptions(screen.getByLabelText('积分拦截'), 'on')
-    await user.selectOptions(screen.getByLabelText('重置周期'), 'month')
+    await chooseOption(user, screen, '积分拦截', '启用')
+    await chooseOption(user, screen, '重置周期', '每月一日')
     await user.type(screen.getByLabelText('成员默认积分'), '8.25')
     await user.click(screen.getByRole('button', { name: '保存额度' }))
     expect(await screen.findByText('8.25')).toBeTruthy()
-    expect(screen.getByText('每月一日')).toBeTruthy()
+    expect(screen.getAllByText('每月一日').length).toBeGreaterThan(0)
   } finally { await host.dispose() }
 })
 
