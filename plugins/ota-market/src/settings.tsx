@@ -22,7 +22,7 @@ const NOTIFY_EVENT_OPTIONS: readonly { code: string; label: string }[] = [
   { code: 'audit.tampered', label: '审计哈希链异常告警' },
 ]
 
-export function OtaSettingsView({ api, can, onAccessError }: OtaViewProps) {
+export function OtaSettingsView({ api, me, can, onAccessError }: OtaViewProps) {
   const defaultTab: SettingsTab = can('audit.read')
     ? 'audit'
     : can('apikey.manage')
@@ -110,7 +110,7 @@ export function OtaSettingsView({ api, can, onAccessError }: OtaViewProps) {
                   </a>
                 </>
               )}
-              {tab === 'apikeys' && can('apikey.manage') && (
+              {tab === 'apikeys' && me.allowPublishingKeys !== false && can('apikey.manage') && (
                 <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={() => setCreatingKey(true)}>
                   签发 CI/CD 密钥
                 </Button>
@@ -247,7 +247,7 @@ export function OtaSettingsView({ api, can, onAccessError }: OtaViewProps) {
             apiKeys.length === 0 ? (
               <div className="ota-empty-panel">
                 <KeyRound size={26} />
-                <p>尚未签发 CI/CD 发布密钥 (otk_*)。签发后可在流水线中无交互推送构建产物。</p>
+                <p>{me.allowPublishingKeys === false ? '当前实例已停用 CI/CD 发布密钥。' : '尚未签发 CI/CD 发布密钥。'}</p>
               </div>
             ) : (
               <div className="ota-table-wrap">

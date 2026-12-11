@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "code": "k3s_observability",
+  "name": "节点与可观测中心",
+  "icon": "bi:hdd-network-fill",
+  "color": "#0EA5E9",
+  "tone": "emerald",
+  "clientId": "k3s-observability",
+  "enabled": true,
+  "order": 4,
+  "description": "K3s 集群节点与单机服务器运行状态监控、Cordon 调度管控及 ELK、Prometheus、Grafana、OTel 全链路与 Aspire 多版本可观测中心。",
+  "tags": [
+    "设备运维",
+    "综合协同"
+  ],
+  "entryRoute": "obs-overview",
+  "menus": [
+    {
+      "id": "obs-overview",
+      "name": "运行总览",
+      "code": "obs.overview",
+      "icon": "bi:speedometer2",
+      "english": "Overview",
+      "description": "部署形态识别、集群与单机健康态势及可观测组件拓扑",
+      "buttons": []
+    },
+    {
+      "id": "obs-nodes",
+      "name": "节点与服务器",
+      "code": "obs.nodes",
+      "icon": "bi:hdd-network-fill",
+      "english": "Nodes & servers",
+      "description": "K3s 节点与单机服务器硬件负载、Pod 分布、事件及调度控制",
+      "buttons": [
+        {
+          "code": "node.cordon",
+          "name": "节点封锁与恢复调度"
+        }
+      ]
+    },
+    {
+      "id": "obs-metrics",
+      "name": "指标监控",
+      "code": "obs.metrics",
+      "icon": "bi:graph-up-arrow",
+      "english": "Metrics",
+      "description": "Prometheus 核心指标、抓取目标状态与 Grafana 大盘联动",
+      "buttons": [
+        {
+          "code": "metrics.query",
+          "name": "查询实时监控指标"
+        }
+      ]
+    },
+    {
+      "id": "obs-logs",
+      "name": "日志中心",
+      "code": "obs.logs",
+      "icon": "bi:journal-code",
+      "english": "Log center",
+      "description": "ELK 结构化日志检索、进程内 OTel 日志与链路关联排查",
+      "buttons": [
+        {
+          "code": "logs.query",
+          "name": "检索结构化服务日志"
+        }
+      ]
+    },
+    {
+      "id": "obs-traces",
+      "name": "全链路追踪",
+      "code": "obs.traces",
+      "icon": "bi:diagram-3-fill",
+      "english": "Distributed tracing",
+      "description": "OpenTelemetry 分布式追踪瀑布图、慢调用与异常 Span 诊断",
+      "buttons": [
+        {
+          "code": "traces.query",
+          "name": "查询全链路追踪 Span"
+        }
+      ]
+    },
+    {
+      "id": "obs-settings",
+      "name": "监控配置",
+      "code": "obs.settings",
+      "icon": "bi:sliders2",
+      "english": "Monitoring settings",
+      "description": "多版本监控栈部署预置状态、连接覆盖与组件连通性探测",
+      "buttons": [
+        {
+          "code": "stack.probe",
+          "name": "探测监控组件连通性"
+        },
+        {
+          "code": "stack.manage",
+          "name": "调整监控组件连接配置"
+        }
+      ]
+    }
+  ]
+}

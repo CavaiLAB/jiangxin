@@ -511,6 +511,27 @@ afterEach(() => {
 })
 
 describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单挂载', () => {
+  it('上传多平台 OTA 包和原生安装程序，保留浏览器生成的 multipart 边界', async () => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ token: 'test-csrf' }))
+      .mockResolvedValueOnce(Response.json({ published: false }))
+    const api = createOtaMarketApi(send)
+    const files = ['linux-x64', 'macos-arm64'].map(platform => new File(['pkg'], 'demo-1.0-' + platform + '.otapkg'))
+    await api.uploadRelease({
+      files, channel: 'beta', notes: '试运行', createApp: true,
+      installers: [{ platform: 'linux-x64', file: new File(['deb'], 'demo.deb') }],
+    })
+    const [url, init] = send.mock.calls[1]!
+    expect(url).toBe('/api/apps/ota/v1/releases/upload')
+    expect(init?.headers).toEqual({ 'X-CSRF-Token': 'test-csrf' })
+    const body = init?.body as FormData
+    expect(body.getAll('files').map(file => (file as File).name)).toEqual(files.map(file => file.name))
+    expect((body.get('installer:linux-x64') as File).name).toBe('demo.deb')
+    expect(body.get('createApp')).toBe('true')
+    expect(body.get('channel')).toBe('beta')
+    expect(body.get('notes')).toBe('试运行')
+  })
+
   it('安装 OTA 软件市场后免二次登录直接作为系统菜单遍历七大功能模块并自动携带网关 CSRF 令牌', async () => {
     const user = userEvent.setup()
     const { send, calls } = buildMockOtaFetch()
@@ -520,7 +541,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
 
     const api: ConsoleApi = {
       ...createApi(send),
-      otaMarket,
+      applicationClients: { otaMarket },
       session: async () => ({ subject: 'ops', displayName: '平台运营', kind: 'platform' }),
       consoleAccess: async () => ({
         allowed: true,
@@ -631,7 +652,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
     history.replaceState(null, '', '/admin/?app=ota_market&section=ota-overview')
     const adminApi: ConsoleApi = {
       ...createApi(send),
-      otaMarket,
+      applicationClients: { otaMarket },
       session: async () => ({ subject: 'ops', displayName: '平台运营', kind: 'platform' }),
       consoleAccess: async () => ({
         allowed: true,
@@ -673,7 +694,7 @@ describe('OTA 软件市场原生插件 (@jx/ota-market) 与双模式系统菜单
 
     const api: ConsoleApi = {
       ...createApi(send),
-      otaMarket,
+      applicationClients: { otaMarket },
       session: async () => ({ subject: 'release-eng', displayName: '张发布工程师', kind: 'user', tenantId: demoSpace.tenantId, membershipId: 'm-rel' }),
       consoleAccess: async () => ({
         allowed: true,

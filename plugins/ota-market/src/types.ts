@@ -22,6 +22,7 @@ export interface OtaMe {
   tenantId: string | null
   tenantName: string | null
   isAdministrator: boolean
+  allowPublishingKeys?: boolean
   menus: string[]
   buttons: string[]
   consoleUrl: string | null
@@ -669,6 +670,7 @@ export interface SystemInfo {
 
 export interface UploadReleaseBody {
   files: File[]
+  installers?: { platform: string; file: File }[]
   notes?: string
   channel?: string
   createApp?: boolean

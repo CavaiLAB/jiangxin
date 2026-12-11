@@ -447,7 +447,7 @@ describe('节点与可观测中心原生应用插件 (@jx/cluster-observability)
 
     const api: ConsoleApi = {
       ...createApi(send),
-      clusterObservability,
+      applicationClients: { clusterObservability },
       session: async () => ({ subject: 'ops-1', displayName: '平台运维', kind: 'user', tenantId: null, membershipId: null }),
       consoleAccess: async () => ({
         allowed: true,

@@ -22,3 +22,7 @@
 pnpm --filter @jx/cluster-observability typecheck
 pnpm --filter @jx/console check
 ```
+
+## 注册与发布
+
+管理端构建时发现 [注册模块](src/application.ts)，并从 [应用清单](application.json) 读取入口、菜单和按钮。变更后在仓库根目录执行 `node tools/export-applications.mjs <空目录>`。将导出的 JSON 与管理端一起发布到身份服务的 `applications/` 目录。服务端仍需校验当前身份和实例归属。

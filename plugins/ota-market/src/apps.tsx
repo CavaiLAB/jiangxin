@@ -9,6 +9,13 @@ import {
   OtaFeedback, OtaLoadBoundary, releaseStatusMeta, useOtaLoad, type OtaViewProps,
 } from './ui'
 
+const installerPlatforms = [
+  ['windows-x64', '.exe,.msi'], ['windows-arm64', '.exe,.msi'],
+  ['macos-x64', '.dmg,.pkg,.zip'], ['macos-arm64', '.dmg,.pkg,.zip'],
+  ['linux-x64', '.sh,.run,.appimage,.deb,.rpm,.tar.gz,.tgz,.tar.xz,.txz'],
+  ['linux-arm64', '.sh,.run,.appimage,.deb,.rpm,.tar.gz,.tgz,.tar.xz,.txz'],
+] as const
+
 type AppDetailTab = 'releases' | 'distribution' | 'security'
 
 export function OtaAppsView({ api, can, onAccessError }: OtaViewProps) {
@@ -204,16 +211,22 @@ export function OtaAppsView({ api, can, onAccessError }: OtaViewProps) {
 
       {uploadingPkg && (
         <OtaDialog
-          title="上传发布包 (.zip / .tar.gz)"
+          title="上传发布包 (.otapkg)"
           submitLabel="上传并导入"
           onClose={() => setUploadingPkg(false)}
           onSubmit={async form => {
-            if (uploadFiles.length === 0) throw new Error('请至少选择一个含有 release.yml 清单的发布包文件。')
+            if (!uploadFiles.length || uploadFiles.some(file => !file.size || !/\.otapkg$/i.test(file.name))) {
+              throw new Error('请选择由 ota pack 生成的 .otapkg 文件。')
+            }
+            const installers = installerPlatforms.flatMap(([platform]) =>
+              form.getAll('installer:' + platform).flatMap(file =>
+                file instanceof File && file.size > 0 ? [{ platform, file }] : []))
             const channel = String(form.get('channel') ?? '').trim()
             const notes = String(form.get('notes') ?? '').trim()
             const createApp = form.get('createApp') === 'on'
             const res = await api.uploadRelease({
               files: uploadFiles,
+              installers,
               channel: channel || undefined,
               notes: notes || undefined,
               createApp,
@@ -228,9 +241,11 @@ export function OtaAppsView({ api, can, onAccessError }: OtaViewProps) {
           <div className="ota-form-grid">
             <label className="ota-field is-full">
               <span>选择发布包文件 *</span>
+              <small>使用 ota pack 打包，每个平台一个 .otapkg 文件。应用和版本来自包内的 manifest.json。</small>
               <input
                 type="file"
                 multiple
+                accept=".otapkg"
                 aria-label="发布包文件"
                 onChange={e => setUploadFiles(Array.from(e.target.files ?? []))}
               />
@@ -240,6 +255,18 @@ export function OtaAppsView({ api, can, onAccessError }: OtaViewProps) {
                 </small>
               )}
             </label>
+            <details className="ota-field is-full">
+              <summary>附带供用户下载的安装程序（可选）</summary>
+              <div className="ota-form-grid">
+                {installerPlatforms.map(([platform, accept]) => (
+                  <label key={platform} className="ota-field">
+                    <span>{platform}</span>
+                    <input type="file" name={'installer:' + platform} accept={accept} multiple />
+                  </label>
+                ))}
+              </div>
+              <small>同一平台每种格式限一个安装程序。通用安装程序可在多个平台重复选择。</small>
+            </details>
             <label className="ota-field">
               <span>立即发布至通道（可选）</span>
               <input name="channel" placeholder="留空仅导入为待发布，或填 stable / beta" />

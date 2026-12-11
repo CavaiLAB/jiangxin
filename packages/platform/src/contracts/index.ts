@@ -30,6 +30,7 @@ export {
   type JxAuthChannelsService,
 } from './auth.ts'
 export { type JxPageDescriptor, type JxPageProps, type JxPagesService } from './pages.ts'
+export { createApplicationCatalog, type NativeApplication } from './applications.ts'
 export { type JxSession, type JxSessionService } from './session.ts'
 
 declare module '@deepseek-ai/cordis' {

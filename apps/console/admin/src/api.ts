@@ -1,3 +1,4 @@
+import { applicationClients } from './applications'
 import { connectionSessions, standardCsrfHeader, type CsrfReply } from '../../shared/connection-session.ts'
 import { connectorSegment, type ConnectorAdminApi, type Grants, type Items, type Revocation, type TenantConnector, type UsageReport, type WorkspaceSession } from '@jx/connections/types'
 import {
@@ -11,8 +12,6 @@ import type {
   VaultItemInput, VaultOverview, VaultRevealResult, VaultUpstreamOption, VaultVersionHistory,
 } from '@jx/model-services'
 import type { InferenceApi } from '@jx/inference'
-import { type ClusterObservabilityApi } from '@jx/cluster-observability'
-import { createOtaMarketApi, type OtaMarketApi } from '@jx/ota-market'
 import { RequestError } from '@jx/platform/contracts'
 
 import type { AppPermissionsSnapshot, ConsoleAccessStatus, OperationsApi } from './operations-types'
@@ -89,8 +88,7 @@ const prefix = '/api/model-gateway'
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
   inference?: InferenceApi
-  otaMarket?: OtaMarketApi
-  clusterObservability?: ClusterObservabilityApi
+  applicationClients?: Readonly<Record<string, unknown>>
   session(signal?: AbortSignal): Promise<Session>
   consoleAccess?(signal?: AbortSignal, tenantId?: string): Promise<ConsoleAccessStatus>
   appPermissions?(appCode: string, signal?: AbortSignal): Promise<AppPermissionsSnapshot>
@@ -443,7 +441,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),
     remove: (resource: 'models' | 'upstreams', id: string, revision: number) => write(prefix + '/' + resource + '/' + encodeURIComponent(id), 'DELETE', { revision }),
     discover: (upstream: Upstream) => write(prefix + '/upstreams/' + encodeURIComponent(upstream.id) + ':sync', 'POST', { revision: upstream.revision }),
-    otaMarket: createOtaMarketApi(send),
+    applicationClients: applicationClients(send),
     async logout(): Promise<string> {
       const path = await endSessionPath()
       await write('/auth/logout', 'POST')

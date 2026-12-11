@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "code": "ota_market",
+  "name": "OTA 软件市场",
+  "icon": "bi:cloud-arrow-up-fill",
+  "color": "#1664FF",
+  "tone": "blue",
+  "clientId": "ota-market",
+  "enabled": false,
+  "order": 3,
+  "description": "官方应用版本分发、渠道灰度、离线包与终端设备远程运维中心（一键安装后可直接作为系统菜单或新页面专属工作区使用）。",
+  "tags": [
+    "设备运维",
+    "制造业"
+  ],
+  "entryRoute": "ota-overview",
+  "menus": [
+    {
+      "id": "ota-overview",
+      "name": "总览",
+      "code": "ota.overview",
+      "icon": "bi:speedometer2",
+      "english": "Overview",
+      "description": "OTA 分发态势与设备升级总览",
+      "buttons": []
+    },
+    {
+      "id": "ota-apps",
+      "name": "应用与版本",
+      "code": "ota.apps",
+      "icon": "bi:box-seam-fill",
+      "english": "Apps & releases",
+      "description": "安装包制品、版本发布、渠道灰度与签名管理",
+      "buttons": [
+        {
+          "code": "app.manage",
+          "name": "应用与分发设置"
+        },
+        {
+          "code": "release.publish",
+          "name": "上传与发布版本"
+        },
+        {
+          "code": "release.revoke",
+          "name": "撤回与渠道灰度控制"
+        },
+        {
+          "code": "release.sign",
+          "name": "签名密钥与信任模式"
+        }
+      ]
+    },
+    {
+      "id": "ota-bundles",
+      "name": "发布单",
+      "code": "ota.bundles",
+      "icon": "bi:layers-fill",
+      "english": "Release bundles",
+      "description": "组合版本发布单编排、发布与撤回",
+      "buttons": [
+        {
+          "code": "bundle.manage",
+          "name": "发布单增改发布与撤回"
+        }
+      ]
+    },
+    {
+      "id": "ota-groups",
+      "name": "分组与部署",
+      "code": "ota.groups",
+      "icon": "bi:diagram-3-fill",
+      "english": "Groups & deployments",
+      "description": "设备分组策略、维护时间窗与离线包导出",
+      "buttons": [
+        {
+          "code": "fleet.deploy",
+          "name": "分组部署与维护时间窗"
+        },
+        {
+          "code": "offline.export",
+          "name": "导出与管理离线包"
+        }
+      ]
+    },
+    {
+      "id": "ota-devices",
+      "name": "设备管理",
+      "code": "ota.devices",
+      "icon": "bi:hdd-stack-fill",
+      "english": "Devices",
+      "description": "终端设备准入审批、远程控制、回滚与参数覆盖",
+      "buttons": [
+        {
+          "code": "device.enroll",
+          "name": "设备接入令牌审批与吊销"
+        },
+        {
+          "code": "device.operate",
+          "name": "远程控制回滚与参数覆盖"
+        }
+      ]
+    },
+    {
+      "id": "ota-operations",
+      "name": "操作记录",
+      "code": "ota.operations",
+      "icon": "bi:journal-text",
+      "english": "Operations",
+      "description": "设备升级回执与运维操作记录查询导出",
+      "buttons": [
+        {
+          "code": "operations.export",
+          "name": "导出操作记录"
+        }
+      ]
+    },
+    {
+      "id": "ota-settings",
+      "name": "系统与审计",
+      "code": "ota.settings",
+      "icon": "bi:shield-check",
+      "english": "System & audit",
+      "description": "发布 API 密钥、通知目标与安全审计归档",
+      "buttons": [
+        {
+          "code": "apikey.manage",
+          "name": "发布 API 密钥管理"
+        },
+        {
+          "code": "notify.manage",
+          "name": "通知目标管理"
+        },
+        {
+          "code": "audit.read",
+          "name": "审计日志核验归档与导出"
+        }
+      ]
+    }
+  ],
+  "gateway": {
+    "cluster": "ota-market",
+    "path": "/api/apps/ota",
+    "streaming": true
+  },
+  "scope": "instance"
+}

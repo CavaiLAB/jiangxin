@@ -1,3 +1,4 @@
+import { nativeApplications } from './applications'
 import { createElement } from 'react'
 import {
   Activity, AppWindow, BarChart3, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
@@ -11,8 +12,6 @@ import { connectorAdminPlugin } from '@jx/connections/admin'
 import { inferencePlugin } from '@jx/inference'
 import { integrationsPlugin } from '@jx/integrations'
 import { modelServicesPlugin } from '@jx/model-services'
-import { clusterObservabilityPlugin, createClusterObservabilityApi } from '@jx/cluster-observability'
-import { createOtaMarketApi, otaMarketPlugin } from '@jx/ota-market'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
@@ -94,11 +93,11 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     host.ctx.provide('jx.inferenceApi', api.inference)
     await host.ctx.plugin(inferencePlugin)
   }
-  host.ctx.provide('jx.otaMarketApi', api.otaMarket ?? createOtaMarketApi())
-  host.ctx.provide('jx.clusterObservabilityApi', api.clusterObservability ?? createClusterObservabilityApi())
+  for (const app of nativeApplications) {
+    host.ctx.provide(app.service, api.applicationClients?.[app.clientKey] ?? app.createClient())
+  }
   await Promise.all([
-    host.ctx.plugin(otaMarketPlugin),
-    host.ctx.plugin(clusterObservabilityPlugin),
+    ...nativeApplications.map(app => host.ctx.plugin(app.plugin)),
     host.ctx.plugin(modelServicesPlugin),
     host.ctx.plugin(integrationsPlugin),
     host.ctx.plugin(connectorAdminPlugin),
