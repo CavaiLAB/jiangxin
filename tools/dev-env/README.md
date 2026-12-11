@@ -21,7 +21,7 @@
 pnpm dev
 ```
 
-命令通过 .NET 运行项目钉住的 Aspire CLI 17.0.0。第一次会下载所需的工具和镜像、准备前端依赖并构建 Kun。Dashboard 和资源服务通过本机回环 HTTP 通信，终端给出带登录令牌的 Dashboard 链接。等 `gateway` 就绪后，在 Dashboard 的 `gateway` 上点「管理端」：首次启动数据库尚未创建超级管理员，直接在页面右侧填写用户名和密码完成超级管理员初始化，随后原地登录进入管理端。若希望启动时自动预置平台运营 `ops`、演示工作空间 `demo`（管理员 `demoadmin`）和模拟模型数据，可运行 `JX_DEVENV_AUTO_SEED=1 pnpm dev` 并等 `seed` 成功退出。管理端使用本机网关的 HTTPS 证书，浏览器第一次访问会提示确认。AppHost 的项目格式见 [Aspire 官方 C# 示例](https://aspire.dev/get-started/aspire-sdk/)。
+命令通过 .NET 运行项目钉住的 Aspire CLI 17.0.1。第一次会下载所需的工具和镜像、准备前端依赖并构建 Kun。Dashboard 和资源服务通过本机回环 HTTP 通信，终端给出带登录令牌的 Dashboard 链接。等 `gateway` 就绪后，在 Dashboard 的 `gateway` 上点「管理端」：首次启动数据库尚未创建超级管理员，直接在页面右侧填写用户名和密码完成超级管理员初始化，随后原地登录进入管理端。若希望启动时自动预置平台运营 `ops`、演示工作空间 `demo`（管理员 `demoadmin`）和模拟模型数据，可运行 `JX_DEVENV_AUTO_SEED=1 pnpm dev` 并等 `seed` 成功退出。管理端使用本机网关的 HTTPS 证书，浏览器第一次访问会提示确认。AppHost 的项目格式见 [Aspire 官方 C# 示例](https://aspire.dev/get-started/aspire-sdk/)。
 
 需要联调桌面端时，在**另一个终端**的匠心仓库根运行：
 

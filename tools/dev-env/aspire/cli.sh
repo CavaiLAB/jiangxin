@@ -6,4 +6,4 @@ export NO_PROXY="localhost,127.0.0.1,::1,[::1],.localhost${NO_PROXY:+,${NO_PROXY
 export no_proxy="${NO_PROXY}"
 action="$1"
 shift
-exec dnx --yes Aspire.Cli@17.0.0 -- "${action}" --non-interactive --apphost "${here}/Jiangxin.AppHost.csproj" "$@"
+exec dnx --yes Aspire.Cli@17.0.1 -- "${action}" --non-interactive --apphost "${here}/Jiangxin.AppHost.csproj" "$@"
