@@ -26,9 +26,32 @@ function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)
 }
 
+export type PluginAppRoute = `ota-${string}` | `app:${string}`
+
+export function isPluginAppRoute(section: string | null): section is PluginAppRoute {
+  return typeof section === 'string' && /^(?:ota-[a-z0-9_-]+|app:[a-z0-9._-]+:[a-z0-9._-]+)$/.test(section)
+}
+
+export function currentStandaloneApp(): string | null {
+  if (typeof location === 'undefined') return null
+  const app = new URLSearchParams(location.search).get('app')?.trim() ?? ''
+  return /^[a-zA-Z][a-zA-Z0-9._-]{1,47}$/.test(app) ? app : null
+}
+
+export function defaultPluginRouteForApp(appCode: string): string {
+  if (appCode === 'ota_market') return 'ota-overview'
+  return `app:${appCode}:overview`
+}
+
+export function standaloneAppUrl(appCode: string, section?: string): string {
+  const target = section || defaultPluginRouteForApp(appCode)
+  return `/admin/?app=${encodeURIComponent(appCode)}&section=${encodeURIComponent(target)}`
+}
+
 export type ConsoleRoute =
   | InferenceRoute
   | WorkbenchRoute
+  | PluginAppRoute
   | 'join-approvals'
   | 'invitation-history'
   | 'send-invitation'
@@ -54,6 +77,7 @@ export function currentRoute(): ConsoleRoute {
   }
   if (isInferenceRoute(section)) return section
   if (isWorkbenchRoute(section)) return section
+  if (isPluginAppRoute(section)) return section
   if (section === 'system-params') {
     const tab = query.get('tab')
     if (tab === 'branding') return 'portal-branding'
@@ -81,10 +105,18 @@ export function currentRoute(): ConsoleRoute {
     return tab === 'email' || tab === 'sms' ? tab : 'providers'
   }
   if (!section && location.hash === '#add-provider') return 'models'
+  const standalone = currentStandaloneApp()
+  if (!section && standalone) return defaultPluginRouteForApp(standalone) as ConsoleRoute
   return 'home'
 }
 
 export function routePath(route: ConsoleRoute) {
+  if (isPluginAppRoute(route)) {
+    const standalone = currentStandaloneApp()
+    return standalone
+      ? `/admin/?app=${encodeURIComponent(standalone)}&section=${encodeURIComponent(route)}`
+      : `/admin/?section=${encodeURIComponent(route)}`
+  }
   if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
   if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
   if (route === 'send-invitation') return '/admin/?section=invitations&view=send'

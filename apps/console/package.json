@@ -38,6 +38,7 @@
     "@jx/inference": "workspace:*",
     "@jx/integrations": "workspace:*",
     "@jx/model-services": "workspace:*",
+    "@jx/ota-market": "workspace:*",
     "@jx/platform": "workspace:*",
     "@jx/ui-kit": "workspace:*",
     "clsx": "catalog:",

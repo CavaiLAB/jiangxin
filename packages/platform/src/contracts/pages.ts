@@ -24,6 +24,10 @@ export interface JxPageDescriptor {
   readonly permission?: string
   /** 工作空间页面仅对已选择租户的登录用户开放。 */
   readonly audience?: 'workspace'
+  /** 归属应用编码（默认系统核心功能为 mainSystem，业务插件应用填如 ota_market / mes）。 */
+  readonly appCode?: string
+  /** 关联的菜单权限编码（如 ota.apps），与后台菜单管理及权限管理动态联动。 */
+  readonly menuCode?: string
   /** 侧栏图标渲染函数。 */
   readonly icon: () => ReactNode
   /** 页面组件。 */

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src", "node_modules/@jx/ui-kit/src/css-modules.d.ts"]
+}
