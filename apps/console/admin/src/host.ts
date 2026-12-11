@@ -1,5 +1,8 @@
 import { createElement } from 'react'
-import { BellRing, Bot, Building2, Coins, Cpu, LayoutDashboard, Plug, Puzzle, ShieldCheck, UsersRound } from 'lucide-react'
+import {
+  AppWindow, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  Network, Plug, Puzzle, ShieldCheck, UserCog, UserRound,
+} from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
 import { authPasswordPlugin } from '@jx/auth-password'
 import { authSsoPlugin } from '@jx/auth-sso'
@@ -8,30 +11,42 @@ import { connectorAdminPlugin } from '@jx/connections/admin'
 import { inferencePlugin } from '@jx/inference'
 import { integrationsPlugin } from '@jx/integrations'
 import { modelServicesPlugin } from '@jx/model-services'
+import { createOtaMarketApi, otaMarketPlugin } from '@jx/ota-market'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
+import { ActionsManagement } from './pages/ActionsManagement'
 import { AgentServices } from './pages/AgentServices'
-import { DshRuntime } from './pages/DshRuntime'
-import { McpServices } from './pages/McpServices'
-import { PluginMarketplace } from './pages/PluginMarketplace'
-import { UsageQuotas } from './pages/UsageQuotas'
-import { OrganizationDirectory } from './pages/OrganizationDirectory'
-import { Invitations } from './pages/Invitations'
-import { RolesPermissions } from './pages/RolesPermissions'
+import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
+import { DshRuntime } from './pages/DshRuntime'
+import { IdentitiesManagement } from './pages/IdentitiesManagement'
+import { McpServices } from './pages/McpServices'
+import { MenusManagement } from './pages/MenusManagement'
+import { OrganizationDirectory } from './pages/OrganizationDirectory'
+import { PermissionGroups } from './pages/PermissionGroups'
+import { PermissionsManagement } from './pages/PermissionsManagement'
+import { PluginMarketplace } from './pages/PluginMarketplace'
+import { RolesManagement } from './pages/RolesManagement'
+import { UsageQuotas } from './pages/UsageQuotas'
+import { UsersManagement } from './pages/UsersManagement'
 import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
-  { id: 'agent-services', label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
-  { id: 'dsh-runtime', label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
-  { id: 'mcp-services', label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
-  { id: 'plugins', label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
-  { id: 'usage-quotas', label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 44 },
-  { id: 'org-directory', label: '组织管理', group: '系统权限', Icon: Building2, View: OrganizationDirectory, order: 50 },
-  { id: 'invitations', label: '用户管理与邀请', group: '系统权限', Icon: UsersRound, View: Invitations, order: 51 },
-  { id: 'roles-permissions', label: '角色与身份权限', group: '系统权限', Icon: ShieldCheck, View: RolesPermissions, order: 52 },
-  { id: 'audit-notify', label: '日志审计与消息', group: '系统日志与消息', Icon: BellRing, View: AuditNotifications, order: 60 },
+  { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
+  { id: 'dsh-runtime', routes: ['dsh-runtime'], label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
+  { id: 'mcp-services', routes: ['mcp-services'], label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
+  { id: 'plugins', routes: ['plugins'], label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
+  { id: 'usage-quotas', routes: ['usage-quotas'], label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 44 },
+  { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
+  { id: 'users', routes: ['users', 'invitations', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
+  { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },
+  { id: 'identities', routes: ['identities'], label: '身份管理', group: '系统权限', Icon: IdCard, View: IdentitiesManagement, order: 53 },
+  { id: 'permissions', routes: ['permissions'], label: '权限管理', group: '系统权限', Icon: LockKeyhole, View: PermissionsManagement, order: 54 },
+  { id: 'permission-groups', routes: ['permission-groups'], label: '权限集合', group: '系统权限', Icon: ShieldCheck, View: PermissionGroups, order: 55 },
+  { id: 'actions', routes: ['actions'], label: '动作管理', group: '系统权限', Icon: GitFork, View: ActionsManagement, order: 56 },
+  { id: 'menus', routes: ['menus'], label: '菜单管理', group: '系统权限', Icon: FileCog, View: MenusManagement, order: 57 },
+  { id: 'audit-notify', routes: ['audit-notify'], label: '日志审计与消息', group: '系统日志与消息', Icon: BellRing, View: AuditNotifications, order: 60 },
 ] as const
 
 /**
@@ -52,10 +67,22 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     Component: createConsoleHomeRoute(api),
   })
   const operations = api.operations ?? {}
-  for (const { id, label, group, Icon, View, order } of workbenches) {
+  host.pages.register({
+    id: 'app-center',
+    label: '应用中心',
+    group: '应用中心',
+    order: 10,
+    routes: ['app-center'],
+    icon: () => createElement(AppWindow, { 'aria-hidden': true }),
+    Component: (props: JxPageProps) => createElement(AppCenter, { ...props, api: operations, oidcApplications: api.applications }),
+  })
+  for (const { id, routes, label, group, Icon, View, order } of workbenches) {
     host.pages.register({
-      id, label, group, order,
-      routes: id === 'invitations' ? [id, 'join-approvals', 'invitation-history', 'send-invitation'] : [id],
+      id,
+      label,
+      group,
+      order,
+      routes,
       icon: () => createElement(Icon, { 'aria-hidden': true }),
       Component: (props: JxPageProps) => createElement(View, { ...props, api: operations }),
     })
@@ -64,7 +91,9 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     host.ctx.provide('jx.inferenceApi', api.inference)
     await host.ctx.plugin(inferencePlugin)
   }
+  host.ctx.provide('jx.otaMarketApi', api.otaMarket ?? createOtaMarketApi())
   await Promise.all([
+    host.ctx.plugin(otaMarketPlugin),
     host.ctx.plugin(modelServicesPlugin),
     host.ctx.plugin(integrationsPlugin),
     host.ctx.plugin(connectorAdminPlugin),

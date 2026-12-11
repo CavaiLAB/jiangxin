@@ -9,13 +9,15 @@ import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
 import type { InferenceApi } from '@jx/inference'
+import { createOtaMarketApi, type OtaMarketApi } from '@jx/ota-market'
 import { RequestError } from '@jx/platform/contracts'
 
-import type { OperationsApi } from './operations-types'
+import type { AppPermissionsSnapshot, ConsoleAccessStatus, OperationsApi } from './operations-types'
 
 export type * from './operations-types'
 export { RequestError }
 export const notificationStreamPath = '/api/integrations/notifications/stream'
+export const APP_CENTER_UPDATED_EVENT = 'jx:app-center-updated'
 export {
   message,
   type ApiKeyInput,
@@ -53,12 +55,23 @@ export interface Session {
 }
 
 export const loginUrl = '/auth/login?returnTo=%2Fadmin%2F'
+
+export function ssoLaunchUrl(entryUrl: string): string {
+  const trimmed = entryUrl.trim()
+  if (/^https?:\/\//i.test(trimmed)) {
+    return `/auth/sso/launch?target=${encodeURIComponent(trimmed)}`
+  }
+  return trimmed
+}
 const prefix = '/api/model-gateway'
 
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
   inference?: InferenceApi
+  otaMarket?: OtaMarketApi
   session(signal?: AbortSignal): Promise<Session>
+  consoleAccess?(signal?: AbortSignal, tenantId?: string): Promise<ConsoleAccessStatus>
+  appPermissions?(appCode: string, signal?: AbortSignal): Promise<AppPermissionsSnapshot>
   logout(): Promise<string>
 }
 
@@ -153,19 +166,83 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     deleteOrganization: (tenant, id) => write(org(tenant, '/orgs' + segment(id)), 'DELETE'),
     savePosition: (tenant, input, id) => save(org(tenant, '/positions'), input, id),
     deletePosition: (tenant, id) => write(org(tenant, '/positions' + segment(id)), 'DELETE'),
+    setDutyPosition: (tenant, positionId) => write(org(tenant, '/positions' + segment(positionId) + '/duty'), 'POST'),
+    setPositionDutyUser: (tenant, positionId, membershipId) =>
+      write(org(tenant, '/positions' + segment(positionId) + '/duty-user'), 'POST', { membershipId }),
     createGroup: (tenant, input) => write(org(tenant, '/groups'), 'POST', input),
+    saveGroup: (tenant, input, id) => save(org(tenant, '/groups'), input, id),
     deleteGroup: (tenant, id) => write(org(tenant, '/groups' + segment(id)), 'DELETE'),
+    addGroupMembers: (tenant, groupId, membershipIds) =>
+      write(org(tenant, '/groups' + segment(groupId) + '/members'), 'POST', { membershipIds }),
+    removeGroupMembers: (tenant, groupId, membershipIds) =>
+      write(org(tenant, '/groups' + segment(groupId) + '/members/remove'), 'POST', { membershipIds }),
     members: (tenant, params, signal) => read(query(org(tenant, '/members'), params), { items: [], total: 0 }, signal),
     createMember: (tenant, input) => write(org(tenant, '/members'), 'POST', input),
+    memberDetail: (tenant, id, signal) => request(org(tenant, '/members' + segment(id)), { signal }),
+    updateMember: (tenant, id, input) => write(org(tenant, '/members' + segment(id)), 'PUT', input),
+    deleteMember: (tenant, id) => write(org(tenant, '/members' + segment(id)), 'DELETE'),
     assignMember: (tenant, id, input) => write(org(tenant, '/members' + segment(id) + '/assignment'), 'PUT', input),
     batchMembers: (tenant, input) => write(org(tenant, '/members/batch'), 'POST', input),
-    rbac: (tenant, signal) => read(org(tenant, '/rbac'), { roles: [], identities: [] }, signal),
+    resetMemberPassword: (tenant, id, input) => write(org(tenant, '/members' + segment(id) + '/reset-password'), 'POST', input),
+    unlockMember: (tenant, id) => write(org(tenant, '/members' + segment(id) + '/unlock'), 'POST'),
+    memberSocials: (tenant, id, signal) => read(org(tenant, '/members' + segment(id) + '/socials'), { items: [] }, signal),
+    unbindMemberSocial: (tenant, id, bindingId) =>
+      write(org(tenant, '/members' + segment(id) + '/socials' + segment(bindingId)), 'DELETE'),
+    handoverPreview: (tenant, id, signal) => request(org(tenant, '/members' + segment(id) + '/handover'), { signal }),
+    executeHandover: (tenant, id, input) => write(org(tenant, '/members' + segment(id) + '/handover'), 'POST', input),
+    memberPermissions: (tenant, id, params, signal) =>
+      request(query(org(tenant, '/members' + segment(id) + '/permissions'), params), { signal }),
+    previewImport: (tenant, type, rows) => write(org(tenant, '/import/preview'), 'POST', { type, rows }),
+    commitImport: (tenant, type, rows) => write(org(tenant, '/import/commit'), 'POST', { type, rows }),
+    exportData: (tenant, type, params) => read(query(org(tenant, '/export' + segment(type)), params), { type, rows: [] }),
+    rbac: (tenant, signal) => read(org(tenant, '/rbac'), { roles: [], identities: [], actions: [], permissionGroups: [] }, signal),
     saveRole: (tenant, input, id) => save(org(tenant, '/rbac/roles'), input, id),
     deleteRole: (tenant, id) => write(org(tenant, '/rbac/roles' + segment(id)), 'DELETE'),
     createRoleBinding: (tenant, id, input) => write(org(tenant, '/rbac/roles' + segment(id) + '/bindings'), 'POST', input),
+    batchRoleBindings: (tenant, id, input) => write(org(tenant, '/rbac/roles' + segment(id) + '/bindings/batch'), 'POST', input),
+    removeRoleBindings: (tenant, id, input) => write(org(tenant, '/rbac/roles' + segment(id) + '/bindings/remove'), 'POST', input),
     deleteRoleBinding: (tenant, role, id) => write(org(tenant, '/rbac/roles' + segment(role) + '/bindings' + segment(id)), 'DELETE'),
     saveIdentity: (tenant, input, id) => save(org(tenant, '/rbac/identities'), input, id),
     deleteIdentity: (tenant, id) => write(org(tenant, '/rbac/identities' + segment(id)), 'DELETE'),
+    addIdentityObjects: (tenant, id, input) => write(org(tenant, '/rbac/identities' + segment(id) + '/objects'), 'POST', input),
+    removeIdentityObjects: (tenant, id, input) => write(org(tenant, '/rbac/identities' + segment(id) + '/objects/remove'), 'POST', input),
+    subjectAuthorize: (tenant, subjectType, subjectId, signal) =>
+      request(org(tenant, '/rbac/authorize' + segment(subjectType) + segment(subjectId)), { signal }),
+    saveSubjectAuthorize: (tenant, subjectType, subjectId, input) =>
+      write(org(tenant, '/rbac/authorize' + segment(subjectType) + segment(subjectId)), 'PUT', input),
+    permissionGroups: (tenant, q, signal) => read(query(org(tenant, '/rbac/permission-groups'), { q }), { items: [] }, signal),
+    savePermissionGroup: (tenant, input, id) => save(org(tenant, '/rbac/permission-groups'), input, id),
+    deletePermissionGroup: (tenant, id) => write(org(tenant, '/rbac/permission-groups' + segment(id)), 'DELETE'),
+    copyPermissionGroup: (tenant, id) => write(org(tenant, '/rbac/permission-groups' + segment(id) + '/copy'), 'POST'),
+    authorizePermissionGroupTargets: (tenant, id, targets) =>
+      write(org(tenant, '/rbac/permission-groups' + segment(id) + '/targets'), 'PUT', { targets }),
+    actions: (tenant, params, signal) => read(query(org(tenant, '/rbac/actions'), params), { items: [], total: 0 }, signal),
+    saveAction: (tenant, input, id) => save(org(tenant, '/rbac/actions'), input, id),
+    deleteAction: (tenant, id) => write(org(tenant, '/rbac/actions' + segment(id)), 'DELETE'),
+    apps: (tenant, signal) => read(org(tenant, '/apps'), { items: [] }, signal),
+    saveApp: (tenant, input, code) => save(org(tenant, '/apps'), input, code),
+    deleteApp: (tenant, code) => write(org(tenant, '/apps' + segment(code)), 'DELETE'),
+    menus: (tenant, params, signal) => read(query(org(tenant, '/rbac/menus'), params), { items: [], apps: [] }, signal),
+    saveMenu: (tenant, input, id) => save(org(tenant, '/rbac/menus'), input, id),
+    deleteMenu: (tenant, id) => write(org(tenant, '/rbac/menus' + segment(id)), 'DELETE'),
+    exportMenuTemplate: (tenant, id) => request(org(tenant, '/rbac/menus' + segment(id) + '/export')),
+    importMenuTemplate: (tenant, input) => write(org(tenant, '/rbac/menus/import'), 'POST', input),
+    saveMenuButton: (tenant, menuId, input, id) => save(org(tenant, '/rbac/menus' + segment(menuId) + '/buttons'), input, id),
+    deleteMenuButton: (tenant, menuId, id) => write(org(tenant, '/rbac/menus' + segment(menuId) + '/buttons' + segment(id)), 'DELETE'),
+    importMenuButtonsFromActions: (tenant, menuId, actionIds) =>
+      write(org(tenant, '/rbac/menus' + segment(menuId) + '/buttons/import-actions'), 'POST', { actionIds }),
+    saveMenuField: (tenant, menuId, kind, input, id) =>
+      save(org(tenant, '/rbac/menus' + segment(menuId) + (kind === 'form' ? '/forms' : '/columns')), input, id),
+    batchSaveMenuFields: (tenant, menuId, kind, items) =>
+      write(org(tenant, '/rbac/menus' + segment(menuId) + (kind === 'form' ? '/forms/batch' : '/columns/batch')), 'POST', { items }),
+    deleteMenuField: (tenant, menuId, kind, id) =>
+      write(org(tenant, '/rbac/menus' + segment(menuId) + (kind === 'form' ? '/forms' : '/columns') + segment(id)), 'DELETE'),
+    saveMenuDataScheme: (tenant, menuId, input, id) =>
+      save(org(tenant, '/rbac/menus' + segment(menuId) + '/data-schemes'), input, id),
+    createPresetAllDataScheme: (tenant, menuId) =>
+      write(org(tenant, '/rbac/menus' + segment(menuId) + '/data-schemes/preset-all'), 'POST'),
+    deleteMenuDataScheme: (tenant, menuId, id) =>
+      write(org(tenant, '/rbac/menus' + segment(menuId) + '/data-schemes' + segment(id)), 'DELETE'),
     invitations: (tenant, signal) => read(org(tenant, '/invitations'), { invitations: [], applications: [] }, signal),
     createInvitations: (tenant, input) => write(org(tenant, '/invitations'), 'POST', input),
     revokeInvitation: (tenant, id) => write(org(tenant, '/invitations' + segment(id) + '/revoke'), 'POST'),
@@ -234,6 +311,13 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     playgroundQuota: signal => request('/api/models/me/quota', { signal }),
     playgroundChat: (model, messages) => write('/api/models/v1/chat/completions', 'POST', { model, messages, stream: false }),
     session,
+    consoleAccess: (signal, tenantId) =>
+      request<ConsoleAccessStatus>(
+        '/api/integrations/console-access' + (tenantId ? '?tenantId=' + encodeURIComponent(tenantId) : ''),
+        { signal },
+      ),
+    appPermissions: (appCode, signal) =>
+      request<AppPermissionsSnapshot>('/api/integrations/apps/' + encodeURIComponent(appCode) + '/me/permissions', { signal }),
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
     tenantConnectionUsage: signal => request<UsageReport>('/api/connections/admin/usage', { signal }),
@@ -307,8 +391,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),
     remove: (resource: 'models' | 'upstreams', id: string, revision: number) => write(prefix + '/' + resource + '/' + encodeURIComponent(id), 'DELETE', { revision }),
     discover: (upstream: Upstream) => write(prefix + '/upstreams/' + encodeURIComponent(upstream.id) + ':sync', 'POST', { revision: upstream.revision }),
-    // 退出：一次 POST /auth/logout 完成。Kun 网关的退出接口先结束身份服务里的那次登录，再删网关自己的会话；
-    // 身份服务连不上时它回 502、会话保留，这里抛错，页面提示重试，不落到「已退出」。
+    otaMarket: createOtaMarketApi(send),
     async logout(): Promise<string> {
       const path = await endSessionPath()
       await write('/auth/logout', 'POST')
@@ -316,9 +399,6 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     },
   }
 
-  // 过渡用的老路，可选：站点的 /app-config.json 里配了同源的 endSessionPath 时，退出以后把页面带到那个地址。
-  // 只给网关还没有换上「退出时连身份服务一起退」的部署用；这个文件读不到、不是 JSON、没配这一项，都按没配处理，不影响退出。
-  // 部署的 Kun 都带上这项行为以后，这一段连同站点里的这项配置一起删掉。
   async function endSessionPath(): Promise<string | undefined> {
     let config: { endSessionPath?: unknown } | null
     try { config = await request<{ endSessionPath?: unknown } | null>('/app-config.json') } catch { return undefined }

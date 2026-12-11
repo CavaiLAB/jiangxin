@@ -1,13 +1,26 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { CircleAlert } from 'lucide-react'
-import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
+import { RequestError, type AuthorizedClientApp, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
+import {
+  collectSubtreeIds, DatePickerBox, IconPickerBox, MENU_ICON_CATALOG, PortalContainerProvider,
+  renderMenuIcon, SelectBox, TreeSelectBox,
+  type SelectOption, type TreeOptionNode,
+} from './form-controls'
+import { FORM_LAYOUT_STANDARD, FormCol, FormGrid, type FormColSpan } from './form-layout-spec'
+
+export {
+  collectSubtreeIds, DatePickerBox, FORM_LAYOUT_STANDARD, FormCol, FormGrid, IconPickerBox,
+  MENU_ICON_CATALOG, PortalContainerProvider, renderMenuIcon, SelectBox, TreeSelectBox,
+  type FormColSpan, type SelectOption, type TreeOptionNode,
+}
 
 export interface InvitationTarget { tenantId: string; organizationId: string; positionId?: string }
 export const WorkbenchContext = createContext<{
   session: Session; active: boolean; tenantId: string; spaceVersion: number
   selectTenant(id: string): void; refreshSpaces(): void
   invitationTarget: InvitationTarget | null; setInvitationTarget(target: InvitationTarget | null): void
+  focusedAppCode?: string; setFocusedAppCode?(code: string): void
+  authorizedApps?: readonly AuthorizedClientApp[]
 } | null>(null)
 
 export function required<T>(method: T | undefined): T {
@@ -15,11 +28,19 @@ export function required<T>(method: T | undefined): T {
   return method
 }
 
+export class FormValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FormValidationError'
+  }
+}
+
 export function errorMessage(error: unknown) {
+  if (error instanceof FormValidationError) return error.message
   if (error instanceof RequestError) {
     if (error.status === 403) return '当前身份无权执行此操作。'
     if (error.status === 404) return '当前服务未提供此接口，或该记录已不存在。'
-    if (error.status === 409) return '记录仍被引用或已被更新，请刷新后重试。'
+    if (error.status === 409) return '记录仍被引用、编码重复或违反约束条件，请检查后重试。'
     if (error.status === 400 || error.status === 422) return '提交内容不符合要求，请检查后重试。'
   }
   return '暂时无法完成操作，请重试。'
@@ -53,16 +74,6 @@ export function ReadStatus({ state }: { state: { error?: string; pending?: boole
   if (state.error) return <div className="jx-work-status" role="alert">{state.error} <Button size="sm" variant="outline" onClick={state.refresh}>重试</Button></div>
   if (state.pending) return <div className="jx-work-status" role="status">正在加载…</div>
   return null
-}
-
-export function Warning({ children, extra, compact }: { children: ReactNode; extra?: ReactNode; compact?: boolean }) {
-  return <div className={compact ? 'jx-content-alert jx-content-alert-compact' : 'jx-content-alert'}>
-    <div className="jx-alert-warn">
-      <CircleAlert size={16} aria-hidden />
-      <div className="jx-alert-body">{children}</div>
-      {extra && <div className="jx-alert-extra">{extra}</div>}
-    </div>
-  </div>
 }
 
 export function Badge({ children, tone = 'blue' }: { children: ReactNode; tone?: 'blue' | 'green' | 'amber' | 'red' | 'neutral' }) {
@@ -112,20 +123,67 @@ export function Segments<K extends string>({ label, options, value, change, unde
   </div>
 }
 
-export type SelectItem = { id: string; name: string }
-export function SelectField({ label, items, value, change, empty, required: mandatory }: {
-  label: string; items: readonly SelectItem[]; value: string; change(value: string): void; empty?: string; required?: boolean
-}) {
-  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required={mandatory}>
-    {empty !== undefined && <option value="">{empty}</option>}
-    {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-  </select></label>
+export function renderRequiredLabel(text: string) {
+  if (text.endsWith(' *')) {
+    return <>{text.slice(0, -2)} <span className="jx-req-star">*</span></>
+  }
+  return text
 }
 
-export function CheckList({ label, items, values, change }: { label: string; items: readonly SelectItem[]; values: string[]; change(values: string[]): void }) {
+export type SelectItem = { id: string; name: string; disabled?: boolean }
+export function SelectField({ label, items, value, defaultValue, name, change, empty, placeholder, required: mandatory, disabled, clearable }: {
+  label: string; items: readonly SelectItem[]; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; empty?: string; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+}) {
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <SelectBox id={id} name={name} items={items} value={value} defaultValue={defaultValue} change={change}
+      empty={empty} placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
+}
+
+export function TreeSelectField({
+  label, nodes, value, defaultValue, name, change, rootOptionLabel, rootOptionValue, rootAsParent,
+  placeholder, required: mandatory, disabled, clearable,
+}: {
+  label: string; nodes: readonly TreeOptionNode[]; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; rootOptionLabel?: string; rootOptionValue?: string; rootAsParent?: boolean
+  placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+}) {
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <TreeSelectBox id={id} name={name} nodes={nodes} value={value} defaultValue={defaultValue} change={change}
+      rootOptionLabel={rootOptionLabel} rootOptionValue={rootOptionValue} rootAsParent={rootAsParent}
+      placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
+}
+
+export function DateField({ label, value, defaultValue, name, change, placeholder, required: mandatory, disabled, clearable }: {
+  label: string; value?: string; defaultValue?: string; name?: string
+  change?(value: string): void; placeholder?: string; required?: boolean; disabled?: boolean; clearable?: boolean
+}) {
+  const id = useId()
+  const showPrefixReq = mandatory && !label.endsWith(' *')
+  return <div className="jx-field">
+    <label htmlFor={id} data-required={showPrefixReq || undefined}>{renderRequiredLabel(label)}</label>
+    <DatePickerBox id={id} name={name} value={value} defaultValue={defaultValue} change={change}
+      placeholder={placeholder} required={mandatory} disabled={disabled} clearable={clearable} />
+  </div>
+}
+
+export function CheckList({ label, items, values, change, disabledIds }: {
+  label: string; items: readonly SelectItem[]; values: string[]; change(values: string[]): void; disabledIds?: readonly string[]
+}) {
   return <fieldset className="jx-check-list"><legend>{label}</legend>
-    {items.map(item => <label key={item.id}><input type="checkbox" checked={values.includes(item.id)}
-      onChange={event => change(event.target.checked ? [...values, item.id] : values.filter(id => id !== item.id))} />{item.name}</label>)}
+    {items.map(item => {
+      const locked = disabledIds?.includes(item.id)
+      return <label key={item.id}><input type="checkbox" checked={values.includes(item.id)} disabled={locked}
+        onChange={event => change(event.target.checked ? [...values, item.id] : values.filter(id => id !== item.id))} />{item.name}</label>
+    })}
   </fieldset>
 }
 
@@ -139,14 +197,17 @@ export function useAction(onError: (error: unknown) => void) {
     setBusy(true)
     setError('')
     try { await action() }
-    catch (cause) { setError(errorMessage(cause)); onError(cause) }
+    catch (cause) {
+      setError(errorMessage(cause))
+      if (!(cause instanceof FormValidationError)) onError(cause)
+    }
     finally { running.current = false; setBusy(false) }
   }
   return { busy, error, run }
 }
 
-export function WorkbenchForm({ title, close, submit, onError, children, submitLabel = '保存', wide }: {
-  title: string; close(): void; submit(data: FormData): Promise<void>; onError(error: unknown): void; children: ReactNode; submitLabel?: string; wide?: boolean
+export function WorkbenchForm({ title, close, submit, onError, children, submitLabel = '保存', wide, modalClassName }: {
+  title: string; close(): void; submit(data: FormData): Promise<void>; onError(error: unknown): void; children: ReactNode; submitLabel?: string; wide?: boolean; modalClassName?: string
 }) {
   const { busy, error, run } = useAction(onError)
   const active = useContext(WorkbenchContext)?.active ?? true
@@ -155,18 +216,21 @@ export function WorkbenchForm({ title, close, submit, onError, children, submitL
     const data = new FormData(event.currentTarget)
     void run(async () => { await submit(data); close() })
   }
-  return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal'}>
-    <form className="jx-work-form" onSubmit={onSubmit}>
-      {children}
-      {error && <p role="alert">{error}</p>}
-      <div className="jx-form-actions"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在提交…' : submitLabel}</Button></div>
-    </form>
+  const cls = [wide ? 'jx-work-modal jx-work-modal-wide' : 'jx-work-modal', modalClassName].filter(Boolean).join(' ')
+  return <Modal open={active} title={title} closeLabel="关闭" onClose={() => { if (!busy) close() }} className={cls}>
+    <PortalContainerProvider>
+      <form className="jx-work-form" onSubmit={onSubmit}>
+        {children}
+        {error && <p role="alert">{error}</p>}
+        <div className="jx-form-actions"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在提交…' : submitLabel}</Button></div>
+      </form>
+    </PortalContainerProvider>
   </Modal>
 }
 
 export function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim() }
-export function formatDate(value: string | null) {
+export function formatDate(value: string | null | undefined) {
   return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
 }
 
@@ -184,14 +248,44 @@ export function useSpace(api: Partial<OperationsApi>, onError: (error: unknown) 
 }
 
 export function SpacePicker({ items, tenant, change, disabled }: { items: EnterpriseSpace[]; tenant: string; change(id: string): void; disabled?: boolean }) {
-  return <label>企业空间<select value={tenant} onChange={event => change(event.target.value)} disabled={disabled}>
-    {!items.some(item => item.tenantId === tenant) && <option value={tenant}>{tenant ? '当前企业空间' : '暂无企业空间'}</option>}
-    {items.map(space => <option key={space.tenantId} value={space.tenantId}>{space.name}</option>)}
-  </select></label>
+  const id = useId()
+  const options: SelectOption[] = [
+    ...(!items.some(item => item.tenantId === tenant)
+      ? [{ id: tenant, name: tenant ? '当前企业空间' : '暂无企业空间' }]
+      : []),
+    ...items.map(space => ({ id: space.tenantId, name: space.name })),
+  ]
+  return <div className="jx-inline-select-field">
+    <label htmlFor={id}>企业空间</label>
+    <SelectBox id={id} compact items={options} value={tenant} change={change} disabled={disabled} />
+  </div>
+}
+
+export function PermissionSpaceBar({ items, tenant, locked, select, left, actions }: {
+  items: EnterpriseSpace[]
+  tenant: string
+  locked: boolean
+  select(id: string): void
+  left?: ReactNode
+  actions?: ReactNode
+}) {
+  const showPicker = !locked || items.length > 1
+  if (!showPicker && !left && !actions) return null
+  return <div className="jx-work-toolbar jx-space-topbar">
+    <div className="jx-tools">{left}</div>
+    <div className="jx-tools jx-org-space-tools">
+      {showPicker && <SpacePicker items={items} tenant={tenant} change={select} disabled={locked} />}
+      {actions}
+    </div>
+  </div>
 }
 
 export const statusLabels: Record<string, string> = {
   active: '正常', disabled: '已禁用', locked: '已锁定', pending_approval: '待审批', approved: '已通过', rejected: '已驳回',
   accepted: '已接受', revoked: '已撤销', expired: '已过期', succeeded: '成功', failed: '失败', blocked: '已拦截',
   sent: '已发送', skipped: '已跳过',
+}
+
+export const genderLabels: Record<string, string> = {
+  male: '男', female: '女', secret: '保密',
 }

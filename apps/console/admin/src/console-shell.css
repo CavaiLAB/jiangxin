@@ -74,7 +74,8 @@ body[data-console-visual~=weak][data-console-visual~=gray] { filter: grayscale(1
 .console-shell[data-sidebar=true][data-collapsed=true] { --sidebar-width: 64px; }
 .console-shell[data-sidebar=true][data-collapsed=true][data-collapsed-title=true] { --sidebar-width: 84px; }
 .console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true] { --sidebar-width: calc(74px + var(--configured-sidebar-width)); }
-.console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-collapsed=true] { --sidebar-width: 74px; }
+.console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-collapsed=true],
+.console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-single-page=true] { --sidebar-width: 74px; }
 .console-sidebar {
   grid-area: sidebar; display: flex; flex-direction: column; align-self: stretch; min-height: 0; padding: 8px 10px;
   border-inline-end: 1px solid color-mix(in srgb, var(--jx-border) 65%, transparent); z-index: 3; background: color-mix(in srgb, var(--jx-surface) 24%, transparent);
@@ -84,13 +85,16 @@ body[data-console-visual~=weak][data-console-visual~=gray] { filter: grayscale(1
 }
 .console-shell[data-layout=sidebar-nav] .console-sidebar { background: var(--jx-surface); }
 .console-shell[data-layout=sidebar-mixed-nav] .console-sidebar { display: grid; grid-template: auto minmax(0, 1fr) / 74px minmax(0, 1fr); padding: 0; }
+.console-shell[data-layout=sidebar-mixed-nav][data-single-page=true] .console-sidebar { grid-template-columns: 74px; }
 .console-shell[data-layout=sidebar-mixed-nav] .console-sidebar .console-brand { grid-column: 1 / -1; padding: 0 16px; }
+.console-shell[data-layout=sidebar-mixed-nav][data-single-page=true] .console-sidebar .console-brand { justify-content: center; padding: 0; }
+.console-shell[data-layout=sidebar-mixed-nav][data-single-page=true] .console-sidebar .sidebar-copy { display: none; }
 .console-shell[data-layout=sidebar-mixed-nav] .console-navigation { padding: 8px; }
 .console-shell[data-layout=sidebar-mixed-nav][data-collapsed=true] .console-navigation { visibility: hidden; }
-.console-shell[data-sidebar=true][data-collapsed=true][data-hover-expand=true] .console-sidebar:is(:hover, :focus-within) {
+.console-shell[data-sidebar=true][data-collapsed=true][data-hover-expand=true]:not([data-single-page=true]) .console-sidebar:is(:hover, :focus-within) {
   width: var(--configured-sidebar-width); background: var(--jx-surface); box-shadow: var(--jx-pop-shadow);
 }
-.console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-collapsed=true][data-hover-expand=true] .console-sidebar:is(:hover, :focus-within) {
+.console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-collapsed=true][data-hover-expand=true]:not([data-single-page=true]) .console-sidebar:is(:hover, :focus-within) {
   width: calc(74px + var(--configured-sidebar-width));
 }
 .console-shell[data-layout=sidebar-mixed-nav][data-collapsed=true][data-hover-expand=true] .console-sidebar:is(:hover, :focus-within) .console-navigation { visibility: visible; }
@@ -383,8 +387,10 @@ body[data-ds-dark-theme] .jx-collapsed-entry > a[aria-current=page] {
   .toolbar-actions { gap: 0; }
   .toolbar-actions button { padding-inline: 4px; }
   .jx-top-modules .jx-module-button svg { display: none; }
-  .console-shell[data-sidebar=true]:not([data-collapsed=true]) { --sidebar-width: min(30vw, 160px); }
-  .console-shell[data-layout=sidebar-mixed-nav] .console-sidebar { grid-template-columns: 54px minmax(0, 1fr); }
+  .console-shell[data-sidebar=true]:not([data-collapsed=true]):not([data-single-page=true]) { --sidebar-width: min(30vw, 160px); }
+  .console-shell[data-layout=sidebar-mixed-nav]:not([data-single-page=true]) .console-sidebar { grid-template-columns: 54px minmax(0, 1fr); }
+  .console-shell[data-layout=sidebar-mixed-nav][data-sidebar=true][data-single-page=true] { --sidebar-width: 54px; }
+  .console-shell[data-layout=sidebar-mixed-nav][data-single-page=true] .console-sidebar { grid-template-columns: 54px; }
   .console-sidebar { padding-inline: 4px; }
   .console-main { padding: 5px; }
 }

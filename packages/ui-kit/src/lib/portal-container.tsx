@@ -21,6 +21,7 @@
  */
 import * as React from 'react'
 import type { ReactNode } from 'react'
+import { LAYER } from './layers.ts'
 
 const PortalContainerContext = React.createContext<HTMLElement | null>(null)
 
@@ -73,7 +74,7 @@ export function PortalContainerProvider({ children }: { children?: ReactNode }):
       <div
         ref={setContainer}
         data-jx-portal-container=""
-        style={{ position: 'fixed', top: 0, left: 0, width: 0, height: 0 }}
+        style={{ position: 'fixed', top: 0, left: 0, width: 0, height: 0, zIndex: LAYER.popup }}
       />
     </PortalContainerContext.Provider>
   )

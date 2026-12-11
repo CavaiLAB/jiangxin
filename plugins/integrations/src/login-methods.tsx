@@ -358,7 +358,7 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
   const previewFallbackToPassword = previewReadyMethods.length === 0 && !previewShowPending
   const previewAppName = enterprise?.configured && enterprise.portalTitle.trim()
     ? enterprise.portalTitle.trim()
-    : '匠心工业智能体平台'
+    : '匠心工业平台'
   const previewBrandName = enterprise?.configured && enterprise.shortName.trim()
     ? enterprise.shortName.trim()
     : previewAppName

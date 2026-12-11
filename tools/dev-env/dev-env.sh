@@ -133,6 +133,26 @@ kun_root() {
   printf '%s\n' "${input}"
 }
 
+ota_root() {
+  local candidate="${JX_DEVENV_OTA_ROOT:-}"
+  if [ "${candidate}" = "none" ]; then return 0; fi
+  if [ -n "${candidate}" ]; then
+    if [ -f "${candidate}/server/src/Ota.Server/Ota.Server.csproj" ]; then
+      (cd "${candidate}" && pwd)
+    fi
+    return 0
+  fi
+  if [ -n "${instance}" ] && [ "${instance}" != aspire ]; then
+    return 0
+  fi
+  for candidate in "${REPO}/../ota" "${REPO}/../../../project/own/ota"; do
+    if [ -f "${candidate}/server/src/Ota.Server/Ota.Server.csproj" ]; then
+      (cd "${candidate}" && pwd)
+      return 0
+    fi
+  done
+}
+
 # ---------------------------------------------------------------------------------------------
 # 端口
 
@@ -191,6 +211,11 @@ choose_ports() {
     MCP_RUNNER_PORT="$(pick_port JX_DEVENV_MCP_RUNNER_PORT 47918)"
     CHOSEN_PORTS="${CHOSEN_PORTS}${MCP_RUNNER_PORT} "
   fi
+  OTA_PORT=""
+  if [ -n "${OTA_ROOT:-}" ]; then
+    OTA_PORT="$(pick_port JX_DEVENV_OTA_PORT 47924)"
+    CHOSEN_PORTS="${CHOSEN_PORTS}${OTA_PORT} "
+  fi
   cat > "${PORTS_FILE}" <<EOF
 JX_DEVENV_IDENTITY_PORT=${IDENTITY_PORT}
 JX_DEVENV_GATEWAY_PORT=${GATEWAY_PORT}
@@ -199,6 +224,7 @@ JX_DEVENV_MODEL_PORT=${MODEL_PORT}
 JX_DEVENV_PG_PORT=${PG_PORT}
 JX_DEVENV_REDIS_PORT=${REDIS_PORT}
 ${MCP_RUNNER_PORT:+JX_DEVENV_MCP_RUNNER_PORT=${MCP_RUNNER_PORT}}
+${OTA_PORT:+JX_DEVENV_OTA_PORT=${OTA_PORT}}
 EOF
 }
 
@@ -211,6 +237,7 @@ load_ports() {
   PG_PORT="$(sed -n 's/^JX_DEVENV_PG_PORT=//p' "${PORTS_FILE}")"
   REDIS_PORT="$(sed -n 's/^JX_DEVENV_REDIS_PORT=//p' "${PORTS_FILE}")"
   MCP_RUNNER_PORT="$(sed -n 's/^JX_DEVENV_MCP_RUNNER_PORT=//p' "${PORTS_FILE}")"
+  OTA_PORT="$(sed -n 's/^JX_DEVENV_OTA_PORT=//p' "${PORTS_FILE}")"
 }
 
 endpoints() {
@@ -440,12 +467,19 @@ POSTGRES_PASSWORD=${PW_ADMIN}
         -keyout "${SECRETS}/identity-${purpose}.key" -out "${SECRETS}/identity-${purpose}.crt" >/dev/null 2>&1) || die "生成身份服务的${purpose}证书失败"
     fi
   done
-  # 网关 HTTPS 监听用的自签名证书：只给浏览器里的管理端用（它的会话 Cookie 只走 HTTPS）。不装进系统钥匙串。
+  # 网关 HTTPS 监听证书：若本机已有受系统钥匙串信任的 dotnet dev-certs 开发证书则优先导出复用（支持 IDE 内置浏览器直接预览），否则回退自签名证书。
   if [ ! -f "${SECRETS}/gateway-tls.key" ] || ! openssl x509 -checkend 86400 -noout -in "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1; then
     rm -f "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
-    (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
-      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" -addext "extendedKeyUsage=serverAuth" \
-      -keyout "${SECRETS}/gateway-tls.key" -out "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1) || die "生成网关的 TLS 证书失败"
+    if command -v dotnet >/dev/null 2>&1 && dotnet dev-certs https --check --trust >/dev/null 2>&1 \
+      && (umask 077 && dotnet dev-certs https --export-path "${SECRETS}/gateway-tls.crt" --format Pem --no-password >/dev/null 2>&1) \
+      && [ -f "${SECRETS}/gateway-tls.key" ]; then
+      chmod 600 "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
+    else
+      rm -f "${SECRETS}/gateway-tls.key" "${SECRETS}/gateway-tls.crt"
+      (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
+        -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" -addext "extendedKeyUsage=serverAuth" \
+        -keyout "${SECRETS}/gateway-tls.key" -out "${SECRETS}/gateway-tls.crt" >/dev/null 2>&1) || die "生成网关的 TLS 证书失败"
+    fi
   fi
 }
 
@@ -470,6 +504,12 @@ prepare_pages() {
 build_kun() {
   if [ "${JX_DEVENV_SKIP_BUILD:-0}" = 1 ]; then
     [ -f "${PLATFORM_DLL}" ] && [ -f "${GATEWAY_DLL}" ] || die "JX_DEVENV_SKIP_BUILD=1，可还没有构建好的宿主：${PLATFORM_DLL}"
+    if [ -n "${OTA_ROOT:-}" ] && [ ! -f "${OTA_DLL}" ]; then
+      info "构建 OTA 软件市场后端（Release）"
+      (umask "${ORIGINAL_UMASK}" && cd "${OTA_ROOT}" && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+        dotnet build server/src/Ota.Server/Ota.Server.csproj -c Release -nologo -v quiet >"${LOGS}/build-ota.log" 2>&1) \
+        || { tail -n 30 "${LOGS}/build-ota.log" >&2; die "构建 Ota.Server 失败，看 ${LOGS}/build-ota.log"; }
+    fi
     return 0
   fi
   # 这里通过 dotnet 运行网关 DLL。仅构建托管目标，原生发布使用 Kun 自己的发布流程。
@@ -478,6 +518,12 @@ build_kun() {
     dotnet build hosts/Kun.Platform.Host/Kun.Platform.Host.csproj -c Release -nologo -v quiet >"${LOGS}/build-kun.log" 2>&1 \
     && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj -c Release -p:PublishAot=false -nologo -v quiet >>"${LOGS}/build-kun.log" 2>&1) \
     || { tail -n 30 "${LOGS}/build-kun.log" >&2; die "构建 Kun 失败，看 ${LOGS}/build-kun.log"; }
+  if [ -n "${OTA_ROOT:-}" ]; then
+    info "构建 OTA 软件市场后端（Release）"
+    (umask "${ORIGINAL_UMASK}" && cd "${OTA_ROOT}" && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+      dotnet build server/src/Ota.Server/Ota.Server.csproj -c Release -nologo -v quiet >"${LOGS}/build-ota.log" 2>&1) \
+      || { tail -n 30 "${LOGS}/build-ota.log" >&2; die "构建 Ota.Server 失败，看 ${LOGS}/build-ota.log"; }
+  fi
 }
 
 write_config() {
@@ -495,11 +541,12 @@ require("node:fs").writeFileSync(file, JSON.stringify(overlay, null, 2) + "\n")
 ' "${CONFIG}/environment.yml" "${ISSUER}" "${UPSTREAM_ID}" "${MODEL_BASE}" "${AUTHZ_ROLE}" "${AUDIT_ROLE}"
   # 给种子脚本、端到端验证和人看的一份地址清单。
   node -e '
-const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer, mcpRunnerPort] = process.argv.slice(1)
+const [file, issuer, gateway, gatewayTls, modelBase, audience, desktop, desktopName, seed, gatewayClient, tenantCode, tenantName, upstreamId, operator, operatorName, admin, adminName, state, pgPort, redisPort, pgContainer, pgVolume, redisContainer, mcpRunnerPort, otaPort] = process.argv.slice(1)
 const value = {
   issuer, gateway, gatewayTls, admin: gatewayTls + "/admin/", audience,
   ...(process.env.JX_DEVENV_APPHOST_PID && { appHostPid: Number(process.env.JX_DEVENV_APPHOST_PID) }),
   ...(mcpRunnerPort && { mcpRunner: { baseUrl: "http://127.0.0.1:" + mcpRunnerPort } }),
+  ...(otaPort && { ota: { baseUrl: "http://127.0.0.1:" + otaPort } }),
   clients: { desktop, desktopName, seed, gateway: gatewayClient, ...(issuer.startsWith("https:") && { workspace: "jx-hosted-workspace" }) },
   tenant: { code: tenantCode, name: tenantName },
   operator: { username: operator, displayName: operatorName },
@@ -520,7 +567,7 @@ fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n")
 fs.renameSync(tmp, file)
 ' "${STATE}/endpoints.json" "${ISSUER}" "${GATEWAY}" "${GATEWAY_TLS}" "${MODEL_BASE}" "${AUDIENCE}" "${DESKTOP_CLIENT}" "${DESKTOP_NAME}" "${SEED_CLIENT}" "${GATEWAY_CLIENT}" \
     "${TENANT_CODE}" "${TENANT_NAME}" "${UPSTREAM_ID}" "${OPERATOR_USERNAME}" "${OPERATOR_DISPLAY}" "${DEMO_ADMIN_USERNAME}" "${DEMO_ADMIN_DISPLAY}" "${STATE}" \
-    "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}" "${MCP_RUNNER_PORT:-}"
+    "${PG_PORT}" "${REDIS_PORT}" "${PG_CONTAINER}" "${PG_VOLUME}" "${REDIS_CONTAINER}" "${MCP_RUNNER_PORT:-}" "${OTA_PORT:-}"
 }
 
 # 平台宿主的启动参数（Job 和在线副本共用）。不含凭据：凭据都在状态目录的文件里，参数里只有文件路径。
@@ -567,6 +614,8 @@ platform_args() {
     PLATFORM_ARGS+=(
       "--Identity:Connectors:RunnerUrl=http://127.0.0.1:${MCP_RUNNER_PORT}"
       "--Identity:Connectors:RunnerTokenFile=${SECRETS}/mcp-runner-token"
+      "--Identity:Connections:EgressProxy=http://127.0.0.1:${MCP_RUNNER_PORT}/"
+      "--Identity:Connections:LandingPath=/login/account/connections"
     )
   fi
   if [ -n "${HOSTED_RUNNER}" ]; then
@@ -592,7 +641,7 @@ gateway_args() {
   GATEWAY_ARGS=(
     "--environment=Development"
     "--Config:Source=host"
-    "--Kestrel:Endpoints:Http:Url=http://127.0.0.1:${GATEWAY_PORT}"
+    "--Kestrel:Endpoints:Http:Url=http://localhost:${GATEWAY_PORT}"
     "--Kestrel:Endpoints:Https:Url=https://localhost:${GATEWAY_TLS_PORT}"
     "--Kestrel:Endpoints:Https:Certificate:Path=${SECRETS}/gateway-tls.crt"
     "--Kestrel:Endpoints:Https:Certificate:KeyPath=${SECRETS}/gateway-tls.key"
@@ -609,6 +658,7 @@ gateway_args() {
     "--Gateway:RateLimits:UserPermitLimit=10000"
     "--Identity:ClientId=${GATEWAY_CLIENT}"
     "--Identity:RedirectUri=${GATEWAY_TLS}/auth/callback"
+    "--Identity:RequireSecureCookies=false"
     "--Identity:SecretMountRoot=${SECRETS}/gateway-mount"
     "--Identity:DataProtectionKeysDirectory=${DATA}/gateway-keys"
     "--ConnectionFiles:Audit=${SECRETS}/pg-gateway-audit-tenant"
@@ -619,11 +669,44 @@ gateway_args() {
     "--Audit:FunctionOwner=${GW_WRITER_ROLE}"
     "--Shell:Root=${STATE}/shell"
   )
+  if [ -n "${OTA_PORT:-}" ]; then
+    GATEWAY_ARGS+=(
+      "--Gateway:Clusters:2:Id=ota-market"
+      "--Gateway:Clusters:2:Address=http://127.0.0.1:${OTA_PORT}/"
+      "--Gateway:Routes:11:Id=ota-apps"
+      "--Gateway:Routes:11:Path=/api/apps/ota/{**rest}"
+      "--Gateway:Routes:11:Cluster=ota-market"
+      "--Gateway:Routes:11:RateLimiterPolicy=user"
+      "--Gateway:Routes:11:Streaming=true"
+      "--Gateway:Routes:11:ActivityTimeoutSeconds=1800"
+      "--Gateway:Routes:12:Id=platform"
+      "--Gateway:Routes:12:Path=/api/{**rest}"
+      "--Gateway:Routes:12:Cluster=qian-platform"
+      "--Gateway:Routes:12:RateLimiterPolicy=tenant"
+    )
+  fi
+}
+
+ota_args() {
+  mkdir -p "${DATA}/ota"
+  OTA_ARGS=(
+    "--environment=Development"
+    "--Urls=http://127.0.0.1:${OTA_PORT}"
+    "--urls=http://127.0.0.1:${OTA_PORT}"
+    "--Ota:DataDir=${DATA}/ota"
+    "--Ota:PublicBaseUrl=${GATEWAY}"
+    "--Ota:Kun:Issuer=${ISSUER}"
+    "--Ota:Kun:AppCode=ota_market"
+    "--Ota:Kun:GatewayS2sIssuer=${S2S_ISSUER}"
+    "--Ota:Kun:GatewayS2sJwksUri=${GATEWAY}/.well-known/jwks.json"
+    "--Ota:Kun:GatewayS2sAudience=ota-market"
+    "--Ota:Kun:ConsoleUrl=${GATEWAY}/admin/"
+  )
 }
 
 anything_running() {
   local name
-  for name in mock-model platform gateway; do
+  for name in mock-model platform ota gateway; do
     if process_alive "${name}"; then return 0; fi
   done
   [ "$(container_state "${PG_CONTAINER}")" = running ] || [ "$(container_state "${REDIS_CONTAINER}")" = running ]
@@ -678,10 +761,17 @@ ensure_kun_dotnet() {
 
 kun_paths() {
   KUN_ROOT="$(kun_root)"
+  OTA_ROOT="$(ota_root)"
   ensure_kun_dotnet
   PLATFORM_DLL="${KUN_ROOT}/hosts/Kun.Platform.Host/bin/Release/net10.0/Kun.Platform.Host.dll"
   GATEWAY_DLL="${KUN_ROOT}/hosts/Kun.Gateway.Host/bin/Release/net10.0/Kun.Gateway.Host.dll"
   GATEWAY_DIR="$(dirname "${GATEWAY_DLL}")"
+  OTA_DLL=""
+  OTA_DIR=""
+  if [ -n "${OTA_ROOT}" ]; then
+    OTA_DLL="${OTA_ROOT}/server/src/Ota.Server/bin/Release/net10.0/ota-server.dll"
+    OTA_DIR="${OTA_ROOT}/server/src/Ota.Server"
+  fi
 }
 
 prepare_environment() {
@@ -768,6 +858,13 @@ cmd_up() {
   launch platform "Kun.Platform.Host.dll" "${STATE}" -- dotnet "${PLATFORM_DLL}" "${PLATFORM_ARGS[@]}" ${vault_args[@]+"${vault_args[@]}"}
   wait_http "平台宿主" "http://127.0.0.1:${IDENTITY_PORT}/readyz" "ready" 120 platform
 
+  if [ -n "${OTA_PORT:-}" ] && [ -n "${OTA_DLL:-}" ]; then
+    info "起 OTA 软件市场后端（http://127.0.0.1:${OTA_PORT}）"
+    ota_args
+    launch ota "ota-server.dll" "${OTA_DIR}" -- dotnet "${OTA_DLL}" "${OTA_ARGS[@]}"
+    wait_http "OTA 软件市场" "http://127.0.0.1:${OTA_PORT}/healthz" "Healthy" 60 ota
+  fi
+
   info "起网关（${GATEWAY}，浏览器用 ${GATEWAY_TLS}）"
   gateway_args
   launch gateway "Kun.Gateway.Host.dll" "${GATEWAY_DIR}" -- dotnet "${GATEWAY_DLL}" "${GATEWAY_ARGS[@]}"
@@ -821,7 +918,7 @@ cmd_down() {
   esac
   info "停进程"
   local name failed=0
-  for name in gateway platform mock-model; do
+  for name in gateway ota platform mock-model; do
     stop_process "${name}" || failed=1
   done
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
@@ -928,6 +1025,11 @@ aspire_service() {
       gateway_args
       cd "${GATEWAY_DIR}"
       exec dotnet "${GATEWAY_DLL}" "${GATEWAY_ARGS[@]}" ;;
+    aspire-ota)
+      [ -n "${OTA_PORT:-}" ] && [ -n "${OTA_DLL:-}" ] || die "当前未检测到 OTA 软件市场后端工程"
+      ota_args
+      cd "${OTA_DIR}"
+      exec dotnet "${OTA_DLL}" "${OTA_ARGS[@]}" ;;
   esac
 }
 
@@ -936,7 +1038,7 @@ command="${1:-}"
 case "${command}" in
   up) cmd_up ;;
   aspire-prepare) aspire_prepare ;;
-  aspire-pages|aspire-build|aspire-migrate|aspire-platform|aspire-gateway) aspire_service "${command}" ;;
+  aspire-pages|aspire-build|aspire-migrate|aspire-platform|aspire-gateway|aspire-ota) aspire_service "${command}" ;;
   down) cmd_down "$@" ;;
   status) cmd_status ;;
   env) cmd_env ;;

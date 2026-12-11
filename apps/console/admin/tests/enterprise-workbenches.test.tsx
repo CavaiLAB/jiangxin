@@ -180,14 +180,31 @@ it('组织三栏按组织及岗位筛选成员，并限制上级组织允许的�
   expect(list).toHaveBeenLastCalledWith(space.tenantId, expect.objectContaining({ orgId: 'department', positionId: 'designer', descendants: false }), expect.any(AbortSignal))
   await user.click(org.getByRole('button', { name: '新建组织' }))
   const form = within(screen.getByRole('dialog', { name: '新建组织' }))
-  const type = within(form.getByLabelText('组织类型'))
-  expect(type.getAllByRole('option').map(option => option.textContent)).toEqual(['部门'])
-  await user.selectOptions(form.getByLabelText('上级组织'), '')
-  expect(type.getAllByRole('option').map(option => option.textContent)).toEqual(['集团', '公司'])
-  await user.selectOptions(form.getByLabelText('上级组织'), 'company')
-  expect(type.getAllByRole('option').map(option => option.textContent)).toEqual(['子公司', '部门'])
-  await user.selectOptions(form.getByLabelText('上级组织'), 'department')
-  await user.type(form.getByLabelText('组织名称'), '研发组')
+  const readTypeOptions = async () => {
+    await user.click(form.getByLabelText('组织类型'))
+    const listbox = await screen.findByRole('listbox')
+    const names = within(listbox).getAllByRole('option').map(option => option.textContent)
+    await user.keyboard('{Escape}')
+    return names
+  }
+  const pickParentNode = async (nodeName: string) => {
+    await user.click(form.getByLabelText('上级组织'))
+    const tree = within(await screen.findByRole('tree'))
+    await user.click(tree.getByRole('button', { name: nodeName }))
+  }
+  expect(await readTypeOptions()).toEqual(['部门'])
+  await pickParentNode('根节点')
+  expect(await readTypeOptions()).toEqual(['集团', '公司', '机构', '机关'])
+  await pickParentNode('示例公司')
+  expect(await readTypeOptions()).toEqual(['子公司', '部门'])
+  // 测试树形下拉的折叠与展开小三角
+  await user.click(form.getByLabelText('上级组织'))
+  const orgTree = within(await screen.findByRole('tree'))
+  await user.click(orgTree.getByRole('button', { name: '折叠 示例公司' }))
+  expect(orgTree.queryByRole('button', { name: '设计部' })).toBeNull()
+  await user.click(orgTree.getByRole('button', { name: '展开 示例公司' }))
+  await user.click(orgTree.getByRole('button', { name: '设计部' }))
+  await user.type(form.getByLabelText(/组织名称/), '研发组')
   await user.type(form.getByLabelText('组织编码'), 'rd')
   await user.click(form.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(save).toHaveBeenCalledWith(space.tenantId, { parentId: 'department', orgType: 'dept', name: '研发组', code: 'rd', sortOrder: 10 }))
@@ -212,8 +229,10 @@ it('邮件邀请支持批量收件人与 SMTP 失败后的链接，入组申请�
   })
   await user.click(await screen.findByRole('button', { name: '发送邮件邀请' }))
   const dialog = within(screen.getByRole('dialog', { name: '发送邮件邀请' }))
-  await user.selectOptions(dialog.getByLabelText('归属组织'), 'department')
-  await user.selectOptions(dialog.getByLabelText('主岗位'), 'designer')
+  await user.click(dialog.getByLabelText('归属组织'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '设计部' }))
+  await user.click(dialog.getByLabelText('主岗位'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: /设计师/ }))
   await user.type(dialog.getByLabelText('受邀人邮箱'), 'tester@example.test, another@example.test')
   expect(dialog.getByText(/邀请你加入.*设计部/)).toBeTruthy()
   await user.click(dialog.getByRole('button', { name: '发送邮件邀请' }))
@@ -227,26 +246,59 @@ it('邮件邀请支持批量收件人与 SMTP 失败后的链接，入组申请�
   await user.click(screen.getByRole('button', { name: /待审批入组申请/ }))
   const table = within(await screen.findByRole('table', { name: '入组申请' }))
   await table.findByText('示例申请人')
-  await user.selectOptions(table.getByLabelText('归属组织'), 'department')
-  await user.selectOptions(table.getByLabelText('主岗位'), 'designer')
+  await user.click(table.getByLabelText('归属组织'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: '设计部' }))
+  await user.click(table.getByLabelText('主岗位'))
+  await user.click(within(await screen.findByRole('tree')).getByRole('button', { name: /设计师/ }))
   await user.click(table.getByRole('button', { name: '审批通过' }))
   expect(approve).toHaveBeenCalledWith(space.tenantId, pending.id, expect.objectContaining({ organizationId: 'department', positionId: 'designer' }))
   await waitFor(() => expect(table.queryByText('示例申请人')).toBeNull())
 })
 
-it('权限集合保存五级数据范围与动作权限，并保留服务端扩展的权限项', async () => {
+it('权限管理矩阵按角色加载并保存五维菜单与智能体扩展权限', async () => {
   const user = userEvent.setup()
   const role: Role = { id: 'r1', name: '示例角色', code: 'example', category: 'org', isSystem: false,
     dataScope: 'self', menuIds: ['home'], actionCodes: ['extension.manage'], bindings: [] }
-  const save = vi.fn<OperationsApi['saveRole']>(async (_tenant, input) => ({ ...role, ...input }))
-  await mount('?section=roles-permissions', { spaces: async () => ({ items: [space] }), rbac: async () => ({ roles: [role], identities: [] }), saveRole: save })
-  await user.click(await screen.findByRole('button', { name: '权限集合与动作菜单' }))
-  const selector = await screen.findByLabelText('数据权限范围')
-  expect(within(selector).getAllByRole('option')).toHaveLength(5)
-  await user.selectOptions(selector, 'dept_and_sub')
-  await user.click(screen.getByLabelText('新建组织'))
+  const saveSubjectAuthorize = vi.fn<OperationsApi['saveSubjectAuthorize']>(async (_t, subjectType, subjectId, input) => ({
+    subjectType,
+    subjectId,
+    grant: { menuIds: input.menuIds ?? [], buttonIds: input.buttonIds ?? [], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: input.agentServiceIds ?? [] },
+    truncated: false,
+    maxPermissions: null,
+    message: '已保存',
+  }))
+  await mount('?section=permissions', {
+    spaces: async () => ({ items: [space] }),
+    organizationDirectory: async () => directory,
+    rbac: async () => ({ roles: [role], identities: [] }),
+    subjectAuthorize: async (_t, subjectType, subjectId) => ({
+      subjectType,
+      subjectId,
+      grant: { menuIds: ['m-home'], buttonIds: [], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: [] },
+      ceiling: { menuIds: ['m-home', 'm-org'], buttonIds: ['b-create'], columnIds: [], formIds: [], dataSchemeIds: [], agentServiceIds: [service.id] },
+      maxPermissions: null,
+      menus: [
+        { id: 'm-home', parentId: null, systemScope: 'system', appCode: 'sys', appName: '系统', category: 'Web', name: '概览', code: 'home', icon: '', iconColor: '', type: 2, urlAddress: '/admin/', pageAddress: '', linkTarget: '_self', moduleRef: null, sortOrder: 1, enabled: true, hidden: false, isMain: true, description: '', buttons: [], columns: [], forms: [], dataSchemes: [] },
+        { id: 'm-org', parentId: null, systemScope: 'system', appCode: 'sys', appName: '系统', category: 'Web', name: '组织管理', code: 'org', icon: '', iconColor: '', type: 2, urlAddress: '/admin/?section=org-directory', pageAddress: '', linkTarget: '_self', moduleRef: null, sortOrder: 2, enabled: true, hidden: false, isMain: true, description: '', buttons: [{ id: 'b-create', name: '新建组织', code: 'org.create', sortOrder: 1, enabled: true, isMain: false, description: '' }], columns: [], forms: [], dataSchemes: [] },
+      ],
+      agentServices: [service],
+    }),
+    saveSubjectAuthorize,
+  })
+  const tree = within(await screen.findByRole('complementary', { name: '授权对象树' }))
+  await user.click(tree.getByRole('button', { name: '角色权限' }))
+  await user.click(await tree.findByRole('button', { name: /示例角色/ }))
+  const matrixTree = within(await screen.findByRole('list', { name: '权限项树' }))
+  await user.click(await matrixTree.findByLabelText(/组织管理/))
+  await user.click(screen.getByRole('tab', { name: '2. 按钮权限' }))
+  await user.click(await within(await screen.findByRole('list', { name: '权限项树' })).findByLabelText(/新建组织/))
   await user.click(screen.getByRole('button', { name: '保存权限' }))
-  expect(save).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ dataScope: 'dept_and_sub', actionCodes: ['extension.manage', 'org.create'] }), role.id)
+  expect(saveSubjectAuthorize).toHaveBeenCalledWith(
+    space.tenantId,
+    'role',
+    role.id,
+    expect.objectContaining({ menuIds: ['m-home', 'm-org'], buttonIds: ['b-create'] }),
+  )
 })
 
 it('审计抽屉展示哈希和脱敏载荷，模拟与 SSE 事件去重并可点开审批页签', async () => {
@@ -288,7 +340,7 @@ it('审计抽屉展示哈希和脱敏载荷，模拟与 SSE 事件去重并可�
   await user.click(messages.getByRole('button', { name: '入组审批' }))
   await user.click(messages.getByLabelText('仅显示未读'))
   await user.click(messages.getByRole('button', { name: /一条新的入组申请/ }))
-  await screen.findByRole('heading', { name: '用户管理与邀请' })
+  await screen.findByRole('heading', { name: '用户管理' })
   expect(location.search).toBe('?section=invitations&view=approvals')
   expect(markRead).toHaveBeenCalledWith(notice.id)
   const remote = { ...notice, id: 'remote-notice', title: '另一条审批消息' }

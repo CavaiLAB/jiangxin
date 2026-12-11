@@ -14,7 +14,7 @@ import {
 } from './skill-package-utils'
 import {
   Badge, CheckList, field, formatDate, ReadStatus, required, Segments, SpacePicker, Table,
-  useAction, useRead, useSpace, Warning, WorkbenchContext, WorkbenchForm, Workspace,
+  useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
 const tabs = [
@@ -116,10 +116,6 @@ export function PluginMarketplace({ api, onAccessError }: JxPageProps & { api: P
   const filteredSubmissions = submissions.filter(s => subFilter === 'all' || s.status === 'pending_review')
 
   return <Workspace title="插件市场">
-    <Warning>
-      统一纳管连接器、技能与工作台应用：技能按 DSH 标准注入工作区，远端连接器统一走平台托管代发，所有包体须通过 5 道静态安全扫描并锁定不可变 SHA-256 制品摘要后方可分发。
-    </Warning>
-
     <div className="jx-work-toolbar jx-work-title">
       <h2>企业插件市场与工作区分发中心</h2>
       {space.items.length > 0 && <SpacePicker items={space.items} tenant={space.tenant} change={space.select} disabled={space.locked} />}

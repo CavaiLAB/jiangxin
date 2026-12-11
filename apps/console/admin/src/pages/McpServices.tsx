@@ -10,7 +10,7 @@ import type {
 } from '../api'
 import {
   Badge, formatDate, ReadStatus, required, Segments, SpacePicker, Table,
-  useAction, useRead, useSpace, Warning, WorkbenchContext, WorkbenchForm, Workspace,
+  useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, Workspace,
 } from './workbench'
 
 const kindFilters = [
@@ -184,12 +184,6 @@ export function McpServices({ api, onAccessError, navigate }: JxPageProps & { ap
   }
 
   return <Workspace title="MCP 服务">
-    <Warning extra={workbench?.session.tenantId && navigate
-      ? <button type="button" className="jx-alert-link" onClick={() => navigate('connectors')}>成员授权与 180 天用量 →</button>
-      : undefined}>
-      统一通过服务器 <code>/api/connections/&#123;id&#125;/mcp</code> 网关代发全部 MCP 请求：代码包（<code>npx</code> / <code>uvx</code>）在服务器受控隔离沙箱池运行，<code>API转MCP</code> 在内存中直接完成协议转换，客户端零环境安装、零明文密钥接触。
-    </Warning>
-
     <div className="jx-work-toolbar jx-work-title">
       <Segments
         underline
@@ -202,6 +196,9 @@ export function McpServices({ api, onAccessError, navigate }: JxPageProps & { ap
         change={tab => setUserMainTab(tab)}
       />
       <div className="jx-tools">
+        {workbench?.session.tenantId && navigate && (
+          <Button size="sm" variant="outline" onClick={() => navigate('connectors')}>成员授权与 180 天用量 →</Button>
+        )}
         {space.items.length > 0 && <SpacePicker items={space.items} tenant={space.tenant} change={space.select} disabled={space.locked} />}
         <div className="jx-mcp-create-wrap">
           <Button

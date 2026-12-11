@@ -1,26 +1,88 @@
-import { useContext, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Award, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileX2, IdCard, Network, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UsersRound, X } from 'lucide-react'
+import { useContext, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { Button, Menu, Modal, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Award, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight,
+  Download, FileX2, IdCard, Landmark, MoreHorizontal, Network, Pencil, Plus,
+  RefreshCw, Search, ShieldCheck, Trash2, Upload, UsersRound, X,
+} from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { Member, MemberQuery, OperationsApi, Organization, OrganizationDirectory as Directory, OrgType, Position, Role, RoleCategory } from '../api'
+import type {
+  ConstraintKind, ImportEntityType, Member, MemberQuery, OperationsApi,
+  Organization, OrganizationDirectory as Directory, OrgType, Position, Role, RoleCategory,
+} from '../api'
 import { AssignmentFields, MemberTable, type ExternalMemberSearch } from './Members'
-import { Badge, CheckList, EmptyBox, field, ReadStatus, required, Segments, SelectField, SpacePicker, Table, useAction, useRead, useSpace, Warning, WorkbenchContext, WorkbenchForm } from './workbench'
+import { BatchImportModal, exportDirectEntityCsv } from './permission-import-export'
+import {
+  Badge, CheckList, collectSubtreeIds, EmptyBox, field, PermissionSpaceBar, PortalContainerProvider,
+  ReadStatus, required, Segments, SelectBox, SelectField, Table, TreeSelectField,
+  useAction, useRead, useSpace, WorkbenchContext, WorkbenchForm, type TreeOptionNode,
+} from './workbench'
 
-const order: Record<OrgType, OrgType[]> = { group: ['company', 'sub', 'dept'], company: ['sub', 'dept'], sub: ['dept'], dept: ['dept'] }
-const kinds: Record<OrgType, string> = { group: '集团', company: '公司', sub: '子公司', dept: '部门' }
+const rootOrgTypes: OrgType[] = ['group', 'company', 'agency', 'office']
+const order: Record<OrgType, OrgType[]> = {
+  group: ['group', 'company', 'sub', 'dept'],
+  company: ['sub', 'dept'],
+  sub: ['sub', 'dept'],
+  dept: ['dept'],
+  agency: ['office', 'unit', 'dept'],
+  office: ['unit', 'dept'],
+  unit: ['dept'],
+}
+export const orgTypeLabels: Record<OrgType, string> = {
+  group: '集团',
+  company: '公司',
+  sub: '子公司',
+  dept: '部门',
+  agency: '机构',
+  office: '机关',
+  unit: '单位',
+}
+const constraintOptions: { id: ConstraintKind; name: string }[] = [
+  { id: 'mutex', name: '互斥约束' },
+  { id: 'cardinality', name: '基数约束' },
+  { id: 'prerequisite', name: '先决约束' },
+]
 const emptyDirectory: Directory = { organizations: [], positions: [], groups: [] }
 
 type TreeItem = {
-  id: string; parent: string | null; name: string; code: string; icon: ReactNode; badges?: ReactNode; isResponsible?: boolean
+  id: string
+  parent: string | null
+  name: string
+  code: string
+  icon: ReactNode
+  badges?: ReactNode
+  isResponsible?: boolean
+  isDefault?: boolean
 }
 
-function DirectoryTree({ title, nodes, selected, select, create, createChild, edit, remove, setDuty, wide, toggleWide, hidden, disabled }: {
-  title: string; nodes: TreeItem[]; selected: string; select(id: string): void
-  create(): void; createChild?(node: TreeItem): void; edit(node: TreeItem): void; remove(node: TreeItem): void
-  setDuty?(node: TreeItem): void; wide: boolean; toggleWide(): void; hidden?: boolean; disabled?: boolean
+function orgNodeIcon(item: Organization) {
+  if (item.orgType === 'agency' || item.orgType === 'office' || item.orgType === 'unit') return <Landmark size={15} />
+  if (item.parentId === null || item.orgType !== 'dept') return <Building2 size={15} />
+  return <Network size={15} />
+}
+
+function DirectoryTree({
+  title, nodes, selected, select, create, onImport, onExport, createChild, edit, remove, setDuty, wide, toggleWide, hidden, disabled,
+}: {
+  title: string
+  nodes: TreeItem[]
+  selected: string
+  select(id: string): void
+  create(): void
+  onImport(): void
+  onExport(): void
+  createChild?(node: TreeItem): void
+  edit(node: TreeItem): void
+  remove(node: TreeItem): void
+  setDuty?(node: TreeItem): void
+  wide: boolean
+  toggleWide(): void
+  hidden?: boolean
+  disabled?: boolean
 }) {
   const [closed, setClosed] = useState<string[]>([])
   const [filterOpen, setFilterOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   if (hidden) return null
   const keyword = query.trim().toLocaleLowerCase()
@@ -30,6 +92,13 @@ function DirectoryTree({ title, nodes, selected, select, create, createChild, ed
     const parent = node.parent && ids.has(node.parent) ? node.parent : null
     children.set(parent, [...(children.get(parent) ?? []), node])
   }
+
+  const menuEntries: readonly MenuEntry[] = [
+    { id: 'create', label: '新建' + title, icon: <Plus size={14} />, disabled },
+    { id: 'import', label: '导入' + title, icon: <Upload size={14} />, disabled },
+    { id: 'export', label: '导出' + title, icon: <Download size={14} /> },
+  ]
+
   function renderNode(node: TreeItem, path: string[]): ReactNode {
     if (path.includes(node.id)) return null
     const branches = children.get(node.id) ?? []
@@ -51,13 +120,14 @@ function DirectoryTree({ title, nodes, selected, select, create, createChild, ed
         {active && <div className="jx-tree-row-actions">
           {createChild && <button type="button" className="jx-tree-mini-btn" title={'新建下级' + title} aria-label={'新建下级' + title} onClick={() => createChild(node)}><Plus size={13} /></button>}
           {setDuty && !node.isResponsible && <button type="button" className="jx-tree-mini-btn" title="设为责任岗位" aria-label="设为责任岗位" onClick={() => setDuty(node)}><Award size={13} /></button>}
-          <button type="button" className="jx-tree-mini-btn" title={'编辑当前' + title} aria-label={'编辑当前' + title} onClick={() => edit(node)}><Pencil size={12} /></button>
-          <button type="button" className="jx-tree-mini-btn danger" title={'删除当前' + title} aria-label={'删除当前' + title} onClick={() => remove(node)}><Trash2 size={12} /></button>
+          {!node.isDefault && <button type="button" className="jx-tree-mini-btn" title={'编辑当前' + title} aria-label={'编辑当前' + title} onClick={() => edit(node)}><Pencil size={12} /></button>}
+          {!node.isDefault && <button type="button" className="jx-tree-mini-btn danger" title={'删除当前' + title} aria-label={'删除当前' + title} onClick={() => remove(node)}><Trash2 size={12} /></button>}
         </div>}
       </div>
       {open && branches.length > 0 && <ul>{branches.map(child => renderNode(child, [...path, node.id]))}</ul>}
     </li>
   }
+
   const roots = keyword ? nodes.filter(node => (node.name + ' ' + node.code).toLocaleLowerCase().includes(keyword)) : (children.get(null) ?? [])
   return <section className="jx-tree-pane jx-org-tree-pane" data-wide={wide || undefined} aria-label={title + '树'}>
     <header className="jx-tree-header">
@@ -72,6 +142,23 @@ function DirectoryTree({ title, nodes, selected, select, create, createChild, ed
           aria-label={'新建' + title} title={'新建' + title} onClick={create}>
           <Plus size={16} />
         </button>
+        <Menu
+          open={menuOpen}
+          portal
+          align="end"
+          anchor={<button type="button" className="jx-tree-header-btn" aria-label={title + '更多操作'} title={title + '导入与导出'}
+            aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
+            <MoreHorizontal size={15} />
+          </button>}
+          items={menuEntries}
+          onSelect={id => {
+            setMenuOpen(false)
+            if (id === 'create') create()
+            if (id === 'import') onImport()
+            if (id === 'export') onExport()
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
         <button type="button" className="jx-tree-header-btn"
           aria-label={(wide ? '收起' : '展开') + title + '面板'} title={wide ? '恢复双栏宽度' : '展开宽屏视图'}
           aria-expanded={wide} onClick={toggleWide}>
@@ -100,22 +187,17 @@ function DirectoryTree({ title, nodes, selected, select, create, createChild, ed
 export function OrganizationDirectory({ api, navigate, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { spaces, tenant, items, locked, select, refresh } = useSpace(api, onAccessError)
   const [creatingSpace, setCreatingSpace] = useState(false)
-  const [helpOpen, setHelpOpen] = useState(false)
-  const pendingCount = items.find(item => item.tenantId === tenant)?.pendingApprovalCount ?? 0
 
   return <section className="jx-org-outside" aria-label="组织管理">
     <h1 className="jx-visually-hidden">组织管理</h1>
-    <Warning extra={<div className="jx-tools jx-org-space-tools">
-      {(!locked || items.length > 1) && <SpacePicker items={items} tenant={tenant} change={select} disabled={locked} />}
-      {!locked && <Button size="sm" variant="outline" onClick={() => setCreatingSpace(true)} icon={<Plus size={14} />}>新建企业空间</Button>}
-      <Button size="sm" variant="outline" onClick={() => navigate('join-approvals')}>
-        邮件邀请与入组审批{tenant ? `（${pendingCount}）` : ''}
-      </Button>
-    </div>}>
-      组织、权限模块的详细说明介绍，请查阅使用帮助，
-      <button type="button" className="jx-alert-link" onClick={() => setHelpOpen(true)}>点击查看</button>
-    </Warning>
     <div className="jx-content-wrapper vertical jx-org-card">
+      <PermissionSpaceBar
+        items={items}
+        tenant={tenant}
+        locked={locked}
+        select={select}
+        actions={!locked ? <Button size="sm" variant="outline" onClick={() => setCreatingSpace(true)} icon={<Plus size={14} />}>新建企业空间</Button> : undefined}
+      />
       <ReadStatus state={spaces} />
       {tenant ? <DirectoryView key={tenant} api={api} tenant={tenant} navigate={navigate} onError={onAccessError} /> :
         !spaces.pending && <EmptyBox label="暂无企业空间" />}
@@ -127,18 +209,11 @@ export function OrganizationDirectory({ api, navigate, onAccessError }: JxPagePr
     }}>
       <label>企业空间名称<input name="name" required /></label><label>企业空间编码<input name="code" required /></label>
     </WorkbenchForm>}
-    {helpOpen && <Modal open title="组织与权限配置说明" closeLabel="关闭" onClose={() => setHelpOpen(false)} className="jx-work-modal">
-      <div className="jx-work-form">
-        <p><strong>1. 组织与岗位层级：</strong>支持「集团 / 公司 / 子公司 / 部门」多级组织树；每个组织下可设置默认岗位与唯一责任岗位。</p>
-        <p><strong>2. 添加用户与兼岗归属：</strong>点击「添加用户」可从企业现有成员中批量勾选加入当前部门或岗位，也可直接新建成员账号并自动定岗。</p>
-        <p><strong>3. 组织角色与岗位角色：</strong>切换到「组织角色 / 岗位角色」页签，可为当前组织节点或岗位节点附加额外角色权限，节点下所有成员自动继承。</p>
-        <div className="jx-form-actions"><Button type="button" variant="primary" onClick={() => setHelpOpen(false)}>我知道了</Button></div>
-      </div>
-    </Modal>}
   </section>
 }
 
 function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<OperationsApi>; tenant: string; navigate(route: string): void; onError(error: unknown): void }) {
+  const statusSelectId = useId()
   const workspace = useContext(WorkbenchContext)
   const directory = useRead(tenant, signal => api.organizationDirectory?.(tenant, signal), onError)
   const data = directory.data ?? emptyDirectory
@@ -150,6 +225,7 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
   const [search, setSearch] = useState<ExternalMemberSearch>({ q: '', status: '' })
   const [orgEditor, setOrgEditor] = useState<{ mode: 'create' | 'edit'; target?: Organization; parentId?: string } | null>(null)
   const [posEditor, setPosEditor] = useState<{ mode: 'create' | 'edit'; target?: Position } | null>(null)
+  const [importModal, setImportModal] = useState<ImportEntityType | null>(null)
   const [dutyPosition, setDutyPosition] = useState<Position | null>(null)
   const [userPickerOpen, setUserPickerOpen] = useState(false)
   const [rolePickerOpen, setRolePickerOpen] = useState(false)
@@ -208,6 +284,8 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
         wide={widePane === 'org'} hidden={widePane === 'position'}
         toggleWide={() => setWidePane(current => current === 'org' ? null : 'org')}
         create={() => setOrgEditor({ mode: 'create', parentId: organization?.id })}
+        onImport={() => setImportModal('organize')}
+        onExport={() => void exportDirectEntityCsv(api, tenant, 'organize', onError)}
         createChild={item => setOrgEditor({ mode: 'create', parentId: item.id })}
         edit={item => {
           const found = data.organizations.find(o => o.id === item.id)
@@ -217,16 +295,19 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
         nodes={[...data.organizations].sort((a, b) => a.sortOrder - b.sortOrder).map(item => ({
           ...item,
           parent: item.parentId,
-          icon: item.parentId === null || item.orgType !== 'dept' ? <Building2 size={15} /> : <Network size={15} />,
+          icon: orgNodeIcon(item),
+          badges: item.orgType !== 'dept' && item.orgType !== 'company' ? <Badge tone="neutral">{orgTypeLabels[item.orgType]}</Badge> : undefined,
         }))} />
       <DirectoryTree title="岗位" selected={position?.id ?? ''} select={selectPosition}
         wide={widePane === 'position'} hidden={widePane === 'org'}
         toggleWide={() => setWidePane(current => current === 'position' ? null : 'position')}
         create={() => setPosEditor({ mode: 'create' })}
+        onImport={() => setImportModal('position')}
+        onExport={() => void exportDirectEntityCsv(api, tenant, 'position', onError)}
         disabled={!organization}
         edit={item => {
           const found = positions.find(p => p.id === item.id)
-          if (found) setPosEditor({ mode: 'edit', target: found })
+          if (found && !found.isDefault) setPosEditor({ mode: 'edit', target: found })
         }}
         setDuty={item => {
           const found = positions.find(p => p.id === item.id)
@@ -237,6 +318,7 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
           ...item,
           parent: item.parentPositionId,
           isResponsible: item.isResponsible,
+          isDefault: item.isDefault,
           icon: <IdCard size={15} />,
           badges: <>
             {item.isResponsible && <Badge tone="red">责任岗位</Badge>}
@@ -250,12 +332,23 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
           setSearch({ q: field(formData, 'q'), status: (mode === 'users' ? field(formData, 'status') : '') as MemberQuery['status'] })
         }} onReset={() => setSearch({ q: '', status: '' })}>
           <label>关键词<input name="q" placeholder="请输入关键词" /></label>
-          {mode === 'users' && <label>状态<select name="status" defaultValue="">
-            <option value="">请选择</option>
-            <option value="active">启用</option>
-            <option value="locked">锁定</option>
-            <option value="disabled">禁用</option>
-          </select></label>}
+          {mode === 'users' && (
+            <div className="jx-inline-select-field">
+              <label htmlFor={statusSelectId}>状态</label>
+              <SelectBox
+                id={statusSelectId}
+                name="status"
+                defaultValue=""
+                placeholder="请选择"
+                items={[
+                  { id: '', name: '全部' },
+                  { id: 'active', name: '启用' },
+                  { id: 'locked', name: '锁定' },
+                  { id: 'disabled', name: '禁用' },
+                ]}
+              />
+            </div>
+          )}
           <Button type="submit" variant="primary" size="sm">查 询</Button>
           <Button type="reset" size="sm" variant="outline">重 置</Button>
         </form>
@@ -264,7 +357,14 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
           ? <MemberTable key={JSON.stringify([organization?.id, position?.id, descendants, memberVersion])}
               api={api} tenant={tenant} directory={data} onError={onError}
               externalSearch={search}
-              nodeContext={{ orgId: organization?.id, orgName: organization?.name, positionId: position?.id, positionName: position?.name }}
+              onChanged={() => directory.refresh()}
+              nodeContext={{
+                orgId: organization?.id,
+                orgName: organization?.name,
+                positionId: position?.id,
+                positionName: position?.name,
+                allowDuty: position?.allowDuty,
+              }}
               filter={{ orgId: organization?.id, positionId: position?.id, descendants: position ? false : descendants }}
               tools={<>
                 <Button variant="primary" size="sm" disabled={!organization} onClick={() => setUserPickerOpen(true)} icon={<Plus size={15} />}>添加用户</Button>
@@ -275,7 +375,6 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
                 }}>发送邮件邀请</Button>
               </>} />
           : <>
-              <Warning compact>给当前{position ? '岗位' : '组织'}节点附加额外权限</Warning>
               <div className="jx-work-toolbar jx-table-action-bar">
                 <div className="jx-tools">
                   <Button variant="primary" size="sm" disabled={!targetId} onClick={() => setRolePickerOpen(true)} icon={<Plus size={15} />}>
@@ -285,6 +384,7 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
                     <FileX2 size={14} aria-hidden />移除
                   </button>
                   {checkedBindings.length > 0 && <span className="jx-muted">已选 {checkedBindings.length} 项</span>}
+                  <span className="jx-muted">给当前{position ? '岗位' : '组织'}节点附加额外权限</span>
                 </div>
                 <div className="jx-tools">
                   <Button size="sm" variant="ghost" aria-label="刷新角色列表" title="刷新角色列表" onClick={roles.refresh} icon={<RefreshCw size={14} />} />
@@ -315,26 +415,44 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
       saved={id => { setOrganization(id); directory.refresh() }} />}
 
     {posEditor && organization && <PositionForm api={api} tenant={tenant} organization={organization}
-      editing={posEditor.target} selectedParent={posEditor.mode === 'create' ? position : undefined}
-      positions={positions} allPositions={data.positions}
-      close={() => setPosEditor(null)} onError={onError} saved={id => { setPosition(id); directory.refresh() }} />}
+      organizations={data.organizations}
+      editing={posEditor.target} selectedParent={posEditor.mode === 'create' && position && !position.isDefault ? position : undefined}
+      allPositions={data.positions}
+      close={() => setPosEditor(null)} onError={onError} saved={(id, nextOrgId) => {
+        if (nextOrgId && nextOrgId !== organization.id) setOrg(nextOrgId)
+        setPosition(id)
+        directory.refresh()
+      }} />}
+
+    {importModal && <BatchImportModal
+      type={importModal}
+      tenant={tenant}
+      api={api}
+      close={() => setImportModal(null)}
+      onImported={() => { directory.refresh(); updateMembers(v => v + 1) }}
+      onError={onError}
+    />}
 
     {dutyPosition && organization && <WorkbenchForm title="设为责任岗位" close={() => setDutyPosition(null)} onError={onError} submitLabel="确定"
       submit={async () => {
-        await required(api.savePosition)(tenant, {
-          organizationId: dutyPosition.organizationId,
-          parentPositionId: dutyPosition.parentPositionId,
-          name: dutyPosition.name,
-          code: dutyPosition.code,
-          isResponsible: true,
-          isDefault: dutyPosition.isDefault,
-          mutexPositionIds: dutyPosition.mutexPositionIds,
-          maxHolders: dutyPosition.maxHolders,
-          prerequisitePositionIds: dutyPosition.prerequisitePositionIds,
-        }, dutyPosition.id)
+        if (api.setDutyPosition) {
+          await api.setDutyPosition(tenant, dutyPosition.id)
+        } else {
+          await required(api.savePosition)(tenant, {
+            organizationId: dutyPosition.organizationId,
+            parentPositionId: dutyPosition.parentPositionId,
+            name: dutyPosition.name,
+            code: dutyPosition.code,
+            isResponsible: true,
+            isDefault: dutyPosition.isDefault,
+            mutexPositionIds: dutyPosition.mutexPositionIds,
+            maxHolders: dutyPosition.maxHolders,
+            prerequisitePositionIds: dutyPosition.prerequisitePositionIds,
+          }, dutyPosition.id)
+        }
         directory.refresh()
       }}>
-      <p>确定将岗位「{dutyPosition.name}」设置为「{organization.name}」的责任岗位？</p>
+      <p>确定将岗位「{dutyPosition.name}」设置为「{organization.name}」的责任岗位？（原责任岗位及其责任人标记将自动解除）</p>
     </WorkbenchForm>}
 
     {userPickerOpen && organization && <UserSelectModal api={api} tenant={tenant} directory={data}
@@ -373,9 +491,10 @@ function DirectoryView({ api, tenant, navigate, onError }: { api: Partial<Operat
   </>
 }
 
-function UserSelectModal({ api, tenant, directory, organization, position, close, saved, onError }: {
+export function UserSelectModal({ api, tenant, directory, organization, position, groupId, groupName, close, saved, onError }: {
   api: Partial<OperationsApi>; tenant: string; directory: Directory
-  organization: Organization; position?: Position; close(): void; saved(): void; onError(error: unknown): void
+  organization?: Organization; position?: Position; groupId?: string; groupName?: string
+  close(): void; saved(): void; onError(error: unknown): void
 }) {
   const active = useContext(WorkbenchContext)?.active ?? true
   const [tab, setTab] = useState<'select' | 'create'>('select')
@@ -393,8 +512,13 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
   }
   const candidates = useRead(tab === 'select' ? JSON.stringify(['picker-members', tenant, candidateQuery]) : '',
     signal => api.members?.(tenant, candidateQuery, signal), onError)
-  const currentNodeMembers = useRead(tab === 'select' ? JSON.stringify(['picker-existing', tenant, organization.id, position?.id ?? '']) : '',
-    signal => api.members?.(tenant, { orgId: organization.id, positionId: position?.id, descendants: false, limit: 200 }, signal), onError)
+  const currentNodeMembers = useRead(tab === 'select' ? JSON.stringify(['picker-existing', tenant, organization?.id ?? '', position?.id ?? '', groupId ?? '']) : '',
+    signal => groupId
+      ? api.members?.(tenant, { groupId, limit: 200 }, signal)
+      : organization
+        ? api.members?.(tenant, { orgId: organization.id, positionId: position?.id, descendants: false, limit: 200 }, signal)
+        : undefined,
+    onError)
   const existingIds = new Set((currentNodeMembers.data?.items ?? []).map(m => m.membershipId))
   const list = candidates.data?.items ?? []
 
@@ -409,6 +533,21 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
     if (!picked.length) return
     void action.run(async () => {
       const ids = picked.map(m => m.membershipId)
+      if (groupId) {
+        if (api.addGroupMembers) {
+          await api.addGroupMembers(tenant, groupId, ids)
+        } else {
+          for (const member of picked) {
+            await required(api.assignMember)(tenant, member.membershipId, {
+              groupIds: [...new Set([...member.groupIds, groupId])],
+            })
+          }
+        }
+        saved()
+        close()
+        return
+      }
+      if (!organization) return
       if (api.batchMembers) {
         try {
           await api.batchMembers(tenant, {
@@ -443,13 +582,16 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
         identifier: field(form, 'identifier'),
         displayName: field(form, 'displayName'),
         initialPassword: String(form.get('initialPassword') || '') || undefined,
-        organizationId: field(form, 'organizationId'),
+        organizationId: field(form, 'organizationId') || undefined,
         positionId: field(form, 'positionId') || undefined,
+        groupIds: groupId ? [groupId] : undefined,
       })
       saved()
       close()
     })
   }
+
+  const scopeDesc = groupName ? `用户组：${groupName}` : `归属节点：${organization?.name ?? ''}${position ? ' / ' + position.name : ''}`
 
   return <Modal open={active} title="选择用户" closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal jx-work-modal-wide">
     <div className="jx-picker-shell">
@@ -458,7 +600,7 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
           { id: 'select', label: '从现有用户选择' },
           { id: 'create', label: '新建账号并加入' },
         ] as const} value={tab} change={setTab} />
-        <span className="jx-muted">归属节点：{organization.name}{position ? ' / ' + position.name : ''}</span>
+        <span className="jx-muted">{scopeDesc}</span>
       </div>
 
       {tab === 'select' ? <>
@@ -466,7 +608,7 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
           {picked.length > 0 ? picked.map(member => <span className="jx-picker-tag" key={member.membershipId}>
             <span>{member.displayName}（{member.account}）</span>
             <button type="button" aria-label={'移除已选 ' + member.displayName} onClick={() => toggleMember(member)}><X size={13} /></button>
-          </span>) : <span className="jx-picker-placeholder">请在下方候选列表中勾选需要加入当前{position ? '岗位' : '组织'}的用户</span>}
+          </span>) : <span className="jx-picker-placeholder">请在下方候选列表中勾选需要加入的用户</span>}
         </div>
 
         <div className="jx-picker-box">
@@ -487,7 +629,7 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
                   style={{ paddingInlineStart: `${12 + Math.min(org.depth, 4) * 10}px` }}
                   aria-pressed={scope.kind === 'org' && scope.id === org.id}
                   onClick={() => setScope({ kind: 'org', id: org.id })}>
-                  {org.orgType === 'dept' ? <Network size={14} /> : <Building2 size={14} />}
+                  {orgNodeIcon(org)}
                   <span>{org.name}</span>
                 </button>
               ))}
@@ -540,17 +682,16 @@ function UserSelectModal({ api, tenant, directory, organization, position, close
             </Button>
           </div>
         </div>
-      </> : <form className="jx-work-form" onSubmit={submitCreate}>
+      </> : <PortalContainerProvider><form className="jx-work-form" onSubmit={submitCreate}>
         <label>邮箱或用户名<input name="identifier" required placeholder="例如 zhangsan 或 zhangsan@company.com" /></label>
         <label>姓名<input name="displayName" required placeholder="请输入成员真实姓名" /></label>
-        <label>初始密码<input type="password" name="initialPassword" autoComplete="new-password" placeholder="选填，留空则通过验证码或邀请激活" /></label>
-        <AssignmentFields directory={directory} orgId={organization.id} positionId={position?.id} />
+        <AssignmentFields directory={directory} orgId={organization?.id ?? directory.organizations[0]?.id} positionId={position?.id} />
         {action.error && <p role="alert">{action.error}</p>}
         <div className="jx-form-actions">
           <Button type="button" variant="outline" disabled={action.busy} onClick={close}>取消</Button>
           <Button type="submit" variant="primary" disabled={action.busy}>{action.busy ? '正在提交…' : '创建并加入'}</Button>
         </div>
-      </form>}
+      </form></PortalContainerProvider>}
     </div>
   </Modal>
 }
@@ -646,7 +787,7 @@ function RoleSelectModal({ api, tenant, roleType, roleLabel, targetId, targetNam
 
         {quickCreate && <form className="jx-picker-quick-create" onSubmit={handleQuickCreate}>
           <input name="name" aria-label="新角色名称" placeholder="角色名称（如：工艺审核角色）" required />
-          <input name="code" aria-label="新角色编码" placeholder="角色编码（如：role.pos.review）" required />
+          <input name="code" aria-label="新角色编码" placeholder="角色编码（选填，留空自动生成）" />
           <input name="description" aria-label="新角色说明" placeholder="角色说明（选填）" />
           <Button type="submit" size="sm" variant="primary" disabled={action.busy}>创建并选中</Button>
         </form>}
@@ -692,70 +833,181 @@ function RoleSelectModal({ api, tenant, roleType, roleLabel, targetId, targetNam
   </Modal>
 }
 
+export function toOrganizationTreeNodes(items: readonly Organization[], excludeRootId?: string): TreeOptionNode[] {
+  const excluded = excludeRootId ? collectSubtreeIds(items, excludeRootId) : new Set<string>()
+  return [...items]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .filter(item => !excluded.has(item.id))
+    .map(item => ({
+      id: item.id,
+      parentId: item.parentId,
+      name: item.name,
+    }))
+}
+
 function OrganizationForm({ api, tenant, editing, defaultParentId, items, saved, close, onError }: {
   api: Partial<OperationsApi>; tenant: string; editing?: Organization; defaultParentId?: string; items: Organization[]
   saved(id: string): void; close(): void; onError(error: unknown): void
 }) {
-  const availableParents = editing ? items.filter(item => item.id !== editing.id) : items
+  const excluded = editing ? collectSubtreeIds(items, editing.id) : new Set<string>()
+  const availableParents = items.filter(item => !excluded.has(item.id))
+  const parentTreeNodes = toOrganizationTreeNodes(items, editing?.id)
   const initialParent = editing ? (editing.parentId ?? '') : (defaultParentId ?? '')
   const [parent, setParent] = useState(initialParent)
   const parentOrg = availableParents.find(item => item.id === parent)
-  const allowed: OrgType[] = parentOrg ? order[parentOrg.orgType] : ['group', 'company']
+  const allowed: OrgType[] = parentOrg ? order[parentOrg.orgType] : rootOrgTypes
   const [type, setType] = useState<OrgType>(() => {
     if (editing && allowed.includes(editing.orgType)) return editing.orgType
     return allowed[0]!
   })
   return <WorkbenchForm title={editing ? '编辑组织' : '新建组织'} close={close} onError={onError} submit={async data => {
     if (!allowed.includes(type)) throw new Error('组织类型无效')
+    const desc = field(data, 'description')
     const payload = {
-      parentId: parent || null, orgType: type, name: field(data, 'name'), code: field(data, 'code'), sortOrder: Number(field(data, 'sortOrder')),
+      parentId: parent || null,
+      orgType: type,
+      name: field(data, 'name'),
+      code: field(data, 'code'),
+      sortOrder: Number(field(data, 'sortOrder') || '0'),
+      ...(desc ? { description: desc } : {}),
     }
     const result = editing
       ? await required(api.saveOrganization)(tenant, payload, editing.id)
       : await required(api.saveOrganization)(tenant, payload)
     saved(result.id)
   }}>
-    <SelectField label="上级组织" items={availableParents} value={parent} empty="根节点" change={id => {
-      setParent(id)
-      const next = availableParents.find(item => item.id === id)
-      const options = next ? order[next.orgType] : ['group', 'company'] as const
-      setType(current => options.some(option => option === current) ? current : options[0]!)
-    }} />
-    <SelectField label="组织类型" items={allowed.map(id => ({ id, name: kinds[id] }))} value={type} change={id => setType(id as OrgType)} required />
-    <label>组织名称<input name="name" defaultValue={editing?.name ?? ''} required /></label>
-    <label>组织编码<input name="code" defaultValue={editing?.code ?? ''} required /></label>
-    <label>排序<input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} required /></label>
+    <div className="jx-h-form">
+      <TreeSelectField
+        label="上级组织"
+        nodes={parentTreeNodes}
+        value={parent}
+        rootOptionLabel="根节点"
+        required
+        change={id => {
+          setParent(id)
+          const next = availableParents.find(item => item.id === id)
+          const options = next ? order[next.orgType] : rootOrgTypes
+          setType(current => options.some(option => option === current) ? current : options[0]!)
+        }}
+      />
+      <SelectField label="组织类型" items={allowed.map(id => ({ id, name: orgTypeLabels[id] }))} value={type} change={id => setType(id as OrgType)} required />
+      <label><span className="jx-h-label" data-required>组织名称</span><input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入" /></label>
+      <label><span className="jx-h-label">组织编码</span><input name="code" defaultValue={editing?.code ?? ''} placeholder="选填，留空自动生成" /></label>
+      <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} required /></label>
+      <label><span className="jx-h-label">说明</span><textarea name="description" defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
+    </div>
   </WorkbenchForm>
 }
 
-function PositionForm({ api, tenant, organization, editing, selectedParent, positions, allPositions, saved, close, onError }: {
-  api: Partial<OperationsApi>; tenant: string; organization: Organization; editing?: Position; selectedParent?: Position
-  positions: Position[]; allPositions: Position[]; saved(id: string): void; close(): void; onError(error: unknown): void
+function deriveInitialConstraintTypes(editing?: Position): ConstraintKind[] {
+  if (editing?.constraintTypes?.length) return editing.constraintTypes
+  const inferred: ConstraintKind[] = []
+  if (editing?.mutexPositionIds?.length) inferred.push('mutex')
+  if (editing?.maxHolders != null || editing?.maxPermissions != null) inferred.push('cardinality')
+  if (editing?.prerequisitePositionIds?.length) inferred.push('prerequisite')
+  return inferred.length ? inferred : ['mutex', 'cardinality', 'prerequisite']
+}
+
+function PositionForm({ api, tenant, organization, organizations, editing, selectedParent, allPositions, saved, close, onError }: {
+  api: Partial<OperationsApi>; tenant: string; organization: Organization; organizations: Organization[]
+  editing?: Position; selectedParent?: Position
+  allPositions: Position[]; saved(id: string, orgId?: string): void; close(): void; onError(error: unknown): void
 }) {
+  const [selectedOrgId, setSelectedOrgId] = useState(editing?.organizationId ?? organization.id)
   const [parent, setParent] = useState(editing ? (editing.parentPositionId ?? '') : (selectedParent?.id ?? ''))
+  const [isCondition, setIsCondition] = useState<boolean>(() =>
+    Boolean(editing?.isCondition || editing?.mutexPositionIds?.length || editing?.maxHolders != null || editing?.maxPermissions != null || editing?.prerequisitePositionIds?.length))
+  const [constraintTypes, setConstraintTypes] = useState<ConstraintKind[]>(() => deriveInitialConstraintTypes(editing))
   const [mutex, setMutex] = useState<string[]>(editing?.mutexPositionIds ?? [])
   const [prerequisites, setPrerequisites] = useState<string[]>(editing?.prerequisitePositionIds ?? [])
-  const candidatePositions = editing ? positions.filter(p => p.id !== editing.id) : positions
-  const constraintPool = editing ? allPositions.filter(p => p.id !== editing.id) : allPositions
-  return <WorkbenchForm title={editing ? '编辑岗位' : '新建岗位'} close={close} onError={onError} submit={async data => {
+
+  const rawOrgPositions = allPositions.filter(p => p.organizationId === selectedOrgId && !p.isDefault)
+  const excludedPosIds = editing ? collectSubtreeIds(rawOrgPositions.map(p => ({ id: p.id, parentId: p.parentPositionId })), editing.id) : new Set<string>()
+  const parentPosTreeNodes: TreeOptionNode[] = rawOrgPositions
+    .filter(p => !excludedPosIds.has(p.id))
+    .map(p => ({ id: p.id, parentId: p.parentPositionId, name: p.name }))
+  const orgTreeNodes = toOrganizationTreeNodes(organizations)
+  const constraintPool = allPositions.filter(p => !p.isDefault && p.id !== editing?.id).map(p => ({
+    id: p.id,
+    name: p.fullNamePath ?? p.name,
+  }))
+  const hasMutex = isCondition && constraintTypes.includes('mutex')
+  const hasCardinality = isCondition && constraintTypes.includes('cardinality')
+  const hasPrerequisite = isCondition && constraintTypes.includes('prerequisite')
+
+  return <WorkbenchForm title={editing ? '编辑岗位' : '新建岗位'} wide close={close} onError={onError} submit={async data => {
+    const activeTypes = isCondition ? constraintTypes : []
+    const maxHoldersRaw = hasCardinality ? field(data, 'maxHolders') : ''
+    const maxPermsRaw = hasCardinality ? field(data, 'maxPermissions') : ''
     const payload = {
-      organizationId: organization.id, parentPositionId: parent || null, name: field(data, 'name'), code: field(data, 'code'),
-      isResponsible: data.has('responsible'), isDefault: data.has('default'), mutexPositionIds: mutex,
-      maxHolders: field(data, 'maxHolders') ? Number(field(data, 'maxHolders')) : null, prerequisitePositionIds: prerequisites,
+      organizationId: selectedOrgId,
+      parentPositionId: parent || null,
+      name: field(data, 'name'),
+      code: field(data, 'code'),
+      isResponsible: data.has('responsible'),
+      isDefault: editing?.isDefault ?? false,
+      isCondition,
+      constraintTypes: activeTypes,
+      mutexPositionIds: hasMutex ? mutex : [],
+      maxHolders: maxHoldersRaw ? Number(maxHoldersRaw) : null,
+      maxPermissions: maxPermsRaw ? Number(maxPermsRaw) : null,
+      prerequisitePositionIds: hasPrerequisite ? prerequisites : [],
+      sortOrder: Number(field(data, 'sortOrder') || '0'),
+      description: field(data, 'description'),
     }
     const result = editing
       ? await required(api.savePosition)(tenant, payload, editing.id)
       : await required(api.savePosition)(tenant, payload)
-    saved(result.id)
+    saved(result.id, selectedOrgId)
   }}>
-    <p>归属组织 · {organization.name}</p>
-    <SelectField label="上级岗位" items={candidatePositions} value={parent} change={setParent} empty="无" />
-    <label>岗位名称<input name="name" defaultValue={editing?.name ?? ''} required /></label>
-    <label>岗位编码<input name="code" defaultValue={editing?.code ?? ''} required /></label>
-    <label className="jx-tools"><input type="checkbox" name="responsible" defaultChecked={editing?.isResponsible} />责任岗位</label>
-    <label className="jx-tools"><input type="checkbox" name="default" defaultChecked={editing?.isDefault} />默认岗位</label>
-    <label>任职人数上限<input name="maxHolders" type="number" min="1" step="1" defaultValue={editing?.maxHolders ?? ''} placeholder="不限" /></label>
-    <CheckList label="互斥岗位" items={constraintPool.filter(item => !prerequisites.includes(item.id))} values={mutex} change={setMutex} />
-    <CheckList label="前置岗位" items={constraintPool.filter(item => !mutex.includes(item.id))} values={prerequisites} change={setPrerequisites} />
+    <div className="jx-h-grid">
+      <TreeSelectField label="所属组织" nodes={orgTreeNodes} value={selectedOrgId} required change={nextOrg => {
+        setSelectedOrgId(nextOrg)
+        setParent('')
+        setMutex([])
+        setPrerequisites([])
+      }} />
+      <TreeSelectField label="上级岗位" nodes={parentPosTreeNodes} value={parent} change={setParent} rootOptionLabel="无（顶级岗位）" />
+      <label><span className="jx-h-label" data-required>岗位名称</span><input name="name" defaultValue={editing?.name ?? ''} required placeholder="请输入" /></label>
+      <label><span className="jx-h-label">岗位编码</span><input name="code" defaultValue={editing?.code ?? ''} placeholder="选填，留空自动生成" /></label>
+      <label><span className="jx-h-label">排序</span><input type="number" name="sortOrder" defaultValue={String(editing?.sortOrder ?? 10)} /></label>
+      <label><span className="jx-h-label">说明</span><input name="description" defaultValue={editing?.description ?? ''} placeholder="请输入" /></label>
+    </div>
+    <div className="jx-tools">
+      <label className="jx-tools"><input type="checkbox" name="responsible" defaultChecked={editing?.isResponsible} />责任岗位</label>
+      <Switch checked={isCondition} onChange={setIsCondition} label="岗位约束" />
+    </div>
+    {isCondition && <>
+      <CheckList
+        label="约束类型"
+        items={constraintOptions}
+        values={constraintTypes}
+        disabledIds={editing?.isPrePosition ? ['prerequisite'] : undefined}
+        change={vals => setConstraintTypes(vals as ConstraintKind[])}
+      />
+      {editing?.isPrePosition && <small className="jx-muted">当前岗位已被其他岗位设为先决岗位，先决约束项已锁定以防止链式循环。</small>}
+      {hasMutex && (
+        <CheckList
+          label="互斥岗位（不能由同一用户同时兼任，保存后双向同步）"
+          items={constraintPool.filter(item => !prerequisites.includes(item.id))}
+          values={mutex}
+          change={setMutex}
+        />
+      )}
+      {hasCardinality && (
+        <div className="jx-two-col-form">
+          <label>用户基数（在岗人数上限）<input name="maxHolders" type="number" min="1" step="1" defaultValue={editing?.maxHolders ?? ''} placeholder="正整数，留空不限" /></label>
+          <label>权限基数（功能菜单上限）<input name="maxPermissions" type="number" min="1" step="1" defaultValue={editing?.maxPermissions ?? ''} placeholder="正整数，留空不限" /></label>
+        </div>
+      )}
+      {hasPrerequisite && (
+        <CheckList
+          label="先决岗位（用户须先持有全部先决岗位后才可分配本岗位）"
+          items={constraintPool.filter(item => !mutex.includes(item.id))}
+          values={prerequisites}
+          change={setPrerequisites}
+        />
+      )}
+    </>}
   </WorkbenchForm>
 }

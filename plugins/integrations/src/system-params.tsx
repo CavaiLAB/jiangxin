@@ -19,6 +19,7 @@ import {
 import { PortalBrandingSettings } from './portal-branding.tsx'
 
 export type SystemParamsTabId = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
+export const SYSTEM_SETTINGS_UPDATED_EVENT = 'jx:system-settings-updated'
 
 const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/
 
@@ -385,6 +386,7 @@ export function SystemParamsPage({
       onEnterpriseChange(freshEnt)
       onSystemSettingsChange(freshSys)
       window.dispatchEvent(new CustomEvent(ENTERPRISE_UPDATED_EVENT, { detail: freshEnt }))
+      window.dispatchEvent(new CustomEvent(SYSTEM_SETTINGS_UPDATED_EVENT, { detail: freshSys }))
     } catch (e) {
       onAccessError(e)
       setError(systemSettingsError(e))
@@ -415,7 +417,9 @@ export function SystemParamsPage({
           loginPolicy: systemSettings.loginPolicy,
           passwordPolicy: systemSettings.passwordPolicy,
         })
-        onSystemSettingsChange(await api.systemSettings())
+        const freshSys = await api.systemSettings()
+        onSystemSettingsChange(freshSys)
+        window.dispatchEvent(new CustomEvent(SYSTEM_SETTINGS_UPDATED_EVENT, { detail: freshSys }))
       }
       setNotice('基础参数与企业信息已保存。')
     } catch (e) {
@@ -600,7 +604,7 @@ export function SystemParamsPage({
                     onChange={v => updateBasic('systemName', v)}
                     disabled={busy}
                     maxLength={80}
-                    placeholder="例如：匠心工业智能体平台"
+                    placeholder="例如：匠心工业平台"
                     error={invalid.systemName}
                   />
                   <ParamTextField

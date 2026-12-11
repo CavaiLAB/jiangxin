@@ -52,13 +52,15 @@ var endpoints = JsonSerializer.Deserialize<Endpoints>(File.ReadAllText(Path.Comb
 var infra = endpoints.Infrastructure;
 var postgres = builder.AddContainer("postgres", "postgres", "16-alpine")
     .WithContainerName(infra.PgContainer)
-    .WithContainerRuntimeArgs("--env-file", Path.Combine(state, "secrets", "pg.env"))
+    .WithContainerRuntimeArgs("--restart=unless-stopped", "--env-file", Path.Combine(state, "secrets", "pg.env"))
     .WithVolume(infra.PgVolume, "/var/lib/postgresql/data")
     .WithEndpoint(port: infra.PgPort, targetPort: 5432, scheme: "tcp", isProxied: false)
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 var redis = builder.AddContainer("redis", "redis", "7-alpine")
     .WithContainerName(infra.RedisContainer)
-    .WithArgs("redis-server", "--save", "", "--appendonly", "no")
+    .WithContainerRuntimeArgs("--restart=unless-stopped")
+    .WithVolume(infra.PgVolume + "-redis", "/data")
+    .WithArgs("redis-server", "--appendonly", "yes")
     .WithEndpoint(port: infra.RedisPort, targetPort: 6379, scheme: "tcp", isProxied: false)
     .WithEndpoint("tcp", endpoint => endpoint.TargetHost = "127.0.0.1");
 
@@ -88,6 +90,13 @@ var platform = KunResource("platform")
     .WithHttpHealthCheck("/readyz")
     .WaitForCompletion(migrate)
     .WaitForCompletion(pages);
+if (endpoints.Ota is { } otaService)
+{
+    KunResource("ota")
+        .WithHttpEndpoint(port: otaService.BaseUrl.Port, isProxied: false)
+        .WithHttpHealthCheck("/healthz")
+        .WaitFor(platform);
+}
 var gateway = KunResource("gateway")
     .WithHttpEndpoint(port: endpoints.Gateway.Port, isProxied: false)
     .WithHttpsEndpoint(port: endpoints.GatewayTls.Port, isProxied: false)
@@ -121,6 +130,6 @@ IResourceBuilder<ExecutableResource> KunResource(string name) =>
         .WithEnvironment("JX_DEVENV_KUN_ROOT", kun)
         .WithEnvironment("JX_DEVENV_AUTO_SEED", autoSeed ? "1" : "0");
 
-record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure, Upstream? McpRunner = null);
+record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure, Upstream? McpRunner = null, Upstream? Ota = null);
 record Upstream(Uri BaseUrl);
 record Infrastructure(int PgPort, int RedisPort, string PgContainer, string PgVolume, string RedisContainer);

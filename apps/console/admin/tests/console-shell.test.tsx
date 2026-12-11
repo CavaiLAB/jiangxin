@@ -24,11 +24,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
 
-async function renderShell() {
+async function renderShell(search = '?section=models') {
+  history.replaceState(null, '', '/admin/' + search)
   const api = testApi()
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
-  await screen.findByRole('heading', { name: '你好，管理员' })
+  await screen.findByRole('heading', { name: search ? '模型服务' : '你好，管理员' })
   return host
 }
 
@@ -75,5 +76,44 @@ it('侧栏收起时左下角同样没有账号按钮，右上角顶栏账号菜�
   const menu = await openMenu(user, toolbarAccountButton())
   expect(menu.dataset.anchorSide).toBe('bottom')
   expect(menu.dataset.anchorAlign).toBe('end')
+  host.dispose()
+})
+
+it('控制台仅含单个概览菜单时隐藏左侧导航栏，切换多菜单模块展开侧栏、点回控制台直达概览并收起侧栏', async () => {
+  const user = userEvent.setup()
+  const host = await renderShell('')
+  expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
+  expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /收起侧栏|展开侧栏/ })).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: '智能中心' }))
+  const nav = screen.getByRole('navigation', { name: '管理端导航' })
+  expect(sidebar()).toBeTruthy()
+  expect(screen.getByRole('button', { name: '收起侧栏' })).toBeTruthy()
+  await user.click(within(nav).getByRole('link', { name: '模型服务' }))
+  await screen.findByRole('heading', { name: '模型服务' })
+  expect(location.search).toBe('?section=models')
+
+  await user.click(screen.getByRole('button', { name: '控制台' }))
+  await screen.findByRole('heading', { name: '你好，管理员' })
+  expect(location.search).toBe('')
+  expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
+
+  // 双列菜单布局下，控制台仅保留一级模块窄轨，不展开二级菜单列，点击控制台同样直达概览
+  await user.click(screen.getByRole('button', { name: '偏好设置' }))
+  const drawer = within(screen.getByRole('dialog', { name: '偏好设置' }))
+  await user.click(drawer.getByRole('button', { name: '布局与标签栏' }))
+  await user.click(drawer.getByRole('button', { name: '双列菜单' }))
+  await user.click(drawer.getByRole('button', { name: '关闭偏好设置' }))
+  expect(sidebar().closest('.console-shell')?.getAttribute('data-single-page')).toBe('true')
+  expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
+
+  const rail = within(screen.getByRole('group', { name: '一级模块' }))
+  await user.click(rail.getByRole('button', { name: '智能中心' }))
+  await user.click(within(screen.getByRole('navigation', { name: '管理端导航' })).getByRole('link', { name: '模型服务' }))
+  await screen.findByRole('heading', { name: '模型服务' })
+  await user.click(rail.getByRole('button', { name: '控制台' }))
+  await screen.findByRole('heading', { name: '你好，管理员' })
+  expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
   host.dispose()
 })

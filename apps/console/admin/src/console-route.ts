@@ -4,15 +4,56 @@ import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 export type IntegrationTab = 'providers' | 'sms' | 'email'
 export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-settings' | 'log-settings'
 export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
-export const workbenchRoutes = ['agent-services', 'mcp-services', 'plugins', 'dsh-runtime', 'usage-quotas', 'org-directory', 'invitations', 'roles-permissions', 'audit-notify'] as const
+export const workbenchRoutes = [
+  'app-center',
+  'agent-services',
+  'mcp-services',
+  'plugins',
+  'dsh-runtime',
+  'usage-quotas',
+  'org-directory',
+  'users',
+  'invitations',
+  'roles',
+  'roles-permissions',
+  'identities',
+  'permissions',
+  'permission-groups',
+  'actions',
+  'menus',
+  'audit-notify',
+] as const
 export type WorkbenchRoute = typeof workbenchRoutes[number]
 function isWorkbenchRoute(section: string | null): section is WorkbenchRoute {
   return (workbenchRoutes as readonly (string | null)[]).includes(section)
 }
 
+export type PluginAppRoute = `ota-${string}` | `app:${string}`
+
+export function isPluginAppRoute(section: string | null): section is PluginAppRoute {
+  return typeof section === 'string' && /^(?:ota-[a-z0-9_-]+|app:[a-z0-9._-]+:[a-z0-9._-]+)$/.test(section)
+}
+
+export function currentStandaloneApp(): string | null {
+  if (typeof location === 'undefined') return null
+  const app = new URLSearchParams(location.search).get('app')?.trim() ?? ''
+  return /^[a-zA-Z][a-zA-Z0-9._-]{1,47}$/.test(app) ? app : null
+}
+
+export function defaultPluginRouteForApp(appCode: string): string {
+  if (appCode === 'ota_market') return 'ota-overview'
+  return `app:${appCode}:overview`
+}
+
+export function standaloneAppUrl(appCode: string, section?: string): string {
+  const target = section || defaultPluginRouteForApp(appCode)
+  return `/admin/?app=${encodeURIComponent(appCode)}&section=${encodeURIComponent(target)}`
+}
+
 export type ConsoleRoute =
   | InferenceRoute
   | WorkbenchRoute
+  | PluginAppRoute
   | 'join-approvals'
   | 'invitation-history'
   | 'send-invitation'
@@ -29,14 +70,16 @@ export type ConsoleRoute =
 export function currentRoute(): ConsoleRoute {
   const query = new URLSearchParams(location.search)
   const section = query.get('section')
-  if (section === 'invitations') {
+  if (section === 'invitations' || section === 'users') {
     const view = query.get('view')
     if (view === 'history') return 'invitation-history'
     if (view === 'approvals') return 'join-approvals'
     if (view === 'send') return 'send-invitation'
+    return section
   }
   if (isInferenceRoute(section)) return section
   if (isWorkbenchRoute(section)) return section
+  if (isPluginAppRoute(section)) return section
   if (section === 'system-params') {
     const tab = query.get('tab')
     if (tab === 'branding') return 'portal-branding'
@@ -64,10 +107,18 @@ export function currentRoute(): ConsoleRoute {
     return tab === 'email' || tab === 'sms' ? tab : 'providers'
   }
   if (!section && location.hash === '#add-provider') return 'models'
+  const standalone = currentStandaloneApp()
+  if (!section && standalone) return defaultPluginRouteForApp(standalone) as ConsoleRoute
   return 'home'
 }
 
 export function routePath(route: ConsoleRoute) {
+  if (isPluginAppRoute(route)) {
+    const standalone = currentStandaloneApp()
+    return standalone
+      ? `/admin/?app=${encodeURIComponent(standalone)}&section=${encodeURIComponent(route)}`
+      : `/admin/?section=${encodeURIComponent(route)}`
+  }
   if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
   if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
   if (route === 'send-invitation') return '/admin/?section=invitations&view=send'
