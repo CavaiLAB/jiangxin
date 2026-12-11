@@ -79,6 +79,9 @@
 .inference-detail-grid dt { font-size: 12px; color: var(--dsw-alias-label-secondary); margin-bottom: 6px; }
 .inference-detail-grid dd { font-size: 13px; color: var(--dsw-alias-label-primary); margin: 0; overflow-wrap: anywhere; }
 .inference-detail-actions { padding: 16px 0; }
+.inference-detail-actions form { flex-wrap: nowrap; }
+.inference-detail-actions form > div { width: auto; flex-direction: row; align-items: center; gap: 8px; }
+.inference-detail-actions form label { white-space: nowrap; font-size: 12px; }
 .inference-detail-actions [data-slot="field"] { display: flex; align-items: center; gap: 8px; }
 .inference-detail-actions [data-slot="field-label"] { white-space: nowrap; font-size: 12px; }
 .inference-detail-actions input { width: 72px; }

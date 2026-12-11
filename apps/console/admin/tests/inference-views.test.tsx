@@ -119,6 +119,26 @@ test('用量日期使用中文日历，对账显示双端结果并能导出 CSV'
   vi.unstubAllGlobals()
 })
 
+test('弹窗内选择器支持键盘切换和独立关闭弹层', async () => {
+  const user = userEvent.setup()
+  const api = baseApi()
+  api.fileNodes = vi.fn().mockResolvedValue({ items: [node] })
+  render(<FilesView {...props(api)} />)
+  await user.click(await screen.findByRole('button', { name: '下载模型' }))
+  const dialog = within(await screen.findByRole('dialog', { name: '下载模型' }))
+  const select = await dialog.findByRole('combobox', { name: '模型仓库' })
+  await user.click(select)
+  await screen.findByRole('option', { name: 'ModelScope' })
+  await user.keyboard('{ArrowDown}{End}')
+  await waitFor(() => expect(document.activeElement?.textContent).toContain('ModelScope'))
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(select.textContent).toContain('ModelScope'))
+  await user.click(select)
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(screen.getByRole('dialog', { name: '下载模型' })).toBeTruthy()
+})
+
 test('资源表格排序分页和复制反馈可操作，缺失采样不画虚假零值', async () => {
   const user = userEvent.setup()
   const rows = Array.from({ length: 21 }, (_, i) => ({ id: String(i), name: '资源' + i, size: i }))
