@@ -1144,3 +1144,11 @@ body { margin: 0; }
   .enterprise-workbench, .home-steps-grid, .home-workbench-grid, .surface-overview-grid, .sso-email-comparison, .sys-check-grid, .field-grid { grid-template-columns: 1fr; }
   .enterprise-preview-rail { position: static; }
 }
+
+.model-playground { display: grid; gap: 12px; max-width: 780px; }
+.model-playground > ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.model-playground > ol li { border: 1px solid var(--dsw-border, currentColor); border-radius: 8px; padding: 12px; }
+.model-playground > ol p { margin: 4px 0 0; white-space: pre-wrap; }
+.model-playground-prompt { display: grid; gap: 4px; }
+.model-playground textarea { width: 100%; border: 1px solid var(--dsw-border, currentColor); border-radius: 6px; padding: 8px; }
+.model-playground > button { justify-self: start; }

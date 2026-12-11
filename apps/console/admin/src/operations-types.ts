@@ -1057,7 +1057,286 @@ export interface MarketplaceOverview {
   sources: MarketplaceSource[]
 }
 
+export type QuotaPeriod = 'daily' | 'monthly' | 'quarterly' | 'total'
+
+export interface QuotaTier {
+  id: string
+  name: string
+  description: string
+  period: QuotaPeriod
+  tokenLimit: number | null
+  creditLimit: number | null
+  alertPercent: number
+  maxReasoningEffort: string | null
+  isDefault: boolean
+  isBuiltin: boolean
+  sortOrder: number
+  revision: number
+  updatedAt?: string
+}
+
+export interface QuotaTierInput {
+  id: string
+  name: string
+  description?: string
+  period: QuotaPeriod
+  tokenLimit: number | null
+  creditLimit: number | null
+  alertPercent: number
+  maxReasoningEffort: string | null
+  isDefault: boolean
+  sortOrder: number
+  revision: number
+}
+
+export interface QuotaPolicy {
+  scopeKey: string
+  tenantId: string | null
+  defaultTierId: string
+  enforceQuota: boolean
+  revision: number
+}
+
+export interface QuotaPolicyInput {
+  tenantId: string | null
+  defaultTierId: string
+  enforceQuota: boolean
+  revision: number
+}
+
+export interface UserQuotaAssignment {
+  tenantId: string
+  subject: string
+  displayName: string | null
+  handle: string | null
+  tierId: string | null
+  bonusTokens: number
+  bonusCredits: number
+  customTokenLimit: number | null
+  customCreditLimit: number | null
+  suspended: boolean
+  note: string | null
+  cycleResetAt: string | null
+  revision: number
+  updatedAt: string
+}
+
+export interface UserQuotaInput {
+  tenantId: string
+  displayName?: string | null
+  handle?: string | null
+  tierId: string | null
+  bonusTokens: number
+  bonusCredits: number
+  customTokenLimit: number | null
+  customCreditLimit: number | null
+  suspended: boolean
+  note?: string | null
+  resetCycle: boolean
+  revision: number
+}
+
+export interface QuotasOverview {
+  policy: QuotaPolicy
+  tiers: QuotaTier[]
+  assignments: UserQuotaAssignment[]
+}
+
+export interface UsageDailyPoint {
+  day: string
+  tokens: number
+  credits: number
+  requests: number
+  activeUsers?: number
+}
+
+export interface UsageModelBreakdown {
+  model: string
+  requests: number
+  tokens: number
+  credits: number
+}
+
+export interface UsageEffortBreakdown {
+  effort: string
+  requests: number
+  percent: number
+}
+
+export interface UsageLeaderboardUser {
+  tenantId: string
+  subject: string
+  displayName: string | null
+  handle: string | null
+  tierId: string
+  tierName: string
+  period: QuotaPeriod
+  totalTokens: number
+  totalCredits: number
+  requests: number
+  cycleTokens: number
+  cycleCredits: number
+  tokenLimit: number | null
+  creditLimit: number | null
+  bonusTokens: number
+  bonusCredits: number
+  customTokenLimit: number | null
+  customCreditLimit: number | null
+  tokenUsagePercent: number | null
+  creditUsagePercent: number | null
+  peakDailyTokens: number
+  longestTaskDurationMs: number
+  longestStreakDays: number
+  currentStreakDays: number
+  suspended: boolean
+  alertTriggered: boolean
+  lastActiveDay: string | null
+  quotaRevision: number
+}
+
+export interface UsageOverview {
+  windowDays: number
+  cutoffDay: string
+  today: string
+  summary: {
+    totalTokens: number
+    promptTokens: number
+    completionTokens: number
+    cachedTokens: number
+    totalCredits: number
+    totalRequests: number
+    activeUsers: number
+    registeredUsers: number
+    peakDailyTokens: number
+    peakDay: string | null
+    maxTaskDurationMs: number
+    fastModePercent: number
+    topReasoningEffort: string
+    topReasoningPercent: number
+  }
+  dailySeries: UsageDailyPoint[]
+  models: UsageModelBreakdown[]
+  efforts: UsageEffortBreakdown[]
+  users: UsageLeaderboardUser[]
+}
+
+export interface UserUsageProfile {
+  subject: string
+  tenantId: string | null
+  displayName: string | null
+  handle: string | null
+  year: number
+  availableYears: number[]
+  today: string
+  stats: {
+    cumulativeTokens: number
+    cumulativeCredits: number
+    peakDailyTokens: number
+    peakDay: string | null
+    longestTaskDurationMs: number
+    longestStreakDays: number
+    currentStreakDays: number
+    totalRequests: number
+    fastModeRequests: number
+    fastModePercent: number
+    topReasoningEffort: string
+    topReasoningPercent: number
+  }
+  quota: {
+    tierId: string
+    tierName: string
+    period: QuotaPeriod
+    enforceQuota: boolean
+    cycleStartDay: string
+    usedTokens: number
+    tokenLimit: number | null
+    remainingTokens: number | null
+    bonusTokens: number
+    usedCredits: number
+    creditLimit: number | null
+    remainingCredits: number | null
+    bonusCredits: number
+    alertPercent: number
+    suspended: boolean
+    revision: number
+  }
+  heatmapDays: UsageDailyPoint[]
+  efforts: UsageEffortBreakdown[]
+  models: UsageModelBreakdown[]
+}
+
+export type DshReleaseChannel = 'stable-rc' | 'canary-rc'
+export type DshReleaseStatus = 'active' | 'canary' | 'deprecated'
+export type DshSandboxMode = 'embedded_workstation' | 'standalone_container' | 'hybrid'
+export type DshPluginCategory = 'core' | 'profile' | 'insights' | 'app' | 'connector'
+
+export interface DshReleaseEntry {
+  version: string
+  channel: DshReleaseChannel
+  status: DshReleaseStatus
+  sandboxTemplate: string
+  sandboxImage: string
+  desktopDownloadUrl: string | null
+  desktopSha256: string | null
+  releaseNotes: string
+  publishedAt: string
+}
+
+export interface DshSandboxPolicy {
+  mode: DshSandboxMode
+  dshPort: number
+  desktopVerifyPort: number
+  idlePauseMinutes: number
+  maxInstances: number
+  disableUserPluginInstall: boolean
+}
+
+export interface DshPluginPolicyItem {
+  id: string
+  packageName: string
+  displayName: string
+  category: DshPluginCategory
+  summary: string
+  entryPath: string
+  preseededInDistribution: boolean
+  mandatory: boolean
+  defaultEnabled: boolean
+  locked: boolean
+  defaultConfig: Record<string, string | number | boolean | null> | null
+}
+
+export interface DshRuntimeDocument {
+  defaultVersion: string
+  minCompatibleVersion: string
+  canaryVersion: string | null
+  canaryTenants: string[]
+  canarySubjects: string[]
+  releases: DshReleaseEntry[]
+  sandbox: DshSandboxPolicy
+  plugins: DshPluginPolicyItem[]
+}
+
+export interface DshRuntimeView {
+  scopeKey: string
+  tenantId: string | null
+  inheritedFromPlatform: boolean
+  revision: number
+  updatedAt: string | null
+  policy: DshRuntimeDocument
+  patchYaml: string
+}
+
+export interface DshRuntimePolicyInput extends DshRuntimeDocument {
+  tenantId: string | null
+  revision: number
+}
+
+export interface PlatformModelRole { code: string; permissions: string[]; members: string[] }
+export interface PlatformModelRoles { permissions: string[]; roles: PlatformModelRole[] }
+
 export interface OperationsApi {
+  platformModelRoles(signal?: AbortSignal): Promise<PlatformModelRoles>
+  savePlatformModelRole(role: PlatformModelRole): Promise<void>
   spaces(signal?: AbortSignal): Promise<Items<EnterpriseSpace>>
   createSpace(input: SpaceInput): Promise<EnterpriseSpace>
   organizationDirectory(tenant: string, signal?: AbortSignal): Promise<OrganizationDirectory>
@@ -1159,4 +1438,13 @@ export interface OperationsApi {
   createMarketplaceSubmission(input: MarketplaceSubmissionInput): Promise<MarketplaceSubmission>
   reviewMarketplaceSubmission(id: string, approve: boolean, reviewNote?: string): Promise<MarketplaceSubmission>
   saveMarketplaceSource(input: MarketplaceSourceInput, id?: string): Promise<MarketplaceSource>
+  quotas(tenantId?: string, signal?: AbortSignal): Promise<QuotasOverview>
+  saveQuotaTier(input: QuotaTierInput, id?: string): Promise<void>
+  deleteQuotaTier(id: string, revision: number): Promise<void>
+  saveQuotaPolicy(input: QuotaPolicyInput): Promise<void>
+  saveUserQuota(subject: string, input: UserQuotaInput): Promise<void>
+  usageOverview(params?: { tenantId?: string; days?: number }, signal?: AbortSignal): Promise<UsageOverview>
+  userUsageProfile(subject: string, params?: { tenantId?: string; year?: number }, signal?: AbortSignal): Promise<UserUsageProfile>
+  dshRuntime(tenantId?: string, signal?: AbortSignal): Promise<DshRuntimeView>
+  saveDshRuntime(input: DshRuntimePolicyInput): Promise<void>
 }

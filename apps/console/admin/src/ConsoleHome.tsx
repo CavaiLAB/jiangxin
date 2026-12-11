@@ -259,7 +259,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                     </div>
                   </dl>
                   <p className="muted-copy">
-                    平台不绑定公有云专有模型；你可以直接接入企业内网部署的 GPUStack、Ollama、vLLM 或其他 OpenAI 兼容推理服务，并按模块与组织授权开放。
+                    平台不绑定公有云专有模型；你可以直接接入企业内网部署的 GPUWorks、Ollama、vLLM 或其他 OpenAI 兼容推理服务，并按模块与组织授权开放。
                   </p>
                   <div className="home-card-actions">
                     <Button variant="outline" size="sm" onClick={() => navigate('models')} icon={<ArrowRight size={14} />}>

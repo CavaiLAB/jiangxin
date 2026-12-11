@@ -1,7 +1,7 @@
 import { Box, Server } from 'lucide-react'
 import jiangxinMark from '../../brand-theme/src/client/assets/mark-192.png'
 import presets from './provider-presets.json'
-import type { Capabilities, DirectoryModel, Model, Upstream } from './api.ts'
+import type { Capabilities, DeploymentSource, DirectoryModel, Model, Provider, Upstream } from './api.ts'
 
 export interface Preset {
   id: string; label: string; icon: string | null; group: string; url: string
@@ -9,8 +9,10 @@ export interface Preset {
 }
 export const providers: Preset[] = presets
 
+export const isSelfHostedProvider = (provider: Provider) => provider === 'gpuworks' || provider === 'gpustack'
+
 export function presetFor(item: Upstream) {
-  if (item.provider === 'gpustack') return providers.find(p => p.id === 'gpustack')!
+  if (isSelfHostedProvider(item.provider)) return providers.find(p => p.id === 'gpuworks')!
   const exact = providers.find(p => p.id === (item.catalogId || item.id))
   return exact ?? providers.find(p => (p.url && p.url === item.baseUrl) || p.legacyUrls?.includes(item.baseUrl)) ?? providers.find(p => p.id === 'custom')!
 }
@@ -29,10 +31,10 @@ function modelIcon(id: string) {
 }
 export function Brand({ preset, modelId, size = 28 }: { preset: Preset; modelId?: string; size?: number }) {
   const icon = (modelId && modelIcon(modelId)) || preset.icon
-  const supplierMark = !modelId && preset.id === 'gpustack' ? jiangxinMark : undefined
+  const supplierMark = !modelId && preset.id === 'gpuworks' ? jiangxinMark : undefined
   const src = icon ? import.meta.env.BASE_URL + 'model-brands/' + icon + '.svg' : supplierMark
   return <span className="provider-brand" style={{ width: size, height: size }}>
-    {src ? <img src={src} alt="" /> : preset.id === 'gpustack' ? <Box /> : <Server />}
+    {src ? <img src={src} alt="" /> : preset.id === 'gpuworks' ? <Box /> : <Server />}
   </span>
 }
 export const modalities: Record<string, string> = { text: '文本', image: '图片', audio: '音频', video: '视频', pdf: 'PDF', embedding: '向量' }
@@ -49,13 +51,15 @@ export function referenceFor(model: DirectoryModel): Capabilities {
     efforts: model.reasoningOptions?.find(x => x.type === 'effort')?.values?.filter(x => effortLevels.includes(x)) ?? null,
   }
 }
-export interface ModelRow { remote: string; registered?: Model; reference?: DirectoryModel; discovered?: boolean; candidate?: boolean }
+export interface ModelRow { remote: string; registered?: Model; reference?: DirectoryModel; discovered?: boolean; candidate?: boolean; source?: DeploymentSource }
 export function rowsFor(supplier: Upstream, registered: Model[], reference: DirectoryModel[]): ModelRow[] {
   const rows = new Map<string, ModelRow>()
   for (const item of reference) rows.set(item.id, { remote: item.id, reference: item })
   for (const remote of supplier.discovered) rows.set(remote, { ...rows.get(remote), remote, discovered: true })
   for (const remote of supplier.candidateModels ?? []) rows.set(remote, { ...rows.get(remote), remote, candidate: true })
-  const configured = registered.filter(m => m.upstreamId === supplier.id).map(m => ({ ...rows.get(m.remoteName), remote: m.remoteName, registered: m }))
+  const sources = new Map((supplier.deploymentSources ?? []).map(source => [source.servedName, source]))
+  for (const row of rows.values()) row.source = sources.get(row.remote)
+  const configured = registered.filter(m => m.upstreamId === supplier.id).map(m => ({ ...rows.get(m.remoteName), remote: m.remoteName, registered: m, source: sources.get(m.remoteName) }))
   for (const row of configured) rows.delete(row.remote)
   return [...configured, ...Array.from(rows.values()).sort((a,b) => Number(!!b.discovered) - Number(!!a.discovered) || a.remote.localeCompare(b.remote))]
 }

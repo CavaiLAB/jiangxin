@@ -1,0 +1,15 @@
+# 由 distribution/scripts/vendor-packages.sh 从 @jx/context-insights@0.1.0 的补丁生成，不要手改。
+# 要改就改 plugins/context-insights/cordis.patch.yml，再跑一次脚本。
+# 上下文洞察面板：结合并零外连净化自 bowenliang123/dsh-context，提供全局用量大盘、单会话上下文组成与水位时间线及父子会话编队树。
+# 和包里原件的唯一区别：插件行的 name 从包名 '@jx/context-insights' 改成了相对本文件的入口路径，
+# 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
+#
+# @jx/context-insights 的默认装配补丁：全局大盘已整合进「个人资料」，此处默认仅在会话顶栏启用「上下文 / 编队」页签。
+- insert:
+    - id: jx-context-insights
+      name: '../node_modules/@jx/context-insights/lib/index.js'
+      config:
+        defaultPlacement: 'tab'
+        showOverviewPanel: false
+        showFleetTab: true
+        defaultRangeDays: 30

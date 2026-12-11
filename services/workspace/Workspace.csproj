@@ -9,6 +9,7 @@
     <ProjectReference Include="$(KunRoot)/src/Kun.Identity.Client/Kun.Identity.Client.csproj" />
     <ProjectReference Include="$(KunRoot)/src/Kun.Configuration.Platform/Kun.Configuration.Platform.csproj" />
     <ProjectReference Include="$(KunRoot)/src/Kun.Configuration.Secrets/Kun.Configuration.Secrets.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Yarp.ReverseProxy" Version="2.2.0" />
   </ItemGroup>
 </Project>

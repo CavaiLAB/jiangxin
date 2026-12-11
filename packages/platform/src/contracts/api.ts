@@ -17,8 +17,8 @@ export class JxRequestError extends Error {
 
 /** 管理端网关请求错误：携带 HTTP 状态码与字段指针（如 #/approval、#/revision）。 */
 export class RequestError extends JxRequestError {
-  constructor(status: number, pointer = '') {
-    super(status, pointer || String(status), String(status), pointer)
+  constructor(status: number, pointer = '', code?: string, readonly resetAt?: string) {
+    super(status, code ?? (pointer || String(status)), String(status), pointer)
     this.name = 'RequestError'
   }
 }

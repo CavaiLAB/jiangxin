@@ -15,15 +15,17 @@ import {
 } from './api.ts'
 import { ModelForm, ProviderForm } from './Forms.tsx'
 import { BatchForm, batchBody, creditSummary } from './model-config.tsx'
+import { createPlayground } from './playground'
 import { useProviderDirectory } from './use-provider-directory.ts'
 import workshop from './assets/model-workshop.webp'
-import { Brand, kindFor, modalities, presetFor, providers, rowsFor, type ModelRow, type Preset } from './providers.tsx'
+import { Brand, isSelfHostedProvider, kindFor, modalities, presetFor, providers, rowsFor, type ModelRow, type Preset } from './providers.tsx'
 
 export interface PageProps {
   api: ModelGatewayApi
   catalog: Catalog
   onCatalog(value: Catalog): void
   onAccessError(error: unknown): void
+  canLinkDeployment?: boolean
 }
 
 type Editor =
@@ -92,7 +94,7 @@ function ActionMenu({ label, variant = 'ghost', items, onSelect }: {
   )
 }
 
-export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: PageProps) {
+export function ModelServicesPage({ api, catalog, onCatalog, onAccessError, canLinkDeployment = true }: PageProps) {
   const [selected, setSelected] = useState('')
   const supplier = catalog.upstreams.find(s => s.id === selected) ?? catalog.upstreams[0]
   const preset = supplier && presetFor(supplier)
@@ -108,7 +110,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const add = useRef<HTMLButtonElement>(null)
-  const dirId = !preset || preset.id === 'gpustack' || preset.id === 'custom' ? undefined : preset.id
+  const dirId = !preset || preset.id === 'gpuworks' || preset.id === 'custom' ? undefined : preset.id
   const currentDirectory = useProviderDirectory(api.directory, dirId)
   const references = currentDirectory?.data?.models ?? emptyModels
   const rows = useMemo(() => supplier ? rowsFor(supplier, catalog.models, references) : [], [supplier, catalog.models, references])
@@ -287,7 +289,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
                 <div>
                   <div className="supplier-title-line">
                     <h2>{supplier.label}</h2>
-                    <Tag tone="info">{supplier.provider === 'gpustack' ? '自托管' : '公网直连'}</Tag>
+                    <Tag tone="info">{isSelfHostedProvider(supplier.provider) ? '自托管' : '公网直连'}</Tag>
                     {keyCount > 0 ? (
                       <Tag tone="success"><KeyRound size={12} aria-hidden="true" /> 已托管 {keyCount} 组密钥</Tag>
                     ) : supplier.credentialRef ? (
@@ -307,7 +309,7 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
                   icon={<RefreshCw size={14} />}
                   onClick={() => void update(() => api.discover(supplier), '', next => {
                     const refreshed = next.upstreams.find(s => s.id === supplier.id)
-                    if (refreshed?.health !== 'healthy') setError('读取账号模型失败，请检查供应商地址、API Key 和网络，或手动输入模型 ID 配置。')
+                    if (refreshed?.health !== 'healthy' && refreshed?.health !== 'degraded') setError('读取账号模型失败，请检查供应商地址、API Key 和网络，或手动输入模型 ID 配置。')
                     else setNotice(`已同步 ${refreshed.discovered.length} 个可用模型。`)
                   })}
                 >
@@ -424,6 +426,15 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
                             <div>
                               <strong>{r.registered?.label ?? r.reference?.name ?? r.remote}</strong>
                               <code>{r.remote}{r.registered && r.registered.name !== r.remote ? ` → ${r.registered.name}` : ''}</code>
+                              {r.source && (
+                                <small className="policy-note">
+                                  {canLinkDeployment
+                                    ? <a href={import.meta.env.BASE_URL + '?' + new URLSearchParams({
+                                      section: 'inference-deployments', upstream: supplier.id, deployment: String(r.source.deploymentId),
+                                    }).toString()}>来自推理部署 #{r.source.deploymentId}</a>
+                                    : <>来自推理部署 #{r.source.deploymentId}</>}
+                                </small>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -440,8 +451,10 @@ export function ModelServicesPage({ api, catalog, onCatalog, onAccessError }: Pa
                         </td>
                         <td>
                           <span className={'dot-status ' + (r.registered?.enabled ? 'ok' : '')}>
-                            {r.registered ? (r.registered.enabled ? '已开放' : '未开放') : r.discovered ? '账号可用' : r.candidate ? '已选候选' : '参考目录'}
+                            {r.registered ? (r.registered.enabled ? '已开放' : '未开放') : r.source ? '未开放' : r.discovered ? '账号可用' : r.candidate ? '已选候选' : '参考目录'}
                           </span>
+                          {r.source?.health === 'degraded' && <Tag tone="neutral">不可用</Tag>}
+                          {r.source?.health === 'unknown' && <Tag tone="neutral">状态待确认</Tag>}
                           {!!r.registered?.capabilities?.tpm && <small className="policy-note">TPM {r.registered.capabilities.tpm}M</small>}
                         </td>
                         <td>
@@ -570,7 +583,7 @@ type LoadState =
   | { mode: 'ready'; catalog: Catalog }
   | { mode: 'forbidden' | 'failed'; error: string }
 
-function createModelServicesRoute(api: ModelGatewayApi) {
+function createModelServicesRoute(api: ModelGatewayApi, hasDeploymentsPage: () => boolean) {
   return function ModelServicesRoute({ onAccessError }: JxPageProps) {
     const [state, setState] = useState<LoadState>({ mode: 'loading' })
     const [attempt, retry] = useState(0)
@@ -595,6 +608,7 @@ function createModelServicesRoute(api: ModelGatewayApi) {
         <ModelServicesPage
           api={api}
           catalog={state.catalog}
+          canLinkDeployment={hasDeploymentsPage()}
           onCatalog={catalog => setState({ mode: 'ready', catalog })}
           onAccessError={(error) => {
             onAccessError(error)
@@ -621,7 +635,7 @@ export const modelServicesPlugin = {
   name: 'jx.model-services',
   inject: ['jx.pages', 'jx.modelGatewayApi'] as const,
   apply(ctx: Context) {
-    const Component = createModelServicesRoute(ctx['jx.modelGatewayApi'])
+    const Component = createModelServicesRoute(ctx['jx.modelGatewayApi'], () => Boolean(ctx['jx.pages'].findByRoute('inference-deployments')))
     ctx.effect(() => ctx['jx.pages'].register({
       id: 'models',
       routes: ['models'],
@@ -631,5 +645,12 @@ export const modelServicesPlugin = {
       icon: () => <Blocks aria-hidden="true" />,
       Component,
     }), 'jx.model-services: page')
+    const api = ctx['jx.modelGatewayApi']
+    if (api.playgroundModels && api.playgroundChat) {
+      ctx.effect(() => ctx['jx.pages'].register({
+        id: 'models-playground', routes: ['models-playground'], group: '服务管理', label: '试验场',
+        audience: 'workspace', order: 11, icon: () => <Radio aria-hidden="true" />, Component: createPlayground(api),
+      }), 'jx.model-services: playground')
+    }
   },
 }

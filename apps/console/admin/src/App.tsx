@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
+import { isInferenceRoute } from '@jx/inference'
 import { ENTERPRISE_UPDATED_EVENT, SYSTEM_SETTINGS_UPDATED_EVENT, type EnterpriseProfile, type SystemSettings } from '@jx/integrations'
 import { Boxes, Building2, CircleAlert, ExternalLink, LogOut, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -210,8 +211,24 @@ export function App({
   }, [api, auth])
 
   const member = auth.mode === 'ready' && auth.session.kind === 'user' && auth.session.tenantId && auth.session.membershipId
-  const visiblePages = pages.filter(p => (member || p.id !== 'connectors') && (standingEnabled || p.id !== 'identities'))
-  const activePage = visiblePages.find(p => p.routes.includes(route)) ?? visiblePages[0]
+  const [inferencePermissions, setInferencePermissions] = useState<readonly string[]>([])
+  useEffect(() => {
+    const abort = new AbortController()
+    setInferencePermissions([])
+    if (auth.mode !== 'ready' || auth.session.tenantId || !api.inference) return
+    void api.inference.access(abort.signal).then(
+      result => { if (!abort.signal.aborted) setInferencePermissions(result.permissions) },
+      () => { if (!abort.signal.aborted) setInferencePermissions([]) },
+    )
+    return () => abort.abort()
+  }, [auth, api.inference])
+
+  const visiblePages = pages.filter(page =>
+    (member || (page.id !== 'connectors' && page.audience !== 'workspace')) &&
+    (standingEnabled || page.id !== 'identities') &&
+    (!page.permission || inferencePermissions.includes(page.permission)))
+  const directInferencePage = isInferenceRoute(route) ? pages.find(page => page.routes.includes(route)) : undefined
+  const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directInferencePage ?? visiblePages[0]
   const handleAccessError = useCallback((error: unknown) => {
     if (error instanceof ConnectionSessionChanged) { setAuth({ mode: 'loading' }); retry(n => n + 1) }
     else if (error instanceof RequestError && error.status === 401) expire()
@@ -331,13 +348,16 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
   const [invitationTarget, setInvitationTarget] = useState<InvitationTarget | null>(null)
   const [focusedAppCode, setFocusedAppCode] = useState('')
   const refreshSpaces = useCallback(() => setSpaceVersion(value => value + 1), [])
-  const tabs = useWorkspaceTabs({ storageKey, pages, active: activePage, route, preferences: appearance, navigate })
+  const outsideNavigation = activePage && !pages.some(page => page.id === activePage.id)
+  const tabs = useWorkspaceTabs({ storageKey, pages, active: outsideNavigation ? undefined : activePage, route, preferences: appearance, navigate })
   return <ConsoleShell pages={pages} activePage={activePage} activeRoute={route} navigate={navigate}
     session={session} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
     loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
     appearance={appearance} change={change} tabs={tabs} onAccessError={onAccessError}>
     {logoutError && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{logoutError}</NoticeDescription></Notice>}
     <ConnectorWorkspace.Provider value={session}>
+      {outsideNavigation && activePage &&
+        <activePage.Component route={route} navigate={navigatePage} onAccessError={onAccessError} />}
       {pages.map(page => {
         const active = page.id === activePage?.id
         const tab = tabs.tabs.find(item => item.id === page.id)

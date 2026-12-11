@@ -76,3 +76,35 @@ test('集成中心的添加供应商弹窗同样以视口为界：表单在里�
   expect(getComputedStyle(scroll!).overflow).toBe('auto')
   expect(scroll!.contains(within(form!).getByRole('button', { name: '保存配置' }))).toBe(false)
 })
+
+test('GPUWorks 候选模型显示来源与健康，停止后保留模型和开放状态', () => {
+  const base: Catalog = {
+    upstreams: [{
+      id: 'site-gpu', label: 'Jiangxin-匠心模型服务', provider: 'gpuworks',
+      baseUrl: 'https://models.example.test/v1', credentialRef: null, revision: 1,
+      active: null, reviewed: true, health: 'healthy', checkedAt: null, discovered: [],
+      candidateModels: ['site-qwen'], deploymentSources: [{ deploymentId: 12, servedName: 'site-qwen', health: 'degraded' }],
+    }],
+    models: [],
+  }
+  const api = createApi()
+  const onCatalog = vi.fn()
+  const onAccessError = vi.fn()
+  const view = render(<ModelServicesPage api={api} catalog={base} onCatalog={onCatalog} onAccessError={onAccessError} />)
+  const row = screen.getByRole('row', { name: /site-qwen/ })
+  expect(within(row).getByRole('link', { name: '来自推理部署 #12' }).getAttribute('href')).toContain(
+    '?section=inference-deployments&upstream=site-gpu&deployment=12',
+  )
+  expect(within(row).getByText('未开放')).toBeTruthy()
+  expect(within(row).getByText('不可用')).toBeTruthy()
+
+  const registered: Catalog = { ...base, models: [{
+    upstreamId: 'site-gpu', name: 'site-qwen', label: '站点模型', remoteName: 'site-qwen',
+    kind: 'chat', capacity: 8192, allTenants: true, tenants: [], enabled: true, revision: 1,
+  }] }
+  view.rerender(<ModelServicesPage api={api} catalog={registered} onCatalog={onCatalog} onAccessError={onAccessError} />)
+  const existing = screen.getByRole('row', { name: /站点模型/ })
+  expect(within(existing).getByText('已开放')).toBeTruthy()
+  expect(within(existing).getByText('不可用')).toBeTruthy()
+  expect(onCatalog).not.toHaveBeenCalled()
+})
