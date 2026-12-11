@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
+import { RequestError, type AuthorizedClientApp, type EnterpriseSpace, type OperationsApi, type Session } from '../api'
 import {
   collectSubtreeIds, DatePickerBox, IconPickerBox, MENU_ICON_CATALOG, PortalContainerProvider,
   renderMenuIcon, SelectBox, TreeSelectBox,
@@ -20,6 +20,7 @@ export const WorkbenchContext = createContext<{
   selectTenant(id: string): void; refreshSpaces(): void
   invitationTarget: InvitationTarget | null; setInvitationTarget(target: InvitationTarget | null): void
   focusedAppCode?: string; setFocusedAppCode?(code: string): void
+  authorizedApps?: readonly AuthorizedClientApp[]
 } | null>(null)
 
 export function required<T>(method: T | undefined): T {

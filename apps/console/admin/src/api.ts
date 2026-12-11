@@ -9,13 +9,15 @@ import type {
   Capabilities, Catalog, Directory, Model, ModelGatewayApi, ModelInput, Upstream, UpstreamWrite,
 } from '@jx/model-services'
 import type { InferenceApi } from '@jx/inference'
+import { createOtaMarketApi, type OtaMarketApi } from '@jx/ota-market'
 import { RequestError } from '@jx/platform/contracts'
 
-import type { ConsoleAccessStatus, OperationsApi } from './operations-types'
+import type { AppPermissionsSnapshot, ConsoleAccessStatus, OperationsApi } from './operations-types'
 
 export type * from './operations-types'
 export { RequestError }
 export const notificationStreamPath = '/api/integrations/notifications/stream'
+export const APP_CENTER_UPDATED_EVENT = 'jx:app-center-updated'
 export {
   message,
   type ApiKeyInput,
@@ -66,8 +68,10 @@ const prefix = '/api/model-gateway'
 export interface ConsoleApi extends ModelGatewayApi, IntegrationsApi, ConnectorAdminApi {
   operations?: Partial<OperationsApi>
   inference?: InferenceApi
+  otaMarket?: OtaMarketApi
   session(signal?: AbortSignal): Promise<Session>
-  consoleAccess?(signal?: AbortSignal): Promise<ConsoleAccessStatus>
+  consoleAccess?(signal?: AbortSignal, tenantId?: string): Promise<ConsoleAccessStatus>
+  appPermissions?(appCode: string, signal?: AbortSignal): Promise<AppPermissionsSnapshot>
   logout(): Promise<string>
 }
 
@@ -307,7 +311,13 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     playgroundQuota: signal => request('/api/models/me/quota', { signal }),
     playgroundChat: (model, messages) => write('/api/models/v1/chat/completions', 'POST', { model, messages, stream: false }),
     session,
-    consoleAccess: signal => request<ConsoleAccessStatus>('/api/integrations/console-access', { signal }),
+    consoleAccess: (signal, tenantId) =>
+      request<ConsoleAccessStatus>(
+        '/api/integrations/console-access' + (tenantId ? '?tenantId=' + encodeURIComponent(tenantId) : ''),
+        { signal },
+      ),
+    appPermissions: (appCode, signal) =>
+      request<AppPermissionsSnapshot>('/api/integrations/apps/' + encodeURIComponent(appCode) + '/me/permissions', { signal }),
     openAdminView: (expected, signal) => views.open(signal, snapshot(expected)),
     tenantConnectors: signal => request<Items<TenantConnector>>('/api/connections/admin/connectors', { signal }),
     tenantConnectionUsage: signal => request<UsageReport>('/api/connections/admin/usage', { signal }),
@@ -381,6 +391,7 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     publish: (model: Model) => write(prefix + '/models/' + encodeURIComponent(model.name) + (model.enabled ? ':disable' : ':enable'), 'POST', { revision: model.revision }),
     remove: (resource: 'models' | 'upstreams', id: string, revision: number) => write(prefix + '/' + resource + '/' + encodeURIComponent(id), 'DELETE', { revision }),
     discover: (upstream: Upstream) => write(prefix + '/upstreams/' + encodeURIComponent(upstream.id) + ':sync', 'POST', { revision: upstream.revision }),
+    otaMarket: createOtaMarketApi(send),
     async logout(): Promise<string> {
       const path = await endSessionPath()
       await write('/auth/logout', 'POST')

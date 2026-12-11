@@ -466,8 +466,39 @@ export interface AppCenterInput {
   description?: string
   tags?: string[]
   pinned?: boolean
+  deliveryMode?: ApplicationDeliveryMode
+  openMode?: ApplicationOpenMode
+  remoteEntry?: string | null
 }
 
+export type ApplicationDeliveryMode = 'builtin_plugin' | 'remote_plugin' | 'external_sso'
+export type ApplicationOpenMode = 'embed_menu' | 'new_tab'
+
+export interface AuthorizedAppMenu {
+  id: string
+  parentId: string | null
+  code: string
+  name: string
+  icon: string
+  type: number
+  urlAddress?: string
+  sortOrder: number
+  hidden?: boolean
+}
+
+export interface AppPermissionsSnapshot {
+  appCode: string
+  subject: string
+  account: string
+  displayName: string
+  tenantId: string | null
+  tenantName: string | null
+  membershipId: string | null
+  identityRevision: number
+  isAdministrator: boolean
+  menus: string[]
+  buttons: string[]
+}
 export interface AppCenterItem {
   code: string
   name: string
@@ -483,6 +514,9 @@ export interface AppCenterItem {
   description: string
   tags?: string[]
   pinned?: boolean
+  deliveryMode?: ApplicationDeliveryMode
+  openMode?: ApplicationOpenMode
+  remoteEntry?: string | null
   systemScope?: 'system' | 'app'
   menuCount?: number
   totalNodeCount?: number
@@ -496,10 +530,17 @@ export interface AuthorizedClientApp {
   icon: string
   entryUrl: string | null
   description: string
+  enabled?: boolean
+  deliveryMode?: ApplicationDeliveryMode
+  openMode?: ApplicationOpenMode
+  remoteEntry?: string | null
+  menus?: AuthorizedAppMenu[]
+  buttons?: string[]
 }
 
 export interface ConsoleAccessStatus {
   allowed: boolean
+  hasConsoleMenus?: boolean
   isPlatform: boolean
   isAdministrator: boolean
   workspaceName?: string | null

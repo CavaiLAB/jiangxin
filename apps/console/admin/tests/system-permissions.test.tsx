@@ -1218,7 +1218,9 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
       kind: 'official' as const,
       icon: 'bi:cloud-arrow-up-fill',
       oidcClientId: 'ota-market',
-      entryUrl: 'https://ota.deepsingularity.cn',
+      entryUrl: '/admin/?app=ota_market&section=ota-overview',
+      deliveryMode: 'builtin_plugin' as const,
+      openMode: 'embed_menu' as const,
       accessPolicy: 'role_granted' as const,
       enabled: false,
       isBuiltin: true,
@@ -1337,12 +1339,19 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
   expect(await screen.findByText('OTA 软件市场')).toBeTruthy()
   expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
 
-  // 平台超管一键为当前企业空间开通 OTA 软件市场，并校验免二次登录 SSO 桥接跳转地址
-  await user.click(screen.getByRole('button', { name: '为本空间开通' }))
-  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ enabled: true }), 'ota_market'))
-  const otaCard = within(screen.getByText('OTA 软件市场').closest('[role="listitem"]') as HTMLElement)
-  expect(otaCard.getByRole('link', { name: '访问应用' }).getAttribute('href')).toBe(
-    '/auth/sso/launch?target=https%3A%2F%2Fota.deepsingularity.cn',
+  // 平台超管一键安装 OTA 软件市场：默认「嵌入菜单」立即挂载为顶栏一级模块，并支持一键切换为「新页面打开」独立工作区
+  await user.click(screen.getByRole('button', { name: '安装' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ enabled: true, openMode: 'embed_menu' }), 'ota_market'))
+  const topModules = within(screen.getByRole('navigation', { name: '一级模块' }))
+  expect(await topModules.findByRole('button', { name: 'OTA 软件市场' })).toBeTruthy()
+  const otaCard = within(screen.getByRole('heading', { name: 'OTA 软件市场' }).closest('[role="listitem"]') as HTMLElement)
+  expect(otaCard.getByRole('button', { name: '访问应用' })).toBeTruthy()
+  await user.click(otaCard.getByRole('button', { name: '嵌入菜单' }))
+  await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ openMode: 'new_tab' }), 'ota_market'))
+  expect(topModules.queryByRole('button', { name: 'OTA 软件市场' })).toBeNull()
+  const otaCardNewTab = within(screen.getByRole('heading', { name: 'OTA 软件市场' }).closest('[role="listitem"]') as HTMLElement)
+  expect(otaCardNewTab.getByRole('link', { name: '访问应用' }).getAttribute('href')).toBe(
+    '/admin/?app=ota_market&section=ota-overview',
   )
 
   // 创建外部独立业务应用 MES 制造执行系统（含应用标签与免登入口 URL）

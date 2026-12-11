@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import {
-  AppWindow, BellRing, Bot, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  AppWindow, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
   Network, Plug, Puzzle, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
@@ -11,6 +11,7 @@ import { connectorAdminPlugin } from '@jx/connections/admin'
 import { inferencePlugin } from '@jx/inference'
 import { integrationsPlugin } from '@jx/integrations'
 import { modelServicesPlugin } from '@jx/model-services'
+import { createOtaMarketApi, otaMarketPlugin } from '@jx/ota-market'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
@@ -18,6 +19,7 @@ import { ActionsManagement } from './pages/ActionsManagement'
 import { AgentServices } from './pages/AgentServices'
 import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
+import { DshRuntime } from './pages/DshRuntime'
 import { IdentitiesManagement } from './pages/IdentitiesManagement'
 import { McpServices } from './pages/McpServices'
 import { MenusManagement } from './pages/MenusManagement'
@@ -26,13 +28,16 @@ import { PermissionGroups } from './pages/PermissionGroups'
 import { PermissionsManagement } from './pages/PermissionsManagement'
 import { PluginMarketplace } from './pages/PluginMarketplace'
 import { RolesManagement } from './pages/RolesManagement'
+import { UsageQuotas } from './pages/UsageQuotas'
 import { UsersManagement } from './pages/UsersManagement'
 import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
   { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
+  { id: 'dsh-runtime', routes: ['dsh-runtime'], label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
   { id: 'mcp-services', routes: ['mcp-services'], label: 'MCP 服务', group: '智能中心', Icon: Plug, View: McpServices, order: 42 },
   { id: 'plugins', routes: ['plugins'], label: '插件市场', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 43 },
+  { id: 'usage-quotas', routes: ['usage-quotas'], label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 44 },
   { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
   { id: 'users', routes: ['users', 'invitations', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
   { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },
@@ -86,7 +91,9 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     host.ctx.provide('jx.inferenceApi', api.inference)
     await host.ctx.plugin(inferencePlugin)
   }
+  host.ctx.provide('jx.otaMarketApi', api.otaMarket ?? createOtaMarketApi())
   await Promise.all([
+    host.ctx.plugin(otaMarketPlugin),
     host.ctx.plugin(modelServicesPlugin),
     host.ctx.plugin(integrationsPlugin),
     host.ctx.plugin(connectorAdminPlugin),
