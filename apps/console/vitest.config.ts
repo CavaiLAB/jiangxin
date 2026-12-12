@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { runnerLimits, selfHosted } from '../../tools/ci-vitest'
 
 const dshPrimitivesEntry = fileURLToPath(new URL('../../packages/platform/src/standalone/dsh-primitives.ts', import.meta.url))
 
-const selfHosted = process.env.RUNNER_ENVIRONMENT === 'self-hosted'
 const runnerSetup = selfHosted ? ['tests/runner-setup.ts'] : []
 
 export default defineConfig({
@@ -14,8 +14,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'lucide-react'],
   },
   test: {
-    // 一次性来宾上会并行跑多个 jsdom 套件，覆盖率阶段也会重放完整的多步交互。
-    ...(selfHosted ? { maxWorkers: 2, testTimeout: 15_000 } : {}),
+    ...runnerLimits,
     projects: [
       {
         extends: true,
