@@ -3296,3 +3296,401 @@ body[data-ds-dark-theme] .jx-org-tree-pane .jx-tree-row[data-selected=true] {
   .jx-plugin-mode-switch { grid-template-columns: minmax(0, 1fr); }
   .jx-plugin-url-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
+
+/* ── OpenAI 组织分析风格：顶栏时间步进与粒度条 + 左轨子看板与动态持久筛选 + Bento 火花线网格 + 左右分屏对比 ── */
+.jx-analytics-timebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--jx-border);
+  background: var(--jx-surface);
+}
+.jx-window-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: var(--jx-control-height);
+  border: 1px solid var(--jx-border);
+  border-radius: var(--jx-control-radius);
+  background: var(--jx-surface);
+  overflow: hidden;
+}
+.jx-stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--jx-ink);
+  cursor: pointer;
+}
+.jx-stepper-btn:hover:not(:disabled) {
+  background: var(--jx-subtle);
+}
+.jx-stepper-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.jx-stepper-range {
+  padding: 0 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--jx-ink);
+  border-inline: 1px solid var(--jx-border);
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.jx-analytics-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-height: 620px;
+  flex: 1 1 auto;
+}
+.jx-analytics-shell.rail-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.jx-analytics-rail {
+  border-inline-end: 1px solid var(--jx-border);
+  background: color-mix(in srgb, var(--jx-subtle) 55%, var(--jx-surface));
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.jx-analytics-rail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jx-analytics-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--jx-muted);
+  letter-spacing: 0.02em;
+}
+.jx-analytics-clear-btn {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.jx-analytics-clear-btn:hover {
+  background: var(--brand-tint);
+}
+.jx-analytics-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--jx-ink);
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.jx-analytics-nav-btn:hover {
+  background: var(--jx-subtle);
+}
+.jx-analytics-nav-btn.active {
+  background: color-mix(in srgb, var(--brand) 11%, var(--jx-surface));
+  color: var(--brand);
+  font-weight: 600;
+}
+.jx-analytics-facets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 4px;
+}
+.jx-analytics-facets .jx-inline-select-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.jx-analytics-facets .jx-inline-select-field .jx-select-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.jx-analytics-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--jx-surface);
+}
+
+/* 双列细线无间距 Bento 概览火花线网格（对标 OpenAI Analytics Overview） */
+.jx-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--jx-border);
+  background: var(--jx-border);
+  gap: 1px;
+}
+.jx-bento-card {
+  background: var(--jx-surface);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  border: 0;
+  text-align: start;
+  color: var(--jx-ink);
+}
+button.jx-bento-card {
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+button.jx-bento-card:hover {
+  background: color-mix(in srgb, var(--jx-subtle) 72%, var(--jx-surface));
+}
+.jx-bento-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jx-bento-label {
+  font-size: 12.5px;
+  color: var(--jx-muted);
+  font-weight: 500;
+}
+.jx-bento-value {
+  margin-top: 4px;
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--jx-ink);
+}
+.jx-bento-sub {
+  font-size: 12px;
+  color: var(--jx-muted);
+}
+.jx-bento-spark-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jx-sparkline-svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* 交互式时序图表卡片 */
+.jx-timechart-card {
+  margin: 14px 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--jx-border);
+  border-radius: 8px;
+  background: var(--jx-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.jx-timechart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.jx-timechart-title {
+  font-size: 12.5px;
+  color: var(--jx-muted);
+  font-weight: 500;
+}
+.jx-timechart-headline {
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--jx-ink);
+  margin-top: 2px;
+}
+.jx-timechart-sub {
+  font-size: 12px;
+  color: var(--jx-muted);
+  margin-top: 2px;
+}
+.jx-chart-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: var(--jx-control-height);
+  border: 1px solid var(--jx-border);
+  border-radius: var(--jx-control-radius);
+  overflow: hidden;
+  background: var(--jx-surface);
+}
+.jx-chart-type-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--jx-muted);
+  cursor: pointer;
+}
+.jx-chart-type-toggle button.active {
+  background: color-mix(in srgb, var(--brand) 13%, var(--jx-surface));
+  color: var(--brand);
+}
+.jx-timechart-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--jx-subtle);
+  font-size: 12px;
+}
+.jx-timechart-readout .warn { color: #d97706; font-weight: 600; }
+.jx-timechart-readout .err { color: #dc2626; font-weight: 600; }
+.jx-timechart-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.jx-timechart-svg {
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  display: block;
+}
+.jx-timechart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--jx-muted);
+}
+.jx-timechart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 诊断卡片（提示缓存诊断 / 限流归因 / 上下文压缩建议） */
+.jx-diag-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0 20px 14px;
+}
+.jx-diag-card {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--jx-border);
+  background: var(--jx-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jx-diag-card[data-severity="warn"] {
+  border-inline-start: 3px solid #f59e0b;
+}
+.jx-diag-card[data-severity="good"] {
+  border-inline-start: 3px solid #10b981;
+}
+.jx-diag-card[data-severity="info"] {
+  border-inline-start: 3px solid #2563eb;
+}
+.jx-diag-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--jx-ink);
+}
+.jx-diag-detail {
+  font-size: 12.5px;
+  color: var(--jx-muted);
+  line-height: 1.5;
+}
+.jx-diag-rec {
+  font-size: 12px;
+  color: var(--jx-ink);
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--jx-subtle);
+}
+
+/* 表格行内额度水位条 */
+.jx-watermark-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 138px;
+}
+.jx-watermark-top {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.jx-watermark-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--jx-subtle);
+  overflow: hidden;
+}
+.jx-watermark-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* 左右分屏对比仪表板模式（对标 OpenAI Compare Dashboard） */
+.jx-compare-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--jx-border);
+  background: var(--jx-border);
+  gap: 1px;
+}
+.jx-compare-pane {
+  background: var(--jx-surface);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.jx-compare-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--jx-border);
+  background: color-mix(in srgb, var(--jx-subtle) 60%, var(--jx-surface));
+}
+
+@media (max-width: 1040px) {
+  .jx-analytics-shell { grid-template-columns: minmax(0, 1fr); }
+  .jx-analytics-rail { border-inline-end: 0; border-bottom: 1px solid var(--jx-border); }
+  .jx-bento-grid { grid-template-columns: minmax(0, 1fr); }
+  .jx-compare-split { grid-template-columns: minmax(0, 1fr); }
+}

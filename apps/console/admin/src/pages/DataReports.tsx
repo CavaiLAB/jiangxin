@@ -13,9 +13,10 @@ import type {
   Organization,
 } from '../api'
 import {
-  Badge, QueryDate, QuerySelect, ReadStatus, Segments, SpacePicker, Table,
+  Badge, QuerySelect, ReadStatus, Segments, SpacePicker, Table,
   useRead, useSpace, Workspace,
 } from './workbench'
+import { AnalyticsTimeBar, QuotaWatermarkCell, Sparkline } from './AnalyticsWidgets'
 import { SessionTrajectoryModal } from './AiUsageAnalytics'
 import { formatCredits, formatTokensCn } from './UsageQuotas'
 
@@ -66,11 +67,15 @@ function MetricTile({
   tip,
   value,
   sub,
+  sparkValues,
+  sparkColor = '#2563eb',
 }: {
   label: string
   tip: string
   value: string | number
   sub?: string
+  sparkValues?: readonly number[]
+  sparkColor?: string
 }) {
   return (
     <div className="jx-report-metric-tile">
@@ -78,7 +83,12 @@ function MetricTile({
         <span>{label}</span>
         <span className="jx-report-help-dot" title={tip} aria-label={`${label}统计口径`}>?</span>
       </span>
-      <strong className="jx-report-metric-value">{value}</strong>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '8px' }}>
+        <strong className="jx-report-metric-value">{value}</strong>
+        {sparkValues && sparkValues.length > 0 && (
+          <Sparkline values={sparkValues} color={sparkColor} width={68} height={22} />
+        )}
+      </div>
       {sub && <span className="jx-report-metric-sub">{sub}</span>}
     </div>
   )
@@ -183,6 +193,9 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
       skillLoadsCount: number
       totalTokens: number
       totalCredits: number
+      usedCycleCredits?: number
+      cycleCreditLimit?: number | null
+      dailySparkline?: number[]
       dshVersion: string
       runtimeHost: string
       lastActiveDay: string | null
@@ -211,6 +224,9 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
         skillLoadsCount: r?.skillLoadsCount ?? 0,
         totalTokens: r?.totalTokens ?? 0,
         totalCredits: r?.totalCredits ?? 0,
+        usedCycleCredits: r?.usedCycleCredits,
+        cycleCreditLimit: r?.cycleCreditLimit,
+        dailySparkline: r?.dailySparkline,
         dshVersion: r?.dshVersion || '—',
         runtimeHost: r?.runtimeHost || '—',
         lastActiveDay: r?.lastActiveDay ?? null,
@@ -239,6 +255,9 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
           skillLoadsCount: r.skillLoadsCount,
           totalTokens: r.totalTokens,
           totalCredits: r.totalCredits,
+          usedCycleCredits: r.usedCycleCredits,
+          cycleCreditLimit: r.cycleCreditLimit,
+          dailySparkline: r.dailySparkline,
           dshVersion: r.dshVersion,
           runtimeHost: r.runtimeHost,
           lastActiveDay: r.lastActiveDay,
@@ -347,6 +366,23 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
   const wsSbx = report?.workspaceAndSandboxMetrics
   const marketCount = marketplaceState.data?.packages.length ?? 0
 
+  const dailyTrend = report?.dailyTrend ?? []
+  const trendActiveUsers = useMemo(() => dailyTrend.map(d => d.activeUsers), [dailyTrend])
+  const trendActiveMinutes = useMemo(() => dailyTrend.map(d => d.activeMinutes), [dailyTrend])
+  const trendTurns = useMemo(() => dailyTrend.map(d => d.turns), [dailyTrend])
+  const trendPlugins = useMemo(() => dailyTrend.map(d => d.pluginCalls), [dailyTrend])
+  const trendMcp = useMemo(() => dailyTrend.map(d => d.mcpCalls), [dailyTrend])
+  const trendSkills = useMemo(() => dailyTrend.map(d => d.skillLoads), [dailyTrend])
+  const trendTokens = useMemo(() => dailyTrend.map(d => d.tokens), [dailyTrend])
+
+  const activeFacetCount = [orgFilter, versionFilter, hostFilter, tierFilter].filter(Boolean).length
+  function resetReportFacets() {
+    setOrgFilter('')
+    setVersionFilter('')
+    setHostFilter('')
+    setTierFilter('')
+  }
+
   return (
     <Workspace title="数据报表">
       <div className="jx-report-header">
@@ -373,9 +409,16 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
         </div>
       </div>
 
+      <AnalyticsTimeBar
+        windowOptions={dayOptions}
+        windowDays={days}
+        onWindowDaysChange={v => setDays(v as '1' | '7' | '30' | '90')}
+        cutoffDate={cutoffDate}
+        onCutoffDateChange={setCutoffDate}
+        dateAriaLabel="报表截止日期"
+      />
+
       <div className="jx-report-filters" role="region" aria-label="数据报表四维筛选栏">
-        <Segments label="统计周期" options={dayOptions} value={days} change={setDays} />
-        <QueryDate label="截止日期" ariaLabel="报表截止日期" value={cutoffDate} change={setCutoffDate} />
         <SpacePicker items={space.items} tenant={space.tenant} change={id => { space.select(id); setOrgFilter('') }} disabled={space.locked} />
         {orgs.length > 0 && (
           <QuerySelect
@@ -414,6 +457,11 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
           empty="全部额度档位"
           items={(filterOptions?.tiers ?? []).map(t => ({ id: t.id, name: t.name }))}
         />
+        {activeFacetCount > 0 && (
+          <button type="button" className="jx-analytics-clear-btn" onClick={resetReportFacets}>
+            清除维度筛选 ({activeFacetCount})
+          </button>
+        )}
       </div>
 
       <ReadStatus state={reportState} />
@@ -456,6 +504,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 tip="所选统计周期内产生过有效会话、模型调用或插件/工具执行的员工人数"
                 value={activeHeadcount.toLocaleString('zh-CN')}
                 sub={`DAU ${report?.employeeMetrics.dau ?? 0} · WAU ${report?.employeeMetrics.wau ?? 0} · MAU ${report?.employeeMetrics.mau ?? 0}`}
+                sparkValues={trendActiveUsers}
+                sparkColor="#d97706"
               />
               <MetricTile
                 label="活跃率"
@@ -467,6 +517,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 label="每日人均使用时长（分钟）"
                 tip="活跃员工在活跃自然日内的平均有效交互与智能体执行时长"
                 value={report?.employeeMetrics.avgDailyActiveMinutes ?? 0}
+                sparkValues={trendActiveMinutes}
+                sparkColor="#0d9488"
               />
             </div>
           </section>
@@ -501,6 +553,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 label="发送对话轮次数"
                 tip="周期内完成的完整人机交互轮次（Turns）总和"
                 value={(conv?.turnsCount ?? 0).toLocaleString('zh-CN')}
+                sparkValues={trendTurns}
+                sparkColor="#0d9488"
               />
               <MetricTile
                 label="人均对话轮次数"
@@ -541,6 +595,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 label="插件工具调用次数"
                 tip="归属于插件扩展包的工具执行总次数"
                 value={(plug?.totalPluginCalls ?? 0).toLocaleString('zh-CN')}
+                sparkValues={trendPlugins}
+                sparkColor="#2563eb"
               />
               <MetricTile
                 label="人均插件调用次数"
@@ -579,6 +635,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 label="MCP 工具调用次数"
                 tip="周期内所有 mcp:* 工具执行总次数"
                 value={(mcpSkill?.mcpCallCount ?? 0).toLocaleString('zh-CN')}
+                sparkValues={trendMcp}
+                sparkColor="#7c3aed"
               />
               <MetricTile
                 label="技能触发人数"
@@ -595,6 +653,8 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 tip="周期内技能注入上下文与调用的总次数"
                 value={(mcpSkill?.totalSkillLoads ?? 0).toLocaleString('zh-CN')}
                 sub={`人均加载 ${mcpSkill?.avgSkillsPerUser ?? 0} 次`}
+                sparkValues={trendSkills}
+                sparkColor="#a855f7"
               />
             </div>
           </section>
@@ -619,6 +679,14 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                 tip="在 Jx-Sandbox 托管沙箱容器内运行智能体任务的员工人数"
                 value={(wsSbx?.sandboxActiveUsers ?? 0).toLocaleString('zh-CN')}
                 sub={`沙箱会话 ${wsSbx?.sandboxSessionsCount ?? 0} / 桌面 ${wsSbx?.desktopSessionsCount ?? 0}`}
+              />
+              <MetricTile
+                label="Jx-Sandbox 容器活跃时长"
+                tip="周期内云端托管沙箱容器累计运行智能体任务与工具的活跃分钟数"
+                value={`${wsSbx?.sandboxContainerMinutes ?? 0} 分`}
+                sub={`桌面端活跃 ${wsSbx?.desktopActiveMinutes ?? 0} 分`}
+                sparkValues={trendTokens}
+                sparkColor="#ea580c"
               />
               <MetricTile
                 label="创建与修改文件次数"
@@ -695,10 +763,12 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
               '所属部门 / 岗位',
               '状态',
               '额度档位',
+              '趋势',
               '活跃天数 / 日均时长',
               '会话 / 轮次',
               '插件 / MCP / 技能调用',
               '累计 Token / 积分',
+              '本周期额度水位',
               '版本与载体',
               '最后活跃日',
             ]}
@@ -719,6 +789,7 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                     ? <Badge key="st" tone="amber">近期沉默</Badge>
                     : <Badge key="st" tone="neutral">未激活</Badge>,
                 <Badge key="t" tone="blue">{e.tierName}</Badge>,
+                <Sparkline key="sp" values={e.dailySparkline ?? (e.activeInWindow ? trendTokens : [0, 0])} color="#2563eb" width={72} height={22} />,
                 `${e.activeDays} 天 / ${e.avgDailyMinutes} 分`,
                 `${e.sessionsCount} / ${e.turnsCount}`,
                 `插件 ${e.pluginCallsCount} · MCP ${e.mcpCallsCount} · 技能 ${e.skillLoadsCount}`,
@@ -726,6 +797,12 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                   <strong>{formatTokensCn(e.totalTokens)}</strong>
                   <div className="jx-muted">{formatCredits(e.totalCredits)}</div>
                 </div>,
+                <QuotaWatermarkCell
+                  key="wm"
+                  used={e.usedCycleCredits ?? e.totalCredits}
+                  limit={e.cycleCreditLimit}
+                  formatAmount={formatCredits}
+                />,
                 <div>
                   <code>{e.dshVersion}</code>
                   <div className="jx-muted">{e.runtimeHost === 'jx-sandbox' ? 'Jx-Sandbox' : e.runtimeHost === 'desktop' ? 'Desktop' : e.runtimeHost}</div>
@@ -744,6 +821,7 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
           columns={[
             '插件名称与包名',
             '分类与策略',
+            '趋势',
             '启用覆盖人数 / 覆盖率',
             '周期活跃人数',
             '工具调用次数',
@@ -766,6 +844,7 @@ export function DataReports({ api, navigate, onAccessError }: JxPageProps & { ap
                     ? <Badge tone="green">后端默认启用</Badge>
                     : <Badge tone="amber">按需启用</Badge>}
               </div>,
+              <Sparkline key="sp" values={p.dailySparkline ?? trendPlugins} color="#0d9488" width={72} height={22} />,
               `${p.enabledUsers} 人 (${p.coveragePercent}%)`,
               `${p.activeUsers} 人`,
               <strong>{p.callCount.toLocaleString('zh-CN')}</strong>,
