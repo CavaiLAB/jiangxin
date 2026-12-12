@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config'
 
 const dshPrimitivesEntry = fileURLToPath(new URL('../../packages/platform/src/standalone/dsh-primitives.ts', import.meta.url))
 
+const selfHosted = process.env.RUNNER_ENVIRONMENT === 'self-hosted'
+const runnerSetup = selfHosted ? ['tests/runner-setup.ts'] : []
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -12,12 +15,13 @@ export default defineConfig({
   },
   test: {
     // 一次性来宾上会并行跑多个 jsdom 套件，覆盖率阶段也会重放完整的多步交互。
-    ...(process.env.RUNNER_ENVIRONMENT === 'self-hosted' ? { testTimeout: 15_000 } : {}),
+    ...(selfHosted ? { maxWorkers: 2, testTimeout: 15_000 } : {}),
     projects: [
       {
         extends: true,
         test: {
           name: 'admin',
+          setupFiles: runnerSetup,
           include: ['admin/tests/**/*.test.{ts,tsx}'],
         },
       },
@@ -27,7 +31,7 @@ export default defineConfig({
           name: 'auth',
           environment: 'jsdom',
           include: ['auth/tests/**/*.test.{ts,tsx}'],
-          setupFiles: ['auth/tests/setup.ts'],
+          setupFiles: [...runnerSetup, 'auth/tests/setup.ts'],
           restoreMocks: true,
         },
       },

@@ -12,6 +12,7 @@
     "auth/tests",
     "auth/e2e",
     "scripts",
+    "tests/runner-setup.ts",
     "vite.admin.config.ts",
     "vite.auth.config.ts",
     "vitest.config.ts",
