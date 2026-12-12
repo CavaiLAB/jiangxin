@@ -1499,6 +1499,9 @@ export interface DataReportsMemberRow {
   totalTokens: number
   cachedTokens: number
   totalCredits: number
+  usedCycleCredits?: number
+  cycleCreditLimit?: number | null
+  dailySparkline?: number[]
   dshVersion: string
   runtimeHost: string
   enabledPluginsCount: number
@@ -1522,6 +1525,7 @@ export interface DataReportsPluginRow {
   errorCount: number
   errorRatePercent: number
   avgSchemaTokens: number
+  dailySparkline?: number[]
 }
 
 export interface DataReportsSourceRow {
@@ -1629,6 +1633,8 @@ export interface DataReportsOverview {
     sandboxActiveUsers: number
     sandboxSessionsCount: number
     desktopSessionsCount: number
+    sandboxContainerMinutes?: number
+    desktopActiveMinutes?: number
     filesRead: number
     filesWritten: number
     linesAdded: number
@@ -1661,11 +1667,184 @@ export interface ContextCompositionCategory {
   percent: number
 }
 
+export type AnalyticsGranularity = 'auto' | '1d' | '1h' | '1m'
+
+export interface AiUsageTimeBucket {
+  bucket: string
+  label: string
+  requests: number
+  succeededRequests: number
+  failedRequests: number
+  rateLimitedRequests: number
+  tokens: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  uncachedInputTokens: number
+  reasoningTokens: number
+  credits: number
+  avgTtftMs: number
+  p95TtftMs: number
+  tokensPerSec: number
+  peakTpm: number
+  tpmUtilizationPercent: number
+  activeUsers: number
+  byModel?: { key: string; requests: number; tokens: number; credits: number }[]
+  byHost?: { key: string; requests: number; tokens: number; credits: number }[]
+  byStatus?: { key: string; count: number }[]
+}
+
+export interface PromptCachingDiagnostic {
+  code: string
+  severity: 'good' | 'info' | 'warn'
+  affectedCount: number
+  title: string
+  detail: string
+  recommendation: string
+}
+
+export interface PromptCachingOverview {
+  cacheHitPercent: number
+  readsPerWrite: number
+  inputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  uncachedInputTokens: number
+  estimatedSavedCredits: number
+  byModel: {
+    model: string
+    upstreamId: string
+    inputTokens: number
+    cacheReadTokens: number
+    cacheWriteTokens: number
+    uncachedTokens: number
+    hitPercent: number
+    readsPerWrite: number
+    savedCredits: number
+  }[]
+  diagnostics: PromptCachingDiagnostic[]
+}
+
+export interface RateLimitsOverview {
+  configuredTpm: number
+  recentTpm: number
+  recentUtilizationPercent: number
+  peakTpm: number
+  peakUtilizationPercent: number
+  minutesAtLimit: number
+  totalThrottledRequests: number
+  reasons: { reason: string; label: string; count: number; percent: number }[]
+  byModel: {
+    model: string
+    configuredTpm: number
+    hasExplicitLimit: boolean
+    peakTpm: number
+    peakPercent: number
+    throttledRequests: number
+    totalRequests: number
+  }[]
+  topThrottledEntities: {
+    kind: 'user' | 'model' | string
+    id: string
+    label: string
+    count: number
+    percent: number
+  }[]
+}
+
+export interface CompactionAnalyticsOverview {
+  totalCompactions: number
+  affectedSessions: number
+  totalSessions: number
+  affectedSessionPercent: number
+  avgFirstCompactionTurn: number
+  estimatedPrunedTokens: number
+  prunedReasoningTokens: number
+  reasons: { reason: string; label: string; count: number; percent: number }[]
+  sessions: {
+    sessionId: string
+    tenantId: string
+    subject: string
+    displayName: string | null
+    title: string
+    runtimeHost: string
+    turns: number
+    compactions: number
+    firstCompactionTurn: number
+    estimatedPrunedTokens: number
+    totalTokens: number
+    totalCredits: number
+    lastActiveAt: string
+  }[]
+}
+
+export interface ApiErrorsOverview {
+  totalErrors: number
+  errorRatePercent: number
+  byStatusCode: { httpStatus: number; category: string; count: number; percent: number }[]
+  topContributors: { kind: string; id: string; label: string; count: number; percent: number; primaryStatus: number }[]
+  recentErrors: {
+    id: string
+    requestId: string
+    occurredAt: string
+    httpStatus: number
+    category: string
+    errorCode: string | null
+    finishReason: string
+    logicalModel: string
+    upstreamId: string
+    subject: string
+    displayName: string | null
+    sessionId: string | null
+  }[]
+}
+
+export interface ServiceHealthOverview {
+  availabilityPercent: number
+  server5xxCount: number
+  client4xxCount: number
+  rateLimited429Count: number
+  avgRequestsPerMinute: number
+  upstreams: {
+    upstreamId: string
+    label: string
+    provider: string
+    probeHealth: string
+    requests: number
+    availabilityPercent: number
+    error5xxCount: number
+    rateLimitedCount: number
+    avgTtftMs: number
+    p95TtftMs: number
+    tokensPerSec: number
+    cacheHitPercent: number
+  }[]
+}
+
+export interface AgentAndSandboxSplit {
+  agentRequests: number
+  directApiRequests: number
+  subagentRequests: number
+  toolBearingRequests: number
+  sandboxRequests: number
+  desktopRequests: number
+  sandboxContainerMinutes: number
+}
+
 export interface AiUsageAnalyticsOverview {
   asOf: string
   fromDay: string
   toDay: string
   windowDays: number
+  effectiveGranularity?: '1d' | '1h' | '1m'
+  filterOptions?: {
+    models: string[]
+    upstreams: string[]
+    dshVersions: string[]
+    runtimeHosts: string[]
+    httpStatuses: number[]
+  }
   summary: {
     totalTokens: number
     inputTokens: number
@@ -1673,7 +1852,9 @@ export interface AiUsageAnalyticsOverview {
     reasoningTokens: number
     cacheReadTokens: number
     cacheWriteTokens: number
+    uncachedInputTokens?: number
     cacheHitPercent: number
+    cacheReadsPerWrite?: number
     estimatedSavedCredits: number
     totalCredits: number
     grantedPoolCredits: number
@@ -1683,6 +1864,9 @@ export interface AiUsageAnalyticsOverview {
     failedRequests: number
     cancelledRequests: number
     successRatePercent: number
+    availabilityPercent?: number
+    peakTpmUtilizationPercent?: number
+    minutesAtRateLimit?: number
     avgTtftMs: number
     p50TtftMs: number
     p95TtftMs: number
@@ -1690,6 +1874,8 @@ export interface AiUsageAnalyticsOverview {
     totalLlmMs: number
     totalToolMs: number
     activeSessions: number
+    compactedSessions?: number
+    sandboxContainerMinutes?: number
     activeUsers: number
   }
   contextComposition: {
@@ -1710,6 +1896,13 @@ export interface AiUsageAnalyticsOverview {
     toolMs: number
     totalMs: number
   }
+  promptCaching?: PromptCachingOverview
+  rateLimits?: RateLimitsOverview
+  compactionAnalytics?: CompactionAnalyticsOverview
+  apiErrors?: ApiErrorsOverview
+  serviceHealth?: ServiceHealthOverview
+  agentAndSandboxSplit?: AgentAndSandboxSplit
+  timeSeries?: AiUsageTimeBucket[]
   dailySeries: {
     day: string
     requests: number
@@ -1748,6 +1941,8 @@ export interface AiUsageAnalyticsOverview {
     tierId: string
     tierName: string
     requests: number
+    rateLimitedRequests?: number
+    failedRequests?: number
     sessions: number
     turns: number
     toolCalls: number
@@ -1756,8 +1951,13 @@ export interface AiUsageAnalyticsOverview {
     outputTokens: number
     cachedTokens: number
     cacheHitPercent: number
+    cacheReadsPerWrite?: number
     reasoningTokens: number
     totalCredits: number
+    usedCycleCredits?: number
+    cycleCreditLimit?: number | null
+    cycleUtilizationPercent?: number
+    dailySparkline?: number[]
     avgTtftMs: number
     dshVersion: string
     runtimeHost: string
@@ -1774,6 +1974,9 @@ export interface AiUsageAnalyticsQuery {
   model?: string
   dshVersion?: string
   runtimeHost?: string
+  granularity?: AnalyticsGranularity
+  upstreamId?: string
+  httpStatus?: number
 }
 
 export interface CreditsLedgerItem {
@@ -1871,8 +2074,11 @@ export interface AiCallLogQuery {
   agentRole?: string
   runtimeHost?: string
   status?: string
+  httpStatus?: number
   minTtftMs?: number
   days?: number
+  from?: string
+  to?: string
   q?: string
   offset?: number
   limit?: number

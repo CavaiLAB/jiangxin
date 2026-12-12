@@ -1093,4 +1093,400 @@ describe('数据报表与 AI 用量深度分析工作台', () => {
     fireEvent.click(screen.getByText('AI 用量分析'))
     expect(nav).toHaveBeenCalledWith('ai-usage-analytics')
   })
+
+  it('AiUsageAnalytics 支持左轨八大专项看板（提示缓存复用诊断 / TPM 速率水位与 429 归因 / 上下文压缩 / 错误与上游健康）、时间步进与多粒度切换及左右分屏对比模式', async () => {
+    const richAnalytics: AiUsageAnalyticsOverview = {
+      asOf: '2026-12-12T10:00:00Z',
+      fromDay: '2026-12-06',
+      toDay: '2026-12-12',
+      windowDays: 7,
+      effectiveGranularity: '1h',
+      filterOptions: {
+        models: ['deepseek-reasoner', 'qwen3-coder'],
+        upstreams: ['ds-prod', 'gpuworks-hq'],
+        dshVersions: ['0.2.2-rc.5'],
+        runtimeHosts: ['desktop', 'jx-sandbox'],
+        httpStatuses: [200, 400, 429, 502],
+      },
+      summary: {
+        totalTokens: 96_000_000,
+        inputTokens: 84_000_000,
+        outputTokens: 12_000_000,
+        cacheReadTokens: 67_200_000,
+        cacheWriteTokens: 8_400_000,
+        uncachedInputTokens: 8_400_000,
+        reasoningTokens: 4_800_000,
+        cacheHitPercent: 80.0,
+        cacheReadsPerWrite: 8.0,
+        estimatedSavedCredits: 5280,
+        totalCredits: 14_200,
+        grantedPoolCredits: 50_000,
+        totalRequests: 820,
+        succeededRequests: 798,
+        failedRequests: 6,
+        rateLimitedRequests: 14,
+        cancelledRequests: 2,
+        successRatePercent: 97.3,
+        availabilityPercent: 99.39,
+        peakTpmUtilizationPercent: 88.5,
+        minutesAtRateLimit: 3,
+        avgTtftMs: 640,
+        p50TtftMs: 520,
+        p95TtftMs: 1480,
+        avgDecodeTokensPerSec: 74.5,
+        totalLlmMs: 620_000,
+        totalToolMs: 410_000,
+        activeSessions: 48,
+        compactedSessions: 6,
+        sandboxContainerMinutes: 186.5,
+        activeUsers: 5,
+      },
+      contextComposition: {
+        system: 8_000_000,
+        tools: 18_000_000,
+        user: 6_000_000,
+        inject: 4_000_000,
+        skill: 8_000_000,
+        toolCallResult: 40_000_000,
+        reasoning: 4_800_000,
+        answer: 7_200_000,
+        total: 96_000_000,
+        categories: [
+          { key: 'system', label: '系统提示词', tokens: 8_000_000, percent: 8.3 },
+          { key: 'tools', label: '工具定义 Schema', tokens: 18_000_000, percent: 18.8 },
+          { key: 'user', label: '用户消息', tokens: 6_000_000, percent: 6.3 },
+          { key: 'inject', label: '注入上下文', tokens: 4_000_000, percent: 4.2 },
+          { key: 'skill', label: '技能注入', tokens: 8_000_000, percent: 8.3 },
+          { key: 'toolCallResult', label: '工具调用与结果', tokens: 40_000_000, percent: 41.7 },
+          { key: 'reasoning', label: '深度思考', tokens: 4_800_000, percent: 5.0 },
+          { key: 'answer', label: '助手回答', tokens: 7_200_000, percent: 7.5 },
+        ],
+      },
+      timingBreakdown: { ttftMs: 140_000, decodeMs: 480_000, toolMs: 410_000, totalMs: 1_030_000 },
+      promptCaching: {
+        cacheHitPercent: 80.0,
+        readsPerWrite: 8.0,
+        inputTokens: 84_000_000,
+        cacheReadTokens: 67_200_000,
+        cacheWriteTokens: 8_400_000,
+        uncachedInputTokens: 8_400_000,
+        estimatedSavedCredits: 5280,
+        byModel: [
+          {
+            model: 'deepseek-reasoner',
+            upstreamId: 'ds-prod',
+            inputTokens: 70_000_000,
+            cacheReadTokens: 58_000_000,
+            cacheWriteTokens: 6_000_000,
+            uncachedTokens: 6_000_000,
+            hitPercent: 82.9,
+            readsPerWrite: 9.67,
+            savedCredits: 4600,
+          },
+        ],
+        diagnostics: [
+          {
+            code: 'tool_schema_drift',
+            severity: 'warn',
+            affectedCount: 3,
+            title: '工具 Schema 变动或前缀占比偏高',
+            detail: '检测到 3 个会话运行中途工具数量变动',
+            recommendation: '固定 MCP 工具注册顺序',
+          },
+        ],
+      },
+      rateLimits: {
+        configuredTpm: 4_000_000,
+        recentTpm: 620_000,
+        recentUtilizationPercent: 15.5,
+        peakTpm: 3_540_000,
+        peakUtilizationPercent: 88.5,
+        minutesAtLimit: 3,
+        totalThrottledRequests: 14,
+        reasons: [
+          { reason: 'tpm_rate_limit', label: '模型/网关 TPM 速率限流', count: 5, percent: 35.7 },
+          { reason: 'member_quota_exhausted', label: '员工周期积分/Token 额度耗尽', count: 7, percent: 50.0 },
+          { reason: 'upstream_rate_limit', label: '上游供应商 429 限流', count: 2, percent: 14.3 },
+        ],
+        byModel: [
+          {
+            model: 'deepseek-reasoner',
+            configuredTpm: 3_000_000,
+            hasExplicitLimit: true,
+            peakTpm: 2_760_000,
+            peakPercent: 92.0,
+            throttledRequests: 12,
+            totalRequests: 610,
+          },
+        ],
+        topThrottledEntities: [
+          { kind: 'user', id: 'u-dawn', label: 'DAWNLEE', count: 7, percent: 50.0 },
+        ],
+      },
+      compactionAnalytics: {
+        totalCompactions: 9,
+        affectedSessions: 6,
+        totalSessions: 48,
+        affectedSessionPercent: 12.5,
+        avgFirstCompactionTurn: 7.5,
+        estimatedPrunedTokens: 6_400_000,
+        prunedReasoningTokens: 1_900_000,
+        reasons: [
+          { reason: 'window_watermark', label: '上下文窗口高水位自动压缩（DSH Compaction）', count: 9, percent: 45 },
+          { reason: 'reasoning_turn_strip', label: '跨轮次历史深度思考块移除', count: 11, percent: 55 },
+        ],
+        sessions: [
+          {
+            sessionId: 'sess-root-1',
+            tenantId: 't-1',
+            subject: 'u-dawn',
+            displayName: 'DAWNLEE',
+            title: '学习 DSH 框架并上手 Agent Runtime 与 Cordis',
+            runtimeHost: 'jx-sandbox',
+            turns: 14,
+            compactions: 2,
+            firstCompactionTurn: 7,
+            estimatedPrunedTokens: 1_850_000,
+            totalTokens: 5_200_000,
+            totalCredits: 820,
+            lastActiveAt: '2026-12-12T09:30:00Z',
+          },
+        ],
+      },
+      apiErrors: {
+        totalErrors: 20,
+        errorRatePercent: 2.4,
+        byStatusCode: [
+          { httpStatus: 429, category: '速率限制或周期配额拦截 (429)', count: 14, percent: 70 },
+          { httpStatus: 502, category: '上游推理服务不可用 (502/503)', count: 6, percent: 30 },
+        ],
+        topContributors: [
+          { kind: 'model', id: 'deepseek-reasoner', label: 'deepseek-reasoner（ds-prod）', count: 15, percent: 75, primaryStatus: 429 },
+        ],
+        recentErrors: [
+          {
+            id: 'err-1',
+            requestId: 'req-502-upstream',
+            occurredAt: '2026-12-12T09:15:00Z',
+            httpStatus: 502,
+            category: '上游推理服务不可用 (502/503)',
+            errorCode: 'BAD_GATEWAY',
+            finishReason: 'error',
+            logicalModel: 'deepseek-reasoner',
+            upstreamId: 'ds-prod',
+            subject: 'u-dawn',
+            displayName: 'DAWNLEE',
+            sessionId: null,
+          },
+        ],
+      },
+      serviceHealth: {
+        availabilityPercent: 99.39,
+        server5xxCount: 5,
+        client4xxCount: 1,
+        rateLimited429Count: 14,
+        avgRequestsPerMinute: 0.08,
+        upstreams: [
+          {
+            upstreamId: 'ds-prod',
+            label: 'DeepSeek 生产集群',
+            provider: 'openai-compatible',
+            probeHealth: 'healthy',
+            requests: 610,
+            availabilityPercent: 99.18,
+            error5xxCount: 5,
+            rateLimitedCount: 12,
+            avgTtftMs: 680,
+            p95TtftMs: 1520,
+            tokensPerSec: 72.1,
+            cacheHitPercent: 82.9,
+          },
+        ],
+      },
+      agentAndSandboxSplit: {
+        agentRequests: 790,
+        directApiRequests: 30,
+        subagentRequests: 140,
+        toolBearingRequests: 680,
+        sandboxRequests: 510,
+        desktopRequests: 310,
+        sandboxContainerMinutes: 186.5,
+      },
+      timeSeries: [
+        {
+          bucket: '2026-12-12T08:00',
+          label: '08:00',
+          requests: 42,
+          succeededRequests: 40,
+          failedRequests: 1,
+          rateLimitedRequests: 1,
+          tokens: 5_200_000,
+          inputTokens: 4_600_000,
+          outputTokens: 600_000,
+          cacheReadTokens: 3_680_000,
+          cacheWriteTokens: 460_000,
+          uncachedInputTokens: 460_000,
+          reasoningTokens: 220_000,
+          credits: 760,
+          avgTtftMs: 610,
+          p95TtftMs: 1320,
+          tokensPerSec: 76,
+          peakTpm: 1_800_000,
+          tpmUtilizationPercent: 45,
+          activeUsers: 4,
+          byModel: [{ key: 'deepseek-reasoner', requests: 34, tokens: 4_400_000, credits: 640 }],
+          byHost: [{ key: 'jx-sandbox', requests: 28, tokens: 3_600_000, credits: 520 }],
+          byStatus: [{ key: '200', count: 40 }, { key: '429', count: 1 }, { key: '502', count: 1 }],
+        },
+        {
+          bucket: '2026-12-12T09:00',
+          label: '09:00',
+          requests: 64,
+          succeededRequests: 58,
+          failedRequests: 2,
+          rateLimitedRequests: 4,
+          tokens: 8_400_000,
+          inputTokens: 7_400_000,
+          outputTokens: 1_000_000,
+          cacheReadTokens: 6_000_000,
+          cacheWriteTokens: 700_000,
+          uncachedInputTokens: 700_000,
+          reasoningTokens: 410_000,
+          credits: 1210,
+          avgTtftMs: 660,
+          p95TtftMs: 1490,
+          tokensPerSec: 73,
+          peakTpm: 3_540_000,
+          tpmUtilizationPercent: 88.5,
+          activeUsers: 5,
+          byModel: [{ key: 'deepseek-reasoner', requests: 52, tokens: 7_100_000, credits: 1020 }],
+          byHost: [{ key: 'jx-sandbox', requests: 44, tokens: 6_100_000, credits: 880 }],
+          byStatus: [{ key: '200', count: 58 }, { key: '429', count: 4 }, { key: '502', count: 2 }],
+        },
+      ],
+      dailySeries: [],
+      models: [
+        {
+          model: 'deepseek-reasoner',
+          upstreamId: 'ds-prod',
+          requests: 610,
+          tokens: 78_000_000,
+          inputTokens: 70_000_000,
+          outputTokens: 8_000_000,
+          cachedTokens: 58_000_000,
+          cacheHitPercent: 82.9,
+          reasoningTokens: 4_800_000,
+          credits: 11_600,
+          avgTtftMs: 680,
+          p95TtftMs: 1520,
+          tokensPerSec: 72.1,
+          errorRatePercent: 2.8,
+        },
+      ],
+      efforts: [{ effort: 'high', requests: 500, percent: 61, tokens: 68_000_000, credits: 10_200 }],
+      runModes: [{ mode: 'goal', requests: 420, tokens: 56_000_000, credits: 8400 }],
+      users: [
+        {
+          tenantId: 't-1',
+          subject: 'u-dawn',
+          displayName: 'DAWNLEE',
+          handle: '@idadawn',
+          tierId: 'pro',
+          tierName: '专业研发档',
+          requests: 520,
+          rateLimitedRequests: 7,
+          failedRequests: 2,
+          sessions: 24,
+          turns: 120,
+          toolCalls: 196,
+          totalTokens: 54_000_000,
+          inputTokens: 48_000_000,
+          outputTokens: 6_000_000,
+          cachedTokens: 39_600_000,
+          cacheHitPercent: 82.5,
+          cacheReadsPerWrite: 8.8,
+          reasoningTokens: 3_100_000,
+          totalCredits: 8100,
+          usedCycleCredits: 12_400,
+          cycleCreditLimit: 38_000,
+          cycleUtilizationPercent: 32.6,
+          dailySparkline: [4_200_000, 6_800_000, 9_100_000, 8_400_000],
+          avgTtftMs: 650,
+          dshVersion: '0.2.2-rc.5',
+          runtimeHost: 'jx-sandbox',
+          lastActiveAt: '2026-12-12T09:45:00Z',
+        },
+      ],
+    }
+
+    const ops: Partial<OperationsApi> = {
+      spaces: vi.fn().mockResolvedValue({ items: [] }),
+      members: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      aiUsageAnalytics: vi.fn().mockResolvedValue(richAnalytics),
+      aiCallLogs: vi.fn().mockResolvedValue({ total: 0, offset: 0, limit: 30, items: [] }),
+      sessionTrajectory: vi.fn().mockResolvedValue(mockTrajectory),
+    }
+
+    render(<AiUsageAnalytics route="ai-usage-analytics" navigate={vi.fn()} onAccessError={vi.fn()} api={ops} />)
+    await waitFor(() => expect(screen.getByText(/80%\s*·\s*8×/)).toBeTruthy())
+
+    // 1. 验证时间区间向前步进 + 1 小时粒度切换
+    fireEvent.click(screen.getByRole('button', { name: '之前 30 天' }))
+    fireEvent.click(screen.getByText('1 小时'))
+    await waitFor(() =>
+      expect(ops.aiUsageAnalytics).toHaveBeenCalledWith(
+        expect.objectContaining({
+          granularity: '1h',
+          from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+
+    // 2. 点击 Bento 概览卡钻取到「提示缓存诊断」，验证 Reads/Write 倍数与失效诊断卡片
+    fireEvent.click(screen.getByText('提示缓存诊断'))
+    await waitFor(() => expect(screen.getByRole('region', { name: '提示缓存诊断建议' })).toBeTruthy())
+    expect(screen.getByText('工具 Schema 变动或前缀占比偏高')).toBeTruthy()
+    expect(screen.getByText('9.67×')).toBeTruthy()
+
+    // 3. 切换到「速率限制与配额」，验证 TPM 100% 容量上限与 429 双源归因
+    fireEvent.click(screen.getByText('速率限制与配额'))
+    await waitFor(() => expect(screen.getByRole('region', { name: '速率限制与容量水位' })).toBeTruthy())
+    expect(screen.getByText('员工周期积分/Token 额度耗尽')).toBeTruthy()
+    expect(screen.getByText('模型/网关 TPM 速率限流')).toBeTruthy()
+    expect(screen.getByText('100% 容量上限')).toBeTruthy()
+
+    // 4. 切换到「上下文压缩与裁剪」，验证压缩会话穿透查看轨迹
+    fireEvent.click(screen.getByText('上下文压缩与裁剪'))
+    await waitFor(() => expect(screen.getByRole('region', { name: '上下文压缩与推理裁剪概览' })).toBeTruthy())
+    expect(screen.getByText('12.5%')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '查看轨迹' }))
+    await waitFor(() => expect(screen.getByText(/会话调用轨迹与上下文检查器/)).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('关闭'))
+
+    // 5. 切换到「API 错误与健康度」，验证 HTTP 状态码拆解、多上游健康矩阵与点击下钻调用日志
+    fireEvent.click(screen.getByText('API 错误与健康度'))
+    await waitFor(() => expect(screen.getByText('DeepSeek 生产集群')).toBeTruthy())
+    expect(screen.getByText('上游推理服务不可用 (502/503)')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: '查看日志' })[0]!)
+    await waitFor(() =>
+      expect(ops.aiCallLogs).toHaveBeenCalledWith(
+        expect.objectContaining({ httpStatus: 429, status: 'rate_limited' }),
+        expect.any(AbortSignal),
+      ),
+    )
+
+    // 6. 开启「对比仪表板」左右分屏模式并切换右侧切片为仅云沙箱
+    fireEvent.click(screen.getByRole('button', { name: '开启对比仪表板' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: '对比仪表板分屏视图' })).toBeTruthy())
+    pickOption('右侧仪表板对比切片', '仅云沙箱 (Jx-Sandbox)')
+    await waitFor(() =>
+      expect(ops.aiUsageAnalytics).toHaveBeenCalledWith(
+        expect.objectContaining({ runtimeHost: 'jx-sandbox' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '退出对比仪表板' }))
+  })
 })
