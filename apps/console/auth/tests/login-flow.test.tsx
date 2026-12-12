@@ -25,6 +25,23 @@ async function signIn(user: ReturnType<typeof renderAt>['user'], identifier = 'd
 }
 
 describe('登录页的三种结果', () => {
+  it('已完成改密但无法建立会话时使用新密码重新登录，不再提交改密', async () => {
+    const api = fakeApi({
+      login: async () => ({ kind: 'change-password', ticket: ticket() }),
+      changePassword: async () => { throw apiError(409, 'PASSWORD_CHANGED_LOGIN_REQUIRED') },
+    })
+    const { user } = await openLogin(api)
+    await signIn(user)
+    await user.type(await screen.findByLabelText('新密码'), 'New-password-1')
+    await user.type(screen.getByLabelText('确认新密码'), 'New-password-1')
+    await user.click(screen.getByRole('button', { name: '保存并继续' }))
+    expect(await screen.findByText('新密码已保存。请使用新密码重新登录。')).toBeTruthy()
+    expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('')
+    expect(screen.queryByLabelText('确认新密码')).toBeNull()
+    expect(api.changePassword).toHaveBeenCalledTimes(1)
+    expect(nav.assign).not.toHaveBeenCalled()
+  })
+
   it('直接登录成功：回到授权请求', async () => {
     const api = fakeApi()
     const { user } = await openLogin(api)

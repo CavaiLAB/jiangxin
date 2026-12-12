@@ -33,6 +33,7 @@ const CODE_MESSAGES: Partial<Record<string, MessageKey>> = {
   MFA_UNAVAILABLE: 'error.mfa',
   LOGIN_TICKET_INVALID: 'error.ticketInvalid',
   PASSWORD_REUSED: 'error.passwordReused',
+  PASSWORD_CHANGED_LOGIN_REQUIRED: 'error.passwordSaved',
   AUTH_BINDING_CONFLICT: 'error.bindingConflict',
   AUTH_BINDING_EXPIRED: 'error.bindingExpired',
   AUTH_CONNECTOR_DENIED: 'error.connectorDenied',
@@ -80,7 +81,7 @@ export function describeError(error: unknown, t: Translate): string {
 /** 错误之后页面怎么办。 */
 export function errorAction(error: unknown): ErrorAction {
   if (!(error instanceof IdentityApiError)) return 'show'
-  if (error.code === 'LOGIN_TICKET_INVALID' || error.code === 'AUTH_BINDING_EXPIRED') return 'restart'
+  if (error.code === 'LOGIN_TICKET_INVALID' || error.code === 'AUTH_BINDING_EXPIRED' || error.code === 'PASSWORD_CHANGED_LOGIN_REQUIRED') return 'restart'
   if (error.code === 'INVALID_CREDENTIALS') return 'retype-password'
   if (error.code === 'UNAUTHENTICATED' || (error.code === null && error.status === 401)) return 'reauthenticate'
   return 'show'
