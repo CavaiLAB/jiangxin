@@ -50,7 +50,7 @@ jobs:
   check:
     name: 安装、检查与构建
     runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
