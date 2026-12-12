@@ -15,6 +15,8 @@ export default defineConfig({
   },
   test: {
     ...runnerLimits,
+    // 管理端多步交互在 V8 覆盖率重放时会超过 15 秒。只增加隔离池内的单例时限。
+    ...(selfHosted ? { testTimeout: 60_000 } : {}),
     projects: [
       {
         extends: true,
