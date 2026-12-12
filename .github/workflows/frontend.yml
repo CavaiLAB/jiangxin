@@ -18,6 +18,7 @@ on:
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
+      - 'tools/ci-vitest.ts'
       - 'tools/check-coverage.mjs'
       - 'tools/coverage-thresholds.json'
       - '.github/workflows/frontend.yml'
@@ -34,6 +35,7 @@ on:
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
+      - 'tools/ci-vitest.ts'
       - 'tools/check-coverage.mjs'
       - 'tools/coverage-thresholds.json'
       - '.github/workflows/frontend.yml'
@@ -49,8 +51,8 @@ concurrency:
 jobs:
   check:
     name: 安装、检查与构建
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +81,8 @@ jobs:
       - name: 类型检查
         run: pnpm run typecheck
       - name: 单元测试
-        run: pnpm run test
+        # 4 核来宾上每个前端包还会自行启动测试进程，避免同时争抢渲染线程。
+        run: pnpm -r --workspace-concurrency=1 --if-present run test
       - name: 覆盖率阈值
         run: node tools/check-coverage.mjs --group frontend
       - name: 构建与产物核对

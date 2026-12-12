@@ -42,8 +42,8 @@ concurrency:
 jobs:
   egress:
     name: 外联检查
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,4 +83,4 @@ jobs:
             tests/egress/.dev/runs/*/*/browser/drive.jsonl
             tests/egress/.dev/runs/*/*/browser/*.png
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1

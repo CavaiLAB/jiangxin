@@ -12,7 +12,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 stage="$here/.dev/build"
 repo="${JX_EGRESS_IMAGE_REPO:-jx-egress}"
-extra=("$@")
+extra=(--build-arg http_proxy --build-arg https_proxy --build-arg no_proxy --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY "$@")
 
 rm -rf "$stage" && mkdir -p "$stage/base" "$stage/dsh" "$stage/browser"
 cp "$here/docker/base.Dockerfile" "$stage/base/Dockerfile"

@@ -102,7 +102,7 @@ function renderPage(overrides: Partial<DevTasksInjected> = {}, dict: Record<stri
 describe('「开发任务」页', () => {
   it('五列看板：列名、数量、卡片；页面根元素带 jx-surface', async () => {
     renderPage()
-    const board = await screen.findByRole('region', { name: '待办' })
+    const board = await screen.findByRole('region', { name: '待办' }, { timeout: 4000 })
     expect(board).toBeTruthy()
     for (const name of ['进行中', '评审中', '阻塞', '已完成']) expect(screen.getByRole('region', { name })).toBeTruthy()
     expect(within(board).getByRole('button', { name: /JX-PKG-001 标题 JX-PKG-001，P0，没人认领/ })).toBeTruthy()
@@ -113,7 +113,7 @@ describe('「开发任务」页', () => {
   it('搜索框筛卡片，清除筛选回到全部', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByRole('region', { name: '待办' })
+    await screen.findByRole('region', { name: '待办' }, { timeout: 4000 })
     await user.type(screen.getByRole('textbox', { name: '搜索任务' }), 'ADM')
     expect(screen.queryByRole('button', { name: /JX-PKG-001/ })).toBeNull()
     expect(screen.getByRole('button', { name: /JX-ADM-001/ })).toBeTruthy()
@@ -211,7 +211,7 @@ describe('「开发任务」页', () => {
   it('新建任务：填标题提交，新任务出现在看板上并打开详情', async () => {
     const user = userEvent.setup()
     const injected = renderPage({ memory: memoryStore({ 'jx.dev-tasks.actor': 'alice' }) })
-    await screen.findByRole('region', { name: '待办' })
+    await screen.findByRole('region', { name: '待办' }, { timeout: 4000 })
     await user.click(screen.getByRole('button', { name: '新建任务' }))
     const dialog = await screen.findByRole('dialog', { name: '新建任务' })
     await user.type(within(dialog).getByRole('textbox', { name: '标题' }), '一个新任务')

@@ -21,9 +21,11 @@ concurrency:
 
 jobs:
   analyze:
+    # GitHub Free 私有仓没有代码扫描上传权限。
+    if: github.event.repository.private == false
     name: 分析（${{ matrix.language }}）
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 45
     permissions:
       contents: read
       # 上传分析结果
@@ -37,6 +39,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - if: matrix.language == 'javascript-typescript'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
       # 不构建也要有工作区服务目标框架的 SDK，CodeQL 才认得框架里的类型。
       - if: matrix.language == 'csharp'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -47,7 +54,11 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          ram: 5120
+          threads: 2
 
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
+          ram: 5120
+          threads: 2
           category: /language:${{ matrix.language }}

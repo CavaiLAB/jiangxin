@@ -154,12 +154,17 @@ await step('settings', async () => {
 
 await step('plugins', async () => {
   await page.getByRole('button', { name: '插件', exact: true }).first().click()
-  await sleep(3000)
+  // 插件列表异步加载，侧栏也有「更多」。只在「实验性插件」所在的标题栏里点击。
+  const experimental = page.getByText('实验性插件', { exact: true }).first()
+  const header = experimental.locator('xpath=ancestor::*[.//button[normalize-space(.)="更多"]][1]')
+  const more = header.getByRole('button', { name: '更多', exact: true })
+  await more.waitFor({ state: 'visible' })
   await page.screenshot({ path: join(out, `${String(shot).padStart(2, '0')}-plugins-page.png`) })
-  await page.getByRole('button', { name: '更多', exact: true }).last().click()
-  await sleep(2500)
+  await more.click()
+  const plugin = page.getByText('Codex 子智能体', { exact: true }).first()
+  await plugin.waitFor({ state: 'visible' })
   await page.screenshot({ path: join(out, `${String(shot).padStart(2, '0')}-plugins-more.png`) })
-  await page.getByText('Codex 子智能体', { exact: true }).first().click()
+  await plugin.click()
   await sleep(6000)
 })
 
