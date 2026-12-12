@@ -1,8 +1,8 @@
 # 外联检查的公共底座：Playwright 官方镜像（Ubuntu 24.04 + Node 24.21 + Chromium），
 # 加上抓包用的 tcpdump，和让 DSH「默认工作区」在 Linux 上能找到「文稿」目录的 xdg-user-dirs。
 FROM mcr.microsoft.com/playwright:v1.64.0-noble
-RUN sed -Ei 's@https?://(archive|security)\.ubuntu\.com/ubuntu/?@https://mirrors.bfsu.edu.cn/ubuntu/@g' /etc/apt/sources.list.d/ubuntu.sources \
- && apt-get -o Acquire::Retries=3 -o Acquire::Languages=none update \
+RUN sed -Ei 's@^URIs:.*@URIs: https://mirrors.bfsu.edu.cn/ubuntu/@' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get -o Acquire::Retries=3 -o Acquire::Languages=none -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tcpdump xdg-user-dirs \
  && rm -rf /var/lib/apt/lists/* \
  && su pwuser -c 'xdg-user-dirs-update' \
