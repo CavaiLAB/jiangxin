@@ -21,10 +21,10 @@ concurrency:
 
 jobs:
   analyze:
+    # GitHub Free 私有仓没有代码扫描上传权限。
+    if: github.event.repository.private == false
     name: 分析（${{ matrix.language }}）
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -54,7 +54,11 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          ram: 5120
+          threads: 2
 
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
+          ram: 5120
+          threads: 2
           category: /language:${{ matrix.language }}

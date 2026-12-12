@@ -12,10 +12,8 @@ permissions:
   contents: read
 jobs:
   local-preview:
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
-    timeout-minutes: 5
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 12
     env:
       JX_SITE_CA_FILE: /etc/ssl/certs/ca-certificates.crt
     defaults:
@@ -48,17 +46,35 @@ jobs:
       - if: always()
         run: docker compose --env-file .env.example down
   portal:
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
-    timeout-minutes: 15
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - name: 检出固定版本的 Kun（公开仓）
+        if: github.event.repository.private == false
+        uses: actions/checkout@v4
         with:
           repository: CavaiLAB/kun
           ref: dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0
           path: kun-src
+          persist-credentials: false
+      - name: 用既有只读部署密钥检出 Kun（私有仓）
+        if: github.event.repository.private == true
+        shell: bash
+        env:
+          KUN_READ_KEY: ${{ secrets.SOURCES_KEY_KUN }}
+        run: |
+          set -euo pipefail
+          ref=dcc863ab7fdf0856753da7f4c1a2b158c5c8ebc0
+          eval "$(ssh-agent -s)" >/dev/null
+          trap 'ssh-agent -k >/dev/null' EXIT
+          ssh-add -q - <<<"$KUN_READ_KEY"
+          unset KUN_READ_KEY
+          curl --retry 3 -fsS https://api.github.com/meta | jq -er '.ssh_keys[] | "[ssh.github.com]:443 " + .' > "$RUNNER_TEMP/kun-hosts"
+          export GIT_SSH_COMMAND="ssh -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/kun-hosts -o 'ProxyCommand=nc -X connect -x 10.0.2.100:3138 %h %p'"
+          git init -q kun-src
+          git -C kun-src fetch -q --depth=1 ssh://git@ssh.github.com:443/CavaiLAB/kun.git "$ref"
+          git -C kun-src checkout -q --detach "$ref"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -69,10 +85,8 @@ jobs:
         working-directory: kun-src
         run: dotnet run --project "$GITHUB_WORKSPACE/tests/workspace-connectors/Workspace.Connector.Checks.csproj" -p:KunRoot="$PWD"
   runtime:
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
-    timeout-minutes: 15
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY -f apps/web/managed/Dockerfile -t workspace-check .

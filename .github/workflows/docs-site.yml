@@ -26,9 +26,7 @@ concurrency:
 jobs:
   build:
     name: 构建与检查
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
     timeout-minutes: 15
     defaults:
       run:
@@ -68,22 +66,20 @@ jobs:
         with:
           name: public-website
           path: website/site_build
-          retention-days: 7
+          retention-days: 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: docs-site
           path: website/doc_build
-          retention-days: 7
+          retention-days: 1
 
   publish:
     name: 发布开发文档
     needs: build
     # 只发布主干；手动触发也只在 main 上发布
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on:
-      group: dell-001-isolated-ci
-      labels: [self-hosted, linux, x64, dell-001, ci]
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '["ubuntu-24.04"]' || '["self-hosted", "linux", "x64", "dell-001", "ci"]') }}
     timeout-minutes: 10
     permissions:
       contents: write
