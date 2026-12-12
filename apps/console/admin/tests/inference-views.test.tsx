@@ -2,14 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { makeInferencePage } from '../../../../plugins/inference/src/index'
-import { OverviewView, MonitoringView } from '../../../../plugins/inference/src/views'
-import { ComputeView } from '../../../../plugins/inference/src/compute'
-import { FilesView } from '../../../../plugins/inference/src/analysis'
-import { UsageView } from '../../../../plugins/inference/src/usage'
-import { TimeSeriesChart, VramEstimate } from '../../../../plugins/inference/src/charts'
-import { CopyButton, MemoryBar, ResourceTable } from '../../../../plugins/inference/src/ui'
-import type { InferenceApi, Metrics } from '@jx/inference'
+import { makeInferencePage } from '../../../../platform/apps/compute-inference/src/inference/index'
+import { OverviewView, MonitoringView } from '../../../../platform/apps/compute-inference/src/inference/views'
+import { ComputeView } from '../../../../platform/apps/compute-inference/src/inference/compute'
+import { FilesView } from '../../../../platform/apps/compute-inference/src/inference/analysis'
+import { UsageView } from '../../../../platform/apps/compute-inference/src/inference/usage'
+import { TimeSeriesChart, VramEstimate } from '../../../../platform/apps/compute-inference/src/inference/charts'
+import { CopyButton, MemoryBar, ResourceTable } from '../../../../platform/apps/compute-inference/src/inference/ui'
+import type { InferenceApi, Metrics } from '@jx/compute-inference'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const emptyRows = { items: [] }

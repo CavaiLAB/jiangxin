@@ -12,10 +12,29 @@ const integrations: Integrations = {
   revision: 1, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null },
 }
 const emptyCatalog: Catalog = { upstreams: [], models: [] }
-function testApi() {
+const computeInferenceApp = {
+  code: 'compute_inference',
+  name: '算力与推理',
+  kind: 'official' as const,
+  icon: 'bi:gpu-card',
+  entryUrl: '/admin/?app=compute_inference&section=models',
+  description: '模型管理与算力推理应用',
+  deliveryMode: 'builtin_plugin' as const,
+  openMode: 'embed_menu' as const,
+}
+function testApi(enableCompute = true) {
   return {
     ...createApi(), session: vi.fn(async () => ({ subject: 'operator', displayName: '管理员' })),
     catalog: vi.fn(async () => emptyCatalog), integrations: vi.fn(async () => integrations),
+    consoleAccess: vi.fn(async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: true,
+      isAdministrator: true,
+      workspaceName: '平台管理',
+      consoleMenuIds: [],
+      authorizedApps: enableCompute ? [computeInferenceApp] : [],
+    })),
   }
 }
 beforeEach(() => {
@@ -24,9 +43,9 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
 
-async function renderShell(search = '?section=models') {
+async function renderShell(search = '?section=models', enableCompute = true) {
   history.replaceState(null, '', '/admin/' + search)
-  const api = testApi()
+  const api = testApi(enableCompute)
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} />)
   await screen.findByRole('heading', { name: search ? '模型服务' : '你好，管理员' })
@@ -86,7 +105,7 @@ it('控制台仅含单个概览菜单时隐藏左侧导航栏，切换多菜单�
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
   expect(screen.queryByRole('button', { name: /收起侧栏|展开侧栏/ })).toBeNull()
 
-  await user.click(screen.getByRole('button', { name: '智能中心' }))
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
   const nav = screen.getByRole('navigation', { name: '管理端导航' })
   expect(sidebar()).toBeTruthy()
   expect(screen.getByRole('button', { name: '收起侧栏' })).toBeTruthy()
@@ -109,11 +128,28 @@ it('控制台仅含单个概览菜单时隐藏左侧导航栏，切换多菜单�
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
 
   const rail = within(screen.getByRole('group', { name: '一级模块' }))
-  await user.click(rail.getByRole('button', { name: '智能中心' }))
+  await user.click(rail.getByRole('button', { name: '算力与推理' }))
   await user.click(within(screen.getByRole('navigation', { name: '管理端导航' })).getByRole('link', { name: '模型服务' }))
   await screen.findByRole('heading', { name: '模型服务' })
   await user.click(rail.getByRole('button', { name: '控制台' }))
   await screen.findByRole('heading', { name: '你好，管理员' })
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
+  host.dispose()
+})
+
+it('最低配置下未安装插件应用时顶栏仅展示控制台、应用中心、集成中心与系统管理，账号菜单隐藏保险库', async () => {
+  const user = userEvent.setup()
+  const host = await renderShell('', false)
+  const topNav = within(screen.getByRole('navigation', { name: '一级模块' }))
+  expect(topNav.getAllByRole('button').map(btn => btn.textContent)).toEqual([
+    '控制台',
+    '应用中心',
+    '集成中心',
+    '系统管理',
+  ])
+  expect(topNav.queryByRole('button', { name: '算力与推理' })).toBeNull()
+  expect(topNav.queryByRole('button', { name: '智能中心' })).toBeNull()
+  const menu = await openMenu(user, toolbarAccountButton())
+  expect(within(menu).queryByRole('menuitem', { name: '个人中心 · 保险库' })).toBeNull()
   host.dispose()
 })

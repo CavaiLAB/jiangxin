@@ -16,6 +16,31 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
     disconnectConnection: async () => ({ upstream_revocation: 'revoked' }),
     beginConnection: async () => { throw new Error('未设置') },
     firstRun: async () => 'complete',
+    readSetupStatus: async signal => ({
+      state: await (overrides.firstRun ? overrides.firstRun(signal) : Promise.resolve('complete' as const)),
+    }),
+    probeSetupConnection: async input => ({
+      ok: true,
+      target: input.target,
+      latencyMs: 12,
+      detail: `${input.target} ok`,
+    }),
+    browseSetupDirectories: async input => {
+      const base = input.path ?? '/var/lib/kun'
+      const current = input.createName ? `${base.replace(/\/+$/, '')}/${input.createName}` : base
+      return {
+        current,
+        parent: '/var/lib',
+        presets: [
+          { label: '引导数据目录', path: '/var/lib/kun' },
+          { label: '/data 数据盘', path: '/data' },
+        ],
+        directories: [
+          { name: 'data', path: `${current.replace(/\/+$/, '')}/data` },
+          { name: 'storage', path: `${current.replace(/\/+$/, '')}/storage` },
+        ],
+      }
+    },
     createFirstOperator: async () => {},
     loginDirectory: async () => directory(),
     searchEnterprises: async () => [],

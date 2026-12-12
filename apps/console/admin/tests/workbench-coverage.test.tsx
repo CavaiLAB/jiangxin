@@ -102,6 +102,18 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
     }),
     catalog: async () => ({ models: [], upstreams: [] }),
     integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    consoleAccess: async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: true,
+      isAdministrator: true,
+      workspaceName: '平台管理',
+      consoleMenuIds: [],
+      authorizedApps: [
+        { code: 'compute_inference', name: '算力与推理', kind: 'official' as const, icon: 'bi:gpu-card', entryUrl: '/admin/?app=compute_inference&section=models', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+        { code: 'intelligence_center', name: '智能中心', kind: 'official' as const, icon: 'bi:robot', entryUrl: '/admin/?app=intelligence_center&section=agent-services', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+      ],
+    }),
     operations: {
       spaces: async () => ({ items: [space] }),
       ...operations,
@@ -114,25 +126,120 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
   return { host, api }
 }
 
-it('平台推理角色可绑定菜单读权限和操作权限，并提交指定成员', async () => {
+it('平台推理角色可绑定菜单读权限和操作权限，并支持空间应用内角色自授权', async () => {
   const user = userEvent.setup()
   const view = 'kun.model-gateway:compute:read'
   const manage = 'kun.model-gateway:deployment:write'
   const savePlatformModelRole = vi.fn<OperationsApi['savePlatformModelRole']>(async () => {})
-  await mount('?section=roles-permissions', {
+  const saveAppRoleGrant = vi.fn<OperationsApi['saveAppRoleGrant']>(async (_t, _code, input) => ({
+    appCode: 'compute_inference',
+    appName: '算力与推理',
+    menus: [{ id: 'models', code: 'inference.models', name: '模型服务', buttons: [{ id: 'b-1', code: 'model.test', name: '在线探测模型可用性' }] }],
+    roles: [{
+      roleId: input.roleId,
+      roleCode: 'role.developer',
+      roleName: '开发者',
+      category: 'user',
+      isSystem: true,
+      appAuthorized: input.appAuthorized,
+      menuCodes: input.menuCodes,
+      buttonCodes: input.buttonCodes,
+    }],
+  }))
+  await mount('?section=inference-permissions', {
     platformModelRoles: async () => ({ roles: [], permissions: [view, manage] }),
     savePlatformModelRole,
+    appGrants: async () => ({
+      appCode: 'compute_inference',
+      appName: '算力与推理',
+      menus: [{ id: 'models', code: 'inference.models', name: '模型服务', buttons: [{ id: 'b-1', code: 'model.test', name: '在线探测模型可用性' }] }],
+      roles: [{
+        roleId: 'role-dev-1',
+        roleCode: 'role.developer',
+        roleName: '开发者',
+        category: 'user',
+        isSystem: true,
+        appAuthorized: false,
+        menuCodes: [],
+        buttonCodes: [],
+      }],
+    }),
+    saveAppRoleGrant,
   })
-  await user.click(await screen.findByRole('button', { name: '平台推理角色' }))
   await user.click(await screen.findByRole('button', { name: '新建平台推理角色' }))
   const form = within(await screen.findByRole('dialog', { name: '新建平台推理角色' }))
   await user.type(form.getByLabelText('角色编码'), 'platform.inference')
   await user.type(form.getByLabelText('平台用户标识'), 'observer{enter}operator')
-  await user.click(form.getByRole('checkbox', { name: '查看概览、监控与计算资源' }))
-  await user.click(form.getByRole('checkbox', { name: '创建部署与调整副本' }))
+  await user.click(form.getByRole('checkbox', { name: '查看算力概览、监控与计算资源' }))
+  await user.click(form.getByRole('checkbox', { name: '创建推理部署与扩缩副本' }))
   await user.click(form.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(savePlatformModelRole).toHaveBeenCalledWith({
     code: 'platform.inference', permissions: [view, manage], members: ['observer', 'operator'],
+  }))
+
+  await user.click(screen.getByRole('tab', { name: '空间应用授权' }))
+  await user.click(await screen.findByRole('checkbox', { name: '允许该角色访问「算力与推理」应用' }))
+  await user.click(screen.getByRole('checkbox', { name: /模型服务/ }))
+  await user.click(screen.getByRole('checkbox', { name: '在线探测模型可用性' }))
+  await user.click(screen.getByRole('button', { name: '保存角色授权' }))
+  await waitFor(() => expect(saveAppRoleGrant).toHaveBeenCalledWith(space.tenantId, 'compute_inference', {
+    roleId: 'role-dev-1',
+    appAuthorized: true,
+    menuCodes: ['inference.models'],
+    buttonCodes: ['model.test'],
+  }))
+})
+
+it('智能中心应用内授权支持配置角色菜单、操作权限与智能体服务调用范围', async () => {
+  const user = userEvent.setup()
+  const saveAppRoleGrant = vi.fn<OperationsApi['saveAppRoleGrant']>(async (_t, _code, input) => ({
+    appCode: 'intelligence_center',
+    appName: '智能中心',
+    menus: [{ id: 'agent-services', code: 'intel.agents', name: '智能服务', buttons: [{ id: 'b-ag-1', code: 'agent.create', name: '新建智能服务' }] }],
+    agentServices: [{ id: 'mainWorkspace', name: '主工作台智能体', code: 'main', agentName: 'main', type: 'builtin', description: '默认智能体', updatedAt: now }],
+    roles: [{
+      roleId: input.roleId,
+      roleCode: 'role.developer',
+      roleName: '开发者',
+      category: 'user',
+      isSystem: true,
+      appAuthorized: input.appAuthorized,
+      menuCodes: input.menuCodes,
+      buttonCodes: input.buttonCodes,
+      agentServiceIds: input.agentServiceIds,
+    }],
+  }))
+  await mount('?section=intelligence-permissions', {
+    appGrants: async () => ({
+      appCode: 'intelligence_center',
+      appName: '智能中心',
+      menus: [{ id: 'agent-services', code: 'intel.agents', name: '智能服务', buttons: [{ id: 'b-ag-1', code: 'agent.create', name: '新建智能服务' }] }],
+      agentServices: [{ id: 'mainWorkspace', name: '主工作台智能体', code: 'main', agentName: 'main', type: 'builtin', description: '默认智能体', updatedAt: now }],
+      roles: [{
+        roleId: 'role-dev-1',
+        roleCode: 'role.developer',
+        roleName: '开发者',
+        category: 'user',
+        isSystem: true,
+        appAuthorized: false,
+        menuCodes: [],
+        buttonCodes: [],
+        agentServiceIds: [],
+      }],
+    }),
+    saveAppRoleGrant,
+  })
+  await user.click(await screen.findByRole('checkbox', { name: /允许该角色访问「智能中心」应用/ }))
+  await user.click(screen.getByRole('checkbox', { name: /intel\.agents/ }))
+  await user.click(screen.getByRole('checkbox', { name: '新建智能服务' }))
+  await user.click(screen.getByRole('checkbox', { name: '允许调用该智能体' }))
+  await user.click(screen.getByRole('button', { name: '保存角色授权' }))
+  await waitFor(() => expect(saveAppRoleGrant).toHaveBeenCalledWith(space.tenantId, 'intelligence_center', {
+    roleId: 'role-dev-1',
+    appAuthorized: true,
+    menuCodes: ['intel.agents'],
+    buttonCodes: ['agent.create'],
+    agentServiceIds: ['mainWorkspace'],
   }))
 })
 
@@ -473,6 +580,24 @@ it('日志审计与消息支持空间筛选、操作审计详情抽屉、模拟�
     auditOverview: async () => overview,
     auditLogins: async () => ({ items: loginEvents, total: 1 }),
     auditOperations: async () => ({ items: opEvents, total: 1 }),
+    auditRuntimeLogs: async () => ({
+      source: 'in_memory_otel',
+      edition: 'standalone',
+      host: 'standalone-node-01',
+      capturedLogCount: 1,
+      total: 1,
+      items: [{
+        timestamp: now,
+        level: 'WARN',
+        service: 'kun-platform',
+        category: 'Kun.Identity.Server',
+        message: '单机版进程内运行日志采样记录',
+        traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+        spanId: '00f067aa0ba902b7',
+        host: 'standalone-node-01',
+        attributes: { env: 'standalone' },
+      }],
+    }),
     notifications: async () => ({ unreadCount: 0, items: [], rules }),
     saveNotificationRules,
     simulateNotification,
@@ -503,6 +628,14 @@ it('日志审计与消息支持空间筛选、操作审计详情抽屉、模拟�
   await waitFor(() => expect(saveNotificationRules).toHaveBeenCalledWith([
     expect.objectContaining({ category: 'approval', emailEnabled: true }),
   ]))
+
+  // 切换到单机运行日志并查看结构化详情
+  await user.click(screen.getByRole('button', { name: '单机运行日志' }))
+  expect(await screen.findByText('单机版进程内运行日志采样记录')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '详情' }))
+  const runtimeModal = within(await screen.findByRole('dialog', { name: '运行日志详情' }))
+  expect(runtimeModal.getByText('4bf92f3577b34da6a3ce929d0e0e4736')).toBeTruthy()
+  await user.click(runtimeModal.getByRole('button', { name: '关闭日志详情' }))
 })
 
 it('组织管理支持新建空间、帮助说明、岗位增改、设置责任人与组织角色快速创建绑定，以及顶栏搜索与锁屏', async () => {
@@ -593,7 +726,7 @@ it('组织管理支持新建空间、帮助说明、岗位增改、设置责任�
   const searchDialog = within(await screen.findByRole('dialog', { name: '全局搜索' }))
   await user.type(searchDialog.getByLabelText('搜索管理端页面'), '概览')
   await user.click(searchDialog.getByRole('button', { name: /概览/ }))
-  await screen.findByText('快速开始：完成当前公司的初始化配置')
+  await screen.findByText('快速开始：完成匠心工业平台底座初始化')
   expect(screen.queryByRole('button', { name: '折叠侧栏菜单' })).toBeNull()
 
   await user.click(screen.getByRole('button', { name: '刷新当前页' }))

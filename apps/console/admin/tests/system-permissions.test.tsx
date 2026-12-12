@@ -1485,13 +1485,39 @@ it('覆盖应用中心编辑/删除/标签回车/图标方格/URL复制与平台
       totalNodeCount: 0,
       buttonCount: 0,
     },
+    {
+      code: 'compute_inference',
+      name: '算力与推理',
+      kind: 'official' as const,
+      icon: 'bi:gpu-card',
+      oidcClientId: 'compute-inference',
+      entryUrl: '/admin/?app=compute_inference&section=models',
+      accessPolicy: 'role_granted' as const,
+      enabled: true,
+      isBuiltin: true,
+      operatorControlled: true,
+      sortOrder: 3,
+      description: '统筹模型管理与算力推理服务',
+      tags: ['设备运维'],
+      pinned: false,
+      deliveryMode: 'builtin_plugin' as const,
+      openMode: 'embed_menu' as const,
+      menuCount: 11,
+      totalNodeCount: 11,
+      buttonCount: 15,
+    },
   ]
   const saveApp = vi.fn<OperationsApi['saveApp']>(async (_t, input, code) => {
-    appsList[0] = { ...appsList[0]!, ...input } as typeof appsList[0]
-    return { ...appsList[0]!, code: code ?? input.code ?? 'custom_wms' }
+    const idx = appsList.findIndex(item => item.code === (code ?? input.code ?? 'custom_wms'))
+    if (idx >= 0) {
+      appsList[idx] = { ...appsList[idx]!, ...input } as typeof appsList[number]
+      return { ...appsList[idx]!, code: code ?? input.code ?? 'custom_wms' }
+    }
+    return { ...appsList[0]!, ...input, code: code ?? input.code ?? 'custom_wms' }
   })
-  const deleteApp = vi.fn<OperationsApi['deleteApp']>(async () => {
-    appsList.splice(0, appsList.length)
+  const deleteApp = vi.fn<OperationsApi['deleteApp']>(async (_t, code) => {
+    const idx = appsList.findIndex(item => item.code === code)
+    if (idx >= 0) appsList.splice(idx, 1)
   })
   const savePlatformModelRole = vi.fn<OperationsApi['savePlatformModelRole']>(async () => {})
 
@@ -1546,20 +1572,15 @@ it('覆盖应用中心编辑/删除/标签回车/图标方格/URL复制与平台
   await user.click(delDialog.getByRole('button', { name: '删除' }))
   await waitFor(() => expect(deleteApp).toHaveBeenCalledWith(space.tenantId, 'custom_wms'))
 
-  // 2. 角色管理：切换到平台推理角色，覆盖新建与编辑授权
-  await user.click(screen.getByRole('button', { name: '系统管理' }))
-  const sysNav = within(screen.getByRole('navigation', { name: '管理端导航' }))
-  const permGroupBtn = sysNav.getByRole('button', { name: '系统权限' })
-  if (permGroupBtn.getAttribute('aria-expanded') === 'false') {
-    await user.click(permGroupBtn)
-  }
-  await user.click(sysNav.getByRole('link', { name: '角色管理' }))
-  await user.click(await screen.findByRole('button', { name: '平台推理角色' }))
+  // 2. 应用内独立授权：从已启用的「算力与推理」导航进入「权限与角色」，覆盖新建与编辑平台推理角色授权
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
+  const ciNav = within(screen.getByRole('navigation', { name: '管理端导航' }))
+  await user.click(ciNav.getByRole('link', { name: '权限与角色' }))
   expect(await screen.findByText('platform.inference')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '新建平台推理角色' }))
   const createRoleDialog = within(screen.getByRole('dialog', { name: '新建平台推理角色' }))
   await user.type(createRoleDialog.getByPlaceholderText('platform.inference'), 'platform.ops')
-  await user.type(createRoleDialog.getByPlaceholderText('一行一个用户标识'), 'ops-2')
+  await user.type(createRoleDialog.getByPlaceholderText(/一行一个用户标识/), 'ops-2')
   await user.click(createRoleDialog.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(savePlatformModelRole).toHaveBeenCalledWith(expect.objectContaining({
     code: 'platform.ops',

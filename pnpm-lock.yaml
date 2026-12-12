@@ -143,36 +143,57 @@ importers:
       '@iconify-json/simple-icons':
         specifier: ^1.2.106
         version: 1.2.106
-      '@jx/auth-code':
+      '@jx/auth-bundle':
         specifier: workspace:*
-        version: link:../../plugins/auth-code
+        version: link:../../platform/plugins/auth-bundle
+      '@jx/auth-email':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-email
+      '@jx/auth-login':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-login
       '@jx/auth-password':
         specifier: workspace:*
-        version: link:../../plugins/auth-password
+        version: link:../../platform/plugins/auth-password
+      '@jx/auth-setup':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-setup
+      '@jx/auth-setup-cluster':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-setup-cluster
+      '@jx/auth-setup-standalone':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-setup-standalone
+      '@jx/auth-sms':
+        specifier: workspace:*
+        version: link:../../platform/plugins/auth-sms
       '@jx/auth-sso':
         specifier: workspace:*
-        version: link:../../plugins/auth-sso
+        version: link:../../platform/plugins/auth-sso
       '@jx/auth-wechat':
         specifier: workspace:*
-        version: link:../../plugins/auth-wechat
+        version: link:../../platform/plugins/auth-wechat
       '@jx/cluster-observability':
         specifier: workspace:*
-        version: link:../../plugins/cluster-observability
+        version: link:../../platform/apps/cluster-observability
+      '@jx/compute-inference':
+        specifier: workspace:*
+        version: link:../../platform/apps/compute-inference
       '@jx/connections':
         specifier: workspace:*
-        version: link:../../plugins/connections
-      '@jx/inference':
+        version: link:../../platform/plugins/connections
+      '@jx/console-workbench':
         specifier: workspace:*
-        version: link:../../plugins/inference
+        version: link:../../packages/console-workbench
       '@jx/integrations':
         specifier: workspace:*
-        version: link:../../plugins/integrations
-      '@jx/model-services':
+        version: link:../../platform/plugins/integrations
+      '@jx/intelligence-center':
         specifier: workspace:*
-        version: link:../../plugins/model-services
+        version: link:../../platform/apps/intelligence-center
       '@jx/ota-market':
         specifier: workspace:*
-        version: link:../../plugins/ota-market
+        version: link:../../platform/apps/ota-market
       '@jx/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -304,6 +325,43 @@ importers:
       react:
         specifier: 'catalog:'
         version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/console-workbench:
+    dependencies:
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@iconify-json/bi':
+        specifier: ^1.2.7
+        version: 1.2.7
+      '@iconify-json/simple-icons':
+        specifier: ^1.2.106
+        version: 1.2.106
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 18.3.7(@types/react@18.3.31)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -476,7 +534,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(jsdom@31.0.0)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
 
-  plugins/auth-code:
+  platform/apps/cluster-observability:
     dependencies:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
@@ -486,10 +544,183 @@ importers:
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@jx/platform':
         specifier: workspace:*
-        version: link:../../packages/platform
+        version: link:../../../packages/platform
       '@jx/ui-kit':
         specifier: workspace:*
-        version: link:../../packages/ui-kit
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
+
+  platform/apps/compute-inference:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
+
+  platform/apps/intelligence-center:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/console-workbench':
+        specifier: workspace:*
+        version: link:../../../packages/console-workbench
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
+
+  platform/apps/ota-market:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
+
+  platform/plugins/auth-bundle:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@jx/auth-email':
+        specifier: workspace:*
+        version: link:../auth-email
+      '@jx/auth-login':
+        specifier: workspace:*
+        version: link:../auth-login
+      '@jx/auth-password':
+        specifier: workspace:*
+        version: link:../auth-password
+      '@jx/auth-setup':
+        specifier: workspace:*
+        version: link:../auth-setup
+      '@jx/auth-setup-cluster':
+        specifier: workspace:*
+        version: link:../auth-setup-cluster
+      '@jx/auth-setup-standalone':
+        specifier: workspace:*
+        version: link:../auth-setup-standalone
+      '@jx/auth-sms':
+        specifier: workspace:*
+        version: link:../auth-sms
+      '@jx/auth-sso':
+        specifier: workspace:*
+        version: link:../auth-sso
+      '@jx/auth-wechat':
+        specifier: workspace:*
+        version: link:../auth-wechat
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-email:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
       lucide-react:
         specifier: 'catalog:'
         version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
@@ -504,7 +735,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  plugins/auth-password:
+  platform/plugins/auth-login:
     dependencies:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
@@ -514,10 +745,13 @@ importers:
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@jx/platform':
         specifier: workspace:*
-        version: link:../../packages/platform
+        version: link:../../../packages/platform
       '@jx/ui-kit':
         specifier: workspace:*
-        version: link:../../packages/ui-kit
+        version: link:../../../packages/ui-kit
+      clsx:
+        specifier: 'catalog:'
+        version: 2.1.1
       lucide-react:
         specifier: 'catalog:'
         version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
@@ -532,7 +766,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  plugins/auth-sso:
+  platform/plugins/auth-password:
     dependencies:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
@@ -542,10 +776,10 @@ importers:
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@jx/platform':
         specifier: workspace:*
-        version: link:../../packages/platform
+        version: link:../../../packages/platform
       '@jx/ui-kit':
         specifier: workspace:*
-        version: link:../../packages/ui-kit
+        version: link:../../../packages/ui-kit
       lucide-react:
         specifier: 'catalog:'
         version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
@@ -560,7 +794,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  plugins/auth-wechat:
+  platform/plugins/auth-setup:
     dependencies:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
@@ -568,12 +802,15 @@ importers:
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: 'catalog:'
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/auth-login':
+        specifier: workspace:*
+        version: link:../auth-login
       '@jx/platform':
         specifier: workspace:*
-        version: link:../../packages/platform
+        version: link:../../../packages/platform
       '@jx/ui-kit':
         specifier: workspace:*
-        version: link:../../packages/ui-kit
+        version: link:../../../packages/ui-kit
       lucide-react:
         specifier: 'catalog:'
         version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
@@ -584,6 +821,199 @@ importers:
       react:
         specifier: 'catalog:'
         version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-setup-cluster:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-setup-standalone:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-sms:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-sso:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/auth-wechat:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/connections:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  platform/plugins/integrations:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 'catalog:'
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
+      '@jx/platform':
+        specifier: workspace:*
+        version: link:../../../packages/platform
+      '@jx/ui-kit':
+        specifier: workspace:*
+        version: link:../../../packages/ui-kit
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -651,62 +1081,6 @@ importers:
       react:
         specifier: 'catalog:'
         version: 18.3.1
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  plugins/cluster-observability:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      '@jx/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
-
-  plugins/connections:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -960,65 +1334,6 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  plugins/inference:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      '@jx/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
-
-  plugins/integrations:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      '@jx/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
   plugins/mcp-apps:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -1082,68 +1397,6 @@ importers:
       zod:
         specifier: 4.6.6
         version: 4.6.6
-
-  plugins/model-services:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      '@jx/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
-
-  plugins/ota-market:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: 'catalog:'
-        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@jx/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
-      '@jx/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.70.0(@types/react@18.3.31)(react@18.3.1)
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
 
   plugins/telemetry-reporter:
     dependencies:

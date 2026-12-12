@@ -18,9 +18,9 @@ function linksIn(markdown: string): string[] {
 }
 
 test('网站收录所有交付的插件与示例，提供用法和有效的实现文件链接', () => {
-  // 登录卡片直接注册在认证宿主里，其余按插件包或社区清单发现。
-  const sources = new Map([['login-card', 'apps/console/auth/src']]);
-  for (const root of ['plugins', 'examples', 'examples/plugins']) {
+  // 统一按插件包或社区清单自动发现。
+  const sources = new Map<string, string>();
+  for (const root of ['plugins', 'platform/plugins', 'platform/apps', 'examples', 'examples/plugins']) {
     for (const entry of readdirSync(path.join(repo, root), { withFileTypes: true })) {
       const folder = `${root}/${entry.name}`;
       if (!entry.isDirectory() || !['package.json', '.claude-plugin/plugin.json', '.kun-plugin/plugin.json']

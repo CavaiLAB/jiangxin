@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "code": "compute_inference",
+  "name": "算力与推理",
+  "icon": "bi:gpu-card",
+  "color": "#2563EB",
+  "tone": "indigo",
+  "clientId": "compute-inference",
+  "enabled": false,
+  "order": 3,
+  "description": "统筹云端与自托管模型接入、在线试验场、凭据保险库、GPU 计算节点、模型权重文件、推理服务部署、用量对账、积分限流及应用内独立授权（搭配底座即可组成匠心模型推理平台）。",
+  "tags": [
+    "设备运维",
+    "制造业",
+    "综合协同"
+  ],
+  "entryRoute": "models",
+  "menus": [
+    {
+      "id": "models",
+      "name": "模型服务",
+      "code": "inference.models",
+      "icon": "bi:boxes",
+      "english": "Model services",
+      "description": "模型供应商接入、公开目录同步、能力与倍率配置、探测及开放管理",
+      "buttons": [
+        {
+          "code": "upstream.manage",
+          "name": "接入与配置供应商"
+        },
+        {
+          "code": "model.manage",
+          "name": "配置模型参数与倍率"
+        },
+        {
+          "code": "model.publish",
+          "name": "开放与下线模型"
+        },
+        {
+          "code": "model.test",
+          "name": "在线探测模型可用性"
+        }
+      ]
+    },
+    {
+      "id": "models-playground",
+      "name": "试验场",
+      "code": "inference.playground",
+      "icon": "bi:broadcast",
+      "english": "Playground",
+      "description": "在线多轮对话调试与所选模型组积分余额预览",
+      "buttons": [
+        {
+          "code": "playground.chat",
+          "name": "发起试验场对话调用"
+        }
+      ]
+    },
+    {
+      "id": "vault",
+      "name": "保险库",
+      "code": "inference.vault",
+      "icon": "bi:shield-lock-fill",
+      "english": "Vault",
+      "description": "多环境 API Key 与配置变量加密保管、历史版本回滚与上游引用绑定",
+      "buttons": [
+        {
+          "code": "vault.manage",
+          "name": "新增修改与回滚凭据"
+        },
+        {
+          "code": "vault.reveal",
+          "name": "受控查看凭据明文"
+        }
+      ]
+    },
+    {
+      "id": "inference-overview",
+      "name": "算力概览",
+      "code": "inference.overview",
+      "icon": "bi:speedometer2",
+      "english": "Overview",
+      "description": "计算节点、物理加速卡负载与推理服务运行态势总览",
+      "buttons": []
+    },
+    {
+      "id": "inference-monitor",
+      "name": "实时监控",
+      "code": "inference.monitor",
+      "icon": "bi:activity",
+      "english": "Monitoring",
+      "description": "集群吞吐、KV 缓存水位、GPU 利用率、显存与首字延迟时序监控",
+      "buttons": []
+    },
+    {
+      "id": "inference-compute",
+      "name": "计算资源",
+      "code": "inference.compute",
+      "icon": "bi:cpu-fill",
+      "english": "Compute resources",
+      "description": "计算节点与物理加速卡状态、占用进程及节点调度控制",
+      "buttons": [
+        {
+          "code": "compute.manage",
+          "name": "节点封锁与恢复调度"
+        }
+      ]
+    },
+    {
+      "id": "inference-files",
+      "name": "模型文件",
+      "code": "inference.files",
+      "icon": "bi:folder-symlink-fill",
+      "english": "Model files",
+      "description": "模型权重仓库拉取、节点本地路径登记与多副本分发进度",
+      "buttons": [
+        {
+          "code": "modelfile.write",
+          "name": "下载模型与登记本地目录"
+        }
+      ]
+    },
+    {
+      "id": "inference-deployments",
+      "name": "推理服务",
+      "code": "inference.deployments",
+      "icon": "bi:layers-fill",
+      "english": "Inference services",
+      "description": "显存评估、推理实例部署、副本扩缩、日志诊断与候选模型发布",
+      "buttons": [
+        {
+          "code": "deployment.write",
+          "name": "发起推理部署与扩缩副本"
+        },
+        {
+          "code": "deployment.retire",
+          "name": "停止与删除推理部署"
+        },
+        {
+          "code": "deployment.logs",
+          "name": "查看推理实例运行日志"
+        }
+      ]
+    },
+    {
+      "id": "inference-usage",
+      "name": "用量分析",
+      "code": "inference.usage",
+      "icon": "bi:bar-chart-line-fill",
+      "english": "Usage analytics",
+      "description": "多维度模型调用统计、推理上游对账、请求追踪与 CSV 导出",
+      "buttons": [
+        {
+          "code": "trace.read",
+          "name": "查看请求级推理追踪明细"
+        }
+      ]
+    },
+    {
+      "id": "inference-limits",
+      "name": "积分额度",
+      "code": "inference.limits",
+      "icon": "bi:wallet2",
+      "english": "Credit limits",
+      "description": "平台默认与企业空间级积分额度、重置周期及 TPM 速率策略",
+      "buttons": [
+        {
+          "code": "limit.write",
+          "name": "配置积分额度与限流规则"
+        }
+      ]
+    },
+    {
+      "id": "inference-permissions",
+      "name": "权限与角色",
+      "code": "inference.permissions",
+      "icon": "bi:person-check-fill",
+      "english": "Permissions & roles",
+      "description": "算力与推理应用内独立角色管理、20 项模型与算力权限分配及空间授权",
+      "buttons": [
+        {
+          "code": "role.manage",
+          "name": "管理算力与推理角色授权"
+        }
+      ]
+    }
+  ]
+}

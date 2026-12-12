@@ -209,7 +209,23 @@ function AppCenterWorkbench({
     })
   }, [visibleApps, categoryTab, scopeFilter, sortMode, kw])
 
+  function appSelfAuthSection(code: string): string | null {
+    const manifest = applicationManifests.get(code)
+    if (!manifest) return null
+    const authMenu = manifest.menus.find(m => m.id.endsWith('-permissions') || m.id.endsWith('-settings'))
+    return authMenu?.id ?? manifest.entryRoute
+  }
+
   function openAppMenus(app: AppCenterItem) {
+    const selfAuth = appSelfAuthSection(app.code)
+    if (selfAuth) {
+      if (resolveOpenMode(app) === 'new_tab') {
+        window.open(standaloneAppUrl(app.code, selfAuth), '_blank', 'noopener,noreferrer')
+      } else {
+        navigate(selfAuth)
+      }
+      return
+    }
     ctx?.setFocusedAppCode?.(app.code)
     navigate('menus')
   }
@@ -427,8 +443,13 @@ function AppCenterWorkbench({
                       <button
                         type="button"
                         className="jx-appcenter-tool-btn"
-                        aria-label="菜单与权限"
-                        title="菜单与权限"
+                        disabled={applicationManifests.has(app.code) && !app.enabled}
+                        aria-label={applicationManifests.has(app.code) ? '应用内授权' : '菜单与权限'}
+                        title={
+                          applicationManifests.has(app.code)
+                            ? (app.enabled ? '前往该应用内部独立管理角色与功能授权' : '请先安装启用该应用后再进入应用内授权')
+                            : '菜单与权限'
+                        }
                         onClick={() => openAppMenus(app)}
                       >
                         <FileCog size={13} aria-hidden />

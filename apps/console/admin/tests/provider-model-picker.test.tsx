@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ProviderModelPicker, providers } from '@jx/model-services'
+import { ProviderModelPicker, providers } from '@jx/compute-inference'
 import type { Directory } from '../src/api'
 
 afterEach(cleanup)

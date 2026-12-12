@@ -1,5 +1,13 @@
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
+import type {
+  AuthSetupStatus,
+  BootstrapSetupConfig,
+  SetupConnectionProbeInput,
+  SetupConnectionProbeResult,
+  SetupDirectoriesInput,
+  SetupDirectoriesResult,
+} from '@jx/platform/contracts'
 import { connectionSessions, isCsrfHeaderName, standardCsrfHeader, type CsrfReply } from '../../../shared/connection-session.ts'
 import { connectorSegment, type ConnectionView, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
 import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateLinkUrl, validateUpstreamUrl, type LinkUrl, type UpstreamUrl } from './entry.ts'
@@ -76,13 +84,20 @@ export type SignInOutcome =
   | { kind: 'change-password'; ticket: LoginTicket }
 
 export type FirstRunState = 'local' | 'key' | 'installer' | 'complete'
-export interface FirstOperatorInput { username: string; password: string; setupKey?: string }
+export interface FirstOperatorInput {
+  username: string
+  password: string
+  setupKey?: string
+  bootstrap?: BootstrapSetupConfig
+}
 
 export interface LoginMethods {
   registration: boolean
   email: boolean
   sms: boolean
   wechat: boolean
+  password?: boolean
+  sso?: boolean
 }
 
 /** 登录方式目录里的编号：微信扫码、手机号、邮箱、企业 SSO、账号密码。 */
@@ -305,6 +320,9 @@ export class IdentityNetworkError extends Error {
 export interface IdentityApi extends AccountConnectionsApi {
   beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
+  readSetupStatus?(signal?: AbortSignal): Promise<AuthSetupStatus>
+  probeSetupConnection?(input: SetupConnectionProbeInput, signal?: AbortSignal): Promise<SetupConnectionProbeResult>
+  browseSetupDirectories?(input: SetupDirectoriesInput, signal?: AbortSignal): Promise<SetupDirectoriesResult>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
   /** 登录方式目录（网页登录页和紧凑排版都读它）：带上 client_id，身份服务按这个客户端登记的端类型回可用且打开的方式。 */
   loginDirectory(clientId: string, signal?: AbortSignal): Promise<LoginDirectory>
@@ -388,7 +406,14 @@ function safeLogoDataUrl(value: unknown): string | null {
 
 /** 登录方式目录的新字段。认不出的方式丢掉，重复的只留第一个；字段不是数组时当作没给。 */
 export function parseLoginDirectory(data: Record<string, unknown>): LoginDirectory {
-  const flags = { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
+  const flags: LoginMethods = {
+    registration: data.registration === true,
+    email: data.email === true,
+    sms: data.sms === true,
+    wechat: data.wechat === true,
+    ...(typeof data.password === 'boolean' ? { password: data.password } : {}),
+    ...(typeof data.sso === 'boolean' ? { sso: data.sso } : {}),
+  }
   const methods = Array.isArray(data.methods)
     ? data.methods.filter((value, index, all): value is LoginMethodId =>
         typeof value === 'string' && (LOGIN_METHOD_IDS as readonly string[]).includes(value) && all.indexOf(value) === index)
@@ -763,6 +788,71 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
       const data = await readBody(response)
       if (isRecord(data) && (data.state === 'local' || data.state === 'key' || data.state === 'installer' || data.state === 'complete')) return data.state
       throw new IdentityNetworkError('初始化状态无效')
+    },
+    async readSetupStatus(signal) {
+      const response = await get(`${API_BASE}/setup`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data) || (data.state !== 'local' && data.state !== 'key' && data.state !== 'installer' && data.state !== 'complete')) {
+        throw new IdentityNetworkError('初始化状态无效')
+      }
+      const profiles = Array.isArray(data.profiles)
+        ? data.profiles.filter((item): item is string => typeof item === 'string' && item.length > 0)
+        : undefined
+      const channels = Array.isArray(data.channels)
+        ? data.channels.filter((item): item is LoginMethodId => typeof item === 'string' && (LOGIN_METHOD_IDS as readonly string[]).includes(item))
+        : undefined
+      return {
+        state: data.state,
+        ...(typeof data.databaseConfigured === 'boolean'
+          ? { databaseConfigured: data.databaseConfigured }
+          : typeof data.database_configured === 'boolean'
+            ? { databaseConfigured: data.database_configured }
+            : {}),
+        ...(typeof data.defaultProfile === 'string'
+          ? { defaultProfile: data.defaultProfile }
+          : typeof data.default_profile === 'string'
+            ? { defaultProfile: data.default_profile }
+            : {}),
+        ...(profiles ? { profiles } : {}),
+        ...(channels ? { channels } : {}),
+      }
+    },
+    async probeSetupConnection(input, signal) {
+      const data = await readBody(await post(`${API_BASE}/setup/probe`, { ...input }, signal))
+      if (!isRecord(data) || typeof data.ok !== 'boolean') {
+        throw new IdentityNetworkError('连接探测响应无效')
+      }
+      return {
+        ok: data.ok,
+        target: input.target,
+        latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : typeof data.latency_ms === 'number' ? data.latency_ms : 0,
+        detail: typeof data.detail === 'string' ? data.detail : '',
+      }
+    },
+    async browseSetupDirectories(input, signal) {
+      const data = await readBody(await post(`${API_BASE}/setup/directories`, { ...input }, signal))
+      if (!isRecord(data) || typeof data.current !== 'string') {
+        throw new IdentityNetworkError('目录浏览响应无效')
+      }
+      const presets = Array.isArray(data.presets)
+        ? data.presets.flatMap(item =>
+            isRecord(item) && typeof item.label === 'string' && typeof item.path === 'string'
+              ? [{ label: item.label, path: item.path }]
+              : [])
+        : []
+      const directories = Array.isArray(data.directories)
+        ? data.directories.flatMap(item =>
+            isRecord(item) && typeof item.name === 'string' && typeof item.path === 'string'
+              ? [{ name: item.name, path: item.path }]
+              : [])
+        : []
+      return {
+        current: data.current,
+        parent: typeof data.parent === 'string' ? data.parent : null,
+        presets,
+        directories,
+      }
     },
     async createFirstOperator(input, signal) {
       await post(`${API_BASE}/setup`, { ...input }, signal)

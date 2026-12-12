@@ -1,6 +1,6 @@
 name: frontend
 
-# 统一检查匠心前端工作区（apps/console、packages/*、plugins/*）与微信确认小程序。
+# 统一检查匠心前端工作区（apps/console、platform/plugins/*、platform/apps/*、packages/*、plugins/*）与微信确认小程序。
 # 单测里含认证页的无障碍自动检查（apps/console/auth/tests/a11y.test.tsx，axe）；单测之后按
 # tools/coverage-thresholds.json 核覆盖率阈值。
 # 认证页对着真实 Kun 身份服务的浏览器联调见 apps/console/auth/README.md 的「验收」。
@@ -13,6 +13,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'tsconfig.base.json'
       - 'apps/console/**'
+      - 'platform/**'
       - 'packages/**'
       - 'plugins/**'
       - 'examples/**'
@@ -30,6 +31,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'tsconfig.base.json'
       - 'apps/console/**'
+      - 'platform/**'
       - 'packages/**'
       - 'plugins/**'
       - 'examples/**'
@@ -60,7 +62,7 @@ jobs:
         with:
           node-version: 24
       - name: 微信确认页交互与预览构建
-        working-directory: plugins/auth-wechat/miniprogram
+        working-directory: platform/plugins/auth-wechat/miniprogram
         run: |
           node --test tests/*.test.cjs
           node prepare.mjs --preview

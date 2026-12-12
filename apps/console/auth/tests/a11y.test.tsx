@@ -117,8 +117,30 @@ describe('认证页的无障碍自动检查（axe，零 serious、零 critical�
     expect(await blockingViolations()).toEqual([])
   })
 
-  it('首次初始化', async () => {
-    renderAt(SETUP_URL, fakeApi({ firstRun: async () => 'local' }))
+  it('首次初始化：基础环境配置、目录选择器与创建超级管理员两步流程', async () => {
+    const { user } = renderAt(SETUP_URL, fakeApi({
+      readSetupStatus: async () => ({
+        state: 'local',
+        databaseConfigured: false,
+        defaultProfile: 'standalone',
+        profiles: ['standalone', 'cluster'],
+      }),
+    }))
+    await screen.findByTestId('setup-profile-standalone')
+    expect(await blockingViolations()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '选择目录…' }))
+    await screen.findByRole('dialog', { name: '选择本地数据存储目录' })
+    expect(await blockingViolations()).toEqual([])
+    await user.click(screen.getByRole('button', { name: '取消' }))
+
+    await user.click(screen.getByRole('radio', { name: /集团 \/ 集群环境/ }))
+    await screen.findByTestId('setup-profile-cluster')
+    expect(await blockingViolations()).toEqual([])
+
+    await user.type(screen.getByLabelText('数据库主机'), 'pg-ha.kun-system.svc')
+    await user.type(screen.getByLabelText('Redis 主机'), 'redis-ha.kun-system.svc')
+    await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
     await screen.findByLabelText('用户名')
     expect(await blockingViolations()).toEqual([])
   })

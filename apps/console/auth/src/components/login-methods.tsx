@@ -1,17 +1,22 @@
-import { useMemo } from 'react'
-import type { AuthChannelApi } from '@jx/platform/contracts'
+import { useEffect, useMemo, useState } from 'react'
+import type { AuthChannelApi, AuthLoginHostApi, AuthSignInOutcome } from '@jx/platform/contracts'
 import { useAuthHost } from '../host.tsx'
+import type { SignInOutcome } from '../lib/api.ts'
 import { useApi } from '../lib/api-context.tsx'
 import { markCompactSso } from '../lib/compact.ts'
-import type { AuthorizeEntry } from '../lib/entry.ts'
+import { browserLoginUrl, type AuthorizeEntry } from '../lib/entry.ts'
 import { navigation } from '../lib/navigation.ts'
-import type { LoginCardProps } from './login-card.tsx'
+import { SignupLinks } from './signup-links.tsx'
 
-/**
- * 认证流程内核授予渠道插件的接口：绑定 clientId、returnUrl 与上游地址校验，渠道插件不接触 returnUrl 或 window.location。
- * 发起单点登录时，发起方取消了（组件卸载、页面换了视图）就不跳：请求在途时取消由 fetch 拒绝；已经返回、还没跳时
- * 在跳之前再看一次。跳之前记下用不用紧凑排版，单点登录的落点地址里没有授权请求，靠它接着用同一种排版。
- */
+export interface LoginMethodsFormProps {
+  entry: AuthorizeEntry
+  onAuthenticated: (result: SignInOutcome) => void
+  onNotice: (error: unknown) => void
+  onClearNotice: () => void
+  returned: boolean
+  notice: unknown
+}
+
 function useChannelApi(entry: AuthorizeEntry): AuthChannelApi {
   const api = useApi()
   return useMemo<AuthChannelApi>(() => ({
@@ -37,9 +42,32 @@ function useChannelApi(entry: AuthorizeEntry): AuthChannelApi {
   }), [api, entry.clientId, entry.returnUrl, entry.compact])
 }
 
-export function LoginMethodsForm(props: Omit<LoginCardProps, 'channelApi'>) {
+export function LoginMethodsForm(props: LoginMethodsFormProps) {
   const host = useAuthHost()
+  const api = useApi()
   const channelApi = useChannelApi(props.entry)
-  const Card = host.ctx['jx.auth.login-card'].View
-  return <Card {...props} channelApi={channelApi} />
+  const [surface, setSurface] = useState(() => host.authLogin.current())
+  useEffect(() => host.authLogin.subscribe(() => setSurface(host.authLogin.current())), [host.authLogin])
+
+  const browserHref = useMemo(
+    () => (props.entry.compact === 'popup' ? browserLoginUrl(props.entry.returnUrl, window.location.origin) : null),
+    [props.entry.compact, props.entry.returnUrl],
+  )
+
+  if (!surface) return null
+  const CardView = surface.CardView
+  return (
+    <CardView
+      entry={props.entry}
+      api={api as unknown as AuthLoginHostApi}
+      channelApi={channelApi}
+      onAuthenticated={(outcome: AuthSignInOutcome) => props.onAuthenticated(outcome as SignInOutcome)}
+      onNotice={props.onNotice}
+      onClearNotice={props.onClearNotice}
+      returned={props.returned}
+      notice={props.notice}
+      browserLoginUrl={browserHref}
+      footerExtra={<SignupLinks />}
+    />
+  )
 }

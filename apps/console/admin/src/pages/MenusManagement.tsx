@@ -1,3 +1,4 @@
+import { applicationManifests } from '../applications'
 import { useContext, useEffect, useId, useState, type CSSProperties } from 'react'
 import { Button, Menu, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
@@ -110,9 +111,11 @@ function MenusWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
     map.set('mainSystem', { code: 'mainSystem', name: '平台管理后台', enabled: true })
     map.set('dsh_client', { code: 'dsh_client', name: 'DSH 客户端', enabled: true })
     for (const a of appsCatalogState.data?.items ?? []) {
+      if (applicationManifests.has(a.code) && selectedAppCode !== a.code) continue
       map.set(a.code, { code: a.code, name: a.name, enabled: a.enabled })
     }
     for (const a of menusState.data?.apps ?? []) {
+      if (applicationManifests.has(a.appCode) && selectedAppCode !== a.appCode) continue
       if (!map.has(a.appCode)) {
         map.set(a.appCode, { code: a.appCode, name: a.appName || a.appCode, enabled: a.enabled ?? true })
       }

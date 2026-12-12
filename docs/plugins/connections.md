@@ -12,5 +12,5 @@
 
 ## 代码位置
 
-- 成员账号入口见 [plugins/connections/src/account.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/connections/src/account.tsx)。
-- 工作空间管理入口见 [plugins/connections/src/admin.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/connections/src/admin.tsx)。
+- 成员账号入口见 [platform/plugins/connections/src/account.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/connections/src/account.tsx)。
+- 工作空间管理入口见 [platform/plugins/connections/src/admin.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/connections/src/admin.tsx)。

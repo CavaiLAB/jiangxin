@@ -12,6 +12,6 @@
 
 ## 代码位置
 
-- 两个页面的注册见 [plugins/integrations/src/index.ts](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/integrations/src/index.ts)。
-- 账号、模板与投递场景见 [plugins/integrations/src/integration-center.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/integrations/src/integration-center.tsx)。
-- 登录方式设置见 [plugins/integrations/src/login-methods.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/integrations/src/login-methods.tsx)。
+- 两个页面的注册见 [platform/plugins/integrations/src/index.ts](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/integrations/src/index.ts)。
+- 账号、模板与投递场景见 [platform/plugins/integrations/src/integration-center.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/integrations/src/integration-center.tsx)。
+- 登录方式设置见 [platform/plugins/integrations/src/login-methods.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/integrations/src/login-methods.tsx)。

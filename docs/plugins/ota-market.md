@@ -24,8 +24,8 @@
 
 ## 代码位置
 
-- [应用清单](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/application.json) 声明菜单、按钮、默认入口及网关路径。[注册模块](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/application.ts) 提供客户端和页面插件。
+- [应用清单](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/application.json) 声明菜单、按钮、默认入口及网关路径。[注册模块](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/application.ts) 提供客户端和页面插件。
 
-- 插件入口与七大模块路由注册见 [plugins/ota-market/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/index.tsx)。
-- 同源网关防伪与 API 客户端见 [plugins/ota-market/src/api.ts](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/api.ts)。
-- 应用与版本发布见 [plugins/ota-market/src/apps.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/apps.tsx)，群组与灰度投放见 [plugins/ota-market/src/groups.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/groups.tsx)，终端与指令队列见 [plugins/ota-market/src/devices.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/ota-market/src/devices.tsx)。
+- 插件入口与七大模块路由注册见 [platform/apps/ota-market/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/index.tsx)。
+- 同源网关防伪与 API 客户端见 [platform/apps/ota-market/src/api.ts](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/api.ts)。
+- 应用与版本发布见 [platform/apps/ota-market/src/apps.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/apps.tsx)，群组与灰度投放见 [platform/apps/ota-market/src/groups.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/groups.tsx)，终端与指令队列见 [platform/apps/ota-market/src/devices.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/ota-market/src/devices.tsx)。

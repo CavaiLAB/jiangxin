@@ -2,7 +2,7 @@ import { applicationManifests } from './applications'
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
-import { isInferenceRoute } from '@jx/inference'
+import { isInferenceRoute } from '@jx/compute-inference'
 import { ENTERPRISE_UPDATED_EVENT, SYSTEM_SETTINGS_UPDATED_EVENT, type EnterpriseProfile, type SystemSettings } from '@jx/integrations'
 import { Boxes, Building2, CircleAlert, ExternalLink, LogOut, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -20,7 +20,7 @@ import { ConsoleWorkspaceSwitchGate } from './ConsoleWorkspacePicker'
 import { currentStandaloneApp, useConsoleRoute, workbenchRoutes, type ConsoleRoute } from './console-route'
 import { useAppearance } from './appearance'
 import { useWorkspaceTabs } from './workspace-tabs'
-import { NotificationProvider } from './notifications'
+import { NotificationProvider, useNotifications } from './notifications'
 import { renderMenuIcon, WorkbenchContext, type InvitationTarget } from './pages/workbench'
 import type { OperationsApi } from './api'
 
@@ -322,6 +322,8 @@ export function App({
       if (!app && (auth.mode !== 'ready' || auth.session.tenantId || standaloneAppCode !== page.appCode)) continue
       if (standaloneAppCode && standaloneAppCode !== page.appCode) continue
       if (!standaloneAppCode && app?.openMode === 'new_tab' && !page.routes.includes(route)) continue
+      if (!member && page.audience === 'workspace') continue
+      if (page.permission && !inferencePermissions.includes(page.permission)) continue
 
       if (app?.menus && app.menus.length > 0 && page.menuCode) {
         const matchedMenu = app.menus.find(m => m.code === page.menuCode)
@@ -342,8 +344,19 @@ export function App({
     }
     return list.sort((a, b) => (a.appCode && a.appCode === b.appCode ? a.order - b.order : 0))
   })()
-  const directInferencePage = isInferenceRoute(route) ? pages.find(page => page.routes.includes(route)) : undefined
-  const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directInferencePage ?? visiblePages[0]
+  const directFallbackPage = (() => {
+    const matched = pages.find(page => page.routes.includes(route))
+    if (!matched) return undefined
+    if (isInferenceRoute(route)) {
+      const appEnabled = consoleAccess === null || effectiveApps.some(a => a.code === matched.appCode && a.enabled !== false) || standaloneAppCode === matched.appCode
+      return appEnabled ? matched : undefined
+    }
+    if (consoleAccess === null && liveAppsOverride === null && matched.appCode && matched.appCode !== 'mainSystem') {
+      return matched
+    }
+    return undefined
+  })()
+  const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directFallbackPage ?? visiblePages[0]
   const handleAccessError = useCallback((error: unknown) => {
     if (error instanceof ConnectionSessionChanged) { setAuth({ mode: 'loading' }); retry(n => n + 1) }
     else if (error instanceof RequestError && error.status === 401) expire()
@@ -466,6 +479,7 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
   logoutError: string; loggingOut: boolean; logout(): void; switchWorkspace(): void
 }) {
   const { appearance, change } = useAppearance()
+  const feed = useNotifications()
   const [tenantId, selectTenant] = useState('')
   const [spaceVersion, setSpaceVersion] = useState(0)
   const [invitationTarget, setInvitationTarget] = useState<InvitationTarget | null>(null)
@@ -496,6 +510,7 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
             session, active, tenantId, selectTenant, spaceVersion, refreshSpaces,
             invitationTarget, setInvitationTarget, focusedAppCode, setFocusedAppCode,
             authorizedApps: installedApps,
+            notificationSequence: feed?.sequence ?? 0,
           }}>
             <page.Component key={tabs.generation[page.id] ?? 0} route={pageRoute} navigate={navigatePage} onAccessError={onAccessError} />
           </WorkbenchContext.Provider>

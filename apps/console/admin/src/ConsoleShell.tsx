@@ -1,10 +1,9 @@
 import { applicationRoutes } from './applications'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Cpu, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
+import { AppWindow, ArrowLeft, Bell, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
 import { Button, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
-import { isInferenceRoute } from '@jx/inference'
 import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { AuthorizedClientApp, ConsoleApi, ConsoleNotification, Session } from './api'
@@ -18,8 +17,6 @@ import { WorkspaceBar, type TabsController } from './workspace-tabs'
 const coreModules = [
   { id: 'home', label: '控制台', en: 'Console', Icon: House },
   { id: 'apps', label: '应用中心', en: 'App Center', Icon: AppWindow },
-  { id: 'intelligence', label: '智能中心', en: 'Intelligence', Icon: Bot },
-  { id: 'inference', label: '算力与推理', en: 'Compute & Inference', Icon: Cpu },
   { id: 'integrations', label: '集成中心', en: 'Integrations', Icon: Layers3 },
   { id: 'system', label: '系统管理', en: 'Administration', Icon: ShieldCheck },
 ] as const
@@ -28,17 +25,11 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (page?.appCode && page.appCode !== 'mainSystem') return 'app:' + page.appCode
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
-  if (isInferenceRoute(page.id)) return 'inference'
-  if (['agent-services', 'models', 'models-playground', 'vault', 'mcp-services', 'plugins', 'dsh-runtime', 'data-reports', 'ai-usage-analytics', 'usage-quotas'].includes(page.id)) return 'intelligence'
   if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
-  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'models-playground': 'Playground', vault: 'Vault', 'agent-services': 'Agent services',
-  'mcp-services': 'Plugins', plugins: 'Plugins',
-  'dsh-runtime': 'DSH runtime & plugins', 'data-reports': 'Data reports', 'ai-usage-analytics': 'AI usage analytics', 'usage-quotas': 'Usage & quota tiers',
-  'inference-overview': 'Overview', 'inference-monitor': 'Monitoring', 'inference-usage': 'Usage analytics',
-  'inference-compute': 'Compute resources', 'inference-files': 'Model files', 'inference-deployments': 'Inference services', 'inference-limits': 'Credit limits',
+  home: 'Overview', 'app-center': 'App center',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
   'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
@@ -223,12 +214,14 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     }
   }
 
+  const vaultPage = pages.find(p => p.id === 'vault')
+  const hasVaultPage = Boolean(vaultPage)
   const accountItems: readonly MenuEntry[] = [
     { type: 'label', id: 'account-summary', text: name + ' · ' + workspace },
     { type: 'separator', id: 'account-sep' },
     { id: 'profile', label: '个人中心', icon: <Building2 size={15} /> },
     { id: 'settings', label: '个人中心 · 偏好设置', icon: <Settings size={15} /> },
-    { id: 'vault', label: '个人中心 · 保险库', icon: <LockKeyhole size={15} /> },
+    ...(hasVaultPage ? [{ id: 'vault', label: '个人中心 · 保险库', icon: <LockKeyhole size={15} /> } as const] : []),
     { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} />, disabled: loggingOut },
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
@@ -403,14 +396,14 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
       <Button variant="primary" className="jx-pref-floating" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={17} />} />}
     <PreferencesDrawer open={settings} close={() => setSettings(false)} value={appearance} update={change} />
-    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} api={api} close={() => setProfile(null)} save={change}
+    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} close={() => setProfile(null)} save={change}
       lock={() => { setProfile(null); setLockPrompt(true) }} switchWorkspace={() => { setProfile(null); switchWorkspace() }}
       openLogs={() => { setProfile(null); navigate('audit-notify') }} openMessages={() => { setProfile(null); setMessage(true) }}
-      onUseVaultInModel={item => {
-        setProfile(null)
-        history.pushState(null, '', `/admin/?section=models&vault=${encodeURIComponent(item.id)}#add-provider`)
-        window.dispatchEvent(new PopStateEvent('popstate'))
-      }} />}
+      vaultSlot={vaultPage ? <vaultPage.Component
+        route="vault"
+        navigate={(r: string) => { setProfile(null); navigate(r as ConsoleRoute) }}
+        onAccessError={onAccessError ?? (() => {})}
+      /> : undefined} />}
     <MessageDrawer open={message} close={() => setMessage(false)} openItem={openNotification} onError={onAccessError} />
     {!lockCode && <NotificationToast openItem={openNotification} />}
     {search && <SearchPalette pages={pages} label={pageLabel} favorites={tabs.favorites} close={() => setSearch(false)}
@@ -438,8 +431,6 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
 function groupIcon(name: string, size = 16) {
   if (name === '收藏菜单') return <Star size={size} />
   if (name === '工作台') return <LayoutDashboard size={size} />
-  if (name === '智能中心' || name === '模型与智能体') return <Bot size={size} />
-  if (name === '算力与推理') return <Cpu size={size} />
   if (name === '集成中心') return <Layers3 size={size} />
   if (name === '服务管理') return <Boxes size={size} />
   if (name === '系统权限') return <ShieldCheck size={size} />
@@ -454,8 +445,6 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
   collapsed: boolean; hoverExpand: boolean; collapsedTitle: boolean; navLink(page: JxPageDescriptor): ReactNode; favorites: string[]
 }) {
   const groupFor = (page: JxPageDescriptor) => {
-    if (isInferenceRoute(page.id)) return page.group
-    if (contextual && moduleFor(page) === 'intelligence') return '模型与智能体'
     if (contextual && moduleFor(page) === 'integrations') return '集成中心'
     return page.group
   }
