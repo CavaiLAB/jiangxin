@@ -1,7 +1,7 @@
 import { nativeApplications } from './applications'
 import { createElement } from 'react'
 import {
-  Activity, AppWindow, BarChart3, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  Activity, AppWindow, BarChart3, BellRing, Bot, Building2, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
   Network, Puzzle, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import { authCodePlugin } from '@jx/auth-code'
@@ -31,9 +31,11 @@ import { PluginMarketplace } from './pages/PluginMarketplace'
 import { RolesManagement } from './pages/RolesManagement'
 import { UsageQuotas } from './pages/UsageQuotas'
 import { UsersManagement } from './pages/UsersManagement'
+import { WeaverConnector } from './pages/WeaverConnector'
 import type { JxPageProps } from '@jx/platform/contracts'
 
 const workbenches = [
+  { id: 'weaver-connector', routes: ['weaver-connector'], label: '泛微 OA 连接器', group: '企业目录与认证', Icon: Building2, View: WeaverConnector, order: 35 },
   { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
   { id: 'dsh-runtime', routes: ['dsh-runtime'], label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
   { id: 'plugins', routes: ['plugins', 'mcp-services'], label: '插件中心', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 42 },

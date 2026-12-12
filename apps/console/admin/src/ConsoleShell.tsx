@@ -30,7 +30,7 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (page.id === 'app-center') return 'apps'
   if (isInferenceRoute(page.id)) return 'inference'
   if (['agent-services', 'models', 'models-playground', 'vault', 'mcp-services', 'plugins', 'dsh-runtime', 'data-reports', 'ai-usage-analytics', 'usage-quotas'].includes(page.id)) return 'intelligence'
-  if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
+  if (['auth-apps', 'integrations', 'connectors', 'weaver-connector'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
@@ -40,7 +40,7 @@ const english: Record<string, string> = {
   'inference-overview': 'Overview', 'inference-monitor': 'Monitoring', 'inference-usage': 'Usage analytics',
   'inference-compute': 'Compute resources', 'inference-files': 'Model files', 'inference-deployments': 'Inference services', 'inference-limits': 'Credit limits',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
-  'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
+  'system-strategy': 'System policies', connectors: 'Connectors', 'weaver-connector': 'Weaver OA', 'org-directory': 'Organizations',
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
   identities: 'Identities', permissions: 'Permissions', 'permission-groups': 'Permission groups',
   actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',

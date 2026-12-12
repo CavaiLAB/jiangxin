@@ -24,6 +24,7 @@ export const workbenchRoutes = [
   'permission-groups',
   'actions',
   'menus',
+  'weaver-connector',
   'audit-notify',
 ] as const
 export type WorkbenchRoute = typeof workbenchRoutes[number]

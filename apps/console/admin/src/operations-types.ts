@@ -221,6 +221,111 @@ export interface SocialBindingItem {
   boundAt: string | null
 }
 
+export type WeaverAccountMatchRule = 'loginid' | 'workcode' | 'email'
+export type WeaverSsoMode = 'oauth2' | 'e9_token'
+export type WeaverSubjectField = 'loginid' | 'userid' | 'workcode'
+
+export interface WeaverSyncSummary {
+  subcompanies: number
+  departments: number
+  positions: number
+  activeMembers: number
+  disabledMembers: number
+  skippedOffboarded: number
+  preboundIdentities: number
+  errorMessage?: string | null
+}
+
+export interface WeaverMappedCounts {
+  subcompanies: number
+  departments: number
+  positions: number
+  members: number
+}
+
+export interface WeaverConnectorConfig {
+  tenantId: string
+  tenantCode: string
+  spaceName: string
+  enabled: boolean
+  displayName: string
+  baseUrl: string
+  allowHttp: boolean
+  allowedInternalIps: string[]
+  directorySyncEnabled: boolean
+  syncAppId: string | null
+  hasSyncRegistration: boolean
+  subcompanyPath: string
+  departmentPath: string
+  jobTitlePath: string
+  userPath: string
+  accountMatchRule: WeaverAccountMatchRule
+  autoSyncIntervalMinutes: number
+  lastSyncedAt: string | null
+  lastSyncStatus: string
+  lastSyncSummary: WeaverSyncSummary | null
+  ssoEnabled: boolean
+  ssoMode: WeaverSsoMode
+  ssoClientId: string | null
+  hasSsoSecret: boolean
+  authorizePath: string
+  tokenPath: string
+  profilePath: string
+  subjectField: WeaverSubjectField
+  callbackUri: string
+  mappedCounts: WeaverMappedCounts
+  revision: number
+  updatedAt: string | null
+}
+
+export interface WeaverConnectorInput {
+  revision?: number | null
+  enabled: boolean
+  displayName?: string | null
+  baseUrl?: string | null
+  allowHttp: boolean
+  allowedInternalIps?: string[] | null
+  directorySyncEnabled: boolean
+  syncAppId?: string | null
+  spk?: string | null
+  secrit?: string | null
+  clearSyncRegistration?: boolean
+  subcompanyPath?: string | null
+  departmentPath?: string | null
+  jobTitlePath?: string | null
+  userPath?: string | null
+  accountMatchRule?: WeaverAccountMatchRule | null
+  autoSyncIntervalMinutes?: number | null
+  ssoEnabled: boolean
+  ssoMode?: WeaverSsoMode | null
+  ssoClientId?: string | null
+  ssoClientSecret?: string | null
+  clearSsoSecret?: boolean
+  authorizePath?: string | null
+  tokenPath?: string | null
+  profilePath?: string | null
+  subjectField?: WeaverSubjectField | null
+}
+
+export interface WeaverRegisterResult {
+  ok: boolean
+  message: string
+  connector: WeaverConnectorConfig
+}
+
+export interface WeaverProbeResult {
+  ok: boolean
+  stage: string
+  message: string
+  sampleSubcompanyCount?: number | null
+}
+
+export interface WeaverSyncResult {
+  ok: boolean
+  summary: WeaverSyncSummary
+  connector: WeaverConnectorConfig
+}
+
 export interface HandoverItemNode { id: string; name: string }
 export interface HandoverCandidate { membershipId: string; account: string; displayName: string }
 export interface HandoverRecord {
@@ -2012,6 +2117,11 @@ export interface OperationsApi {
   previewImport(tenant: string, type: ImportEntityType, rows: Record<string, string>[]): Promise<ImportPreviewResult>
   commitImport(tenant: string, type: ImportEntityType, rows: Record<string, string>[]): Promise<ImportCommitResult>
   exportData(tenant: string, type: ImportEntityType, query?: { fields?: string; offset?: number; limit?: number }): Promise<ExportDataResult>
+  weaverConnector(tenant: string, signal?: AbortSignal): Promise<WeaverConnectorConfig>
+  saveWeaverConnector(tenant: string, input: WeaverConnectorInput): Promise<WeaverConnectorConfig>
+  registerWeaverConnector(tenant: string): Promise<WeaverRegisterResult>
+  probeWeaverConnector(tenant: string): Promise<WeaverProbeResult>
+  syncWeaverDirectory(tenant: string): Promise<WeaverSyncResult>
   rbac(tenant: string, signal?: AbortSignal): Promise<RbacDirectory>
   saveRole(tenant: string, input: RoleInput, id?: string): Promise<Role>
   deleteRole(tenant: string, id: string): Promise<void>
