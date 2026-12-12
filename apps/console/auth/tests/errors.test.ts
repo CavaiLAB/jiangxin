@@ -30,6 +30,7 @@ describe('错误码到文案', () => {
     expect(describeError(error(422, 'PASSWORD_POLICY_VIOLATION', { passwordRule: { kind: 'max-length', value: 128 } }), en)).toBe('The new password must be at most 128 characters.')
     expect(describeError(error(422, 'PASSWORD_POLICY_VIOLATION', { passwordRule: { kind: 'edge-whitespace' } }), zh)).toBe('新密码的开头和结尾不能是空格。')
     expect(describeError(error(422, 'PASSWORD_POLICY_VIOLATION'), zh)).toBe('新密码不符合密码策略，请换一个。')
+    expect(describeError(error(409, 'PASSWORD_CHANGED_LOGIN_REQUIRED'), en)).toBe('Your new password has been saved. Sign in again with your new password.')
     expect(describeError(error(422, 'PASSWORD_REUSED'), zh)).toBe('新密码不能和最近用过的密码相同。')
   })
 

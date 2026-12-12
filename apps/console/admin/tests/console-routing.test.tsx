@@ -7,7 +7,7 @@ import { App } from '../src/App'
 import { createApi, RequestError, type Catalog } from '../src/api'
 import { signInPath } from '../src/console-route'
 import { createConsoleHost } from '../src/host'
-import { apiError, CHOICES, directory, fakeApi, selection } from '../../auth/tests/fake-identity'
+import { apiError, CHOICES, directory, fakeApi, selection, ticket } from '../../auth/tests/fake-identity'
 
 const integrations: Integrations = {
   revision: 1, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null },
@@ -30,6 +30,32 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
+
+it('首次改密已完成但网关未能登录时返回登录表单，保留原入口', async () => {
+  history.replaceState(null, '', '/admin/?section=models')
+  const user = userEvent.setup()
+  const api = { ...testApi(), session: vi.fn(async () => { throw new RequestError(401) }) }
+  const idApi = fakeApi({
+    firstRun: async () => 'complete',
+    loginDirectory: async () => directory({ methods: ['password'] }),
+    login: async () => ({ kind: 'change-password', ticket: ticket() }),
+    changePassword: async () => { throw apiError(409, 'PASSWORD_CHANGED_LOGIN_REQUIRED') },
+  })
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} identityApi={idApi} />)
+  await user.type(await screen.findByLabelText('用户名、手机号或邮箱'), 'demo')
+  await user.type(screen.getByLabelText('密码'), 'pw-1')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  await user.type(await screen.findByLabelText('新密码'), 'New-password-1')
+  await user.type(screen.getByLabelText('确认新密码'), 'New-password-1')
+  await user.click(screen.getByRole('button', { name: '保存并继续' }))
+  expect(await screen.findByText('新密码已保存。请使用新密码重新登录。')).toBeTruthy()
+  expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('')
+  expect(screen.queryByLabelText('新密码')).toBeNull()
+  expect(idApi.changePassword).toHaveBeenCalledTimes(1)
+  expect(location.search).toBe('?section=models')
+  host.dispose()
+})
 
 it('概览、模型服务和集成中心共用已认证外壳，页签支持前进、后退和重新打开', async () => {
   const user = userEvent.setup()
