@@ -9,7 +9,6 @@ import {
   Files,
   Layers3,
   LayoutDashboard,
-  LockKeyhole,
   Radio,
   ShieldCheck,
   Wallet,
@@ -36,7 +35,6 @@ import { ComputeView, MonitoringView, OverviewView, UsageView } from './inferenc
 import type { ModelGatewayApi } from './model/api'
 import { createModelServicesRoute } from './model/model-page'
 import { createPlayground } from './model/playground'
-import { createVaultRoute } from './model/vault-page'
 import { computeInferencePermissionLabels, createComputeInferencePermissionsPage } from './permissions'
 
 export * from './model/index'
@@ -72,7 +70,6 @@ export type InferenceRoute = (typeof legacyInferenceOnlyIds)[number]
 export type ComputeInferenceRoute =
   | 'models'
   | 'models-playground'
-  | 'vault'
   | InferenceRoute
   | 'inference-permissions'
 
@@ -101,7 +98,6 @@ function resolveComputeInferenceApi(ctx: Context): {
   api: ComputeInferenceApi
   hasHostInference: boolean
   hasHostPlayground: boolean
-  hasHostVault: boolean
 } {
   const extras = ctx as Context & HostContextExtras
   const base = extras['jx.computeInferenceApi'] ?? createComputeInferenceApi()
@@ -135,7 +131,6 @@ function resolveComputeInferenceApi(ctx: Context): {
     api,
     hasHostInference: extras['jx.inferenceApi'] !== undefined || !hostModel,
     hasHostPlayground: Boolean(mergedModel.playgroundModels && mergedModel.playgroundChat),
-    hasHostVault: Boolean(mergedModel.vaultItems),
   }
 }
 
@@ -154,7 +149,7 @@ export const computeInferencePlugin = {
   name: 'jx.compute-inference',
   inject: ['jx.pages'] as const,
   apply(ctx: Context) {
-    const { api, hasHostInference, hasHostPlayground, hasHostVault } = resolveComputeInferenceApi(ctx)
+    const { api, hasHostInference, hasHostPlayground } = resolveComputeInferenceApi(ctx)
 
     const byId: Record<
       ComputeInferenceRoute,
@@ -177,11 +172,6 @@ export const computeInferencePlugin = {
         audience: 'workspace',
         enabled: hasHostPlayground,
         make: () => createPlayground(api.model),
-      },
-      vault: {
-        Icon: LockKeyhole,
-        enabled: hasHostVault,
-        make: () => createVaultRoute(api.model),
       },
       'inference-overview': {
         Icon: LayoutDashboard,

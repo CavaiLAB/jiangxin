@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ConnectionSessionChanged, type ConnectionView } from './types.ts'
+import { ConnectionSessionChanged, type ConnectionView } from '../shared/index.ts'
 
 interface Props {
   open(signal: AbortSignal): Promise<ConnectionView>

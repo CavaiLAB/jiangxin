@@ -1,0 +1,10 @@
+{
+  "id": "jiangxin-base",
+  "plugins": [],
+  "optional": [
+    "jx.auth-email",
+    "jx.auth-sms",
+    "jx.auth-wechat",
+    "jx.auth-sso"
+  ]
+}

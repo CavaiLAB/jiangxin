@@ -1,0 +1,12 @@
+{
+  "id": "jiangxin-inference",
+  "plugins": [
+    "jx.compute-inference"
+  ],
+  "optional": [
+    "jx.auth-email",
+    "jx.auth-sms",
+    "jx.auth-wechat",
+    "jx.auth-sso"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "jiangxin-ota",
+  "plugins": [
+    "jx.ota-market"
+  ],
+  "optional": [
+    "jx.auth-email",
+    "jx.auth-sms",
+    "jx.auth-wechat",
+    "jx.auth-sso"
+  ]
+}

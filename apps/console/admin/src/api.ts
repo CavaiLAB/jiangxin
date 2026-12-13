@@ -49,7 +49,6 @@ export {
   type VaultCategory,
   type VaultEntry,
   type VaultEntryInput,
-  type VaultEnvironment,
   type VaultItem,
   type VaultItemInput,
   type VaultOverview,

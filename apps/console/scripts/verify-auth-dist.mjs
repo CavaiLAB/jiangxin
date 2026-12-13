@@ -7,6 +7,7 @@
  *   3. 没有 source map、没有 data: 图片（img-src 只放行同源）；
  *   4. 产物里没有已归档的前端框架的包（@cavailab/qian-*），没有本机路径和回环地址这类环境值。
  */
+import { checkPublicArtifact } from '../../../tools/verify-plugin-artifact.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,6 +53,7 @@ const forbidden = [
 for (const file of files) {
   if (!/\.(?:html|js|css)$/.test(file)) continue
   const text = readFileSync(join(dist, file), 'utf8')
+  checkPublicArtifact(file, text)
   for (const [pattern, what] of forbidden) if (pattern.test(text)) problems.push(`${file} 里有${what}（${pattern}）`)
 }
 

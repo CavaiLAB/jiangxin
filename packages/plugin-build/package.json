@@ -19,7 +19,8 @@
     "@tailwindcss/cli": "catalog:",
     "esbuild": "catalog:",
     "lightningcss": "catalog:",
-    "tailwindcss": "catalog:"
+    "tailwindcss": "catalog:",
+    "ajv": "8.20.0"
   },
   "devDependencies": {
     "@jx/ui-kit": "workspace:*"

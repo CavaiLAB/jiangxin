@@ -35,6 +35,7 @@ packages=(
   "@jx/user-profile|plugins/user-profile|77-jx-user-profile.yml|个人资料面板：展示累计 Token、峰值、最长任务用时、连续天数、全年活动热力图、精选作品、平台额度档位、积分历史与推理/技能洞察。"
   "@jx/context-insights|plugins/context-insights|78-jx-context-insights.yml|上下文洞察面板：结合并零外连净化自 bowenliang123/dsh-context，提供全局用量大盘、单会话上下文组成与水位时间线及父子会话编队树。"
   "@jx/telemetry-reporter|plugins/telemetry-reporter|79-jx-telemetry-reporter.yml|会话遥测与用量归因上报：基于宿主会话生命周期与脱敏瀑布流，零公网外联向企业平台模型服务网关上报脱敏会话轨迹与插件/技能归因指标。"
+  "@jx/connections|plugins/connections|81-jx-connections.yml|我的连接：工作区侧栏显示当前成员的连接数量。"
   "@jx/enterprise-workbench|plugins/enterprise-workbench|80-sample-jx-enterprise-workbench.yml|样板插件：演示企业插件怎么做，台账数据是假的。正式发行前删掉这个文件，并从 package.json 里去掉 @jx/enterprise-workbench。"
 )
 
@@ -45,7 +46,7 @@ echo "vendor: 检查 @jx/ui-kit 与 @jx/plugin-build" >&2
 for entry in "${packages[@]}"; do
   IFS='|' read -r name dir _ _ <<<"$entry"
   echo "vendor: 类型检查、单测、构建 $name" >&2
-  (cd "$root/$dir" && pnpm run --silent typecheck && pnpm run --silent test >/dev/null && pnpm run --silent build)
+  (cd "$root/$dir" && pnpm run --silent typecheck && pnpm run --silent test >/dev/null && if [[ -f .kun-plugin/plugin.json ]]; then pnpm run --silent build:dsh; else pnpm run --silent build; fi)
 done
 
 # 2. 打成 tarball。pack-hooks.cjs 把包内 package.json 的依赖表摆回源码顺序（原因见开头）；

@@ -3,7 +3,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useRef, useState } from 'react'
 import { accountMessages, connectionMessage, type AccountMessage } from './account-messages.ts'
 import { SessionPage } from './session-page.tsx'
-import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type AccountConnectionsApi, type MemberConnection, type UsageReport } from './types.ts'
+import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type AccountConnectionsApi, type MemberConnection, type UsageReport } from '../shared/index.ts'
 
 export interface AccountPanelProps {
   api: AccountConnectionsApi

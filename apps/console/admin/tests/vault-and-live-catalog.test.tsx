@@ -3,9 +3,10 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  mergeDynamicProviders, ModelServicesPage, parseDotEnvEntries, VaultWorkbench,
+  mergeDynamicProviders, ModelServicesPage,
   type Catalog, type Directory, type ModelGatewayApi, type VaultItem, type VaultOverview, type VaultUpstreamOption,
 } from '@jx/compute-inference'
+import { parseDotEnvEntries, VaultWorkbench } from '@jx/vault/admin'
 import type { Integrations, LoginMethodSettings } from '@jx/integrations'
 import { App } from '../src/App'
 import { createApi } from '../src/api'
@@ -26,13 +27,12 @@ const sampleVaultItem: VaultItem = {
   id: 'deepseek-prod',
   name: 'DeepSeek 生产密钥组',
   category: 'model-provider',
-  environment: 'production',
   folderPath: '/models/deepseek',
   description: '生产主备双密钥自动切换',
   targetUrl: 'https://api.deepseek.com',
   providerPreset: 'deepseek',
   tags: ['llm', 'core'],
-  referenceUri: 'vault://production/deepseek-prod',
+  referenceUri: 'vault://deepseek-prod',
   currentVersion: 2,
   revision: 2,
   createdAt: '2026-12-11T01:00:00Z',
@@ -53,13 +53,12 @@ const sampleLoginVaultItem: VaultItem = {
   id: 'service-account',
   name: 'paypal.com',
   category: 'login-credential',
-  environment: 'shared',
   folderPath: '/accounts',
   description: '',
   targetUrl: 'paypal.com',
   providerPreset: null,
   tags: [],
-  referenceUri: 'vault://shared/service-account',
+  referenceUri: 'vault://service-account',
   currentVersion: 1,
   revision: 1,
   createdAt: '2026-12-11T01:00:00Z',
@@ -103,13 +102,12 @@ test('保险库工作台支持分类/环境筛选、.env 批量导入新建、�
         id: input.id,
         name: input.name,
         category: input.category,
-        environment: input.environment,
         folderPath: input.folderPath ?? '/',
         description: input.description ?? '',
         targetUrl: input.targetUrl ?? null,
         providerPreset: input.providerPreset ?? null,
         tags: input.tags ?? [],
-        referenceUri: `vault://${input.environment}/${input.id}`,
+        referenceUri: `vault://${input.id}`,
         currentVersion: 1,
         revision: 1,
         secretCount: input.entries.filter((e: { isSecret: boolean }) => e.isSecret).length,
@@ -152,7 +150,6 @@ test('保险库工作台支持分类/环境筛选、.env 批量导入新建、�
           'model-provider': items.filter(i => i.category === 'model-provider').length,
           'login-credential': items.filter(i => i.category === 'login-credential').length,
         },
-        byEnvironment: { production: 1, shared: 1 },
         linkedUpstreams: 1,
       },
     })),
@@ -263,11 +260,10 @@ test('添加供应商支持合并动态供应商、强制刷新公开目录、�
     id: 'deepseek-prod',
     name: 'DeepSeek 生产密钥组',
     category: 'model-provider',
-    environment: 'production',
     folderPath: '/models',
     providerPreset: 'deepseek',
     baseUrl: 'https://gateway.deepseek.example/v1',
-    referenceUri: 'vault://production/deepseek-prod',
+    referenceUri: 'vault://deepseek-prod',
     currentVersion: 2,
     apiKeys: [{ id: 'api_key', name: '主密钥', maskedKey: 'sk-••••1111' }],
   }]
@@ -282,7 +278,7 @@ test('添加供应商支持合并动态供应商、强制刷新公开目录、�
     }),
     refreshProviderCatalog,
     discoverPreview,
-    vaultItems: async () => ({ items: [sampleVaultItem], summary: { total: 1, byCategory: { 'model-provider': 1 }, byEnvironment: { production: 1 }, linkedUpstreams: 0 } }),
+    vaultItems: async () => ({ items: [sampleVaultItem], summary: { total: 1, byCategory: { 'model-provider': 1 }, linkedUpstreams: 0 } }),
     vaultUpstreamOptions: async () => vaultOptions,
     probe: async () => {},
     saveUpstream,
@@ -305,7 +301,7 @@ test('添加供应商支持合并动态供应商、强制刷新公开目录、�
 
   // 2. 切换为「从保险库选择」凭据 -> 自动带入保险库配置地址并展示掩码摘要
   await user.click(within(drawer).getByRole('button', { name: /从保险库选择/ }))
-  expect(within(drawer).getByText('vault://production/deepseek-prod')).toBeTruthy()
+  expect(within(drawer).getByText('vault://deepseek-prod')).toBeTruthy()
   expect((within(drawer).getByLabelText(/API 基础地址/) as HTMLInputElement).value).toBe('https://gateway.deepseek.example/v1')
 
   // 3. 保存前直接点「从接口获取最新模型」-> 实时拉回账号私有模型并标记「账号可用」
@@ -339,7 +335,7 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
     if (url.includes('/provider-catalog/')) return new Response(JSON.stringify({ source: 'Models.dev', fetchedAt: null, stale: false, models: [] }), { status: 200 })
     if (url.endsWith('/upstreams:discover-preview')) return new Response(JSON.stringify({ models: ['m1'], count: 1, fetchedAt: '2026-12-11T00:00:00Z' }), { status: 200 })
     if (url.endsWith('/vault/items')) return method === 'GET'
-      ? new Response(JSON.stringify({ items: [sampleVaultItem], summary: { total: 1, byCategory: { 'model-provider': 1 }, byEnvironment: { production: 1 }, linkedUpstreams: 1 } }), { status: 200 })
+      ? new Response(JSON.stringify({ items: [sampleVaultItem], summary: { total: 1, byCategory: { 'model-provider': 1 }, linkedUpstreams: 1 } }), { status: 200 })
       : new Response(null, { status: 204 })
     if (url.endsWith('/vault/upstream-options')) return new Response(JSON.stringify([]), { status: 200 })
     if (url.endsWith('/versions')) return new Response(JSON.stringify({ itemId: 'deepseek-prod', currentVersion: 2, revision: 2, versions: [] }), { status: 200 })
@@ -359,11 +355,11 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
   await client.vaultUpstreamOptions?.()
   await client.vaultVersions?.('deepseek-prod')
   await client.saveVaultItem?.({
-    id: 'ds', name: 'DS', category: 'model-provider', environment: 'production', revision: 0,
+    id: 'ds', name: 'DS', category: 'model-provider', revision: 0,
     entries: [{ key: 'API_KEY', value: 'sk-1', isSecret: true }],
   }, false)
   await client.saveVaultItem?.({
-    id: 'ds', name: 'DS', category: 'model-provider', environment: 'production', revision: 1,
+    id: 'ds', name: 'DS', category: 'model-provider', revision: 1,
     entries: [{ key: 'API_KEY', isSecret: true, keepExisting: true }],
   }, true)
   await client.rollbackVaultItem?.('deepseek-prod', 1, 2)

@@ -52,7 +52,7 @@ export interface LoginWechatState {
 export interface LoginWechatSettingInput {
   enabled: boolean
   appId: string | null
-  appSecret?: string | null
+  appSecretRef?: string | null
   clearAppSecret?: boolean
   environmentVersion?: WechatEnvVersion
   quickLoginEnabled: boolean
@@ -341,7 +341,8 @@ export const defaultSystemSettings: SystemSettings = {
   updatedAt: null,
 }
 
-export interface IntegrationsApi {
+import type { VaultApi } from '@jx/vault/shared'
+export interface IntegrationsApi extends VaultApi {
   integrations(signal?: AbortSignal): Promise<Integrations>
   saveConnection(connection: Connection, revision: number, accessId?: string, secret?: string): Promise<void>
   saveTemplate(template: DeliveryTemplate, revision: number): Promise<void>

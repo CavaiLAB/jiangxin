@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Laptop, Mail, QrCode, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, UserPlus } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
   loginMethodNames, sceneNames, surfaceNames,
@@ -43,7 +43,8 @@ type TextKey =
 const surfaces: readonly LoginSurface[] = ['web', 'desktop']
 const tenantCode = /^[a-z0-9]{1,64}$/
 const domainLabel = /^[a-z0-9-]{1,63}$/
-const wechatAppIdRule = /^[A-Za-z0-9]{1,64}$/
+import { wechatAppIdRule } from '@jx/auth-wechat/shared'
+import { WechatAppSecret } from '@jx/auth-wechat/admin'
 
 export function parseDomainList(raw: string): string[] {
   const seen = new Set<string>()
@@ -107,7 +108,7 @@ export function toInput(draft: Draft, revision: number): LoginMethodSettingsInpu
     wechat: {
       enabled: draft.wechatEnabled,
       appId: blank(draft.wechatAppId),
-      appSecret: blank(draft.wechatAppSecret),
+      appSecretRef: blank(draft.wechatAppSecret),
       clearAppSecret: false,
       environmentVersion: draft.wechatEnvironmentVersion,
       quickLoginEnabled: draft.wechatQuickLoginEnabled,
@@ -248,7 +249,6 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [secretVisible, setSecretVisible] = useState(false)
   const [invalid, setInvalid] = useState<Partial<Record<TextKey, string>>>({})
   const [confirm, setConfirm] = useState<LoginSurface[] | null>(null)
   const [previewTab, setPreviewTab] = useState<'desktop' | 'web' | 'org'>('desktop')
@@ -308,7 +308,7 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
     }
     if (draft.wechatEnabled && !wechatFromDeployment) {
       if (!appId) next.wechatAppId = '启用微信小程序登录时，请填写小程序 AppID。'
-      if (!draft.wechatAppSecret.trim() && !wechatHasSecret) next.wechatAppSecret = '首次启用微信小程序登录时，请填写小程序 AppSecret。'
+      if (!draft.wechatAppSecret.trim() && !wechatHasSecret) next.wechatAppSecret = '首次启用微信小程序登录时，请选择小程序密钥。'
     }
     if (!httpsLink(draft.serviceUrl)) next.serviceUrl = '要填以 https:// 开头的完整链接。'
     if (!httpsLink(draft.privacyUrl)) next.privacyUrl = '要填以 https:// 开头的完整链接。'
@@ -529,7 +529,7 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
               <Switch checked={draft.wechatEnabled} disabled={busy} onChange={(on) => edit('wechatEnabled', on)} label="在后台启用微信小程序扫码登录" />
               <div>
                 <strong>在后台启用微信小程序扫码登录</strong>
-                <p>开启并填写小程序 AppID 与 AppSecret 后即可生成扫码小程序码，无需修改服务器部署文件。</p>
+                <p>开启并填写小程序 AppID 并选择凭据 后即可生成扫码小程序码，无需修改服务器部署文件。</p>
               </div>
             </div>
             {draft.wechatEnabled && (
@@ -544,23 +544,8 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
                   placeholder="例如：wx0000000000000000"
                   error={invalid.wechatAppId}
                 />
-                <Field data-invalid={invalid.wechatAppSecret ? true : undefined}>
-                  <FieldLabel htmlFor={secretFieldId}>小程序 AppSecret</FieldLabel>
-                  <PasswordInput
-                    id={secretFieldId}
-                    value={draft.wechatAppSecret}
-                    disabled={busy}
-                    autoComplete="new-password"
-                    visible={secretVisible}
-                    onVisibleChange={setSecretVisible}
-                    showLabel="显示小程序密钥"
-                    capsLockLabel="大写锁定已打开"
-                    placeholder={wechatHasSecret ? '已加密保存密钥，留空保持不变' : '填写微信小程序 AppSecret'}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => edit('wechatAppSecret', e.target.value)}
-                  />
-                  <FieldDescription>密钥经服务端加密存储，保存后不会回显明文。</FieldDescription>
-                  <FieldError>{invalid.wechatAppSecret}</FieldError>
-                </Field>
+                <WechatAppSecret api={api} id={secretFieldId} value={draft.wechatAppSecret} disabled={busy}
+                  hasSecret={wechatHasSecret} error={invalid.wechatAppSecret} onChange={v => edit('wechatAppSecret', v)} />
               </div>
             )}
           </>

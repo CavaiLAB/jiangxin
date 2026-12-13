@@ -1,3 +1,4 @@
+/// <reference path="./styles.d.ts" />
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clipboard, Eye, EyeOff, FileCode2,
@@ -10,12 +11,22 @@ import {
   PortalContainerProvider, Spinner, Textarea,
 } from '@jx/ui-kit'
 import {
-  message, RequestError,
-  type ModelGatewayApi, type VaultCategory, type VaultEntryInput, type VaultEnvironment,
+  
+  type VaultApi, type VaultCategory, type VaultEntryInput,
   type VaultItem, type VaultItemInput, type VaultOverview, type VaultVersionHistory,
-} from './api.ts'
-import { Choice, Footer, TextField } from './Forms.tsx'
-import { Brand, providers } from './providers.tsx'
+} from '@jx/vault/shared'
+import { RequestError } from '@jx/platform/contracts'
+function message(error: unknown) {
+  if (error instanceof RequestError) {
+    if (error.status === 403) return '当前账号没有凭据管理或明文查看权限。'
+    if (error.pointer === '#/inUse') return '请先解绑正在引用此凭据的服务。'
+    if (error.status === 409) return '记录已被修改或编号已存在，请刷新后核对。'
+    return error.message
+  }
+  return '连接失败，请检查网络后重试。'
+}
+import { Choice, Footer, TextField } from '@jx/console-workbench/fields'
+import providers from '@jx/console-workbench/provider-presets.json'
 import './vault-page.css'
 
 export const vaultCategoryLabels: Record<VaultCategory, string> = {
@@ -23,13 +34,6 @@ export const vaultCategoryLabels: Record<VaultCategory, string> = {
   'mcp-connector': 'MCP 与连接器',
   'env-config': '环境变量',
   'login-credential': '登录信息',
-}
-
-export const vaultEnvLabels: Record<VaultEnvironment, string> = {
-  production: '生产',
-  staging: '预发',
-  development: '开发',
-  shared: '共享',
 }
 
 const secretKeyHeuristic = /(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD|CREDENTIAL|PRIVATE|AUTH)/i
@@ -99,10 +103,6 @@ function defaultEntriesForCategory(category: VaultCategory, presetUrl = ''): Dra
 }
 
 function categoryIcon(item: Pick<VaultItem, 'category' | 'providerPreset'>) {
-  if (item.providerPreset) {
-    const matched = providers.find(p => p.id === item.providerPreset)
-    if (matched) return <Brand preset={matched} size={26} />
-  }
   if (item.category === 'model-provider') return <Sparkles size={18} />
   if (item.category === 'mcp-connector') return <Plug size={18} />
   if (item.category === 'login-credential') return <Globe size={18} />
@@ -128,19 +128,18 @@ export function VaultWorkbench({
   onAccessError,
   onUseInModelService,
 }: {
-  api: ModelGatewayApi
+  api: VaultApi
   embedded?: boolean
   onAccessError?(error: unknown): void
   onUseInModelService?(item: VaultItem): void
 }) {
   const [overview, setOverview] = useState<VaultOverview>({
     items: [],
-    summary: { total: 0, byCategory: {}, byEnvironment: {}, linkedUpstreams: 0 },
+    summary: { total: 0, byCategory: {}, linkedUpstreams: 0 },
   })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'all' | VaultCategory>('all')
-  const [envFilter, setEnvFilter] = useState<'all' | VaultEnvironment>('all')
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [panel, setPanel] = useState<ActivePanel | null>(null)
@@ -202,14 +201,13 @@ export function VaultWorkbench({
     const q = query.trim().toLowerCase()
     return overview.items.filter(item => {
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false
-      if (envFilter !== 'all' && item.environment !== envFilter) return false
       if (!q) return true
       return [
         item.name, item.id, item.targetUrl, item.referenceUri, item.folderPath, item.description,
         ...item.tags, ...item.entries.map(e => e.key),
       ].some(field => field?.toLowerCase().includes(q))
     })
-  }, [overview.items, categoryFilter, envFilter, query])
+  }, [overview.items, categoryFilter, query])
 
   async function copyText(text: string, label: string) {
     try {
@@ -338,7 +336,7 @@ export function VaultWorkbench({
           <div>
             <h1>保险库</h1>
             <p>
-              集中加密保管模型供应商 API Key 池、MCP 连接凭据、多环境配置变量与服务登录信息。密钥默认掩码脱敏，明文查看留存审计，支持多版本历史一键回滚，并在「模型服务」中直接引用生效。
+              集中加密保管模型供应商 API Key 池、MCP 连接凭据、配置变量与服务登录信息。密钥默认掩码脱敏，明文查看留存审计，支持多版本历史一键回滚，并在「模型服务」中直接引用生效。
             </p>
             <dl className="jx-vault-metrics">
               <div><dt>全部项目</dt><dd>{overview.summary.total}</dd></div>
@@ -377,18 +375,6 @@ export function VaultWorkbench({
         </div>
 
         <div className="jx-vault-actions">
-          <select
-            aria-label="筛选环境"
-            className="jx-vault-env-select"
-            value={envFilter}
-            onChange={e => setEnvFilter(e.target.value as 'all' | VaultEnvironment)}
-          >
-            <option value="all">全部环境</option>
-            <option value="production">生产 (production)</option>
-            <option value="staging">预发 (staging)</option>
-            <option value="development">开发 (development)</option>
-            <option value="shared">全局共享 (shared)</option>
-          </select>
 
           <div className="jx-vault-search">
             <FormInput
@@ -444,9 +430,6 @@ export function VaultWorkbench({
                 <div className="jx-vault-card-body">
                   <div className="jx-vault-card-title">
                     <strong>{item.name}</strong>
-                    <Tag tone={item.environment === 'production' ? 'info' : 'neutral'}>
-                      {vaultEnvLabels[item.environment] ?? item.environment}
-                    </Tag>
                     <Tag tone="neutral">v{item.currentVersion}</Tag>
                     {item.referencedBy.length > 0 && (
                       <Tag tone="success">已关联 {item.referencedBy.length} 个模型供应商</Tag>
@@ -546,7 +529,7 @@ export function VaultWorkbench({
 
               <dl className="jx-vault-detail-meta">
                 <div><dt>引用标识</dt><dd><code>{detailItem.referenceUri}</code></dd></div>
-                <div><dt>分类与环境</dt><dd>{vaultCategoryLabels[detailItem.category]} · {vaultEnvLabels[detailItem.environment]}（{detailItem.folderPath}）</dd></div>
+                <div><dt>分类与分组</dt><dd>{vaultCategoryLabels[detailItem.category]}（{detailItem.folderPath}）</dd></div>
                 <div><dt>目标地址</dt><dd>{detailItem.targetUrl || '未设置'}</dd></div>
                 <div><dt>最近更新</dt><dd>{new Date(detailItem.updatedAt).toLocaleString('zh-CN')}（{detailItem.updatedBy}）</dd></div>
                 {detailItem.description && (
@@ -750,7 +733,6 @@ function VaultItemEditorForm({
   save(input: VaultItemInput): void
 }) {
   const [category, setCategory] = useState<VaultCategory>(existing?.category ?? initialCategory)
-  const [environment, setEnvironment] = useState<VaultEnvironment>(existing?.environment ?? 'production')
   const [presetId, setPresetId] = useState<string>(existing?.providerPreset ?? (initialCategory === 'model-provider' ? 'deepseek' : ''))
   const [name, setName] = useState(existing?.name ?? (initialCategory === 'model-provider' ? 'DeepSeek 凭据' : ''))
   const [id, setId] = useState(existing?.id ?? (initialCategory === 'model-provider' ? 'deepseek-prod' : ''))
@@ -786,7 +768,7 @@ function VaultItemEditorForm({
     const found = providers.find(p => p.id === nextPresetId)
     if (!found || existing) return
     setName(`${found.label} 凭据`)
-    setId(`${found.id}-${environment === 'production' ? 'prod' : environment}`.slice(0, 96))
+    setId(`${found.id}-keys`.slice(0, 96))
     if (found.url) {
       setTargetUrl(found.url)
       setEntries(prev => prev.map(row => row.key === 'BASE_URL' ? { ...row, value: found.url } : row))
@@ -905,7 +887,6 @@ function VaultItemEditorForm({
       id: trimmedId,
       name: trimmedName,
       category,
-      environment,
       folderPath: folderPath.trim() || '/',
       description: description.trim(),
       targetUrl: targetUrl.trim() || null,
@@ -927,12 +908,6 @@ function VaultItemEditorForm({
               current={category}
               choices={(Object.entries(vaultCategoryLabels) as [VaultCategory, string][]).map(([value, label]) => ({ value, label }))}
               change={v => onCategoryChange(v as VaultCategory)}
-            />
-            <Choice
-              label="所属环境"
-              current={environment}
-              choices={(Object.entries(vaultEnvLabels) as [VaultEnvironment, string][]).map(([value, label]) => ({ value, label: `${label} (${value})` }))}
-              change={v => setEnvironment(v as VaultEnvironment)}
             />
           </div>
 
@@ -962,7 +937,7 @@ function VaultItemEditorForm({
               placeholder="例如 deepseek-prod"
               value={id}
               onChange={e => setId(e.target.value)}
-              hint={`引用地址：vault://${environment}/${id || '编号'}`}
+              hint={`引用地址：vault://${id || '编号'}`}
             />
           </div>
 
@@ -1115,7 +1090,7 @@ function VaultItemEditorForm({
   )
 }
 
-export function createVaultRoute(api: ModelGatewayApi) {
+export function createVaultRoute(api: VaultApi) {
   return function VaultRoute({ onAccessError }: JxPageProps) {
     return (
       <VaultWorkbench

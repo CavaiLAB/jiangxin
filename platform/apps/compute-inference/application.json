@@ -8,7 +8,7 @@
   "clientId": "compute-inference",
   "enabled": false,
   "order": 3,
-  "description": "统筹云端与自托管模型接入、在线试验场、凭据保险库、GPU 计算节点、模型权重文件、推理服务部署、用量对账、积分限流及应用内独立授权（搭配底座即可组成匠心模型推理平台）。",
+  "description": "统筹云端与自托管模型接入、在线试验场、GPU 计算节点、模型权重文件、推理服务部署、用量对账、积分限流及应用内独立授权（搭配底座即可组成匠心模型推理平台）。",
   "tags": [
     "设备运维",
     "制造业",
@@ -53,24 +53,6 @@
         {
           "code": "playground.chat",
           "name": "发起试验场对话调用"
-        }
-      ]
-    },
-    {
-      "id": "vault",
-      "name": "保险库",
-      "code": "inference.vault",
-      "icon": "bi:shield-lock-fill",
-      "english": "Vault",
-      "description": "多环境 API Key 与配置变量加密保管、历史版本回滚与上游引用绑定",
-      "buttons": [
-        {
-          "code": "vault.manage",
-          "name": "新增修改与回滚凭据"
-        },
-        {
-          "code": "vault.reveal",
-          "name": "受控查看凭据明文"
         }
       ]
     },

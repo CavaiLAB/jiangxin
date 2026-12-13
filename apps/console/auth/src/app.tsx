@@ -1,3 +1,6 @@
+import { AuthLayout } from './components/auth-layout.tsx'
+import { useAuthHost } from './host.tsx'
+import { useApi } from './lib/api-context.tsx'
 import { AccountConnectionsPage } from './pages/account-connections.tsx'
 import { matchRoute } from './lib/entry.ts'
 import { ConnectorPage } from './pages/connector-page.tsx'
@@ -9,9 +12,16 @@ import { LoginPage } from './pages/login-page.tsx'
 import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 
 /** 认证页族含首次安装、账号登录、租户选择、确认登录和外部身份回调。 */
+function AccountWechatPage() {
+  const View = useAuthHost().ctx['jx.account.wechat']
+  const api = useApi()
+  return <AuthLayout><View api={api} /></AuthLayout>
+}
+
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   const route = matchRoute(pathname)
   switch (route.page) {
+    case 'account-wechat': return <AccountWechatPage />
     case 'account-connections':
       return <AccountConnectionsPage />
     case 'setup':

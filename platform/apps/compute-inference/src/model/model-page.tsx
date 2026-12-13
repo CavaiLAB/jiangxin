@@ -19,7 +19,6 @@ import { ModelForm, ProviderForm } from './Forms.tsx'
 import { BatchForm, batchBody, creditSummary } from './model-config.tsx'
 import { createPlayground } from './playground'
 import { useProviderDirectory } from './use-provider-directory.ts'
-import { createVaultRoute } from './vault-page.tsx'
 import workshop from './assets/model-workshop.webp'
 import {
   Brand, isSelfHostedProvider, kindFor, mergeDynamicProviders, modalities, presetFor, providers, rowsFor,
@@ -802,12 +801,6 @@ export const modelServicesPlugin = {
         id: 'models-playground', routes: ['models-playground'], group: '服务管理', label: '试验场',
         audience: 'workspace', order: 11, icon: () => <Radio aria-hidden="true" />, Component: createPlayground(api),
       }), 'jx.model-services: playground')
-    }
-    if (api.vaultItems) {
-      ctx.effect(() => ctx['jx.pages'].register({
-        id: 'vault', routes: ['vault'], group: '服务管理', label: '保险库',
-        order: 12, icon: () => <LockKeyhole aria-hidden="true" />, Component: createVaultRoute(api),
-      }), 'jx.model-services: vault')
     }
   },
 }

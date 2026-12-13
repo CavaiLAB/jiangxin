@@ -1,0 +1,38 @@
+{
+  "$schema": "https://kun.dev/schemas/plugin/v2",
+  "id": "jx.connections",
+  "version": "0.1.0",
+  "description": "成员的连接器账号页与工作空间连接器管理页。",
+  "author": {
+    "name": "Jiangxin"
+  },
+  "license": "MIT",
+  "interface": {
+    "displayName": "connections",
+    "category": "platform"
+  },
+  "inject": [],
+  "provides": [],
+  "scopes": [
+    "global"
+  ],
+  "policy": {
+    "tier": "official",
+    "sandbox": "none",
+    "authentication": "ON_INSTALL",
+    "required": false
+  },
+  "x-jiangxin": {
+    "entries": {
+      "admin": "./admin/index.tsx",
+      "account": "./account/index.tsx",
+      "client": "./client/index.tsx",
+      "shared": "./shared/index.ts",
+      "host": "./host/index.ts"
+    },
+    "backend": {
+      "kind": "binding",
+      "component": "kun.identity.server"
+    }
+  }
+}

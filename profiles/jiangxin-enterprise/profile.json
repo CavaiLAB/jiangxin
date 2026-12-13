@@ -1,0 +1,18 @@
+{
+  "id": "jiangxin-enterprise",
+  "plugins": [
+    "jx.compute-inference",
+    "jx.intelligence-center",
+    "jx.brand-theme",
+    "jx.desktop-account",
+    "jx.user-profile",
+    "jx.context-insights",
+    "jx.telemetry-reporter"
+  ],
+  "optional": [
+    "jx.auth-email",
+    "jx.auth-sms",
+    "jx.auth-wechat",
+    "jx.auth-sso"
+  ]
+}

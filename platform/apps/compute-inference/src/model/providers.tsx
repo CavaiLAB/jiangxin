@@ -1,6 +1,6 @@
 import { Box, Server } from 'lucide-react'
 import jiangxinMark from '../../../../../plugins/brand-theme/src/client/assets/mark-192.png'
-import presets from './provider-presets.json'
+import presets from '@jx/console-workbench/provider-presets.json'
 import type { Capabilities, DeploymentSource, DirectoryModel, DirectoryProvider, Model, Provider, Upstream } from './api.ts'
 
 export interface Preset {

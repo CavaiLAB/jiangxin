@@ -4,7 +4,7 @@ import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { BarChart3, Layers3, PanelLeftClose, PanelLeftOpen, Plug, RefreshCw, Users } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { SessionPage } from './session-page.tsx'
-import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type ConnectorAdminApi, type Grants, type MemberGrant, type TenantConnector, type UsageReport, type WorkspaceSession } from './types.ts'
+import { ConnectionSessionChanged, type ConnectionView, usageByConnector, type ConnectorAdminApi, type Grants, type MemberGrant, type TenantConnector, type UsageReport, type WorkspaceSession } from '../shared/index.ts'
 
 const pageSize = 25
 const grantStates = { connected: '已连接', reauth_required: '需要重新授权', disconnecting: '正在收回' }
@@ -231,10 +231,10 @@ declare module '@deepseek-ai/cordis' {
 }
 export const connectorAdminPlugin = {
   name: 'jx.connections.admin',
-  inject: ['jx.pages', 'jx.connectorAdminApi'] as const,
+  inject: ['jx.admin.pages', 'jx.connectorAdminApi'] as const,
   apply(ctx: Context) {
     const api = ctx['jx.connectorAdminApi']
-    ctx.effect(() => ctx['jx.pages'].register({
+    ctx.effect(() => ctx['jx.admin.pages'].register({
       id: 'connectors', routes: ['connectors'], label: '连接器', group: '工作空间管理', order: 30,
       icon: () => <Plug aria-hidden="true" />, Component: ({ onAccessError }) => <ConnectorManagement api={api} onAccessError={onAccessError} />,
     }), 'jx.connections: admin')

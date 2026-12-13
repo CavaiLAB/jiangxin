@@ -165,6 +165,7 @@ export function validateConnectionUrl(raw: unknown): UpstreamUrl | null {
 
 /** 页面的几个落点。别的路径都是无效入口。 */
 export type Route =
+  | { page: 'account-wechat' }
   | { page: 'account-connections' }
   | { page: 'setup' }
   | { page: 'login' }
@@ -178,6 +179,7 @@ const CONNECTOR_ID = /^[A-Za-z0-9._:-]{1,100}$/
 
 export function matchRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === '/login/account/wechat') return { page: 'account-wechat' }
   if (path === ACCOUNT_CONNECTIONS_PATH) return { page: 'account-connections' }
   if (path === LOGIN_PATH + '/setup') return { page: 'setup' }
   if (path === LOGIN_PATH) return { page: 'login' }

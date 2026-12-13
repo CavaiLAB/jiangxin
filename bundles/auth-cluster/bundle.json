@@ -1,0 +1,10 @@
+{
+  "id": "auth-cluster",
+  "plugins": [
+    "jx.auth-setup-cluster"
+  ],
+  "configuration": "apollo",
+  "optional": [
+    "jx.cluster-observability"
+  ]
+}

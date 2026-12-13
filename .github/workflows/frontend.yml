@@ -16,6 +16,11 @@ on:
       - 'platform/**'
       - 'packages/**'
       - 'plugins/**'
+      - 'profiles/**'
+      - 'bundles/**'
+      - 'tools/*plugin*.mjs'
+      - 'tools/compose-profile.mjs'
+      - 'tools/tests/plugin-*.mjs'
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
@@ -34,6 +39,11 @@ on:
       - 'platform/**'
       - 'packages/**'
       - 'plugins/**'
+      - 'profiles/**'
+      - 'bundles/**'
+      - 'tools/*plugin*.mjs'
+      - 'tools/compose-profile.mjs'
+      - 'tools/tests/plugin-*.mjs'
       - 'examples/**'
       - 'brand/**'
       - 'README.md'
@@ -62,7 +72,7 @@ jobs:
         with:
           node-version: 24
       - name: 微信确认页交互与预览构建
-        working-directory: platform/plugins/auth-wechat/miniprogram
+        working-directory: plugins/auth-wechat/miniprogram
         run: |
           node --test tests/*.test.cjs
           node prepare.mjs --preview
@@ -80,6 +90,8 @@ jobs:
 
       - name: 安装前端工作区依赖
         run: pnpm install --frozen-lockfile
+      - name: 插件清单、源码边界与装配矩阵
+        run: pnpm run plugins:check
       - name: 类型检查
         run: pnpm run typecheck
       - name: 单元测试

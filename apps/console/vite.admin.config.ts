@@ -1,3 +1,4 @@
+import { profilePlugin } from '../../tools/compose-profile.mjs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -9,7 +10,7 @@ const dshPrimitivesEntry = fileURLToPath(new URL('../../packages/platform/src/st
 export default defineConfig({
   root: fileURLToPath(new URL('./admin', import.meta.url)),
   base: '/admin/',
-  plugins: [react(), tailwindcss()],
+  plugins: [profilePlugin(), react(), tailwindcss()],
   resolve: {
     alias: [{ find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: dshPrimitivesEntry }],
     dedupe: ['react', 'react-dom', 'lucide-react'],

@@ -317,7 +317,8 @@ export class IdentityNetworkError extends Error {
   }
 }
 
-export interface IdentityApi extends AccountConnectionsApi {
+import type { WechatBindingApi } from '@jx/auth-wechat/shared'
+export interface IdentityApi extends AccountConnectionsApi, WechatBindingApi {
   beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   readSetupStatus?(signal?: AbortSignal): Promise<AuthSetupStatus>
@@ -760,6 +761,9 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
 
   return {
     openAccountView: views.open,
+    wechatBinding: async signal => await readBody(await get(API_BASE + '/wechat/binding', signal)) as { bound: boolean },
+    bindWechat: async signal => await readBody(await post(API_BASE + '/wechat/binding/start', {}, signal)) as { qr_image: string; expires_in: number },
+    unbindWechat: async signal => { await post(API_BASE + '/wechat/binding/remove', {}, signal) },
     myConnections: signal => getJson<Items<MemberConnection>>(API_BASE + '/connections', signal),
     myConnectionUsage: signal => getJson<UsageReport>(API_BASE + '/connections/usage', signal),
     connectionFlow: (flow, signal) => {

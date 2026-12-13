@@ -1,0 +1,9 @@
+# 由 distribution/scripts/vendor-packages.sh 从 @jx/connections@0.1.0 的补丁生成，不要手改。
+# 要改就改 plugins/connections/cordis.patch.yml，再跑一次脚本。
+# 我的连接：工作区侧栏显示当前成员的连接数量。
+# 和包里原件的唯一区别：插件行的 name 从包名 '@jx/connections' 改成了相对本文件的入口路径，
+# 这样不管状态目录（DSH_HOME）放在哪里都找得到包（原因见 scripts/vendor-packages.sh 开头）。
+#
+- insert:
+    - id: jx-connections
+      name: '../node_modules/@jx/connections/lib/index.js'

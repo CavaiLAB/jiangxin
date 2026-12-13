@@ -14,7 +14,7 @@ import {
 import {
   message,
   type ApiKeyInput, type Capabilities, type ConnectionMode, type Model, type ModelGatewayApi,
-  type ModelInput, type SaveToVaultInput, type Upstream, type UpstreamWrite, type VaultEnvironment,
+  type ModelInput, type SaveToVaultInput, type Upstream, type UpstreamWrite, 
   type VaultUpstreamOption,
 } from './api.ts'
 import { Brand, kindFor, logicalId, providers, referenceFor, type ModelRow, type Preset } from './providers.tsx'
@@ -24,40 +24,8 @@ const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
 const tenantId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 function value(data: FormData, name: string) { return String(data.get(name) ?? '').trim() }
 
-export function TextField({ label, hint, ...props }: ComponentProps<typeof FormInput> & { label: string; hint?: string }) {
-  const id = useId()
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <FormInput id={id} {...props} />
-      {hint && <FieldDescription>{hint}</FieldDescription>}
-    </Field>
-  )
-}
-
-export function Choice({ label, current, choices, change, disabled }: {
-  label: string; current: string; choices: { value: string; label: string }[]; change(value: string): void; disabled?: boolean
-}) {
-  const id = useId()
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select items={choices} value={current} disabled={disabled} onValueChange={v => { if (v != null) change(v) }}>
-        <SelectTrigger id={id} className="jx:w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>{choices.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-      </Select>
-    </Field>
-  )
-}
-
-export function Footer({ busy, close, label }: Actions & { label: string }) {
-  return (
-    <div className="editor-footer">
-      <Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
-      <Button variant="primary" type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button>
-    </div>
-  )
-}
+import { TextField, Footer, Choice } from '@jx/console-workbench/fields'
+export { TextField, Footer, Choice }
 
 interface DraftApiKey {
   rowKey: string
@@ -79,7 +47,6 @@ interface ProviderDraft {
   saveToVault?: boolean
   saveVaultId?: string
   saveVaultName?: string
-  saveVaultEnv?: VaultEnvironment
   apiKeys?: DraftApiKey[]
   managementBaseUrl?: string
   managementToken?: string
@@ -89,12 +56,6 @@ interface ProviderDraft {
   models?: Record<string, ModelInput>
 }
 
-const vaultEnvLabels: Record<VaultEnvironment, string> = {
-  production: '生产 (production)',
-  staging: '预发 (staging)',
-  development: '开发 (development)',
-  shared: '全局共享 (shared)',
-}
 
 function initialKeyRows(item?: Upstream): DraftApiKey[] {
   if (item?.apiKeys?.length && !item.vaultItemId) {
@@ -466,7 +427,6 @@ export function ProviderForm({
         saveToVaultPayload = {
           id: (draft.saveVaultId?.trim() || `${id}-vault`).slice(0, 96),
           name: (draft.saveVaultName?.trim() || `${value(form, 'label')} 凭据`).slice(0, 100),
-          environment: draft.saveVaultEnv ?? 'production',
           folderPath: '/models',
         }
       } else if (item?.vaultItemId) {
@@ -672,16 +632,6 @@ export function ProviderForm({
                           value={draft.saveVaultId ?? `${upstreamId}-vault`}
                           onChange={e => patch({ saveVaultId: e.target.value })}
                         />
-                        <select
-                          aria-label="保险库环境"
-                          className="jx-native-select"
-                          value={draft.saveVaultEnv ?? 'production'}
-                          onChange={e => patch({ saveVaultEnv: e.target.value as VaultEnvironment })}
-                        >
-                          {(Object.entries(vaultEnvLabels) as [VaultEnvironment, string][]).map(([val, lbl]) => (
-                            <option key={val} value={val}>{lbl}</option>
-                          ))}
-                        </select>
                       </div>
                     )}
                   </>
@@ -696,7 +646,7 @@ export function ProviderForm({
                       current={selectedVaultId}
                       choices={sortedVaultOptions.map(v => ({
                         value: v.id,
-                        label: `${v.name} · ${vaultEnvLabels[v.environment] ?? v.environment}（v${v.currentVersion}，${v.apiKeys.length} 组密钥）`,
+                        label: `${v.name}（v${v.currentVersion}，${v.apiKeys.length} 组密钥）`,
                       }))}
                       change={nextVaultId => {
                         const chosen = sortedVaultOptions.find(v => v.id === nextVaultId)
