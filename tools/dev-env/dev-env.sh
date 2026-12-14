@@ -124,8 +124,74 @@ warn() { printf '%s\n' "$*" >&2; }
 die() { printf 'dev-env：%s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "缺少命令 ${1}（${2}）"; }
 
+main_repo_root() {
+  local common_dir
+  if command -v git >/dev/null 2>&1; then
+    common_dir="$(git -C "${REPO}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    if [ -n "${common_dir}" ] && [ -d "${common_dir}/.." ]; then
+      (cd "${common_dir}/.." && pwd)
+      return 0
+    fi
+  fi
+}
+
+branch_topic_slug() {
+  local branch="$1"
+  branch="${branch#refs/heads/}"
+  case "${branch}" in
+    */*) branch="${branch#*/}" ;;
+  esac
+  printf '%s' "${branch}" | tr '_' '-'
+}
+
+match_kun_worktree() {
+  local base_kun="$1" jx_branch jx_slug line wt_path="" wt_branch=""
+  command -v git >/dev/null 2>&1 || return 1
+  jx_branch="$(git -C "${REPO}" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  if [ -z "${jx_branch}" ] || [ "${jx_branch}" = "main" ]; then
+    return 1
+  fi
+  jx_slug="$(branch_topic_slug "${jx_branch}")"
+  [ -n "${jx_slug}" ] || return 1
+  while IFS= read -r line || [ -n "${line}" ]; do
+    case "${line}" in
+      "worktree "*)
+        wt_path="${line#worktree }"
+        wt_branch="" ;;
+      "branch "*)
+        wt_branch="${line#branch }"
+        if [ -n "${wt_path}" ] && [ "$(branch_topic_slug "${wt_branch}")" = "${jx_slug}" ] && [ -f "${wt_path}/Kun.slnx" ]; then
+          printf '%s\n' "${wt_path}"
+          return 0
+        fi ;;
+      "")
+        wt_path=""
+        wt_branch="" ;;
+    esac
+  done <<EOF
+$(git -C "${base_kun}" worktree list --porcelain 2>/dev/null || true)
+EOF
+  return 1
+}
+
 kun_root() {
-  local input="${JX_DEVENV_KUN_ROOT:-${REPO}/../kun}"
+  local input="${JX_DEVENV_KUN_ROOT:-}" main_repo="" base_kun="" matched_wt=""
+  if [ -z "${input}" ]; then
+    if [ -d "${REPO}/../kun" ]; then
+      base_kun="$(cd "${REPO}/../kun" && pwd)"
+      matched_wt="$(match_kun_worktree "${base_kun}" || true)"
+      input="${matched_wt:-${base_kun}}"
+    else
+      main_repo="$(main_repo_root || true)"
+      if [ -n "${main_repo}" ] && [ -d "${main_repo}/../kun" ]; then
+        base_kun="$(cd "${main_repo}/../kun" && pwd)"
+        matched_wt="$(match_kun_worktree "${base_kun}" || true)"
+        input="${matched_wt:-${base_kun}}"
+      else
+        input="${REPO}/../kun"
+      fi
+    fi
+  fi
   [ -d "${input}" ] || die "找不到 Kun 的源码：${input}。用 JX_DEVENV_KUN_ROOT 指到 Kun 的检出目录（里面有 Kun.slnx）"
   input="$(cd "${input}" && pwd)"
   [ -f "${input}/Kun.slnx" ] && [ -f "${input}/hosts/Kun.Platform.Host/Kun.Platform.Host.csproj" ] && [ -f "${input}/hosts/Kun.Gateway.Host/Kun.Gateway.Host.csproj" ] \
@@ -134,7 +200,7 @@ kun_root() {
 }
 
 ota_root() {
-  local candidate="${JX_DEVENV_OTA_ROOT:-}"
+  local candidate="${JX_DEVENV_OTA_ROOT:-}" main_repo=""
   if [ "${candidate}" = "none" ]; then return 0; fi
   if [ -n "${candidate}" ]; then
     if [ -f "${candidate}/server/src/Ota.Server/Ota.Server.csproj" ]; then
@@ -145,7 +211,8 @@ ota_root() {
   if [ -n "${instance}" ] && [ "${instance}" != aspire ]; then
     return 0
   fi
-  for candidate in "${REPO}/../ota" "${REPO}/../../../project/own/ota"; do
+  main_repo="$(main_repo_root || true)"
+  for candidate in "${REPO}/../ota" "${REPO}/../../../project/own/ota" ${main_repo:+"${main_repo}/../ota"} ${main_repo:+"${main_repo}/../../../project/own/ota"}; do
     if [ -f "${candidate}/server/src/Ota.Server/Ota.Server.csproj" ]; then
       (cd "${candidate}" && pwd)
       return 0
@@ -742,8 +809,9 @@ ensure_kun_dotnet() {
   if (cd "${KUN_ROOT}" && dotnet --version >/dev/null 2>&1); then
     return 0
   fi
-  local candidate
-  for candidate in "${HOME}/.dotnet" "${HERE}/aspire/.aspire/dotnet"; do
+  local candidate main_repo=""
+  main_repo="$(main_repo_root || true)"
+  for candidate in "${HOME}/.dotnet" "${HERE}/aspire/.aspire/dotnet" ${main_repo:+"${main_repo}/tools/dev-env/aspire/.aspire/dotnet"}; do
     if [ -x "${candidate}/dotnet" ] && (cd "${KUN_ROOT}" && DOTNET_ROOT="${candidate}" PATH="${candidate}:${PATH}" dotnet --version >/dev/null 2>&1); then
       export DOTNET_ROOT="${candidate}"
       export PATH="${candidate}:${PATH}"

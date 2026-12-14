@@ -23,6 +23,24 @@ function testApi() {
   return {
     ...createApi(), session: vi.fn(async () => ({ subject: 'operator', displayName: '管理员' })),
     catalog: vi.fn(async () => emptyCatalog), integrations: vi.fn(async () => integrations), loginMethods: vi.fn(async () => loginSettings),
+    consoleAccess: vi.fn(async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: true,
+      isAdministrator: true,
+      workspaceName: '平台管理',
+      consoleMenuIds: [],
+      authorizedApps: [{
+        code: 'compute_inference',
+        name: '算力与推理',
+        kind: 'official' as const,
+        icon: 'bi:gpu-card',
+        entryUrl: '/admin/?app=compute_inference&section=models',
+        description: '',
+        deliveryMode: 'builtin_plugin' as const,
+        openMode: 'embed_menu' as const,
+      }],
+    })),
   }
 }
 beforeEach(() => {
@@ -64,7 +82,7 @@ it('概览、模型服务和集成中心共用已认证外壳，页签支持前�
   const mounted = render(<App host={host} api={api} />)
   await screen.findByRole('heading', { name: '你好，管理员' })
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: '智能中心' }))
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
   const nav = screen.getByRole('navigation', { name: '管理端导航' })
   await user.click(within(nav).getByRole('link', { name: '模型服务' }))
   await screen.findByRole('heading', { name: '模型服务' })
@@ -151,10 +169,11 @@ it('旧的集成中心与添加供应商书签仍然有效，退出后重新登�
   })
   render(<App host={host} api={api} identityApi={idApi} />)
   await screen.findByRole('heading', { name: '欢迎登录匠心' })
-  expect(screen.getByRole('tab', { name: '账号登录' })).toBeTruthy()
-  expect(screen.getByRole('tab', { name: '手机号登录' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '微信' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '邮箱' })).toBeTruthy()
+  // 首次仅开启 password 时，管理端只展示纯粹的账号密码登录表单，不渲染未配置/未启用的手机号、微信、邮箱与单点登录入口
+  expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '微信' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '邮箱' })).toBeNull()
+  expect(screen.queryByText('其他登录方式')).toBeNull()
   expect(screen.queryByRole('navigation', { name: '管理端导航' })).toBeNull()
   await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'ops')
   await user.type(screen.getByLabelText('密码'), 'Secret-123!')
@@ -174,12 +193,18 @@ it('未初始化时在管理端右侧手动创建超级管理员，完成后原�
   })
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} identityApi={idApi} />)
+  await screen.findByRole('heading', { name: '配置基础环境' })
+  await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+  await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
   await screen.findByRole('heading', { name: '创建超级管理员' })
   await user.type(screen.getByLabelText('用户名'), 'superadmin')
   await user.type(screen.getByLabelText('创建密码'), 'Strong-Pass-9!')
   await user.type(screen.getByLabelText('确认密码'), 'Strong-Pass-9!')
   await user.click(screen.getByRole('button', { name: '创建超级管理员' }))
-  expect(idApi.createFirstOperator).toHaveBeenCalledWith({ username: 'superadmin', password: 'Strong-Pass-9!' }, expect.any(AbortSignal))
+  expect(idApi.createFirstOperator).toHaveBeenCalledWith(
+    expect.objectContaining({ username: 'superadmin', password: 'Strong-Pass-9!' }),
+    expect.any(AbortSignal),
+  )
   await screen.findByRole('heading', { name: '欢迎登录匠心' })
   expect(screen.getByText('现在可以使用超级管理员账号和密码登录管理端。')).toBeTruthy()
   expect(location.pathname).toBe('/admin/')
@@ -327,5 +352,64 @@ it('同源登录遇多身份时展示空间选择卡片，切换空间支持失�
   await user.click(screen.getByRole('button', { name: '切换其他账号登录' }))
   await waitFor(() => expect(api.logout).toHaveBeenCalledTimes(1))
   await screen.findByRole('heading', { name: '欢迎登录匠心' })
+  host.dispose()
+})
+
+it('管理端与认证页共用登录与初始化组合包：按需挂载单机包与密码+邮箱独立通道插件时自动隐藏未挂载的短信、微信与单点登录', async () => {
+  const user = userEvent.setup()
+  let authed = false
+  const api = {
+    ...testApi(),
+    session: vi.fn(async () => {
+      if (!authed) throw new RequestError(401)
+      return { subject: 'opsadmin', tenantId: null, membershipId: null, displayName: '运维管理员' }
+    }),
+  }
+  const idApi = fakeApi({
+    readSetupStatus: async () => ({
+      state: 'local',
+      databaseConfigured: false,
+      defaultProfile: 'standalone',
+      profiles: ['standalone'],
+    }),
+    loginDirectory: async () => directory({
+      methods: ['password', 'email', 'sms', 'wechat', 'sso'],
+      flags: { email: true, sms: true, wechat: true, registration: true },
+    }),
+    login: async () => {
+      authed = true
+      return { kind: 'authenticated' as const }
+    },
+  })
+
+  const host = await createConsoleHost(api, {
+    authBundleMode: 'standalone',
+    authChannels: ['password', 'email'],
+  })
+  render(<App host={host} api={api} identityApi={idApi} />)
+
+  // 1. 冷启动单机初始化插件在 /admin 内先完成基础环境探测，通过后再创建超管（因只挂载了单机插件，不渲染集群切换器）
+  await screen.findByTestId('setup-profile-standalone')
+  expect(screen.queryByRole('radio', { name: /集团 \/ 集群环境/ })).toBeNull()
+  expect(screen.queryByLabelText('用户名')).toBeNull()
+  await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+  await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
+  await user.type(await screen.findByLabelText('用户名'), 'opsadmin')
+  await user.type(screen.getByLabelText('创建密码'), 'Admin-Setup-Pass-1')
+  await user.type(screen.getByLabelText('确认密码'), 'Admin-Setup-Pass-1')
+  await user.click(screen.getByRole('button', { name: '创建超级管理员' }))
+
+  // 2. 初始化完成后原地切入共用 @jx/auth-login ConsoleView：仅显示已挂载的密码与邮箱（含注册），不显示未挂载的手机号、微信与单点登录
+  await screen.findByRole('heading', { name: '欢迎登录匠心' })
+  expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '微信' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '单点登录' })).toBeNull()
+  expect(screen.getByRole('button', { name: '邮箱' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '注册账号' })).toBeTruthy()
+
+  await user.type(screen.getByLabelText('用户名、手机号或邮箱'), 'opsadmin')
+  await user.type(screen.getByLabelText('密码'), 'Admin-Setup-Pass-1')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByRole('heading', { name: '你好，运维管理员' })
   host.dispose()
 })

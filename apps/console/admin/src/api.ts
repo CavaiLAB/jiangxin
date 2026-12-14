@@ -7,11 +7,10 @@ import {
   type OidcAppKind, type OidcApplication, type OidcApplicationSecretResult, type OidcApplicationsOverview, type OidcAudienceMode, type Scene, type SystemSettings, type SystemSettingsInput, type TestEmailInput, type TestEmailResult, type UpdateOidcApplicationInput,
 } from '@jx/integrations'
 import type {
-  Capabilities, Catalog, Directory, DiscoverPreviewInput, DiscoverPreviewResult, Model, ModelGatewayApi,
+  Capabilities, Catalog, Directory, DiscoverPreviewInput, DiscoverPreviewResult, InferenceApi, Model, ModelGatewayApi,
   ModelInput, ProviderCatalogOverview, ProviderCatalogRefreshResult, Upstream, UpstreamWrite,
   VaultItemInput, VaultOverview, VaultRevealResult, VaultUpstreamOption, VaultVersionHistory,
-} from '@jx/model-services'
-import type { InferenceApi } from '@jx/inference'
+} from '@jx/compute-inference'
 import { RequestError } from '@jx/platform/contracts'
 
 import type { AppPermissionsSnapshot, ConsoleAccessStatus, OperationsApi } from './operations-types'
@@ -59,7 +58,7 @@ export {
   type VaultUpstreamRef,
   type VaultVersionHistory,
   type VaultVersionRecord,
-} from '@jx/model-services'
+} from '@jx/compute-inference'
 export type {
   Channel, Connection, CreateOidcApplicationInput, DeliveryTemplate, EnterpriseProfile, EnterpriseProfileInput, Integrations, IntegrationsApi, IntegrationTab, LoginMethodSettings, LoginMethodSettingsInput,
   OidcAppKind, OidcApplication, OidcApplicationSecretResult, OidcApplicationsOverview, OidcAudienceMode, Scene, SystemSettings, SystemSettingsInput, TestEmailInput, TestEmailResult, UpdateOidcApplicationInput,
@@ -273,6 +272,9 @@ export function createApi(send: typeof fetch = fetch): ConsoleApi {
     auditOverview: (tenantId, signal) => read(query(integrationsPath + 'audit/overview', { tenantId }), null, signal),
     auditLogins: (params, signal) => read(query(integrationsPath + 'audit/logins', params), { items: [], total: 0 }, signal),
     auditOperations: (params, signal) => read(query(integrationsPath + 'audit/operations', params), { items: [], total: 0 }, signal),
+    auditRuntimeLogs: (params, signal) => read(query(integrationsPath + 'audit/runtime-logs', params), { source: 'in_memory_otel', edition: 'standalone', host: '', capturedLogCount: 0, total: 0, items: [] }, signal),
+    appGrants: (tenant, appCode, signal) => request(org(tenant, '/apps' + segment(appCode) + '/grants'), { signal }),
+    saveAppRoleGrant: (tenant, appCode, input) => write(org(tenant, '/apps' + segment(appCode) + '/grants'), 'PUT', input),
     notifications: (params, signal) => read(query(notifications, params), { unreadCount: 0, items: [], rules: [] }, signal),
     readNotification: id => write(notifications + segment(id) + '/read', 'POST'),
     readAllNotifications: () => write(notifications + '/read-all', 'POST'),

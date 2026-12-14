@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 const output = process.argv[2]
 if (!output) throw new Error('请指定空的输出目录')
-const plugins = new URL('../plugins/', import.meta.url)
+const plugins = new URL('../platform/apps/', import.meta.url)
 const files = new Map()
 for (const name of (await readdir(plugins)).sort()) {
   const entry = new URL(name + '/src/application.ts', plugins)

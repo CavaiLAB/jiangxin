@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "code": "intelligence_center",
+  "name": "智能中心",
+  "icon": "bi:robot",
+  "color": "#1664FF",
+  "tone": "cyan",
+  "clientId": "intelligence-center",
+  "enabled": false,
+  "order": 2,
+  "description": "企业智能体服务编排、DSH 运行时策略、插件与 MCP 治理中心、数据报表、AI 用量深度分析、成员额度档位及应用内独立授权中心。",
+  "tags": [
+    "综合协同",
+    "制造业"
+  ],
+  "entryRoute": "agent-services",
+  "menus": [
+    {
+      "id": "agent-services",
+      "name": "智能服务",
+      "code": "intel.agents",
+      "icon": "bi:robot",
+      "english": "Agent services",
+      "description": "企业智能体服务定义、系统提示词与能力范围管理",
+      "buttons": [
+        {
+          "code": "agent.create",
+          "name": "新建智能服务"
+        },
+        {
+          "code": "agent.edit",
+          "name": "编辑智能服务"
+        },
+        {
+          "code": "agent.delete",
+          "name": "删除智能服务"
+        }
+      ]
+    },
+    {
+      "id": "dsh-runtime",
+      "name": "DSH 运行时与插件",
+      "code": "intel.runtime",
+      "icon": "bi:cpu",
+      "english": "DSH runtime & plugins",
+      "description": "DSH 客户端运行时策略锁定、插件基线与升级治理",
+      "buttons": [
+        {
+          "code": "runtime.manage",
+          "name": "保存运行时与插件策略"
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "name": "插件中心",
+      "code": "intel.plugins",
+      "icon": "bi:puzzle-fill",
+      "english": "Plugins",
+      "description": "技能包、连接器与 MCP 服务发现、安全扫描、上架审批与空间分发",
+      "buttons": [
+        {
+          "code": "plugin.import",
+          "name": "导入与扫描插件包"
+        },
+        {
+          "code": "plugin.approve",
+          "name": "审核插件上架与分发策略"
+        },
+        {
+          "code": "mcp.manage",
+          "name": "登记与管理 MCP 服务"
+        }
+      ]
+    },
+    {
+      "id": "data-reports",
+      "name": "数据报表",
+      "code": "intel.reports",
+      "icon": "bi:bar-chart-fill",
+      "english": "Data reports",
+      "description": "组织级智能体采用率、任务会话效能与生产力数据报表",
+      "buttons": [
+        {
+          "code": "reports.export",
+          "name": "导出数据报表"
+        }
+      ]
+    },
+    {
+      "id": "ai-usage-analytics",
+      "name": "AI 用量分析",
+      "code": "intel.analytics",
+      "icon": "bi:graph-up",
+      "english": "AI usage analytics",
+      "description": "多粒度 Token 时序、提示缓存复用诊断、速率水位、压缩与会话轨迹分析",
+      "buttons": [
+        {
+          "code": "analytics.inspect",
+          "name": "查看会话轨迹与调用明细"
+        }
+      ]
+    },
+    {
+      "id": "usage-quotas",
+      "name": "用量与额度档位",
+      "code": "intel.quotas",
+      "icon": "bi:coin",
+      "english": "Usage & quota tiers",
+      "description": "成员模型额度档位定义、空间默认档位与个人积分流水核查",
+      "buttons": [
+        {
+          "code": "quotas.manage",
+          "name": "管理额度档位与成员分配"
+        }
+      ]
+    },
+    {
+      "id": "intelligence-permissions",
+      "name": "权限与授权",
+      "code": "intel.permissions",
+      "icon": "bi:shield-lock",
+      "english": "Permissions",
+      "description": "智能中心应用内角色模块授权与智能体服务访问授权",
+      "buttons": [
+        {
+          "code": "grant.manage",
+          "name": "配置智能中心角色授权"
+        }
+      ]
+    }
+  ]
+}

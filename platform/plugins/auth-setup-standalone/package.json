@@ -1,0 +1,30 @@
+{
+  "name": "@jx/auth-setup-standalone",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心工业平台单机部署初始化配置 Cordis 插件（对应后端 kun.identity.setup.standalone）。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

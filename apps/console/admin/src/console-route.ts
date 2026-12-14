@@ -1,5 +1,6 @@
 import { applicationManifests, applicationRoutes } from './applications'
-import { isInferenceRoute, type InferenceRoute } from '@jx/inference'
+import { isComputeInferenceRoute, isInferenceRoute, type ComputeInferenceRoute, type InferenceRoute } from '@jx/compute-inference'
+import { isIntelligenceRoute, type IntelligenceRoute } from '@jx/intelligence-center'
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 
 export type IntegrationTab = 'providers' | 'sms' | 'email'
@@ -7,13 +8,6 @@ export type SystemParamTab = 'system-params' | 'portal-branding' | 'schedule-set
 export type SystemStrategyTab = 'system-strategy' | 'password-policy' | 'login-methods'
 export const workbenchRoutes = [
   'app-center',
-  'agent-services',
-  'mcp-services',
-  'plugins',
-  'dsh-runtime',
-  'data-reports',
-  'ai-usage-analytics',
-  'usage-quotas',
   'org-directory',
   'users',
   'invitations',
@@ -54,6 +48,8 @@ export function standaloneAppUrl(appCode: string, section?: string): string {
 
 export type ConsoleRoute =
   | InferenceRoute
+  | ComputeInferenceRoute
+  | IntelligenceRoute
   | WorkbenchRoute
   | PluginAppRoute
   | 'manager-invitation'
@@ -83,6 +79,8 @@ export function currentRoute(): ConsoleRoute {
     return section
   }
   if (isInferenceRoute(section)) return section
+  if (isComputeInferenceRoute(section)) return section
+  if (isIntelligenceRoute(section)) return section
   if (isWorkbenchRoute(section)) return section
   if (isPluginAppRoute(section)) return section
   if (section === 'system-params') {
@@ -128,7 +126,12 @@ export function routePath(route: ConsoleRoute) {
   if (route === 'invitation-history') return '/admin/?section=invitations&view=history'
   if (route === 'join-approvals') return '/admin/?section=invitations&view=approvals'
   if (route === 'send-invitation') return '/admin/?section=invitations&view=send'
-  if (isInferenceRoute(route)) return '/admin/?section=' + route
+  if (isInferenceRoute(route) || isComputeInferenceRoute(route) || isIntelligenceRoute(route)) {
+    const standalone = currentStandaloneApp()
+    return standalone
+      ? `/admin/?app=${encodeURIComponent(standalone)}&section=${encodeURIComponent(route)}`
+      : `/admin/?section=${encodeURIComponent(route)}`
+  }
   if (isWorkbenchRoute(route)) return '/admin/?section=' + route
   if (route === 'home') return '/admin/'
   if (route === 'system-params' || route === 'enterprise') return '/admin/?section=system-params'
@@ -139,7 +142,6 @@ export function routePath(route: ConsoleRoute) {
   if (route === 'password-policy') return '/admin/?section=system-strategy&tab=password'
   if (route === 'login-methods') return '/admin/?section=system-strategy&tab=methods'
   if (route === 'auth-apps') return '/admin/?section=auth-apps'
-  if (route === 'models' || route === 'models-playground' || route === 'vault') return '/admin/?section=' + route
   if (route === 'connectors') return '/admin/?section=connectors'
   return '/admin/?section=integrations' + (route === 'providers' ? '' : '&tab=' + route)
 }

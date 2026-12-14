@@ -12,7 +12,7 @@ import {
 import { createConsoleHost } from '../src/host'
 import {
   deriveSkillSlug, extractZipEntries, normalizeUploadedSkillFiles, synthesizeQuickSkillPackage,
-} from '../src/pages/skill-package-utils'
+} from '@jx/intelligence-center'
 
 const now = '2026-12-10T04:00:00Z'
 const space: EnterpriseSpace = {
@@ -303,6 +303,17 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
     enterprise: undefined,
     catalog: async () => ({ models: [], upstreams: [] }),
     integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    consoleAccess: async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: false,
+      isAdministrator: true,
+      workspaceName: space.name,
+      consoleMenuIds: [],
+      authorizedApps: [
+        { code: 'intelligence_center', name: '智能中心', kind: 'official' as const, icon: 'bi:robot', entryUrl: '/admin/?app=intelligence_center&section=agent-services', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+      ],
+    }),
     operations: {
       spaces: async () => ({ items: [space] }),
       ...operations,

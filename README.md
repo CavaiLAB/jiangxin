@@ -45,7 +45,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-`check` 先核对版本矩阵，再跑前端工作区（`apps/console`、`packages/*`、`plugins/*`、`examples/*`、`contracts`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+`check` 先核对版本矩阵，再跑前端工作区（`apps/console`、`platform/*/*`、`packages/*`、`plugins/*`、`examples/*`、`contracts`）全部包的类型检查、单测与构建。提 PR 前还要跑哪些，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ### 起来看看
 
@@ -92,9 +92,10 @@ pnpm --filter @jx/console dev:auth
 | [`apps/web/`](apps/web/README.md) | Web 端：本机起 Web 端的脚本，放在反向代理后面的配置与验证；[`local/`](apps/web/local/README.md) 在本机连已部署的单机版、打开 Web 管理端；`managed/` 是托管工作区过渡实现的实例镜像 | 已有；`managed/` 是过渡的实现 |
 | [`services/workspace/`](services/workspace/README.md) | 工作区服务（C#）：接 Kun 的登录与模型服务，把登录的成员送到自己的 DSH 实例 | 过渡：按名单把成员路由到预先配置的普通容器实例，不是定案。托管的 Web 工作区只在企业版，实例跑在 CubeSandbox 里，这一套还没有做 |
 | [`apps/desktop/`](apps/desktop/README.md) | 桌面端：薄的 Electron 壳，里面跑发行目录里的 DSH | 原型 |
-| [`apps/console/`](apps/console/README.md) | 匠心 Web 前端宿主（`@jx/console`）：单工程双入口，输出管理端（`/admin/`）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色） | 已有：管理端接入了登录、模型服务和集成中心 |
-| [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
-| [`plugins/`](plugins/README.md) | 所有 Cordis 插件：DSH 宿主插件（品牌包 `brand-theme`、企业插件样板 `enterprise-workbench`，数据是假的；在对话里显示 MCP 服务带的界面的 [`mcp-apps`](plugins/mcp-apps/README.md)，右栏另有一个显示最近一次界面的「界面」页签（试做），只在本机挂载试用、不进发行目录）、管理端页面插件（`model-services`、`integrations`）、账号与管理端共用的连接器插件（`connections`）、认证渠道插件（`auth-password`、`auth-code`、`auth-wechat` 含 [`miniprogram/`](plugins/auth-wechat/miniprogram/README.md)、`auth-sso`） | 已有；`enterprise-workbench` 是样板 |
+| [`apps/console/`](apps/console/README.md) | 匠心工业平台 Web 底座宿主（`@jx/console`）：单工程双入口，输出管理端最低配置底座（`/admin/`：控制台、应用中心、集成中心、系统管理与单机版日志）与[认证页](apps/console/auth/README.md)（`/login/`，由 Kun 身份服务同源托管）。全部基于 Cordis 插件装配 | 已有：最低配置底座完备，上层应用通过应用中心按需插拔 |
+| [`platform/`](platform/README.md) | 匠心工业平台（管理端）插件与应用目录（与客户端 `plugins/` 分离）：`platform/plugins/*` 存放底座插件（登录与初始化组合包 `auth-bundle`、登录界面 `auth-login`、初始化向导 `auth-setup`、单机与集群初始化 `auth-setup-standalone` / `auth-setup-cluster`、五个独立登录渠道 `auth-password` / `auth-email` / `auth-sms` / `auth-wechat` 含 [`miniprogram/`](platform/plugins/auth-wechat/miniprogram/README.md) / `auth-sso`，以及 `integrations`、`connections`）；`platform/apps/*` 存放通过应用中心按需启用、各自独立授权的 Cordis 应用（算力与推理 `compute-inference`、智能中心 `intelligence-center`、OTA 软件市场 `ota-market`、K8s 版 `cluster-observability`） | 已有 |
+| [`packages/`](packages/README.md) | 共享库（不是插件）：`@jx/ui-kit`（DSH 规范补齐组件库）、`@jx/platform`（平台契约与独立 Cordis 宿主 SDK）、`@jx/console-workbench`（管理端与插拔应用共用工作台控件库）、`@jx/plugin-build`（DSH 插件构建脚本） | 已有 |
+| [`plugins/`](plugins/README.md) | 客户端（DSH 工作区）Cordis 插件：品牌包 `brand-theme`、桌面账号行 `desktop-account`、个人资料 `user-profile`、上下文洞察 `context-insights`、遥测上报 `telemetry-reporter`、企业插件样板 `enterprise-workbench`，以及在对话里显示 MCP 服务界面的 [`mcp-apps`](plugins/mcp-apps/README.md) 与开发任务看板 `dev-tasks` | 已有；`enterprise-workbench` 是样板 |
 | [`examples/`](examples/hello-plugin/README.md) | 照着学的示例，不进发行目录：最小的 DSH 插件 `@jx/hello-plugin`（班次交接，自己的后端接口加一个整页面板，数据在内存里）；[`examples/plugins/`](examples/plugins/README.md) 下是社区通行布局的两个样板插件（GitHub、Excalidraw）和在本机跑通导入、凭据与界面整条链的脚本，Excalidraw 另有不出网构建的补丁和脚本 | 已有 |
 | [`sandbox/`](sandbox/desktop/README.md) | jx-sandbox：以 CubeSandbox 的基础镜像为底的单容器 XFCE 桌面，人和 Agent 操作同一个桌面，加一个接管验证页；另有可选的办公镜像（LibreOffice 与 PDF 工具） | 已有，只在本机用 Docker 验证；接进对话与平台授权、在 CubeSandbox 上建模板是规划 |
 | [`tests/egress/`](tests/egress/README.md) | 外联检查：在不通外网的容器网络里看实例想连哪些地址 | 已有；CI 的 `egress` 工作流在改到发行目录的启动器、补丁、依赖或它本身时跑，和入库的基线比 |

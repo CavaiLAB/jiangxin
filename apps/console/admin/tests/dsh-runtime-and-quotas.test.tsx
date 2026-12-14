@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApi, type DshRuntimeView, type OperationsApi, type QuotasOverview, type UsageOverview, type UserUsageProfile } from '../src/api'
 import { currentRoute, routePath } from '../src/console-route'
-import { DshRuntime } from '../src/pages/DshRuntime'
-import { formatCredits, formatDurationCn, formatTokensCn, UsageQuotas } from '../src/pages/UsageQuotas'
+import { DshRuntime } from '@jx/intelligence-center'
+import { formatCredits, formatDurationCn, formatTokensCn, UsageQuotas } from '@jx/intelligence-center'
 
 afterEach(() => {
   cleanup()

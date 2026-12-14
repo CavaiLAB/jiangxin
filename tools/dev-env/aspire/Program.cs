@@ -6,7 +6,8 @@ var devEnv = Path.GetFullPath("..", builder.AppHostDirectory);
 var repo = Path.GetFullPath("../..", devEnv);
 var state = Path.GetFullPath(Environment.GetEnvironmentVariable("JX_DEVENV_STATE")
     ?? Path.Combine(builder.AppHostDirectory, ".dev"), repo);
-var kun = Path.GetFullPath(Environment.GetEnvironmentVariable("JX_DEVENV_KUN_ROOT") ?? "../kun", repo);
+var rawKun = Environment.GetEnvironmentVariable("JX_DEVENV_KUN_ROOT");
+var kun = string.IsNullOrWhiteSpace(rawKun) ? null : Path.GetFullPath(rawKun, repo);
 var script = Path.Combine(devEnv, "dev-env.sh");
 
 if (OperatingSystem.IsWindows())
@@ -36,10 +37,13 @@ var prepare = new ProcessStartInfo("bash")
     Environment =
     {
         ["JX_DEVENV_STATE"] = state,
-        ["JX_DEVENV_KUN_ROOT"] = kun,
         ["JX_DEVENV_APPHOST_PID"] = Environment.ProcessId.ToString()
     }
 };
+if (kun is not null)
+{
+    prepare.Environment["JX_DEVENV_KUN_ROOT"] = kun;
+}
 using var preparation = Process.Start(prepare)!;
 await preparation.WaitForExitAsync();
 if (preparation.ExitCode != 0)
@@ -131,11 +135,13 @@ Console.WriteLine(autoSeed
 await builder.Build().RunAsync();
 return 0;
 
-IResourceBuilder<ExecutableResource> KunResource(string name) =>
-    builder.AddExecutable(name, "bash", repo, script, $"aspire-{name}")
+IResourceBuilder<ExecutableResource> KunResource(string name)
+{
+    var resource = builder.AddExecutable(name, "bash", repo, script, $"aspire-{name}")
         .WithEnvironment("JX_DEVENV_STATE", state)
-        .WithEnvironment("JX_DEVENV_KUN_ROOT", kun)
         .WithEnvironment("JX_DEVENV_AUTO_SEED", autoSeed ? "1" : "0");
+    return kun is null ? resource : resource.WithEnvironment("JX_DEVENV_KUN_ROOT", kun);
+}
 
 record Endpoints(Uri Issuer, Uri Gateway, Uri GatewayTls, string Admin, Upstream Upstream, Infrastructure Infrastructure, Upstream? McpRunner = null, Upstream? Ota = null);
 record Upstream(Uri BaseUrl);

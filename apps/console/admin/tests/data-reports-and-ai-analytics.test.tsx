@@ -14,10 +14,10 @@ import {
   type SessionTrajectoryDetail,
 } from '../src/api'
 import { currentRoute, routePath } from '../src/console-route'
-import { AiUsageAnalytics } from '../src/pages/AiUsageAnalytics'
-import { DataReports } from '../src/pages/DataReports'
-import { DshRuntime } from '../src/pages/DshRuntime'
-import { UsageQuotas } from '../src/pages/UsageQuotas'
+import { AiUsageAnalytics } from '@jx/intelligence-center'
+import { DataReports } from '@jx/intelligence-center'
+import { DshRuntime } from '@jx/intelligence-center'
+import { UsageQuotas } from '@jx/intelligence-center'
 
 afterEach(() => {
   cleanup()

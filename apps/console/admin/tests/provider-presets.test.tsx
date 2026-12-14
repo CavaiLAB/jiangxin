@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { Brand, presetFor, providers } from '@jx/model-services'
+import { Brand, presetFor, providers } from '@jx/compute-inference'
 import jiangxinMark from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { Upstream } from '../src/api'
 

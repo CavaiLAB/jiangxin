@@ -90,4 +90,53 @@ describe('独立宿主与 DSH 插件兼容性验收', () => {
     expect(document.body.hasAttribute('data-ds-dark-theme')).toBe(true)
     offDark()
   })
+
+  it('支持登录界面、初始化向导与单机/集群初始化形态插件注册及热卸载', () => {
+    const host = createStandaloneHost({ mountSprite: false })
+    const disposeLogin = host.authLogin.register({
+      id: 'auth-login',
+      kunPluginId: 'kun.identity.auth.ui',
+      CardView: () => null,
+      ConsoleView: () => null,
+    })
+    const disposeSetup = host.authSetup.register({
+      id: 'auth-setup',
+      kunPluginId: 'kun.identity.setup',
+      View: () => null,
+    })
+    const disposeCluster = host.authSetupProfiles.register({
+      id: 'cluster',
+      order: 20,
+      kunPluginId: 'kun.identity.setup.cluster',
+      label: () => '集群版',
+      summary: () => 'K3s / K8s 多副本部署',
+      createInitialConfig: () => ({ profile: 'cluster' }),
+      validate: () => null,
+      View: () => null,
+    })
+    const disposeStandalone = host.authSetupProfiles.register({
+      id: 'standalone',
+      order: 10,
+      kunPluginId: 'kun.identity.setup.standalone',
+      label: () => '单机版',
+      summary: () => '单节点快速部署',
+      createInitialConfig: () => ({ profile: 'standalone' }),
+      validate: () => null,
+      View: () => null,
+    })
+
+    expect(host.authLogin.current()?.kunPluginId).toBe('kun.identity.auth.ui')
+    expect(host.authSetup.current()?.kunPluginId).toBe('kun.identity.setup')
+    expect(host.authSetupProfiles.list().map(p => p.id)).toEqual(['standalone', 'cluster'])
+    expect(host.authSetupProfiles.get('standalone')?.kunPluginId).toBe('kun.identity.setup.standalone')
+
+    disposeStandalone()
+    expect(host.authSetupProfiles.list().map(p => p.id)).toEqual(['cluster'])
+    disposeCluster()
+    disposeSetup()
+    disposeLogin()
+    expect(host.authLogin.current()).toBeUndefined()
+    expect(host.authSetup.current()).toBeUndefined()
+    host.dispose()
+  })
 })

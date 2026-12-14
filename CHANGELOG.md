@@ -44,6 +44,10 @@
 
 ### 管理端与认证页
 
+- 登录与首次初始化全面插件化并实现 `/login` 与 `/admin` 双端共用同一套插件组合包：登录界面收敛为 `@jx/auth-login`，首次安装向导收敛为 `@jx/auth-setup`，新增单机部署（`@jx/auth-setup-standalone`）与集群部署（`@jx/auth-setup-cluster`）初始化配置插件支持在线填写 PostgreSQL、Redis、S3/RustFS 对象存储、外部签发地址及 K3s 接入并实时探测连通性。
+
+- 管理端底座正式命名为「匠心工业平台」并收敛为控制台、应用中心、集成中心、系统管理与统一登录最低配置：在「系统管理 → 日志审计与消息」内置单机运行日志，将算力与推理（含模型服务、试验场与保险库）、智能中心、OTA 软件市场及 K3s 集群可观测拆为通过应用中心按需安装启用并由应用内部独立授权的插拔应用。
+
 - 管理端「AI 用量分析」与「数据报表」升级为支持时间区间前后翻页、`1 分钟 / 1 小时 / 1 天` 多粒度时序、可折叠左轨专项看板与持久筛选，新增内嵌趋势火花线的概览卡与表格趋势列、本周期额度水位条、提示缓存读写复用倍数与失效诊断、TPM 速率水位与 `429` 限流原因拆解、DSH 上下文自动压缩分析、多推理上游健康度及左右分屏对比视图。
 
 - 首次设置新密码后，若自动登录失败，管理端和认证页会返回登录表单并提示使用新密码。（[#230](https://github.com/CavaiLAB/jiangxin/pull/230)）
@@ -102,6 +106,10 @@
 - 首次加入匠心的认证页：登录、选择工作空间、强制改密、单点登录的落点，由 Kun 的身份服务在 `/login/` 下同源托管。（[#87](https://github.com/CavaiLAB/jiangxin/pull/87)）
 
 ### 插件与共享库
+
+- 新增前后端配对的 `@jx/auth-bundle` 认证与初始化组合包，将原合并验证码插件拆分为物理隔离的邮箱插件 `@jx/auth-email`（含邮箱注册）与手机短信插件 `@jx/auth-sms`，与 `@jx/auth-password`、`@jx/auth-wechat`、`@jx/auth-sso`、`@jx/auth-login`、`@jx/auth-setup`、`@jx/auth-setup-standalone`、`@jx/auth-setup-cluster` 按单机版或集群版成套编排，并在 `@jx/platform` 补齐 `jx.auth.login`、`jx.auth.setup`、`jx.auth.setupProfiles` 宿主契约与注册表。
+
+- 管理端插件与插拔应用统一迁入 `platform/`（`platform/plugins/*` 与 `platform/apps/*`），与仅放客户端宿主插件的 `plugins/` 分离：新增 `@jx/compute-inference` 统一承载模型管理、算力推理及应用内权限与角色，新增 `@jx/intelligence-center` 独立承载智能中心与智能体调用授权，新增 `@jx/console-workbench` 共享工作台原语库，并将 `@jx/cluster-observability` 调整为按需启用的 K3s 集群版可观测插件。
 
 - OTA 软件市场和集群可观测中心从各自的应用清单注册入口、菜单和按钮，新增应用可复用同一套注册流程。（[#228](https://github.com/CavaiLAB/jiangxin/pull/228)）
 

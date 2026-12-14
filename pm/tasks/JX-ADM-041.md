@@ -11,7 +11,7 @@ owner: "cody"
 estimate: 1d
 depends: []
 refs:
-  - docs/plugins/inference.md
+  - docs/plugins/compute-inference.md
 updated: 2026-12-12
 ---
 

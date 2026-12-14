@@ -54,7 +54,7 @@ title = (title ?? name).trim()
 const target = join(ROOT, 'plugins', name)
 if (existsSync(target)) fail(`plugins/${name} 已经有了`)
 const packageName = `@jx/${name}`
-for (const group of ['packages', 'plugins', 'examples']) {
+for (const group of ['packages', 'plugins', 'platform/plugins', 'platform/apps', 'examples']) {
   const dir = join(ROOT, group)
   if (!existsSync(dir)) continue
   for (const entry of readdirSync(dir)) {

@@ -1,47 +1,41 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { Context } from '@deepseek-ai/cordis'
-import { LoginCard } from './components/login-card.tsx'
+import {
+  authLoginPlugin,
+  mountAuthBundle,
+  parseAuthBundleChannels,
+  parseAuthBundleMode,
+  type AuthBundleMode,
+} from '@jx/auth-bundle'
 import { accountConnectionsPlugin } from '@jx/connections/account'
-import { authCodePlugin } from '@jx/auth-code'
-import { authPasswordPlugin } from '@jx/auth-password'
-import { authSsoPlugin } from '@jx/auth-sso'
-import { authWechatPlugin } from '@jx/auth-wechat'
+import type { AuthMethodId } from '@jx/platform/contracts'
 import { createStandaloneHost, type StandaloneHost, type ThemeScheme } from '@jx/platform/standalone'
 
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    'jx.auth.login-card': { readonly View: typeof LoginCard }
-  }
-}
-
-/** 登录卡片负责品牌外壳与渠道切换，各渠道通过 jx.auth.channels 提供自己的视图。 */
-export const loginCardPlugin = {
-  name: 'jx.auth-login-card',
-  inject: ['jx.auth.channels'] as const,
-  apply(ctx: Context) {
-    ctx.provide('jx.auth.login-card', { View: LoginCard })
-  },
-}
+/** 兼容现有测试按插件名单独装配登录界面插件的导入别名。 */
+export const loginCardPlugin = authLoginPlugin
+export { authLoginPlugin }
 
 /**
- * 装配认证页 Cordis 宿主：在构建期静态加载全部登录渠道插件（不允许运行时加载外部来源）。
+ * 装配认证页 Cordis 宿主：在构建期静态加载 @jx/auth-bundle 组合包（含登录界面插件、初始化向导插件、
+ * 单机/集群部署初始化插件以及各独立登录渠道插件）。
  * 认证流程内核（入口校验、LoginTicket、顶层导航、工作空间选择、强制改密）仍由宿主页面掌握。
  */
 export async function createAuthHost(options: {
   readonly theme?: ThemeScheme
   readonly mountSprite?: boolean
+  readonly bundleMode?: AuthBundleMode
+  readonly channels?: readonly AuthMethodId[]
 } = {}): Promise<StandaloneHost> {
   const host = createStandaloneHost({
     theme: options.theme ?? 'system',
     mountSprite: options.mountSprite ?? true,
   })
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}
   await Promise.all([
-    host.ctx.plugin(loginCardPlugin),
+    mountAuthBundle(host.ctx, {
+      mode: options.bundleMode ?? parseAuthBundleMode(env.VITE_JX_AUTH_BUNDLE),
+      channels: options.channels ?? parseAuthBundleChannels(env.VITE_JX_AUTH_CHANNELS),
+    }),
     host.ctx.plugin(accountConnectionsPlugin),
-    host.ctx.plugin(authPasswordPlugin),
-    host.ctx.plugin(authCodePlugin),
-    host.ctx.plugin(authWechatPlugin),
-    host.ctx.plugin(authSsoPlugin),
   ])
   return host
 }

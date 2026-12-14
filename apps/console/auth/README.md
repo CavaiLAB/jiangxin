@@ -13,7 +13,7 @@
 
 | 落点 | 什么时候到这里 | 页面做什么 |
 |---|---|---|
-| `/login/account/connections` | 成员从工作区进入，或从第三方授权返回（带 `?flow=`） | 我的连接、授权结果与个人用量；页面已用假接口验证，接入与试用见[连接器页面](../../../plugins/connections/README.md) |
+| `/login/account/connections` | 成员从工作区进入，或从第三方授权返回（带 `?flow=`） | 我的连接、授权结果与个人用量；页面已用假接口验证，接入与试用见[连接器页面](../../../platform/plugins/connections/README.md) |
 | `/login?ReturnUrl=` | 应用发起登录，身份服务的账号 Cookie 挑战把授权请求放进 `ReturnUrl` | 使用密码、邮箱或短信验证码、微信小程序扫码登录。身份服务回的三种结果在同一页里换视图，地址不变：直接回到授权请求；选择工作空间；先设新密码（改完可能还要选择） |
 | `/login/invite?token=` | 受邀人打开定向邮件邀请或部门邀请链接 | 核验邮箱、填写姓名和密码、提交入组申请。待审批时监听邀请的实时推送，也可手动刷新。审批通过后从客户端发起登录；有有效 `ReturnUrl` 时可接着原授权请求登录 |
 | `/login/select-tenant?return_url=` | 应用里切换工作空间（授权请求带 `prompt=select_account`） | 先换一张选择票据，列出可选的工作空间；选了以后回到授权请求。账号 Cookie 失效时换到登录页，登录完回到同一个授权请求。「取消」直接回去，会话不变 |
@@ -81,9 +81,9 @@ pnpm --filter @jx/console e2e:compact
 
 | 路径 | 内容 |
 |---|---|
-| `src/host.tsx` | 认证页 Cordis 宿主装配：构建期静态安装登录卡片 `jx.auth.login-card` 及 `auth-password`、`auth-code`、`auth-wechat`、`auth-sso` 四个渠道插件（不允许运行时加载外部来源） |
-| `src/pages/` | 认证流程内核页面：首次初始化、登录（工作空间选择与强制改密状态机）、切换工作空间、确认登录、单点登录落点、入口无效 |
-| `src/components/` | 品牌栏与外壳、登录入口 `login-methods.tsx`、从 `jx.auth.channels` 装配渠道的卡片 `login-card.tsx`、协议链接 `terms.tsx`、选择工作空间、设新密码、开通申请链接、提示 |
+| `src/host.tsx` | 认证页 Cordis 宿主装配：构建期静态安装 `@jx/auth-bundle`（含登录界面 `@jx/auth-login`、初始化向导 `@jx/auth-setup`、单机/集群初始化插件及 `auth-password`、`auth-email`、`auth-sms`、`auth-wechat`、`auth-sso` 五个独立渠道插件，不允许运行时加载外部来源） |
+| `src/pages/` | 认证流程内核页面：首次初始化（委派 `jx.auth.setup`）、登录（工作空间选择与强制改密状态机）、切换工作空间、确认登录、单点登录落点、入口无效 |
+| `src/components/` | 品牌栏与外壳重导出、登录入口 `login-methods.tsx`（委派 `jx.auth.login`）、协议链接 `terms.tsx`、选择工作空间、设新密码、开通申请链接、提示 |
 | `src/lib/` | 入口参数与地址的校验、接口封装（`LoginTicket` 只留在内核）、登录方式的排列（网页与紧凑排版共用）与紧凑排版的本机记忆（`compact.ts`）、错误码到文案、跳转出口 |
 | `src/i18n/` | 文案与语言切换 |
 | `../scripts/` | 构建后核对产物（`verify-auth-dist.mjs`）与 CSP 定义（`csp.ts`） |
@@ -91,7 +91,7 @@ pnpm --filter @jx/console e2e:compact
 | `e2e/` | 浏览器流程与截图（Playwright），对着 Kun 的联调环境跑 |
 | `NOTICE.md` | 打进构建产物的第三方代码与各自的许可；logo 图片不在代码许可之内 |
 
-四个登录渠道插件分别位于 `plugins/auth-password`、`plugins/auth-code`、`plugins/auth-wechat`（附 `miniprogram/`）与 `plugins/auth-sso`。界面控件统一采用 [`@deepseek-ai/dsh-client-ui-primitives`](../../../packages/platform/README.md) 与 [`@jx/ui-kit`](../../../packages/ui-kit/README.md)，主题由 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 静态配色表，构建期生成，零运行时样式注入）提供。桌面品牌面板采用工业机械臂插画（WebP 约 120 KiB），logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
+登录界面、首次初始化向导、单机/集群初始化配置及五个独立登录渠道插件分别位于 `platform/plugins/auth-login`、`auth-setup`、`auth-setup-standalone`、`auth-setup-cluster`、`auth-password`、`auth-email`、`auth-sms`、`auth-wechat`（附 `miniprogram/`）与 `auth-sso`，由 `platform/plugins/auth-bundle` 成套编排并与 `/admin/` 共用。界面控件统一采用 [`@deepseek-ai/dsh-client-ui-primitives`](../../../packages/platform/README.md) 与 [`@jx/ui-kit`](../../../packages/ui-kit/README.md)，主题由 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 静态配色表，构建期生成，零运行时样式注入）提供。桌面品牌面板采用工业机械臂插画（WebP 约 120 KiB），logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
 
 ## 装、检查、构建
 
