@@ -41,7 +41,7 @@ export function json(body: unknown, status = 200): Response {
   })
 }
 
-const STATUS_OF: Record<string, number> = {
+const STATUS_OF: Record<TaskFileError['code'], number> = {
   'invalid-input': 400, malformed: 422, 'not-found': 404, conflict: 409, exists: 409, unsupported: 422, io: 500,
 }
 
@@ -49,7 +49,7 @@ const STATUS_OF: Record<string, number> = {
 function fail(error: unknown, deps: ApiDeps, where: string): Response {
   if (error instanceof TaskFileError) {
     const body: ApiError = { error: { code: error.code, message: error.message } }
-    return json(body, STATUS_OF[error.code] ?? 400)
+    return json(body, Object.hasOwn(STATUS_OF, error.code) ? STATUS_OF[error.code] : 400)
   }
   deps.onUnexpected(where, error)
   const body: ApiError = { error: { code: 'internal', message: '出了点问题，请稍后再试' } }
@@ -63,23 +63,30 @@ function fail(error: unknown, deps: ApiDeps, where: string): Response {
  */
 async function readLimited(request: Request, limit: number): Promise<string> {
   const declared = Number(request.headers.get('content-length') ?? '')
-  if (Number.isFinite(declared) && declared > limit) throw new TaskFileError('invalid-input', '请求体太大了')
+  if (declared > limit) {
+    void request.body?.cancel().catch(() => undefined)
+    throw new TaskFileError('invalid-input', '请求体太大了')
+  }
   if (request.body === null) return ''
   const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
+  const buffer = new Uint8Array(limit)
   let total = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.byteLength
-    if (total > limit) {
-      await reader.cancel().catch(() => undefined)
-      throw new TaskFileError('invalid-input', '请求体太大了')
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value.byteLength > limit - total) {
+        void reader.cancel().catch(() => undefined)
+        throw new TaskFileError('invalid-input', '请求体太大了')
+      }
+      buffer.set(value, total)
+      total += value.byteLength
     }
-    chunks.push(value)
+  } finally {
+    reader.releaseLock()
   }
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, total))
   } catch {
     throw new TaskFileError('invalid-input', '请求体不是合法的 JSON')
   }

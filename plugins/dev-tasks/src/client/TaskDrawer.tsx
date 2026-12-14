@@ -17,6 +17,7 @@ import { agentPrompt, toSummaryFromDetail, type RepoInfo, type TaskDetail, type 
 import type { ChangeAction } from '../shared/protocol.ts'
 import { isStatus } from './board.ts'
 import { PRIORITY_TONE, SURFACE, type DevTasksPageProps, type Translate } from './common.ts'
+import { checkActor } from '../core/taskfile.ts'
 import css from './DevTasksPage.module.css'
 
 /** 抽屉的属性。 */
@@ -190,7 +191,7 @@ export function TaskDrawer(props: TaskDrawerProps): ReactNode {
                   {statusItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'}>{task.priority}</Tag>
+              <Tag tone={lookup(PRIORITY_TONE, task.priority) ?? 'outline'} className={css.priorityTag}>{task.priority}</Tag>
               <Tag tone="neutral">{areaName}</Tag>
               <Tag tone="neutral">{task.type}</Tag>
             </div>
@@ -285,13 +286,14 @@ function inlineCode(text: string): ReactNode[] {
   ))
 }
 
-/** 控制字符与看不见的格式字符，和 core/taskfile.ts 的 checkActor 保持一致。 */
-const ACTOR_BAD_CHAR = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufffe\uffff]/
-
 /** 署名合不合 pm.py 的规矩：不空、不是 someone、没有空白和全角冒号、没有引号或控制/不可见字符。 */
 export function actorProblem(value: string): boolean {
-  const v = value.trim()
-  return v === '' || v === 'someone' || /\s/.test(v) || v.includes('：') || /["\\]/.test(v) || ACTOR_BAD_CHAR.test(v) || v.length > 64
+  try {
+    checkActor(value)
+    return false
+  } catch {
+    return true
+  }
 }
 
 /** 署名输入框：标签、说明、校验。 */

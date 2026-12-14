@@ -18,7 +18,8 @@
 // 用命令启动的本机服务（stdio）缺省跳过；用 --stdio <服务名> 点名放行的，每个一行 dsh-mcp-client（两种写法都一样），
 // 插件目录复制到输出目录的 plugins/<插件名>/ 下，${CLAUDE_PLUGIN_ROOT} 换成那份拷贝的绝对路径。
 
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,17 +33,37 @@ export const SKILLS_DIR = 'skills'
 export const PLUGINS_DIR = 'plugins'
 /** 导入器在 plugins/ 里放的标记文件：下次导入只删带这个标记的 plugins/，认不出来源的不删。 */
 export const PLUGINS_MARKER = '.jx-plugin-import'
-const PLUGINS_MARKER_TEXT = '这个目录由 tools/plugin-import 生成，下次导入到同一个输出目录时会整个删掉重建。\n'
+const PLUGINS_FORMAT = 'jx-plugin-import/1'
 
-/**
- * 输出目录里已有的 plugins/ 能不能删：必须是真目录（不是符号链接），里面有导入器的标记文件。
- * @param {string} dir plugins/ 的路径。
- * @returns {boolean}
- */
+function digest(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex')
+}
+
+/** 只清理上次生成的拷贝。缺少清单、新增条目、文件被修改或换成链接，均保留整个目录。 */
 export function isOurPluginsDir(dir) {
   try {
     if (!lstatSync(dir).isDirectory()) return false
-    return lstatSync(join(dir, PLUGINS_MARKER)).isFile()
+    const marker = join(dir, PLUGINS_MARKER)
+    if (!lstatSync(marker).isFile()) return false
+    const { format, files } = JSON.parse(readFileSync(marker, 'utf8'))
+    if (format !== PLUGINS_FORMAT || !isPlainObject(files)) return false
+    const dirs = new Set()
+    for (const name of Object.keys(files)) {
+      for (let parent = posix.dirname(name); parent !== '.' && parent !== '/'; parent = posix.dirname(parent)) dirs.add(parent)
+    }
+    let matched = 0
+    function matches(relativeDir) {
+      return readdirSync(join(dir, relativeDir), { withFileTypes: true }).every(entry => {
+        const name = posix.join(relativeDir, entry.name)
+        if (name === PLUGINS_MARKER) return true
+        if (entry.isDirectory()) return dirs.has(name) && matches(name)
+        if (!entry.isFile() || !Object.hasOwn(files, name)) return false
+        matched++
+        const path = join(dir, name)
+        return statSync(path).size === files[name].size && digest(path) === files[name].hash
+      })
+    }
+    return matches('') && matched === Object.keys(files).length
   } catch {
     return false
   }
@@ -1410,7 +1431,7 @@ export function buildReport(plugins, plan, context) {
         })),
       stdioServers: (plan.stdio ?? [])
         .filter((row) => row.plugin === (plugin.name ?? plugin.dir))
-        .map((row) => ({ name: row.serverName, rowId: row.id, transport: 'stdio', command: row.command, args: row.args, env: Object.keys(row.env) })),
+        .map((row) => ({ name: row.serverName, rowId: row.id, transport: 'stdio', command: row.command, args: row.args, env: { ...row.env } })),
       copiedTo: context.ok && (plan.copies ?? []).some((copy) => copy.plugin === plugin.name) ? `${PLUGINS_DIR}/${plugin.name}` : null,
       skipped: plugin.skipped,
       warnings: plugin.warnings,
@@ -1465,14 +1486,21 @@ export function copySkills(plan, skillsDir) {
 
 /** 把放行了本机服务的插件目录复制到输出目录的 plugins/<插件名>/ 下（只复制 scanPluginTree 列出的文件）。 */
 export function copyPlugins(plan, pluginsDir) {
-  mkdirSync(pluginsDir, { recursive: true })
-  writeFileSync(join(pluginsDir, PLUGINS_MARKER), PLUGINS_MARKER_TEXT, { flag: 'wx' })
-  for (const copy of plan.copies ?? []) {
-    const target = join(pluginsDir, copy.plugin)
-    for (const file of copy.files) {
-      const to = join(target, ...file.split('/'))
-      mkdirSync(dirname(to), { recursive: true })
-      copyRegularNoFollow(join(copy.source, ...file.split('/')), to)
+  const staging = mkdtempSync(join(dirname(pluginsDir), '.jx-import-'))
+  try {
+    const files = Object.create(null)
+    for (const copy of plan.copies ?? []) {
+      for (const file of copy.files) {
+        const name = posix.join(copy.plugin, file)
+        const to = join(staging, name)
+        mkdirSync(dirname(to), { recursive: true })
+        copyRegularNoFollow(join(copy.source, ...file.split('/')), to)
+        files[name] = { size: statSync(to).size, hash: digest(to) }
+      }
     }
+    writeFileSync(join(staging, PLUGINS_MARKER), JSON.stringify({ format: PLUGINS_FORMAT, files }), { flag: 'wx' })
+    renameSync(staging, pluginsDir)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
   }
 }

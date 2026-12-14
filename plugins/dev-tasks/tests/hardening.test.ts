@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { JIANGXIN, KUN, lookup } from '../src/core/dialect.ts'
 import { agentPrompt, toDetail } from '../src/core/model.ts'
-import { applySet, checkActor, checkNewTask, parseFrontMatter, parseTask, readsAsNonString, TaskFileError } from '../src/core/taskfile.ts'
+import { applySet, checkActor, checkNewTask, parseFrontMatter, parseTask, readsAsNonString, renderNewTask, TaskFileError } from '../src/core/taskfile.ts'
 import { createApi } from '../src/host/api.ts'
 import { changeTask, createTask, describeRepo, listTasks } from '../src/node/ops.ts'
 import { openRepo, readTaskText } from '../src/node/repo.ts'
@@ -151,11 +151,13 @@ test('打开以后任务目录被换掉：不读不写，仓库外面没有多�
   }
 })
 
-test('写入值：PyYAML 不认的字符、看不见的字符、会被读成别的类型的标题、结尾冒号的 refs、原型上的名字都拦住', () => {
+test('写入值：PyYAML 不认的字符、看不见的字符、结尾冒号的 refs、原型上的名字都拦住，歧义标题带引号回读为原文', () => {
   const base = { title: '一个任务', stage: 'MX', area: 'PKG', wave: 10 }
   for (const title of ['2026-12-03', 'yes', 'Off', 'null', '~', '12:30', '1:2:3', '0x1F', '007', '08', '1.5', '.5', '.inf', '-.INF', '.nan', '<<', '=', '2026-1-2 3:04:05']) {
     assert.ok(readsAsNonString(title), title)
-    assert.throws(() => checkNewTask({ ...base, title }, JIANGXIN), { code: 'invalid-input' }, title)
+    const text = renderNewTask('JX-PKG-001', checkNewTask({ ...base, title }, JIANGXIN), 'tester')
+    assert.ok(text.includes(`\ntitle: "${title}"\n`), title)
+    assert.equal(parseTask(text).title, title)
   }
   for (const title of ['2026-12-03 发布', '3D 视图', 'v1.0', '1e5 次', 'yes 和 no', '版本 1:2', '0o17']) {
     assert.equal(checkNewTask({ ...base, title }, JIANGXIN).title, title)

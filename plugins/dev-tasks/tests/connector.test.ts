@@ -86,6 +86,9 @@ test('list_repos、list_tasks、get_task', async (t) => {
 test('create_task：照 pm.py add 取号', async (t) => {
   const dir = repo(t)
   const runner = new ToolRunner([{ key: 'jiangxin', dir }])
+  const missing = await runner.call('create_task', { by: 'claude', title: '新任务', stage: 'MX', area: 'PKG' })
+  assert.equal(missing.isError, true)
+  assert.match(missing.content[0]!.text, /工作线/)
   const created = data(await runner.call('create_task', { by: 'claude', title: '新任务', stage: 'MX', area: 'PKG', wave: 10, acceptance: ['甲'] }))
   assert.equal(created.created, 'JX-PKG-002')
   assert.match(readFileSync(join(dir, 'pm', 'tasks', 'JX-PKG-002.md'), 'utf8'), /^- \[ \] 甲$/m)
@@ -132,7 +135,7 @@ test('入参校验：不认识的工具、多余的参数、类型不对、坏�
     ['list_tasks', JSON.parse('{"__proto__": {"x": 1}}')],
     ['get_task', { id: 'JX-PKG-001', toString: 'x' }],
     ['create_task', { by: 'claude', title: 't', stage: 'constructor', area: 'PKG', wave: 10 }],
-    ['create_task', { by: 'claude', title: '2026-12-03', stage: 'MX', area: 'PKG', wave: 10 }],
+    ['create_task', { by: 'claude', title: '2026-12-03: 非法标量', stage: 'MX', area: 'PKG', wave: 10 }],
     ['create_task', { by: 'P123', title: 't', stage: 'MX', area: 'PKG', wave: 10 }],
     ['log_progress', { id: 'JX-PKG-001', by: 'P123', note: '正常' }],
   ]

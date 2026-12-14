@@ -46,7 +46,7 @@ const USAGE = `用法：node tools/plugin-import/import.mjs --out <输出目录>
   --stdio <服务名>                 放行 .mcp.json 里这个用命令启动的本机服务（stdio）。不点名的本机服务一律跳过。
                                    插件目录会复制到输出目录的 plugins/<插件名>/ 下，\${CLAUDE_PLUGIN_ROOT} 指那份拷贝
   --env <服务名>=<变量名>=<值>      （配合 --stdio）给这个本机服务设环境变量，盖过 .mcp.json 里的同名变量。可以写多次；
-                                   值不能带换行，名字像凭据的（含 KEY、TOKEN、SECRET、PASSWORD）不收
+                                   仅接受非凭据配置；保留给 DSH 或会改变程序加载方式的变量不收
   -h, --help                       显示本说明`
 
 function fail(message) {
@@ -104,7 +104,7 @@ function parseArgs(argv) {
       const value = argv[++i]
       const first = value?.indexOf('=') ?? -1
       const second = first < 0 ? -1 : value.indexOf('=', first + 1)
-      if (first <= 0 || second <= first + 1) fail(`--env 要写成 <服务名>=<变量名>=<值>，现在是：${value === undefined ? '（空）' : JSON.stringify(value)}`)
+      if (first <= 0 || second <= first + 1) fail('--env 要写成 <服务名>=<变量名>=<值>')
       const server = value.slice(0, first)
       const name = value.slice(first + 1, second)
       const vars = options.env.get(server) ?? new Map()
@@ -143,10 +143,6 @@ if (outStat !== undefined) {
   for (const name of artifacts) {
     const childStat = lstatSync(join(outDir, name), { throwIfNoEntry: false })
     if (childStat !== undefined && childStat.isSymbolicLink()) fail(`输出目录里的 ${name} 是符号链接，拒绝覆盖`)
-  }
-  const existingPlugins = join(outDir, PLUGINS_DIR)
-  if (existsSync(existingPlugins) && !isOurPluginsDir(existingPlugins)) {
-    fail(`输出目录里的 ${PLUGINS_DIR}/ 不是导入器生成的（缺少标记文件），拒绝覆盖；请换一个空目录`)
   }
 }
 for (const dir of options.dirs) {
@@ -197,6 +193,15 @@ if (plan.errors.length === 0 && plugins.every((plugin) => plugin.errors.length =
 }
 const ok = patchText !== undefined
 
+if (existsSync(outDir)) {
+  if (!lstatSync(outDir).isDirectory()) fail(`--out 不是目录：${outDir}`)
+  const entries = readdirSync(outDir)
+  if (entries.includes(PLUGINS_DIR) && !isOurPluginsDir(join(outDir, PLUGINS_DIR))) {
+    fail('输出目录的 plugins/ 含来源不明或改动过的内容，已保留原文件。请换一个空目录')
+  }
+  const foreign = entries.filter((name) => !artifacts.includes(name))
+  if (foreign.length > 0) fail(`输出目录里有不是导入器生成的东西（${foreign.join('、')}），换一个空目录`)
+}
 mkdirSync(outDir, { recursive: true })
 for (const name of artifacts) rmSync(join(outDir, name), { recursive: true, force: true })
 const report = buildReport(plugins, plan, { outDir, ok, ...(mcpAppsPackage === undefined ? {} : { mcpAppsPackage: mcpAppsPackage.dir }) })
@@ -217,9 +222,13 @@ const lines = [
   `plugin-import: ${ok ? '导入成功' : '校验没过，什么都没导入'}。插件 ${plugins.length} 个：${plugins.map((p) => commentText(`${p.name ?? p.dir} ${typeof p.manifest?.version === 'string' ? p.manifest.version : ''}`.trim(), 80)).join('、')}`,
 ]
 if (ok) {
+  const localServices = plan.stdio.map(row => {
+    const vars = Object.entries(row.env).map(([name, value]) => `${name}=${JSON.stringify(value)}`)
+    return `${row.serverName}（${row.command}${vars.length ? `，环境变量 ${vars.join('、')}` : ''}）`
+  })
   lines.push(
     `  技能 ${plan.skills.length} 个：${commentText(plan.skills.map((skill) => skill.name).join('、'), 1000) || '无'}`,
-    `  本机服务 ${plan.stdio.length} 个：${commentText(plan.stdio.map((row) => `${row.serverName}（${row.command}${Object.keys(row.env).length > 0 ? `，环境变量 ${Object.keys(row.env).join('、')}` : ''}）`).join('、'), 1000) || '无'}`,
+    `  本机服务 ${localServices.length} 个：${localServices.join('、') || '无'}`,
     `  远程服务 ${plan.servers.length} 个：${commentText(plan.servers.map((row) => `${row.serverName}（${row.url}${row.credentialRef ? `，凭据引用 ${row.credentialRef}` : ''}）`).join('、'), 2000) || '无'}`,
     plan.mcpApps == null
       ? '  写法：每个服务一行 dsh-mcp-client'

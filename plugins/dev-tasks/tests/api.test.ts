@@ -160,3 +160,30 @@ test('任务目录是指向别处的符号链接：repos 里当没有，list 回
   assert.equal(response.status, 422)
   assert.equal((await read<ApiError>(response)).error.code, 'unsupported')
 })
+
+test('请求体限额按字节计，分块超过 64 KiB 时取消余下的读取', async (t) => {
+  const { api } = setup(t)
+  const limit = 64 * 1024
+  const valid = JSON.stringify({ repo: 'ws-1' })
+  assert.equal((await api.list(post(API.list, valid.padEnd(limit)))).status, 200)
+  let pulls = 0
+  let canceled = false
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls++
+      controller.enqueue(pulls === 1 ? new Uint8Array(limit - 1) : new TextEncoder().encode('字'))
+    },
+    cancel() { canceled = true },
+  }, { highWaterMark: 0 })
+  const request = new Request('http://localhost/tasks', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body, duplex: 'half',
+  } as RequestInit)
+  const response = await api.list(request)
+  assert.equal(response.status, 400)
+  assert.match(await response.text(), /请求体太大/)
+  assert.equal(canceled, true)
+  assert.equal(pulls, 2)
+  const declared = post(API.list, valid)
+  declared.headers.set('content-length', String(limit + 1))
+  assert.equal((await api.list(declared)).status, 400)
+})

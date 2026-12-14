@@ -233,6 +233,15 @@
   outline-offset: 1px;
 }
 
+/* 优先级与工作台的状态标签使用同一组文字色，沿用 DSH 标签底色。 */
+span.priorityTag[data-tone='warning'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 55%, var(--dsw-alias-label-primary));
+}
+
+span.priorityTag[data-tone='danger'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 80%, var(--dsw-alias-label-primary));
+}
+
 .cardTop {
   display: flex;
   align-items: center;
