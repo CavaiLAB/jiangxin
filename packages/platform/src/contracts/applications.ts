@@ -7,6 +7,7 @@ export interface NativeApplication {
     name: string
     icon: string
     tone: string
+    description?: string
     entryRoute: string
     menus: readonly {
       id: string

@@ -279,8 +279,16 @@ body { margin: 0; }
 .home-surface-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--dsw-alias-label-primary); }
 .home-surface-item small { display: block; margin-top: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .home-policy-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.home-card-actions { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 4px; }
-.home-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.home-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; }
+.home-card-actions button, .home-card .section-heading button, .home-app-summary :is(button, a) { white-space: nowrap; flex: none; }
+.home-app-item { display: flex; flex-direction: column; gap: 6px; }
+.home-app-summary { display: flex; align-items: center; gap: 12px; }
+.home-app-summary small {
+  flex: 1; min-width: 0; margin-top: 0; line-height: 1.5; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.home-app-summary .jx-app-launch-link { height: 28px; }
+.home-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 12px; margin: 0; }
 .home-metrics div { padding: 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); }
 .home-metrics dt { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .home-metrics dd { margin: 6px 0 0; font-size: 24px; font-weight: 650; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
@@ -367,21 +375,25 @@ body { margin: 0; }
 .portal-settings-footer .muted-copy { margin-inline-end: auto; }
 
 .portal-branding-stage { position: sticky; top: 0; }
-.portal-stage-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 18px 22px 14px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.portal-stage-header { container: preview-header / inline-size; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 18px 22px 14px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
 .portal-stage-header h2 { font-size: 18px; font-weight: 620; color: var(--dsw-alias-label-primary); margin: 0; }
 .portal-stage-header p { margin: 4px 0 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); }
 .portal-stage-canvas { padding: 20px 22px 24px; background: radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)), var(--dsw-alias-bg-base)); }
 
-.mockup-window { border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); overflow: hidden; background: #fff; box-shadow: 0 14px 34px rgba(15, 23, 42, .08); color: #0f172a; }
+.mockup-window { container: preview-window / inline-size; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); overflow: hidden; background: #fff; box-shadow: 0 14px 34px rgba(15, 23, 42, .08); color: #0f172a; }
 .mockup-window-bar { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #475569; }
 .mockup-dots { display: inline-flex; gap: 5px; }
 .mockup-dots i { width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; display: inline-block; }
 .mockup-dots i:nth-child(1) { background: #f87171; }
 .mockup-dots i:nth-child(2) { background: #fbbf24; }
 .mockup-dots i:nth-child(3) { background: #34d399; }
-.mockup-window-title { font-weight: 550; color: #334155; }
+.mockup-window-title { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; font-weight: 550; color: #334155; }
+@container preview-window (width < 390px) {
+  .mockup-window-bar { gap: 6px; padding-inline: 10px; }
+  .mockup-dots { display: none; }
+}
 .mockup-address-bar { flex: 1; max-width: 360px; padding: 3px 10px; border-radius: 6px; background: #fff; border: 1px solid #e2e8f0; font-family: ui-monospace, monospace; font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mockup-window-tag { margin-inline-start: auto; padding: 2px 8px; border-radius: 999px; background: #e0ecff; color: #1d4ed8; font-size: 11px; font-weight: 600; }
+.mockup-window-tag { flex: none; white-space: nowrap; margin-inline-start: auto; padding: 2px 8px; border-radius: 999px; background: #e0ecff; color: #1d4ed8; font-size: 11px; font-weight: 600; }
 
 .mockup-spot-region { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 8px; border: 1.5px dashed transparent; transition: all .16s ease; }
 .mockup-spot-region.is-highlighted { border-color: #1664ff; background: rgba(22, 100, 255, .07); box-shadow: 0 0 0 3px rgba(22, 100, 255, .12); }
@@ -1023,8 +1035,6 @@ body { margin: 0; }
 .app-method-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 系统设置：系统参数（基础参数 / 日程设置 / 日志设置）与系统策略（登录策略 / 密码策略） */
-.home-card-actions { flex-wrap: wrap; gap: 10px; }
-.home-card-actions button { white-space: nowrap; flex: none; }
 .sys-number-unit-row { display: flex; align-items: center; gap: 8px; }
 .sys-number-unit-row > :first-child { flex: 1; min-width: 0; }
 .sys-unit-addon {
@@ -1297,7 +1307,11 @@ body { margin: 0; }
   flex-shrink: 0; white-space: nowrap;
 }
 .jx-settings-scroll .portal-stage-header [role=tablist] { max-width: 100%; overflow-x: auto; }
-.jx-settings-scroll .portal-stage-header [role=tab] { padding-inline: 9px; }
+.jx-settings-scroll .portal-stage-header [role=tab] { flex: 1 0 auto; padding-inline: 9px; }
+@container preview-header (width < 425px) {
+  .jx-settings-scroll .portal-stage-header [role=tab] { padding-inline: 7px; font-size: 13px; }
+  .portal-stage-header .tab-inline > svg { display: none; }
+}
 .jx-settings-scroll .auth-app-identity { grid-template-columns: minmax(0, 1fr) minmax(278px, 42%); align-items: end; }
 .auth-app-identity [role=tablist] { width: 100%; min-height: var(--jx-control-height, 34px); align-items: stretch; }
 .auth-app-identity [role=tab] { flex: 1 0 auto; }

@@ -9,6 +9,7 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Spinner } from '@jx/ui-kit'
 import { ssoLaunchUrl, type Catalog, type ConsoleApi, type Session } from './api'
+import { applicationManifests } from './applications'
 import { defaultPluginRouteForApp, standaloneAppUrl } from './console-route'
 import { renderMenuIcon, WorkbenchContext } from './pages/workbench'
 
@@ -73,6 +74,8 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
     const desktopActiveList = loginMethods
       ? loginMethods.methods.filter(m => m.desktop && m.available).map(m => loginMethodNames[m.id])
       : []
+    const readyOnEitherSurface = (id: 'email' | 'wechat') =>
+      loginMethods?.methods.some(method => method.id === id && method.available && (method.web || method.desktop))
     const supplierCount = catalog?.upstreams.length ?? 0
     const enabledModelsCount = catalog?.models.filter(m => m.enabled).length ?? 0
     const pluginApps = authorizedApps.filter(a => a.code !== 'dsh_client')
@@ -212,16 +215,16 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                       </div>
                     </div>
 
-                    {loginMethods && (
+                    {loginMethods && (readyOnEitherSurface('email') || readyOnEitherSurface('wechat')) && (
                       <div className="home-policy-pills">
-                        <Tag tone={loginMethods.email?.enterpriseOnly ? 'info' : 'neutral'}>
+                        {readyOnEitherSurface('email') && <Tag tone={loginMethods.email?.enterpriseOnly ? 'info' : 'neutral'}>
                           {loginMethods.email?.enterpriseOnly
                             ? `邮箱登录：仅限企业邮箱（${loginMethods.email.allowedDomains.map(d => '@' + d).join('、')}）`
                             : '邮箱登录：不限邮箱后缀'}
-                        </Tag>
-                        <Tag tone={loginMethods.wechat?.quickLoginEnabled !== false ? 'success' : 'neutral'}>
+                        </Tag>}
+                        {readyOnEitherSurface('wechat') && <Tag tone={loginMethods.wechat?.quickLoginEnabled !== false ? 'success' : 'neutral'}>
                           {loginMethods.wechat?.quickLoginEnabled !== false ? '微信：支持已绑定一键快登' : '微信：每次验证手机号'}
-                        </Tag>
+                        </Tag>}
                       </div>
                     )}
 
@@ -250,7 +253,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                 <div className="section-heading">
                   <div>
                     <h2 className="panel-title-inline"><AppWindow size={18} aria-hidden="true" />应用中心与已启用插件</h2>
-                    <p>底座 + OTA 即 OTA 平台，底座 + 算力与推理即匠心模型推理平台；各插件应用按需安装、各自独立授权。</p>
+                    <p>查看可用应用和模型，按需安装插件或管理授权。</p>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => navigate('app-center')}>
                     打开应用中心
@@ -278,28 +281,30 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                   {pluginApps.length > 0 ? (
                     <div className="home-surface-rows">
                       {pluginApps.map(app => {
-                        const isExternal = app.deliveryMode === 'external_sso'
+                        const manifest = applicationManifests.get(app.code)
+                        const isExternal = app.deliveryMode === 'external_sso' || (!app.deliveryMode && !manifest)
                         const openInNewTab = isExternal || app.openMode === 'new_tab'
-                        const href = isExternal && app.entryUrl ? ssoLaunchUrl(app.entryUrl) : standaloneAppUrl(app.code)
+                        const href = isExternal ? (app.entryUrl ? ssoLaunchUrl(app.entryUrl) : null) : standaloneAppUrl(app.code)
+                        const summary = app.description?.trim() || manifest?.description || '暂无应用描述'
                         return (
-                          <div key={app.code} className="home-surface-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                            <div>
-                              <div className="home-surface-title">
-                                <span aria-hidden>{renderMenuIcon(app.icon || 'AppWindow', 15)}</span>
-                                <strong>{app.name}</strong>
-                                <Tag tone="success">{openInNewTab ? '独立页面' : '嵌入菜单'}</Tag>
-                              </div>
-                              <small>{app.description || app.code}</small>
+                          <div key={app.code} className="home-surface-item home-app-item">
+                            <div className="home-surface-title">
+                              <span aria-hidden>{renderMenuIcon(app.icon || 'AppWindow', 15)}</span>
+                              <strong>{app.name}</strong>
+                              <Tag tone={href ? 'success' : 'neutral'}>{!href ? '未配置地址' : openInNewTab ? '独立页面' : '嵌入菜单'}</Tag>
                             </div>
-                            {openInNewTab ? (
-                              <a className="jx-app-launch-link" href={href} target="_blank" rel="noopener noreferrer">
-                                <ExternalLink size={13} aria-hidden />打开
-                              </a>
-                            ) : (
-                              <Button variant="ghost" size="sm" onClick={() => navigate(defaultPluginRouteForApp(app.code))}>
-                                进入
-                              </Button>
-                            )}
+                            <div className="home-app-summary">
+                              <small title={summary}>{summary}</small>
+                              {openInNewTab ? (
+                                href && <a className="jx-app-launch-link" href={href} target="_blank" rel="noopener noreferrer">
+                                  <ExternalLink size={13} aria-hidden />打开
+                                </a>
+                              ) : (
+                                <Button variant="outline" size="sm" onClick={() => navigate(defaultPluginRouteForApp(app.code))}>
+                                  进入
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         )
                       })}

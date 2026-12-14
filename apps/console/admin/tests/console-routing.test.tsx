@@ -437,6 +437,21 @@ it.each([
   host.dispose()
 })
 
+it('概览不为没有入口的外部应用生成无效跳转', async () => {
+  const base = testApi()
+  const access = await base.consoleAccess()
+  const api = { ...base, consoleAccess: async () => ({ ...access, authorizedApps: [
+    { code: 'external', kind: 'lowcode' as const, name: '生产协同', icon: 'bi:app', description: '',
+      entryUrl: null, deliveryMode: 'external_sso' as const, openMode: 'new_tab' as const },
+  ] }) }
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} />)
+  await screen.findByText('未配置地址')
+  expect(screen.queryByRole('link', { name: '打开' })).toBeNull()
+  expect(screen.getByText('暂无应用描述')).toBeTruthy()
+  host.dispose()
+})
+
 it.each([
   { platform: true, revision: undefined, listed: false, visible: true },
   { platform: false, revision: undefined, listed: false, visible: false },
@@ -459,5 +474,9 @@ it.each([
   await screen.findByRole('heading', { name: '你好，管理员' })
   for (const name of ['智能中心', '算力与推理']) expect(!!screen.queryByRole('button', { name })).toBe(visible)
   if (!platform || revision) expect(apps).not.toHaveBeenCalled()
+  if (visible) {
+    await screen.findByText(/统筹云端与自托管模型接入/)
+    expect(screen.queryByText(/compute_inference|intelligence_center|微信：|邮箱登录：/)).toBeNull()
+  }
   host.dispose()
 })
