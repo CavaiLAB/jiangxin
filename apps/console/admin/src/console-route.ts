@@ -38,7 +38,11 @@ export function currentStandaloneApp(): string | null {
   return /^[a-zA-Z][a-zA-Z0-9._-]{1,47}$/.test(app) ? app : null
 }
 
-export function defaultPluginRouteForApp(appCode: string): string {
+export function defaultPluginRouteForApp(appCode: string, entryUrl?: string | null): string {
+  // 按服务端已登记的分拆入口跳转，不直接导航到接口返回的任意地址。
+  if (appCode === 'ai_gateway' && applicationRoutes.has('models')) return 'models'
+  if (appCode === 'compute_inference' && entryUrl === '/admin/?app=compute_inference&section=inference-overview' &&
+    applicationRoutes.has('inference-overview')) return 'inference-overview'
   return applicationManifests.get(appCode)?.entryRoute ?? 'app:' + appCode + ':overview'
 }
 

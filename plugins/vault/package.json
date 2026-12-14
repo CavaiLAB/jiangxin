@@ -1,0 +1,39 @@
+{
+  "name": "@jx/vault",
+  "version": "0.1.0",
+  "private": true,
+  "description": "平台配置凭据管理与凭据引用选择器",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./admin": "./admin/index.tsx",
+    "./shared": "./shared/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck",
+    "build": "jx-dsh-plugin-build"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "@jx/console-workbench": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "@jx/plugin-build": "workspace:*",
+    "vite": "catalog:"
+  },
+  "files": [
+    "dist/admin"
+  ]
+}

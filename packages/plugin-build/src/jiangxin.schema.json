@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "匠心插件扩展 x-jiangxin",
+  "type": "object",
+  "required": [
+    "entries",
+    "backend"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "type": "string",
+          "pattern": "^\\./auth/index\\.tsx?$"
+        },
+        "admin": {
+          "type": "string",
+          "pattern": "^\\./admin/index\\.tsx?$"
+        },
+        "account": {
+          "type": "string",
+          "pattern": "^\\./account/index\\.tsx?$"
+        },
+        "client": {
+          "type": "string",
+          "pattern": "^\\./client/index\\.tsx?$"
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^\\./host/index\\.tsx?$"
+        },
+        "shared": {
+          "type": "string",
+          "pattern": "^\\./shared/index\\.ts$"
+        },
+        "server": {
+          "type": "string",
+          "pattern": "^\\./server/[A-Za-z][A-Za-z0-9.\\-]*\\.csproj$"
+        }
+      }
+    },
+    "backend": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "component"
+          ],
+          "properties": {
+            "kind": {
+              "const": "binding"
+            },
+            "component": {
+              "type": "string",
+              "pattern": "^kun\\.[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "self-contained"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "none"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "if": {
+    "properties": {
+      "backend": {
+        "properties": {
+          "kind": {
+            "const": "self-contained"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "entries": {
+        "required": [
+          "server"
+        ]
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "entries": {
+        "not": {
+          "required": [
+            "server"
+          ]
+        }
+      }
+    }
+  }
+}

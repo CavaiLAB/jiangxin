@@ -34,7 +34,7 @@ pnpm dev:desktop
 - Dashboard 中可以看 PostgreSQL、Redis、模型上游、Kun 平台宿主和网关的状态、日志，`migrate` 是一次性任务（设 `JX_DEVENV_AUTO_SEED=1` 时还会跑一次性任务 `seed`，在平台和网关的健康检查通过后写入种子数据）。
 - Aspire 每次启动先构建当前检出的登录页与管理端，然后启动平台服务。`admin-watch` 和 `auth-watch` 继续监听源码，改完等对应资源打印构建完成即可刷新。
 - Aspire 的本机身份服务固定在 `http://127.0.0.1:54562/`。从桌面欢迎页点「登录」，浏览器会在这个地址打开本次授权请求。Dashboard 的 `platform` 显示同一端口。若端口已被其他服务占用，启动会报错。可用 `lsof -nP -iTCP:54562 -sTCP:LISTEN` 查看占用者。网关及管理端使用本次实例发布的 `gateway` 地址。
-- 桌面欢迎页的「登录」会在身份服务的 `/login` 打开客户端卡片。平台会检查每个已为客户端打开的渠道是否可用。所有渠道均不可用时会回退到账号密码，因此只显示一种方式。平台超管可以在管理端「服务管理 → 登录方式」查看各渠道的具体原因。微信扫码还需要为身份服务配置小程序，见[微信扫码登录确认页](../../platform/plugins/auth-wechat/miniprogram/README.md)。
+- 桌面欢迎页的「登录」会在身份服务的 `/login` 打开客户端卡片。平台会检查每个已为客户端打开的渠道是否可用。所有渠道均不可用时会回退到账号密码，因此只显示一种方式。平台超管可以在管理端「服务管理 → 登录方式」查看各渠道的具体原因。微信扫码还需要为身份服务配置小程序，见[微信扫码登录确认页](../../plugins/auth-wechat/miniprogram/README.md)。
 - 默认状态目录是 `tools/dev-env/aspire/.dev/`。登录口令在该目录的 `accounts.json`，`endpoints.json` 记录地址与发布它的 AppHost 进程。桌面端自动连接当前持有该目录的实例。自定义 `JX_DEVENV_STATE` 时，两个终端设置同一目录。
 - 从旧版升级时，先运行 `pnpm dev:stop`，再运行 `pnpm dev`。数据库卷和账号会保留。完全退出桌面端（macOS 使用 ⌘Q）后运行 `pnpm dev:desktop`，即可读取本次实例的身份服务和网关地址。
 - 在运行 `pnpm dev` 的终端按 Ctrl+C 停止这组服务。需要留在后台时用 `pnpm dev --detach` 启动，之后在同一检出目录运行 `pnpm dev:stop`。数据库卷和状态目录会保留，下次启动沿用已有账号和数据。下方后台脚本使用独立的默认目录和数据库卷。
@@ -108,7 +108,7 @@ tools/dev-env/dev-env.sh down --purge
 6. 跑平台宿主的三个一次性 Job：迁移（`--migrate-only`）、系统组件修订（`--install-system-revisions`）、引导首个平台运营（`--bootstrap-operator`，只在新库上跑一次）。引导口令照 Kun 的做法从状态目录里的文件读。
 7. 起假模型、平台宿主、网关，等各自就绪。平台宿主：同进程身份分支、模型组件打开、出口只批准假模型。网关：只读宿主配置，不连 Apollo；用 Kun 交付的路由表，簇地址换成本机的平台宿主；限流放宽到每分钟一万次，免得本机调试时撞上。
 8. 种子数据（`lib/seed.mjs`，可以单独重跑：`node tools/dev-env/lib/seed.mjs tools/dev-env/.dev`）：
-   - 平台运营 `ops` 首登，引导口令换成新生成的，引导口令的文件随之删掉；
+   - 本机演示使用多工作空间模式。平台运营 `ops` 以独立平台身份首登，引导口令换成新生成的，引导口令的文件随之删掉；
    - 开「演示工作空间」（代码 `demo`）和它的管理员 `demoadmin`，激活；管理员也完成首登；
    - 登记模型上游 `mock` 指向假模型，建两条对话模型 `jx-mock-chat`、`jx-mock-chat-long`（上游模型都是 `jx-mock-1`），只开放给演示工作空间；
    - 自查：演示管理员经网关列开放的模型、读工作空间的名字、问一句话，答复应当来自假模型。

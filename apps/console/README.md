@@ -3,7 +3,7 @@
 单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主；界面照匠心的设计规范，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色）：
 
 - **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `platform/apps/compute-inference`（`@jx/compute-inference`）和 `platform/plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
-- **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`platform/plugins/auth-wechat/miniprogram/`](../../platform/plugins/auth-wechat/miniprogram/README.md)。
+- **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`plugins/auth-wechat/miniprogram/`](../../plugins/auth-wechat/miniprogram/README.md)。
 
 多人可以同时使用管理端，Kun 按各自的身份校验管理权限。管理端运行只需网关和平台提供相应服务，可以独立于托管工作区部署。登录完成后返回管理端，刷新时重新读取网关会话。点一次「退出登录」，Kun 的网关先结束身份服务里的那次登录，再清除自己的会话，不需要站点另配；身份服务连不上时管理端提示重试，不显示成已退出。
 
@@ -46,7 +46,7 @@
 
 ## 连接器
 
-成员在身份服务的「我的连接」页授权、断开并查看个人用量。管理端的「工作空间管理 → 连接器」提供开关、成员连接和工作空间用量。目前以假接口验收，真实联调待 Kun 对应接口合入。入口、落点配置和本机试用见[连接器页面](../../platform/plugins/connections/README.md)。
+成员在身份服务的「我的连接」页授权、断开并查看个人用量。管理端的「工作空间管理 → 连接器」提供开关、成员连接和工作空间用量。目前以假接口验收，真实联调待 Kun 对应接口合入。入口、落点配置和本机试用见[连接器页面](../../plugins/connections/README.md)。
 
 ## 构建与托管
 

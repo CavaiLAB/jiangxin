@@ -1,4 +1,5 @@
-import { nativeApplications } from './applications'
+import { createVaultPlugin } from '@jx/vault/admin'
+import { applicationManifests, nativeApplications } from './applications'
 import { createElement } from 'react'
 import {
   AppWindow, BellRing, Building2, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
@@ -53,6 +54,8 @@ export interface CreateConsoleHostOptions {
  */
 export async function createConsoleHost(api: ConsoleApi, options: CreateConsoleHostOptions = {}): Promise<StandaloneHost> {
   const host = createStandaloneHost({ mountSprite: true })
+  host.ctx.provide('jx.admin.pages', host.pages)
+  host.ctx.provide('jx.admin.slots', host.slots)
   const operations = api.operations ?? {}
   host.ctx.provide('jx.integrationsApi', api)
   host.ctx.provide('jx.connectorAdminApi', api)
@@ -97,10 +100,11 @@ export async function createConsoleHost(api: ConsoleApi, options: CreateConsoleH
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}
   await Promise.all([
     ...nativeApplications.map(app => host.ctx.plugin(app.plugin)),
+    host.ctx.plugin(createVaultPlugin(api, applicationManifests.get('compute_inference'))),
     host.ctx.plugin(integrationsPlugin),
     host.ctx.plugin(connectorAdminPlugin),
     mountAuthBundle(host.ctx, {
-      mode: options.authBundleMode ?? parseAuthBundleMode(env.VITE_JX_AUTH_BUNDLE),
+      mode: options.authBundleMode ?? parseAuthBundleMode(import.meta.env.VITE_JX_AUTH_BUNDLE),
       channels: options.authChannels ?? parseAuthBundleChannels(env.VITE_JX_AUTH_CHANNELS),
     }),
   ])

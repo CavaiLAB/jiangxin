@@ -18,7 +18,9 @@
     "@jx/platform": "workspace:*",
     "@jx/ui-kit": "workspace:*",
     "lucide-react": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "@jx/vault": "workspace:*",
+    "@jx/auth-wechat": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:",

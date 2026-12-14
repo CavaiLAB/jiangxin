@@ -249,6 +249,7 @@ function AppCenterWorkbench({
   }, [visibleApps, categoryTab, scopeFilter, sortMode, kw, en])
 
   function appSelfAuthSection(code: string): string | null {
+    if (code === 'ai_gateway' && applicationManifests.has('compute_inference')) return defaultPluginRouteForApp(code)
     const manifest = applicationManifests.get(code)
     if (!manifest) return null
     const authMenu = manifest.menus.find(m => m.id.endsWith('-permissions') || m.id.endsWith('-settings'))
@@ -286,9 +287,9 @@ function AppCenterWorkbench({
     const openMode = resolveOpenMode(app)
     if (delivery === 'builtin_plugin' || delivery === 'remote_plugin') {
       if (openMode === 'embed_menu') {
-        navigate(defaultPluginRouteForApp(app.code))
+        navigate(defaultPluginRouteForApp(app.code, app.entryUrl))
       } else {
-        window.open(standaloneAppUrl(app.code), '_blank', 'noopener,noreferrer')
+        window.open(standaloneAppUrl(app.code, defaultPluginRouteForApp(app.code, app.entryUrl)), '_blank', 'noopener,noreferrer')
       }
       return
     }
@@ -406,7 +407,7 @@ function AppCenterWorkbench({
             const canDelete = isCustom && !hasMenus
             const canLaunch = app.enabled && (isPluginApp || Boolean(app.entryUrl))
             const externalHref = !isPluginApp && app.entryUrl ? ssoLaunchUrl(app.entryUrl) : ''
-            const pluginNewTabHref = isPluginApp ? standaloneAppUrl(app.code) : ''
+            const pluginNewTabHref = isPluginApp ? standaloneAppUrl(app.code, defaultPluginRouteForApp(app.code, app.entryUrl)) : ''
 
             const launchDisabledReason = !app.enabled
               ? (isPluginApp ? '请先点击「安装」启用该应用插件' : '该应用当前未开通或已停用')
@@ -448,10 +449,10 @@ function AppCenterWorkbench({
                       <button
                         type="button"
                         className="jx-appcenter-tool-btn"
-                        disabled={applicationManifests.has(app.code) && !app.enabled}
-                        aria-label={applicationManifests.has(app.code) ? '应用内授权' : '菜单与权限'}
+                        disabled={appSelfAuthSection(app.code) !== null && !app.enabled}
+                        aria-label={appSelfAuthSection(app.code) ? '应用内授权' : '菜单与权限'}
                         title={
-                          applicationManifests.has(app.code)
+                          appSelfAuthSection(app.code)
                             ? (app.enabled ? '前往该应用内部独立管理角色与功能授权' : '请先安装启用该应用后再进入应用内授权')
                             : '菜单与权限'
                         }
@@ -501,7 +502,7 @@ function AppCenterWorkbench({
                         className="jx-appcenter-cta-btn"
                         aria-label={en ? 'Open app' : '访问应用'}
                         title="在系统菜单中直接打开（免登录）"
-                        onClick={() => navigate(defaultPluginRouteForApp(app.code))}
+                        onClick={() => navigate(defaultPluginRouteForApp(app.code, app.entryUrl))}
                       >
                         {en ? 'Open' : '打开'}
                       </button>
@@ -593,9 +594,9 @@ function AppCenterWorkbench({
                 <><dt>应用地址</dt><dd>{details.entryUrl || '尚未配置'}</dd></>}
             </dl>
             <div className="jx-form-actions">
-              <Button variant="outline" disabled={applicationManifests.has(details.code) && !details.enabled}
+              <Button variant="outline" disabled={appSelfAuthSection(details.code) !== null && !details.enabled}
                 onClick={() => { setDetails(null); openAppMenus(details) }}>
-                {applicationManifests.has(details.code) ? '应用内授权' : '菜单与权限'}
+                {appSelfAuthSection(details.code) ? '应用内授权' : '菜单与权限'}
               </Button>
               {details.code !== 'dsh_client' && (!details.operatorControlled || isPlatformOperator) &&
                 <Button variant="outline" onClick={() => { setEditor({ mode: 'edit', target: details }); setDetails(null) }}>编辑应用</Button>}

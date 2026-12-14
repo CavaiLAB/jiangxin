@@ -52,7 +52,8 @@
     "clsx": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "@jx/vault": "workspace:*"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

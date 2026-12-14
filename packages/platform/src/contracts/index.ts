@@ -73,10 +73,34 @@ export { type JxPageDescriptor, type JxPageProps, type JxPagesService } from './
 export { createApplicationCatalog, type NativeApplication } from './applications.ts'
 export { type JxSession, type JxSessionService } from './session.ts'
 
+export interface JxServices {
+  permissions: { can(permission: string): boolean }
+  theme: { getScheme(): 'system' | 'light' | 'dark' }
+  i18n: Pick<import('../standalone/locale.ts').StandaloneLocaleService, 'bind' | 'register' | 'getLocale' | 'subscribe'>
+  settings: { get(key: string): string | undefined; set(key: string, value: string | undefined): void }
+  notifications: { publish(message: string): void; subscribe(listener: (message: string) => void): () => void }
+}
+export type JxSlots = Pick<import('../standalone/slots.ts').StandaloneSlotsService, 'register' | 'list'>
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     'jx.api': JxApiService
     'jx.session': JxSessionService
+    'jx.permissions': JxServices['permissions']
+    'jx.theme': JxServices['theme']
+    'jx.i18n': JxServices['i18n']
+    'jx.settings': JxServices['settings']
+    'jx.notifications': JxServices['notifications']
+    'jx.admin.pages': JxPagesService
+    'jx.admin.slots': JxSlots
+    'jx.account.pages': JxPagesService
+    'jx.account.slots': JxSlots
+    'jx.auth.slots': JxSlots
+    'jx.client.pages': JxPagesService
+    'jx.client.slots': JxSlots
+    'jx.client.conversation': { currentId(): string | undefined }
+    'jx.client.agent': { list(): readonly { id: string; name: string }[] }
+    /** @deprecated 新插件应注入所在宿主的 pages。 */
     'jx.pages': JxPagesService
     'jx.auth.channels': JxAuthChannelsService
     'jx.auth.login': JxAuthLoginService

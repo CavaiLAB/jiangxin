@@ -5,9 +5,6 @@ export { RequestError }
 
 export type Provider = 'openai-compatible' | 'gpustack' | 'gpuworks'
 export type ConnectionMode = 'public' | 'internal'
-export type VaultCategory = 'model-provider' | 'mcp-connector' | 'env-config' | 'login-credential'
-export type VaultEnvironment = 'production' | 'staging' | 'development' | 'shared'
-
 export interface ApiKeyView { id: string; name: string; maskedKey: string }
 export interface ApiKeyInput { id?: string; name: string; apiKey?: string }
 export interface Binding { provider: Provider; baseUrl: string; credentialRef: string | null }
@@ -98,107 +95,8 @@ export interface DiscoverPreviewResult {
   fetchedAt: string
 }
 
-export interface VaultEntry {
-  key: string
-  value: string | null
-  maskedValue: string
-  isSecret: boolean
-  comment?: string | null
-}
-export interface VaultEntryInput {
-  key: string
-  value?: string | null
-  isSecret: boolean
-  comment?: string | null
-  keepExisting?: boolean
-}
-export interface VaultUpstreamRef {
-  id: string
-  label: string
-  provider: Provider
-  baseUrl: string
-}
-export interface VaultItem {
-  id: string
-  name: string
-  category: VaultCategory
-  environment: VaultEnvironment
-  folderPath: string
-  description: string
-  targetUrl?: string | null
-  providerPreset?: string | null
-  tags: string[]
-  referenceUri: string
-  currentVersion: number
-  revision: number
-  createdAt: string
-  updatedAt: string
-  updatedBy: string
-  lastRotatedAt?: string | null
-  secretCount: number
-  configCount: number
-  entries: VaultEntry[]
-  referencedBy: VaultUpstreamRef[]
-}
-export interface VaultOverview {
-  items: VaultItem[]
-  summary: {
-    total: number
-    byCategory: Record<string, number>
-    byEnvironment: Record<string, number>
-    linkedUpstreams: number
-  }
-}
-export interface VaultItemInput {
-  id: string
-  name: string
-  category: VaultCategory
-  environment: VaultEnvironment
-  entries: VaultEntryInput[]
-  revision: number
-  folderPath?: string
-  description?: string
-  targetUrl?: string | null
-  providerPreset?: string | null
-  tags?: string[]
-  changeSummary?: string
-}
-export interface VaultUpstreamOption {
-  id: string
-  name: string
-  category: VaultCategory
-  environment: VaultEnvironment
-  folderPath: string
-  providerPreset?: string | null
-  baseUrl?: string | null
-  referenceUri: string
-  currentVersion: number
-  apiKeys: ApiKeyView[]
-  managementBaseUrl?: string | null
-  managementTokenMask?: string | null
-}
-export interface VaultVersionRecord {
-  version: number
-  summary: string
-  changedKeys: string[]
-  entryCount: number
-  secretCount: number
-  keys: { key: string; isSecret: boolean; maskedValue: string }[]
-  createdAt: string
-  createdBy: string
-}
-export interface VaultVersionHistory {
-  itemId: string
-  currentVersion: number
-  revision: number
-  versions: VaultVersionRecord[]
-}
-export interface VaultRevealResult {
-  id: string
-  version: number
-  revealedAt: string
-  values: Record<string, string>
-}
+export type * from '@jx/vault/shared'
+import type { VaultApi, VaultEnvironment } from '@jx/vault/shared'
 
 export interface PlaygroundMessage { role: 'user' | 'assistant'; content: string }
 export interface PlaygroundReply { choices: { message: { content: string | null; reasoning_content?: string | null } }[] }
@@ -207,7 +105,7 @@ export interface PlaygroundQuota {
   items: { group: string; models: string[]; usedCredits: number; remainingCredits: number | null; low: boolean }[]
 }
 
-export interface ModelGatewayApi {
+export interface ModelGatewayApi extends VaultApi {
   playgroundModels?(signal?: AbortSignal): Promise<{ data: { id: string }[] }>
   playgroundQuota?(signal?: AbortSignal): Promise<PlaygroundQuota>
   playgroundChat?(model: string, messages: PlaygroundMessage[]): Promise<PlaygroundReply>
@@ -216,13 +114,6 @@ export interface ModelGatewayApi {
   providerCatalog?(signal?: AbortSignal, refresh?: boolean): Promise<ProviderCatalogOverview>
   refreshProviderCatalog?(): Promise<ProviderCatalogRefreshResult>
   discoverPreview?(input: DiscoverPreviewInput): Promise<DiscoverPreviewResult>
-  vaultItems?(signal?: AbortSignal): Promise<VaultOverview>
-  vaultUpstreamOptions?(signal?: AbortSignal): Promise<VaultUpstreamOption[]>
-  vaultVersions?(id: string, signal?: AbortSignal): Promise<VaultVersionHistory>
-  saveVaultItem?(input: VaultItemInput, isUpdate?: boolean): Promise<void>
-  rollbackVaultItem?(id: string, targetVersion: number, revision: number): Promise<void>
-  revealVaultItem?(id: string, key?: string): Promise<VaultRevealResult>
-  deleteVaultItem?(id: string, revision: number): Promise<void>
   probe(supplier: Upstream, remoteName: string, kind: Model['kind']): Promise<void>
   saveUpstream(input: UpstreamWrite): Promise<void>
   batchModels(body: { models: { name: string; revision: number }[]; modules: string[]; capabilities: Capabilities | null; allTenants?: boolean; tenants?: string[] }): Promise<void>

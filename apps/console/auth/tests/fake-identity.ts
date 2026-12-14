@@ -9,6 +9,9 @@ type FakeApi = { [K in keyof IdentityApi]-?: Mock<NonNullable<IdentityApi[K]>> }
 export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
   const invitations = new Map<string, InvitationSummary>()
   const defaults: IdentityApi = {
+    wechatBinding: async () => ({ bound: false }),
+    bindWechat: async () => ({ image: new Blob(), expiresIn: 60 }),
+    unbindWechat: async () => {},
     openAccountView: async signal => ({ signal, verify: async () => {} }),
     myConnections: async () => ({ items: [] }),
     myConnectionUsage: async () => ({ from: '2026-11-03', to: '2026-12-02', items: [] }),

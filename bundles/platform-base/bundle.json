@@ -1,0 +1,16 @@
+{
+  "id": "platform-base",
+  "plugins": [
+    "jx.organization",
+    "jx.vault",
+    "jx.plugin-center",
+    "jx.plugin-updater",
+    "jx.integrations",
+    "jx.connections",
+    "jx.system-logs",
+    "jx.auth-login",
+    "jx.auth-setup",
+    "jx.auth-password"
+  ],
+  "required": true
+}

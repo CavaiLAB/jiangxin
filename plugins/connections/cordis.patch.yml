@@ -1,0 +1,3 @@
+- insert:
+    - id: jx-connections
+      name: '@jx/connections'

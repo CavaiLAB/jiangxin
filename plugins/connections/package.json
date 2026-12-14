@@ -1,0 +1,56 @@
+{
+  "name": "@jx/connections",
+  "version": "0.1.0",
+  "private": true,
+  "description": "成员的连接器账号页与工作空间连接器管理页。",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./account": "./account/index.tsx",
+    "./admin": "./admin/index.tsx",
+    "./client": "./lib/client.js",
+    "./shared": "./shared/index.ts",
+    "./types": "./shared/index.ts",
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "jx-dsh-plugin-build",
+    "build:dsh": "jx-dsh-plugin-build --dsh",
+    "test": "node --test ../../tools/tests/plugin-boundaries.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "@jx/plugin-build": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-renderer": "catalog:",
+    "@deepseek-ai/dsh-client-ui-sidebar": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "lucide-react": "catalog:"
+  },
+  "files": [
+    "lib/client.js",
+    "lib/assets",
+    "lib/index.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "main": "lib/index.js"
+}

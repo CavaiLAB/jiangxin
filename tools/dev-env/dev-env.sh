@@ -655,6 +655,8 @@ platform_args() {
     "--ConnectionFiles:PlatformAudit=${SECRETS}/pg-platform-audit"
     "--ConnectionFiles:Redis=${SECRETS}/redis"
     "--Identity:InProcess=true"
+    # 演示空间和平台运营分别登录，不能随前端 first-run-v1 标记切到单企业模式。
+    "--Identity:SingleEnterprise=false"
     "--Identity:AllowLoopbackHttp=true"
     "--Identity:PagesRoot=${AUTH_PAGES}"
     "--Identity:DataProtectionKeysDirectory=${DATA}/identity-keys"

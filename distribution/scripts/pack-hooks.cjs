@@ -25,6 +25,10 @@ function beforePacking(pkg, dir) {
     for (const key of [...order.filter((key) => key in deps), ...extra]) sorted[key] = deps[key]
     pkg[field] = sorted
   }
+  if (fs.existsSync(path.join(dir, '.kun-plugin/plugin.json'))) {
+    const keys = ['.', './client', './package.json', './cordis.patch.yml']
+    pkg.exports = Object.fromEntries(Object.entries(pkg.exports).filter(([key]) => keys.includes(key)))
+  }
   return pkg
 }
 

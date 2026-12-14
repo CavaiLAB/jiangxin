@@ -1,0 +1,37 @@
+{
+  "$schema": "https://kun.dev/schemas/plugin/v2",
+  "id": "jx.auth-wechat",
+  "version": "0.1.0",
+  "description": "匠心认证页微信小程序扫码登录渠道 Cordis 插件（同包附带 miniprogram/ 扫码确认端）。",
+  "author": {
+    "name": "Jiangxin"
+  },
+  "license": "MIT",
+  "interface": {
+    "displayName": "auth-wechat",
+    "category": "platform"
+  },
+  "inject": [],
+  "provides": [],
+  "scopes": [
+    "global"
+  ],
+  "policy": {
+    "tier": "official",
+    "sandbox": "none",
+    "authentication": "ON_INSTALL",
+    "required": false
+  },
+  "x-jiangxin": {
+    "entries": {
+      "auth": "./auth/index.tsx",
+      "admin": "./admin/index.tsx",
+      "account": "./account/index.tsx",
+      "shared": "./shared/index.ts"
+    },
+    "backend": {
+      "kind": "binding",
+      "component": "kun.identity.auth.wechat"
+    }
+  }
+}

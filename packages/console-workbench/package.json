@@ -7,7 +7,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./fields": "./src/fields.tsx",
+    "./provider-presets.json": "./src/provider-presets.json"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"
