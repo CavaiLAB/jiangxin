@@ -6,6 +6,16 @@
  */
 export const zhCN = {
   'connections.title': '我的连接',
+  'accountPassword.title': '修改密码',
+  'accountPassword.hint': '请使用当前管理端账号验证身份。密码修改后，所有设备都需要重新登录。',
+  'accountPassword.account': '登录账号',
+  'accountPassword.current': '当前密码',
+  'accountPassword.same': '新密码不能与当前密码相同。',
+  'accountPassword.mismatch': '当前账号与管理端身份不一致，请核对登录账号和工作空间。',
+  'accountPassword.initial': '请先在登录页完成首次修改密码。',
+  'accountPassword.submit': '确认修改',
+  'accountPassword.done': '密码已修改',
+  'accountPassword.return': '请关闭此页，回到管理端核验会话并使用新密码登录。',
   'setup.title': '创建超级管理员',
   'setup.intro': '这是匠心的首次设置。用这个账号登录管理端，即可配置租户和平台服务。',
   'setup.progress': '首次设置进度',
@@ -451,6 +461,16 @@ export type Messages = Record<MessageKey, string>
 
 export const enUS: Messages = {
   'connections.title': 'My connections',
+  'accountPassword.title': 'Change password',
+  'accountPassword.hint': 'Verify the account used in the console. You will need to sign in again on all devices.',
+  'accountPassword.account': 'Sign-in account',
+  'accountPassword.current': 'Current password',
+  'accountPassword.same': 'Use a different password.',
+  'accountPassword.mismatch': 'The account or workspace does not match your console session.',
+  'accountPassword.initial': 'Complete the required password change on the sign-in page first.',
+  'accountPassword.submit': 'Change password',
+  'accountPassword.done': 'Password changed',
+  'accountPassword.return': 'Close this tab, return to the console and sign in with your new password.',
   'setup.title': 'Create the super administrator',
   'setup.intro': 'Set up Jiangxin for the first time. This account manages tenants and platform services.',
   'setup.progress': 'Initial setup progress',

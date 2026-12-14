@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import * as identity from '../../auth/src/lib/api'
+import { passwordDestination, refreshPasswordSession } from '../src/account-password'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -230,13 +230,13 @@ it('英文导航与更多菜单、固定和收藏、最大化与 Esc 恢复始�
   host.dispose()
 })
 
-it('个人中心无伪保存，账号可复制，改密先本地校验再交给身份接口', async () => {
+it('个人中心无伪保存，账号可复制，改密前校验会话，只在身份服务页输入密码', async () => {
   const user = userEvent.setup()
   const host = await renderShell('')
-  const real = identity.createIdentityApi()
-  const change = vi.fn(real.changeOwnPassword).mockRejectedValueOnce(new identity.IdentityApiError(409, 'ACCOUNT_CHANGED'))
-    .mockRejectedValueOnce(new identity.IdentityApiError(400, 'PASSWORD_POLICY_VIOLATION')).mockResolvedValueOnce(undefined)
-  const api = vi.spyOn(identity, 'createIdentityApi').mockReturnValue({ ...real, changeOwnPassword: change })
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(
+    path === '/auth/csrf' ? { headerName: 'X-Proof', token: 'never-export' }
+      : path === '/auth/identity/csrf' ? { client_id: 'jx-admin', token: 'never-export' } : { subject: 'operator' })))
   try {
     await user.click(toolbarAccountButton())
     await user.click(await screen.findByRole('menuitem', { name: '个人中心' }))
@@ -255,28 +255,53 @@ it('个人中心无伪保存，账号可复制，改密先本地校验再交给�
     await click('修改密码')
     await click('取消')
     await click('修改密码')
-    const input = async (name: string, text: string) => {
-      const element = personal.getByLabelText(name)
-      await user.clear(element)
-      await user.type(element, text)
-    }
-    await input('登录账号', 'operator')
-    await input('当前密码', 'old-local')
-    await input('新密码', 'new-local')
-    await input('确认新密码', 'wrong')
-    await click('确认修改')
-    expect(personal.getByRole('alert').textContent).toContain('不一致')
-    expect(change).not.toHaveBeenCalled()
-    await input('确认新密码', 'new-local')
-    for (const message of ['当前账号与验证身份不一致', '密码策略']) {
-      await click('确认修改')
-      await waitFor(() => expect(personal.getByRole('alert').textContent).toContain(message))
-    }
-    await click('确认修改')
-    expect(await personal.findByRole('link', { name: '使用新密码重新登录' })).toBeTruthy()
-    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ subject: 'operator', identifier: 'operator', current: 'old-local', next: 'new-local' }), expect.any(AbortSignal))
+    const destination = personal.getByRole('button', { name: '前往修改密码' }) as HTMLButtonElement
+    await waitFor(() => expect(destination.disabled).toBe(false))
+    expect(personal.queryByLabelText('当前密码')).toBeNull()
+    await user.click(destination)
+    expect(open).toHaveBeenCalledWith(location.origin + '/login/account/security#subject=operator&client_id=jx-admin',
+      '_blank', 'noopener,noreferrer')
+    expect(await personal.findByText(/请在新标签页完成修改/)).toBeTruthy()
+    window.dispatchEvent(new Event('focus'))
+    expect(await personal.findByText(/当前会话仍然有效/)).toBeTruthy()
+    expect(fetch).toHaveBeenCalledWith('/auth/session/refresh', expect.objectContaining({
+      method: 'POST', headers: expect.objectContaining({ 'X-Proof': 'never-export' }),
+    }))
   } finally {
-    api.mockRestore()
+    open.mockRestore()
     host.dispose()
   }
+})
+
+it('身份服务只接受部署的安全原点，当前会话与入口不一致时阻止跳转', async () => {
+  const signal = new AbortController().signal
+  const session = { subject: 'someone', membershipId: 'm1' }
+  const fetch = vi.fn(async (path: string) => Response.json(path === '/auth/session' ? session : { client_id: 'app' }))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    for (const value of ['http://unsafe.example', 'https://user@id.example', 'https://id.example/path']) {
+      vi.stubEnv('JX_CONSOLE_IDENTITY_ORIGIN', value)
+      await expect(passwordDestination(session, signal)).rejects.toThrow('地址无效')
+    }
+    expect(fetch).not.toHaveBeenCalled()
+    vi.stubEnv('JX_CONSOLE_IDENTITY_ORIGIN', 'https://id.example/')
+    await expect(passwordDestination({ ...session, subject: 'wrong' }, signal)).rejects.toThrow('账号已切换')
+    await expect(passwordDestination({ ...session, membershipId: 'wrong' }, signal)).rejects.toThrow('账号已切换')
+    expect((await passwordDestination(session, signal)).href).toBe('https://id.example/login/account/security#subject=someone&client_id=app&membership_id=m1')
+    vi.stubEnv('JX_CONSOLE_IDENTITY_ORIGIN', '')
+    vi.stubEnv('JX_ASPIRE_LOGIN_PORT', '56000')
+    expect((await passwordDestination(session, signal)).origin).toBe('http://127.0.0.1:56000')
+  } finally { vi.unstubAllEnvs() }
+})
+
+it('刷新失效、切换身份和网络错误各自处理', async () => {
+  const signal = new AbortController().signal
+  const session = { subject: 'someone' }
+  const csrf = () => Response.json({ headerName: 'X-Proof', token: 'test-proof' })
+  const denied = () => new Response(null, { status: 401 })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(denied()).mockResolvedValueOnce(csrf()).mockResolvedValueOnce(denied())
+    .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(Response.json({ subject: 'other' }))
+    .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(new Response(null, { status: 503 })))
+  for (let i = 0; i < 3; i++) expect(await refreshPasswordSession(session, signal)).toBe('reload')
+  await expect(refreshPasswordSession(session, signal)).rejects.toThrow('无法刷新会话')
 })

@@ -194,7 +194,7 @@ it('未初始化时在管理端右侧手动创建超级管理员，完成后原�
   const host = await createConsoleHost(api)
   render(<App host={host} api={api} identityApi={idApi} />)
   await screen.findByRole('heading', { name: '配置基础环境' })
-  await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+  await user.type(await screen.findByLabelText('数据库主机'), 'pg.internal')
   await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
   await screen.findByRole('heading', { name: '创建超级管理员' })
   await user.type(screen.getByLabelText('用户名'), 'superadmin')
@@ -307,6 +307,7 @@ it('同源登录遇多身份时展示空间选择卡片，切换空间支持失�
   let authed = false
   const api = {
     ...testApi(),
+    systemSettings: vi.fn(),
     session: vi.fn(async () => {
       if (!authed) throw new RequestError(401)
       return { subject: 'operator', tenantId: 't-acme', membershipId: 'm-acme', displayName: '管理员' }
@@ -339,6 +340,8 @@ it('同源登录遇多身份时展示空间选择卡片，切换空间支持失�
   await user.click(screen.getByRole('button', { name: /乙方贸易/ }))
   await user.click(screen.getByRole('button', { name: '登录' }))
   await screen.findByRole('heading', { name: '你好，管理员' })
+
+  expect(api.systemSettings).not.toHaveBeenCalled() // 组织身份不能读取平台专用设置。
 
   // 2. 发起切换首次 503 失败 -> 点击重试恢复 -> 票据过期自动刷新 -> 切换其他账号登录
   await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
@@ -394,7 +397,7 @@ it('管理端与认证页共用登录与初始化组合包：按需挂载单机�
   await screen.findByTestId('setup-profile-standalone')
   expect(screen.queryByRole('radio', { name: /集团 \/ 集群环境/ })).toBeNull()
   expect(screen.queryByLabelText('用户名')).toBeNull()
-  await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+  await user.type(await screen.findByLabelText('数据库主机'), 'pg.internal')
   await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
   await user.type(await screen.findByLabelText('用户名'), 'opsadmin')
   await user.type(screen.getByLabelText('创建密码'), 'Admin-Setup-Pass-1')

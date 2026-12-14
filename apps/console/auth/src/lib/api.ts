@@ -340,7 +340,7 @@ export interface IdentityApi extends AccountConnectionsApi {
   pollWechat(input: { clientId: string; challengeId: string }, signal?: AbortSignal): Promise<WechatStatus>
   login(input: { clientId: string; identifier: string; password: string }, signal?: AbortSignal): Promise<SignInOutcome>
   select(input: { ticket: LoginTicket; membershipId: string | null }, signal?: AbortSignal): Promise<SignInOutcome>
-  changeOwnPassword?(input: { subject: string; membershipId?: string | null; identifier: string; current: string; next: string }, signal: AbortSignal): Promise<void>
+  changeOwnPassword?(input: { clientId: string; subject: string; membershipId?: string | null; identifier: string; current: string; next: string }, signal: AbortSignal): Promise<void>
   changePassword(input: { ticket: LoginTicket; newPassword: string }, signal?: AbortSignal): Promise<SignInOutcome>
   beginSwitch(signal?: AbortSignal): Promise<SignInOutcome>
   listConnectors(tenant: string | null, signal?: AbortSignal): Promise<Connector[]>
@@ -956,32 +956,23 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
     changePassword: ({ ticket, newPassword }, signal) =>
       signIn(`${API_BASE}/login/password`, { ticket: ticket.reveal(), new_password: newPassword }, signal),
 
-    async changeOwnPassword({ subject, membershipId, identifier, current, next }, signal) {
-      // 管理端网关与身份服务使用各自的会话和防伪令牌。只允许对当前登录人执行本人改密。
-      const session = await getJson<{ subject: string; membershipId?: string | null }>('/auth/session', signal)
-      if (session.subject !== subject || (session.membershipId ?? null) !== (membershipId ?? null)) {
+    async changeOwnPassword({ clientId, subject, membershipId, identifier, current, next }, signal) {
+      // 只在身份页同源使用账号 Cookie。管理端的 BFF 会话不能用作身份服务的账号会话。
+      let outcome = await signIn(`${API_BASE}/login`, {
+        client_id: clientId, identifier, password: current, tenant_id: null,
+      }, signal)
+      if (outcome.kind === 'select') {
+        const choice = outcome.choices.find(c => !c.pending && c.membershipId === (membershipId ?? null))
+        if (!choice) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+        outcome = await signIn(`${API_BASE}/login/select`, {
+          ticket: outcome.ticket.reveal(), membership_id: choice.membershipId,
+        }, signal)
+      }
+      if (outcome.kind !== 'authenticated') throw new IdentityApiError(409, 'LOGIN_REQUIRED')
+      const me = await getJson<{ person_id: string; membership_id?: string | null }>(`${API_BASE}/me`, signal)
+      if (!subject || me.person_id !== subject || (me.membership_id ?? null) !== (membershipId ?? null)) {
         throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
       }
-      let me = await get(`${API_BASE}/me`, signal)
-      if (me.status === 401) {
-        const { client_id: clientId } = await getJson<{ client_id: string }>('/auth/identity/csrf', signal)
-        if (!clientId || !identifier) throw new IdentityApiError(400, 'ACCOUNT_REQUIRED')
-        let outcome = await signIn(`${API_BASE}/login`, {
-          client_id: clientId, identifier, password: current, tenant_id: null,
-        }, signal)
-        if (outcome.kind === 'select') {
-          const choice = outcome.choices.find(c => !c.pending && c.membershipId === (membershipId ?? null))
-          if (!choice) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
-          outcome = await signIn(`${API_BASE}/login/select`, {
-            ticket: outcome.ticket.reveal(), membership_id: choice.membershipId,
-          }, signal)
-        }
-        if (outcome.kind !== 'authenticated') throw new IdentityApiError(409, 'LOGIN_REQUIRED')
-        me = await get(`${API_BASE}/me`, signal)
-      }
-      if (!me.ok) return fail(me)
-      const verified = await readBody(me)
-      if (!isRecord(verified) || !subject || verified.person_id !== subject) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
       await post(`${API_BASE}/me/password`, { current_password: current, new_password: next }, signal)
     },
 

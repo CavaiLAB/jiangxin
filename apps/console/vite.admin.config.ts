@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -9,6 +10,10 @@ const dshPrimitivesEntry = fileURLToPath(new URL('../../packages/platform/src/st
 export default defineConfig({
   root: fileURLToPath(new URL('./admin', import.meta.url)),
   base: '/admin/',
+  define: {
+    'import.meta.env.JX_CONSOLE_IDENTITY_ORIGIN': JSON.stringify(process.env.JX_CONSOLE_IDENTITY_ORIGIN || ''),
+    'import.meta.env.JX_ASPIRE_LOGIN_PORT': JSON.stringify(readFileSync(new URL('../../tools/dev-env/aspire/login-port', import.meta.url), 'utf8').trim()),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: [{ find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: dshPrimitivesEntry }],

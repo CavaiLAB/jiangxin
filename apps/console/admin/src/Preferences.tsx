@@ -1,10 +1,10 @@
 import { isRequestAborted } from '@jx/platform/contracts'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Drawer, FormInput, PasswordInput } from '@jx/ui-kit'
+import { Drawer } from '@jx/ui-kit'
 import { Building2, Check, Clipboard, KeyRound, LockKeyhole, RotateCcw, X } from 'lucide-react'
-import { loginUrl, type Session } from './api'
-import { createIdentityApi, IdentityApiError } from '../../auth/src/lib/api'
+import type { Session } from './api'
+import { passwordDestination, refreshPasswordSession } from './account-password'
 import { backgrounds, colors, defaults, layouts, schemes, tabStyles, type Appearance, type BooleanPreference } from './appearance'
 import { formatDate, Segments, SelectBox } from './pages/workbench'
 import { useNotifications } from './notifications'
@@ -108,54 +108,59 @@ function PreferencesPanel({ value, update }: { value: Appearance; update: Update
 }
 
 function PasswordChange({ session, cancel }: { session: Session; cancel(): void }) {
-  const active = useRef<AbortController | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [changed, setChanged] = useState(false)
-  useEffect(() => () => active.current?.abort(), [])
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy || active.current) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const current = String(fields.get('current') ?? '')
-    const next = String(fields.get('next') ?? '')
-    if (next !== fields.get('confirm')) { setError('两次输入的新密码不一致。'); return }
-    if (next === current) { setError('新密码不能与当前密码相同。'); return }
+  const [destination, setDestination] = useState<URL | null>(null)
+  const [error, setError] = useState(false)
+  const [check, setCheck] = useState<'idle' | 'waiting' | 'checking' | 'failed' | 'active'>('idle')
+  useEffect(() => {
     const controller = new AbortController()
-    active.current = controller
-    setBusy(true)
-    setError('')
-    try {
-      await createIdentityApi().changeOwnPassword({
-        subject: session.subject, membershipId: session.membershipId, identifier: String(fields.get('identifier') ?? '').trim(), current, next,
-      }, controller.signal)
-      if (!controller.signal.aborted) { form.reset(); setChanged(true) }
-    } catch (err) {
-      if (isRequestAborted(err, controller.signal)) return
-      const code = err instanceof IdentityApiError ? err.code : null
-      setError(code === 'ACCOUNT_CHANGED' ? '当前账号与验证身份不一致，请核对登录账号。'
-        : code === 'PASSWORD_POLICY_VIOLATION' ? '新密码未满足当前工作空间的密码策略。'
-        : code === 'LOGIN_REQUIRED' ? '请先在登录页完成首次修改密码。'
-        : err instanceof IdentityApiError && err.status === 429 ? '操作过于频繁，请稍后再试。'
-        : err instanceof IdentityApiError && err.status < 500 ? '无法验证身份，请核对登录账号和当前密码。'
-        : '无法连接身份服务，请稍后再试。')
-    } finally {
-      active.current = null
-      if (!controller.signal.aborted) setBusy(false)
-    }
-  }
-  if (changed) return <div role="status">密码已修改，原有会话已失效。<a href={loginUrl}>使用新密码重新登录</a></div>
-  return <form className="jx-account-password" onSubmit={submit}>
-    <h3>修改密码</h3><p>修改成功后，所有设备都需要重新登录。</p>
-    <label>登录账号<FormInput name="identifier" autoComplete="username" placeholder="用户名或登录邮箱" required disabled={busy} /></label>
-    <label>当前密码<PasswordInput name="current" aria-label="当前密码" autoComplete="current-password" showLabel="显示当前密码" required disabled={busy} /></label>
-    <label>新密码<PasswordInput name="next" aria-label="新密码" autoComplete="new-password" showLabel="显示新密码" required disabled={busy} /></label>
-    <label>确认新密码<PasswordInput name="confirm" aria-label="确认新密码" autoComplete="new-password" showLabel="显示确认密码" required disabled={busy} /></label>
-    {error && <p role="alert">{error}</p>}
-    <div className="jx-tools"><Button type="button" variant="outline" onClick={cancel} disabled={busy}>取消</Button>
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在验证…' : '确认修改'}</Button></div>
-  </form>
+    setDestination(null)
+    setCheck('idle')
+    setError(false)
+    void passwordDestination(session, controller.signal).then(url => {
+      if (!controller.signal.aborted) setDestination(url)
+    }, err => {
+      if (!isRequestAborted(err, controller.signal)) setError(true)
+    })
+    return () => controller.abort()
+  }, [session])
+
+  useEffect(() => {
+    if (check !== 'waiting') return
+    const recheck = () => setCheck('checking')
+    window.addEventListener('focus', recheck, { once: true })
+    return () => window.removeEventListener('focus', recheck)
+  }, [check])
+
+  useEffect(() => {
+    if (check !== 'checking') return
+    const controller = new AbortController()
+    void refreshPasswordSession(session, controller.signal).then(result => {
+      if (controller.signal.aborted) return
+      if (result === 'reload') window.location.reload()
+      else setCheck('active')
+    }, err => {
+      if (!isRequestAborted(err, controller.signal)) setCheck('failed')
+    })
+    return () => controller.abort()
+  }, [check, session])
+
+  return <div className="jx-account-password">
+    <h3>修改密码</h3>
+    <p>请在身份服务中验证当前账号「{session.displayName || session.subject}」并设置新密码。修改成功后，所有设备都需要重新登录。</p>
+    {error ? <p role="alert">无法确认当前登录身份，请刷新管理端后重试。</p> :
+      check === 'failed' ? <p role="alert">会话核验失败，请检查网络后重试。</p> :
+      <p role="status">{check === 'waiting' ? '请在新标签页完成修改。返回时将自动核验会话。'
+        : check === 'checking' ? '正在核验会话…'
+        : check === 'active' ? '当前会话仍然有效。如已修改密码，请再次核验。'
+        : destination ? `将在新标签页打开 ${destination.host}` : '正在核验账号…'}</p>}
+    <div className="jx-tools"><Button variant="outline" onClick={cancel}>取消</Button>
+      {check !== 'idle' && <Button variant="outline" disabled={check === 'checking'} onClick={() => setCheck('checking')}>核验会话</Button>}
+      <Button variant="primary" disabled={!destination || check === 'checking'} onClick={() => {
+        if (!destination) return
+        window.open(destination.href, '_blank', 'noopener,noreferrer')
+        setCheck('waiting')
+      }}>{check === 'idle' ? '前往修改密码' : '重新打开'}</Button></div>
+  </div>
 }
 
 const allProfileSections = ['个人资料', '账号安全', '偏好设置', '保险库', '我的身份', '我的组织', '消息接收', '登录日志'] as const

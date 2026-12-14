@@ -28,6 +28,10 @@
 
 在短信或邮件服务的「投递场景」里选择模板，即可用于之后的手机登录、邮箱登录或注册验证。选择「停用此场景」可单独停用对应入口。更新或移除使用中的连接前，先调整关联模板。运营 API 前缀为 `/api/integrations/`，由网关转发到 Kun 的运营受众。
 
+## 账号安全
+
+管理端的「个人中心 → 账号安全 → 修改密码」在身份服务的 `/login/account/security` 页面完成本人验证与改密。账号 Cookie 只由身份服务处理。管理端部署与身份服务分域时，构建管理端前设置 `JX_CONSOLE_IDENTITY_ORIGIN` 为身份服务的 HTTPS 源，例如 `https://login.example.com`。同域部署需要将 `/login/` 与账号 API 路由至身份服务。Aspire 本机开发默认读取 `tools/dev-env/aspire/login-port`，自定义本机端口也可用该变量覆盖。
+
 ## 登录方式（`@jx/integrations`）
 
 从左侧「服务管理 → 登录方式」进入，只有平台超管能读写。

@@ -299,29 +299,37 @@ describe('紧凑排版读的登录方式目录与企业搜索', () => {
 })
 
 describe('个人中心本人改密', () => {
-  const input = { subject: 'current', identifier: 'operator', current: 'test-before', next: 'test-after' }
+  const input = { clientId: 'console', subject: 'current', identifier: 'operator', current: 'test-before', next: 'test-after' }
   const signal = new AbortController().signal
-  it('身份会话有效时校验主体，并以本次防伪头提交到真实改密端点，支持 204', async () => {
-    const { fetch, calls } = scripted(json(200, { subject: input.subject }), json(200, { person_id: input.subject }),
+  const signed = () => json(200, { status: 'authenticated' })
+  const selection = () => json(200, { status: 'selection_required', ticket: 'tk', expires_at: '2026-11-27T10:05:00Z',
+    choices: [{ membership_id: 'm1', tenant_id: 't1', tenant_code: 'acme', tenant_name: '甲方', display_name: '演示用户', platform: false }] })
+  it('仅在身份服务同源验证当前密码与主体，每次写入独立取防伪头，支持 204', async () => {
+    const { fetch, calls } = scripted(csrf(), signed(), json(200, { person_id: input.subject }),
       csrf('X-Test-Proof', 'test-only'), new Response(null, { status: 204 }))
     await createIdentityApi({ fetch }).changeOwnPassword(input, signal)
-    expect(calls.map(c => c.url)).toEqual(['/auth/session', '/api/identity/me', '/api/identity/csrf', '/api/identity/me/password'])
-    expect(calls[3]!.init).toMatchObject({ method: 'POST', headers: { 'X-Test-Proof': 'test-only' }, signal })
-    expect(JSON.parse(String(calls[3]!.init.body))).toEqual({ current_password: input.current, new_password: input.next })
+    expect(calls.map(c => c.url)).toEqual(['/api/identity/csrf', '/api/identity/login', '/api/identity/me',
+      '/api/identity/csrf', '/api/identity/me/password'])
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ client_id: 'console', identifier: input.identifier, password: input.current, tenant_id: null })
+    expect(calls[4]!.init).toMatchObject({ method: 'POST', headers: { 'X-Test-Proof': 'test-only' }, signal })
+    expect(JSON.parse(String(calls[4]!.init.body))).toEqual({ current_password: input.current, new_password: input.next })
   })
-  it('仅网关已登录时验证当前密码，重读身份后再提交，拒绝密码策略违规', async () => {
-    const { fetch, calls } = scripted(json(200, { subject: input.subject }), json(401, {}), json(200, { client_id: 'console' }),
-      csrf(), json(200, { status: 'authenticated' }), json(200, { person_id: input.subject }), csrf(),
-      problem(400, { code: 'PASSWORD_POLICY_VIOLATION' }))
-    await expect(createIdentityApi({ fetch }).changeOwnPassword(input, signal)).rejects.toMatchObject({ status: 400, code: 'PASSWORD_POLICY_VIOLATION' })
-    expect(calls.map(c => c.url)).toEqual(['/auth/session', '/api/identity/me', '/auth/identity/csrf',
-      '/api/identity/csrf', '/api/identity/login', '/api/identity/me', '/api/identity/csrf', '/api/identity/me/password'])
-    expect(JSON.parse(String(calls[4]!.init.body))).toEqual({ client_id: 'console', identifier: input.identifier, password: input.current, tenant_id: null })
+  it('多身份登录选中原工作空间，保留服务端策略拒绝', async () => {
+    const { fetch, calls } = scripted(csrf(), selection(), csrf(), signed(), json(200, { person_id: input.subject, membership_id: 'm1' }),
+      csrf(), problem(400, { code: 'PASSWORD_POLICY_VIOLATION' }))
+    await expect(createIdentityApi({ fetch }).changeOwnPassword({ ...input, membershipId: 'm1' }, signal))
+      .rejects.toMatchObject({ status: 400, code: 'PASSWORD_POLICY_VIOLATION' })
+    expect(JSON.parse(String(calls[3]!.init.body))).toEqual({ ticket: 'tk', membership_id: 'm1' })
   })
-  it.each([['other', 'current'], ['current', 'other']])('主体不一致时禁止发送新密码 %s / %s', async (subject, person) => {
-    const { fetch, calls } = scripted(json(200, { subject }), json(200, { person_id: person }))
-    await expect(createIdentityApi({ fetch }).changeOwnPassword(input, signal)).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' })
-    expect(calls.every(c => c.init.method === 'GET')).toBe(true)
+  it.each([
+    [() => [selection()], 'ACCOUNT_CHANGED'],
+    [() => [signed(), json(200, { person_id: 'other' })], 'ACCOUNT_CHANGED'],
+    [() => [signed(), json(200, { person_id: 'current', membership_id: 'other' })], 'ACCOUNT_CHANGED'],
+    [() => [json(200, { status: 'password_change_required', ticket: 'pt', expires_at: '2026-11-27T10:05:00Z' })], 'LOGIN_REQUIRED'],
+  ] as const)('身份或工作空间不一致、首登时禁止发送新密码 %#', async (replies, code) => {
+    const { fetch, calls } = scripted(csrf(), ...replies())
+    await expect(createIdentityApi({ fetch }).changeOwnPassword(input, signal)).rejects.toMatchObject({ code })
+    expect(calls.every(c => !String(c.init.body).includes(input.next))).toBe(true)
   })
 })
 

@@ -209,7 +209,7 @@ export function App({
   }, [api, auth])
 
   useEffect(() => {
-    if (auth.mode !== 'ready' || !api.systemSettings) {
+    if (auth.mode !== 'ready' || auth.session.tenantId || !api.systemSettings) {
       setStandingEnabled(true)
       setSystemName('匠心工业平台')
       setSystemCopyright('© 2026 匠心工业平台')

@@ -457,7 +457,7 @@ body[data-console-background] [role=dialog].jx-profile-modal {
 .jx-profile-security > div > svg { color: var(--brand); }
 .jx-profile-security button { min-width: 118px; }
 .jx-account-password { display: grid; gap: 15px; max-width: 440px; margin: 12px auto; }
-.jx-account-password label { display: grid; gap: 6px; font-size: 13px; }
+.jx-account-password p { overflow-wrap: anywhere; }
 .jx-account-password [role=alert] { color: var(--dsw-alias-label-error, #ba312d); }
 @media (max-width: 700px) {
   .jx-profile-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

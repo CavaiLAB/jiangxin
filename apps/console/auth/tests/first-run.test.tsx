@@ -24,7 +24,7 @@ describe('超级管理员首次设置（严格先配置基础环境再创建账�
     expect(await screen.findByRole('heading', { name: '配置基础环境' })).toBeTruthy()
     expect(screen.queryByLabelText('用户名')).toBeNull()
 
-    await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+    await user.type(await screen.findByLabelText('数据库主机'), 'pg.internal')
     await user.type(screen.getByLabelText('数据库密码'), 'pg-secret-pass')
 
     // 数据库未就绪时点击「验证连接并下一步」被拦截在第 1 步
@@ -70,7 +70,7 @@ describe('超级管理员首次设置（严格先配置基础环境再创建账�
     })
     const { user } = renderAt(setup, api)
     await screen.findByRole('heading', { name: '配置基础环境' })
-    await user.type(screen.getByLabelText('数据库主机'), 'pg.internal')
+    await user.type(await screen.findByLabelText('数据库主机'), 'pg.internal')
     await user.type(screen.getByLabelText('安装密钥'), 'local-installation-proof')
     await user.click(screen.getByRole('button', { name: '验证连接并下一步' }))
 
