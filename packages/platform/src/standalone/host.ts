@@ -14,6 +14,7 @@ import type {
   JxPagesService,
   JxRequestOptions,
   JxSessionService,
+  JxServices,
 } from '../contracts/index.ts'
 import { JxRequestError } from '../contracts/index.ts'
 import { StandaloneLocaleService } from './locale.ts'
@@ -47,7 +48,7 @@ class PagesRegistry implements JxPagesService {
     return () => {
       if (disposed) return
       disposed = true
-      const idx = this.pages.findIndex(p => p.id === descriptor.id)
+      const idx = this.pages.indexOf(descriptor)
       if (idx !== -1) this.pages.splice(idx, 1)
       disposeMain()
       disposeNav()
@@ -256,6 +257,7 @@ export interface StandaloneHostOptions {
   readonly mountSprite?: boolean
   readonly api?: JxApiService
   readonly session?: JxSessionService
+  readonly services?: Partial<JxServices>
 }
 
 export interface StandaloneHost {
@@ -291,7 +293,21 @@ export function createStandaloneHost(options: StandaloneHostOptions = {}): Stand
   ctx.provide('jx.auth.login', authLogin)
   ctx.provide('jx.auth.setup', authSetup)
   ctx.provide('jx.auth.setupProfiles', authSetupProfiles)
-  if (options.api) ctx.provide('jx.api', options.api)
+  const settings = new Map<string, string>()
+  const listeners = new Set<(message: string) => void>()
+  const common = options.services
+  ctx.provide('jx.api', options.api ?? createSameOriginApi())
+  ctx.provide('jx.i18n', common?.i18n ?? locale)
+  ctx.provide('jx.theme', common?.theme ?? { getScheme: () => options.theme ?? 'system' })
+  ctx.provide('jx.permissions', common?.permissions ?? { can: () => false })
+  ctx.provide('jx.settings', common?.settings ?? {
+    get: (key: string) => settings.get(key),
+    set(key: string, value: string | undefined) { if (value === undefined) settings.delete(key); else settings.set(key, value) },
+  })
+  ctx.provide('jx.notifications', common?.notifications ?? {
+    publish(message: string) { for (const listener of listeners) listener(message) },
+    subscribe(listener: (message: string) => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
+  })
   if (options.session) ctx.provide('jx.session', options.session)
 
   const disposers: (() => void)[] = []
@@ -308,7 +324,9 @@ export function createStandaloneHost(options: StandaloneHostOptions = {}): Stand
     authSetup,
     authSetupProfiles,
     dispose() {
-      for (const fn of disposers) fn()
+      listeners.clear()
+      settings.clear()
+      for (const fn of disposers.splice(0)) fn()
     },
   }
 }

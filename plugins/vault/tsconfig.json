@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": ["vite/client"]
+  },
+  "include": [
+    "admin",
+    "shared",
+    "node_modules/@jx/ui-kit/src/css-modules.d.ts"
+  ]
+}

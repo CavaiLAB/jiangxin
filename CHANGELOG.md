@@ -44,6 +44,7 @@
 
 ### 管理端与认证页
 
+- 保险库保留环境筛选和个人中心入口，控制台按身份服务实际授权显示统一模型网关及原有工作台的菜单。（[#237](https://github.com/CavaiLAB/jiangxin/pull/237)）
 - 修复一级模块与正文不同步、折叠菜单难以点选、活动页签被遮挡等问题。英文导航区分控制台与集群概览，最大化工作区支持按 Esc 还原。
 - 个人中心展示账号、身份和工作空间，可复制账号 ID、验证本人身份后改密。偏好设置统一即时生效，保险库和下拉层改用不透明表面。
 - 登录方式按实际可用宽度布局，策略摘要跟随分组，长表单操作栏始终留在工作区底部。应用中心支持查看详情和保留原配置的快捷更新。
@@ -113,6 +114,7 @@
 
 ### 插件与共享库
 
+- 微信认证、成员连接和保险库按宿主独立构建，插件清单、入口和发布内容在构建时一并校验。（[#237](https://github.com/CavaiLAB/jiangxin/pull/237)）
 - 新增前后端配对的 `@jx/auth-bundle` 认证与初始化组合包，将原合并验证码插件拆分为物理隔离的邮箱插件 `@jx/auth-email`（含邮箱注册）与手机短信插件 `@jx/auth-sms`，与 `@jx/auth-password`、`@jx/auth-wechat`、`@jx/auth-sso`、`@jx/auth-login`、`@jx/auth-setup`、`@jx/auth-setup-standalone`、`@jx/auth-setup-cluster` 按单机版或集群版成套编排，并在 `@jx/platform` 补齐 `jx.auth.login`、`jx.auth.setup`、`jx.auth.setupProfiles` 宿主契约与注册表。
 
 - 管理端插件与插拔应用统一迁入 `platform/`（`platform/plugins/*` 与 `platform/apps/*`），与仅放客户端宿主插件的 `plugins/` 分离：新增 `@jx/compute-inference` 统一承载模型管理、算力推理及应用内权限与角色，新增 `@jx/intelligence-center` 独立承载智能中心与智能体调用授权，新增 `@jx/console-workbench` 共享工作台原语库，并将 `@jx/cluster-observability` 调整为按需启用的 K3s 集群版可观测插件。
@@ -139,6 +141,7 @@
 
 ### 发行目录
 
+- 桌面发行包加入成员连接插件，打包时核对其客户端与宿主文件。（[#237](https://github.com/CavaiLAB/jiangxin/pull/237)）
 - 发行目录默认装入零外联会话遥测插件（补丁 `79-jx-telemetry-reporter.yml`），并更新个人资料插件产物与合成配置基线。
 - 发行目录默认装入个人资料插件（补丁 `77-jx-user-profile.yml`）与上下文洞察插件（补丁 `78-jx-context-insights.yml`），并在启动器接入平台后端运行时版本门禁与默认插件策略补丁自动同步（`bin/jx-sync-runtime-policy.mjs`）。
 - 发行目录装上客户端的账号行插件（补丁 `76-jx-desktop-account.yml`）。
@@ -168,6 +171,7 @@
 
 ### 文档与工程
 
+- 本机演示环境分别登录平台运营和演示管理员，应用清单导出与前端沿用同一产品和部署配置。（[#237](https://github.com/CavaiLAB/jiangxin/pull/237)）
 - 新增服务器端受控 MCP 代码包隔离沙箱服务 `tools/mcp-runner/`：在非特权进程池中按白名单托管 `npx` 与 `uvx` 代码包（支持按需唤醒 15 分钟空闲自动回收与极速常驻热备），将标准输入输出 JSON-RPC 转为仅供 Kun 内部代发的受保护 HTTP 接口。
 - 官网独立使用 `zcclaw.cn`，保留首页、应用场景、插件、使用说明与客户端下载，突出匠心智伴的办公协同与匠心智搭的智能搭建，加入产品预览短片、办公与应用建设插画和适度动效；开发文档与搜索索引独立构建发布。（[#183](https://github.com/CavaiLAB/jiangxin/pull/183)、[#184](https://github.com/CavaiLAB/jiangxin/pull/184)、[#185](https://github.com/CavaiLAB/jiangxin/pull/185)）
 

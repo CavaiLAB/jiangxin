@@ -1,3 +1,4 @@
+import type { WechatBindingApi } from '@jx/auth-wechat/shared'
 import { isRequestAborted } from '@jx/platform/contracts'
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
@@ -318,7 +319,7 @@ export class IdentityNetworkError extends Error {
   }
 }
 
-export interface IdentityApi extends AccountConnectionsApi {
+export interface IdentityApi extends AccountConnectionsApi, WechatBindingApi {
   beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
   readSetupStatus?(signal?: AbortSignal): Promise<AuthSetupStatus>
@@ -763,6 +764,19 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
 
   return {
     openAccountView: views.open,
+    async wechatBinding(signal) {
+      const response = await get(API_BASE + '/wechat/binding', signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data) || typeof data.bound !== 'boolean') throw new IdentityNetworkError('微信绑定状态无效')
+      return { bound: data.bound }
+    },
+    async bindWechat(signal) {
+      const data = await readBody(await post(API_BASE + '/wechat/binding/start', {}, signal))
+      if (!isRecord(data)) throw new IdentityNetworkError('微信绑定信息无效')
+      return { image: decodeQrImage(data.qr_image), expiresIn: seconds(data.expires_in, 1) }
+    },
+    unbindWechat: async signal => { await post(API_BASE + '/wechat/binding/remove', {}, signal) },
     myConnections: signal => getJson<Items<MemberConnection>>(API_BASE + '/connections', signal),
     myConnectionUsage: signal => getJson<UsageReport>(API_BASE + '/connections/usage', signal),
     connectionFlow: (flow, signal) => {

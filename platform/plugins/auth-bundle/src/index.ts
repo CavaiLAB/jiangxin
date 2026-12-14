@@ -7,7 +7,7 @@ import { authSetupClusterPlugin } from '@jx/auth-setup-cluster'
 import { authSetupStandalonePlugin } from '@jx/auth-setup-standalone'
 import { authSmsPlugin } from '@jx/auth-sms'
 import { authSsoPlugin } from '@jx/auth-sso'
-import { authWechatPlugin } from '@jx/auth-wechat'
+import { authWechatPlugin } from '@jx/auth-wechat/auth'
 import type { AuthMethodId, AuthPluginBundleDescriptor } from '@jx/platform/contracts'
 
 export {

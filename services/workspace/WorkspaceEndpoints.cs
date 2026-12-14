@@ -25,6 +25,24 @@ internal static class WorkspaceEndpoints
         app.UseWebSockets();
         app.MapKunIdentityClient();
         app.MapGet("/healthz", () => Results.Ok());
+        app.MapGet("/api/workspace/connections", async Task<IResult> (HttpContext h, IHttpClientFactory clients, IdentitySessionTokens tokens, ICurrentUser current, CancellationToken ct) =>
+        {
+            h.Response.Headers.CacheControl = "no-store";
+            if (h.User.Identity?.IsAuthenticated != true || current.Principal is not { } principal) return Results.Unauthorized();
+            var signed = await tokens.GetValidatedAccessAsync(h, ct);
+            if (signed is null || WorkspaceMember.From(signed.Principal) is not { } member || member != WorkspaceMember.From(principal))
+                return Results.Unauthorized();
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/connections");
+            request.Headers.Authorization = new("Bearer", signed.AccessToken);
+            using var client = clients.CreateClient("kun");
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) return Results.StatusCode((int)response.StatusCode);
+            using var doc = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonDocument>(ct);
+            if (doc is null || !doc.RootElement.TryGetProperty("items", out var items) || items.ValueKind != System.Text.Json.JsonValueKind.Array)
+                return Results.StatusCode(502);
+            var connected = items.EnumerateArray().Count(x => x.TryGetProperty("status", out var status) && status.GetString() == "connected");
+            return Results.Ok(new { connected, total = items.GetArrayLength(), url = new Uri(new Uri(site.Issuer), "/login/account/connections").AbsoluteUri });
+        });
         app.MapMethods("/model/{**path}", ["GET", "POST"], (HttpContext h, string path, WorkspaceInstances instances) => instances.ModelAsync(h, path));
         app.Map("/connectors/{connectorId}/mcp", (HttpContext h, string connectorId, WorkspaceInstances instances, WorkspaceConnectors connectors)
             => connectors.ForwardAsync(h, connectorId, instances)).DisableAntiforgery();

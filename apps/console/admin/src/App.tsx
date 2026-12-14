@@ -1,4 +1,4 @@
-import { applicationManifests } from './applications'
+import { applicationManifests, assignGatewayMenus } from './applications'
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
@@ -336,9 +336,10 @@ export function App({
       }
     : null
 
+  const assignedPages = assignGatewayMenus(pages, effectiveApps)
   const visiblePages = (() => {
     const list: JxPageDescriptor[] = []
-    for (const page of pages) {
+    for (const page of assignedPages) {
       const isSystemPage = !page.appCode || page.appCode === 'mainSystem'
       if (isSystemPage) {
         if (standaloneAppCode) continue
@@ -381,10 +382,12 @@ export function App({
     return list.sort((a, b) => (a.appCode && a.appCode === b.appCode ? a.order - b.order : 0))
   })()
   const directFallbackPage = (() => {
-    const matched = pages.find(page => page.routes.includes(route))
+    const matched = assignedPages.find(page => page.routes.includes(route))
     if (!matched) return undefined
     if (isInferenceRoute(route)) {
-      const appEnabled = consoleAccess === null || effectiveApps.some(a => a.code === matched.appCode && a.enabled !== false) || standaloneAppCode === matched.appCode
+      const app = effectiveApps.find(a => a.code === matched.appCode && a.enabled !== false)
+      if (app?.menus?.length && matched.menuCode && !app.menus.some(m => m.code === matched.menuCode && !m.hidden)) return undefined
+      const appEnabled = consoleAccess === null || app || standaloneAppCode === matched.appCode
       return appEnabled ? matched : undefined
     }
     if (consoleAccess === null && liveAppsOverride === null && matched.appCode && matched.appCode !== 'mainSystem') {

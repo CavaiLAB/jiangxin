@@ -3,12 +3,15 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  mergeDynamicProviders, ModelServicesPage, parseDotEnvEntries, VaultWorkbench,
+  mergeDynamicProviders, ModelServicesPage,
   type Catalog, type Directory, type ModelGatewayApi, type VaultItem, type VaultOverview, type VaultUpstreamOption,
 } from '@jx/compute-inference'
+import { parseDotEnvEntries, VaultReferencePicker, VaultWorkbench } from '@jx/vault/admin'
 import type { Integrations, LoginMethodSettings } from '@jx/integrations'
 import { App } from '../src/App'
 import { createApi } from '../src/api'
+import { assignGatewayMenus } from '../src/applications'
+import { defaultPluginRouteForApp } from '../src/console-route'
 import { createConsoleHost } from '../src/host'
 
 beforeEach(() => {
@@ -427,4 +430,66 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
   await within(profileModal).findByText('DeepSeek 生产密钥组')
 
   host.dispose()
+})
+
+test('新版统一模型网关只接管已授权的内置菜单，旧部署保持原有归属', async () => {
+  const api = createApi()
+  const host = await createConsoleHost(api)
+  try {
+    const pages = host.pages.list()
+    const codes = ['inference.models', 'inference.playground', 'inference.vault', 'inference.usage',
+      'inference.limits', 'intel.analytics', 'intel.quotas']
+    const menus = codes.map((code, sortOrder) => ({
+      id: code, code, parentId: null, type: 1, name: code, icon: '', sortOrder, hidden: code === 'inference.vault',
+    }))
+    const gateway = {
+      code: 'ai_gateway', name: '统一模型网关', kind: 'official' as const, icon: 'bi:boxes', description: '',
+      entryUrl: '/admin/?app=ai_gateway&section=models', deliveryMode: 'builtin_plugin' as const, menus,
+    }
+    const mapped = assignGatewayMenus(pages, [gateway])
+    expect(mapped.filter(page => page.appCode === gateway.code).map(p => p.menuCode).sort()).toEqual([...codes].sort())
+    expect(mapped.find(p => p.id === 'inference-overview')?.appCode).toBe('compute_inference')
+    expect(mapped.find(p => p.id === 'vault')?.Component).toBe(pages.find(p => p.id === 'vault')?.Component)
+    expect(pages.find(p => p.id === 'vault')?.appCode).toBe('compute_inference')
+    for (const app of [{ ...gateway, enabled: false }, { ...gateway, menus: [] },
+      { ...gateway, deliveryMode: 'remote_plugin' as const }, { ...gateway, code: 'other' }]) {
+      expect(assignGatewayMenus(pages, [app])).toBe(pages)
+    }
+    expect(defaultPluginRouteForApp('ai_gateway')).toBe('models')
+    expect(defaultPluginRouteForApp('compute_inference')).toBe('models')
+    expect(defaultPluginRouteForApp('compute_inference', '/admin/?app=compute_inference&section=inference-overview')).toBe('inference-overview')
+    expect(defaultPluginRouteForApp('compute_inference', 'https://example.org/admin/?section=users')).toBe('models')
+    const runtime = {
+      ...api,
+      session: async () => ({ subject: 'operator', displayName: '管理员' }),
+      catalog: async () => ({ upstreams: [], models: [] }),
+      consoleAccess: async () => ({
+        allowed: true, isPlatform: true, isAdministrator: true, hasConsoleMenus: true, consoleMenuIds: [], authorizedApps: [gateway],
+      }),
+    }
+    render(<App host={host} api={runtime} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '统一模型网关' }))
+    expect(screen.queryByRole('link', { name: '保险库' })).toBeNull()
+    await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).queryByRole('menuitem', { name: '个人中心 · 保险库' })).toBeNull()
+  } finally { await host.dispose() }
+})
+
+test('微信凭据只列出登录类的秘密字段并传递引用，不读取明文或显示普通字段', async () => {
+  const api = { ...createApi(), vaultItems: vi.fn(async () => ({
+    items: [sampleVaultItem, sampleLoginVaultItem],
+    summary: { total: 2, byCategory: {}, byEnvironment: {}, linkedUpstreams: 1 },
+  })), revealVaultItem: vi.fn() }
+  const onChange = vi.fn()
+  const user = userEvent.setup()
+  render(<VaultReferencePicker api={api} category="login-credential" value="" onChange={onChange} />)
+  await waitFor(() => expect(screen.getByRole('combobox')).toHaveProperty('disabled', false))
+  await user.click(screen.getByRole('combobox'))
+  const option = await screen.findByRole('option', { name: /paypal.com · PASSWORD/ })
+  expect(screen.queryByText(/USERNAME|API_KEY|ops@example.com/)).toBeNull()
+  await user.click(option)
+  expect(onChange).toHaveBeenCalledWith('secretRef://platform/vault/service-account#PASSWORD')
+  expect(api.revealVaultItem).not.toHaveBeenCalled()
 })

@@ -6,6 +6,7 @@ import {
   parseAuthBundleMode,
   type AuthBundleMode,
 } from '@jx/auth-bundle'
+import { wechatBindingPlugin } from '@jx/auth-wechat/account'
 import { accountConnectionsPlugin } from '@jx/connections/account'
 import type { AuthMethodId } from '@jx/platform/contracts'
 import { createStandaloneHost, type StandaloneHost, type ThemeScheme } from '@jx/platform/standalone'
@@ -30,9 +31,13 @@ export async function createAuthHost(options: {
     mountSprite: options.mountSprite ?? true,
   })
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}
+  host.ctx.provide('jx.auth.slots', host.slots)
+  host.ctx.provide('jx.account.pages', host.pages)
+  host.ctx.provide('jx.account.slots', host.slots)
   await Promise.all([
+    host.ctx.plugin(wechatBindingPlugin),
     mountAuthBundle(host.ctx, {
-      mode: options.bundleMode ?? parseAuthBundleMode(env.VITE_JX_AUTH_BUNDLE),
+      mode: options.bundleMode ?? parseAuthBundleMode(import.meta.env.VITE_JX_AUTH_BUNDLE),
       channels: options.channels ?? parseAuthBundleChannels(env.VITE_JX_AUTH_CHANNELS),
     }),
     host.ctx.plugin(accountConnectionsPlugin),

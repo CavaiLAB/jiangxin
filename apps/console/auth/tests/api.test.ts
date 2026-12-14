@@ -340,3 +340,32 @@ it('取消的 fetch 抛出 TypeError 时仍识别为取消，实际断网照常�
   await expect(api.loginDirectory('console', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
   await expect(api.loginDirectory('console', new AbortController().signal)).rejects.toBeInstanceOf(IdentityNetworkError)
 })
+
+describe('微信账号绑定接口', () => {
+  it('服务未开放或响应不合法时不把账号显示为未绑定', async () => {
+    const { fetch } = scripted(json(404, {}), json(200, { bound: 'false' }), json(200, { bound: true }))
+    const api = createIdentityApi({ fetch })
+    await expect(api.wechatBinding()).rejects.toMatchObject({ status: 404 })
+    await expect(api.wechatBinding()).rejects.toBeInstanceOf(IdentityNetworkError)
+    await expect(api.wechatBinding()).resolves.toEqual({ bound: true })
+  })
+
+  it('绑定与解绑走防伪校验，仅接受短期有效的图片数据', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo='
+    const { fetch, calls } = scripted(
+      csrf(), json(200, { qr_image: 'https://example.org/qr', expires_in: 60 }),
+      csrf(), json(200, { qr_image: png, expires_in: 0 }),
+      csrf(), json(200, { qr_image: png, expires_in: 60 }),
+      csrf(), new Response(null, { status: 204 }),
+    )
+    const api = createIdentityApi({ fetch })
+    await expect(api.bindWechat()).rejects.toBeInstanceOf(IdentityNetworkError)
+    await expect(api.bindWechat()).rejects.toBeInstanceOf(IdentityNetworkError)
+    const ticket = await api.bindWechat()
+    expect(ticket.image.type).toBe('image/png')
+    expect(ticket.expiresIn).toBe(60)
+    await api.unbindWechat()
+    expect(calls.at(-1)?.url).toBe('/api/identity/wechat/binding/remove')
+    expect(calls.filter(call => call.url.endsWith('/csrf'))).toHaveLength(4)
+  })
+})

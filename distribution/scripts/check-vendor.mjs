@@ -14,6 +14,7 @@
 // 逐个文件比：文件清单、可执行位、内容都要一样。锁文件里记的完整性校验值，要和入库的 tarball 本身对得上
 // （npm ci 核的就是这个）。只用 Node 自带模块。
 
+import { checkClientPackage } from '../../tools/verify-plugin-artifact.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -147,7 +148,7 @@ try {
     }
 
     // 从源码重新构建、打包，与入库的比。
-    if (build) run('pnpm', ['run', '--silent', 'build'], dir)
+    if (build) run('pnpm', ['run', '--silent', source.scripts?.['build:dsh'] ? 'build:dsh' : 'build'], dir)
     const out = join(scratch, name.replace(/[@/]/g, '_'))
     run('pnpm', ['pack', '--pack-destination', out], dir, { ...process.env, pnpm_config_pnpmfile: PACK_HOOKS })
     const packed = readdirSync(out).filter((entry) => entry.endsWith('.tgz'))
@@ -159,6 +160,7 @@ try {
 
     // 生成的补丁：找开头写着「从 <包名>@」的那个，正文要等于包里补丁改写插件行以后的样子。
     const entries = readTar(gunzipSync(fresh))
+    checkClientPackage(entries)
     const packedManifest = JSON.parse(entries.get('package/package.json').content.toString('utf8'))
     const patchInPackage = packedManifest.dsh?.bundle?.patch
     const main = String(packedManifest.main ?? '').replace(/^\.\//, '')

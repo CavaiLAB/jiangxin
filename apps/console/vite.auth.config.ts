@@ -1,3 +1,4 @@
+import { profilePlugin } from '../../tools/compose-profile.mjs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -33,7 +34,19 @@ function contentSecurityPolicy(): Plugin {
 export default defineConfig({
   root: fileURLToPath(new URL('./auth', import.meta.url)),
   base: '/login/',
-  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+  plugins: [profilePlugin(), react(), tailwindcss(), {
+    name: 'jx-public-auth-boundary',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue
+        for (const id of Object.keys(chunk.modules)) {
+          if (/\/(?:admin|console-workbench|platform\/apps|plugins\/integrations)\//.test(id))
+            this.error('认证与账号产物引入管理模块 ' + id)
+        }
+      }
+    },
+  }, contentSecurityPolicy()],
   resolve: {
     alias: [{ find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: dshPrimitivesEntry }],
     dedupe: ['react', 'react-dom', 'lucide-react'],

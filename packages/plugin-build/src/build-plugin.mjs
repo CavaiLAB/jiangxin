@@ -33,6 +33,7 @@ import { builtinModules, createRequire } from 'node:module'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
+import { readPlugin } from './manifest.mjs'
 import * as esbuild from 'esbuild'
 import { transform } from 'lightningcss'
 
@@ -145,7 +146,7 @@ function encodeAssetSegment(segment) {
  */
 function clientPlugins(manifest, externals, emittedAssets) {
   const id = manifest.name
-  const assetsDir = join(packageDir, 'src', 'client', 'assets')
+  const assetsDir = join(packageDir, existsSync(join(packageDir, '.kun-plugin/plugin.json')) ? '' : 'src', 'client', 'assets')
 
   /** @type {import('esbuild').Plugin} */
   const purity = {
@@ -328,9 +329,11 @@ async function verifyClientBundle(manifest) {
 
 async function main() {
   const manifest = await readManifest()
-  const hostEntry = firstExisting(['src/index.ts', 'src/index.tsx'])
-  const clientEntry = firstExisting(['src/client/index.ts', 'src/client/index.tsx'])
-  if (hostEntry === undefined && clientEntry === undefined) {
+  const entries = existsSync(join(packageDir, '.kun-plugin/plugin.json')) ? readPlugin(packageDir, manifest) : undefined
+  const entry = role => entries?.[role] && join(packageDir, entries[role])
+  const hostEntry = entries ? entry('host') : firstExisting(['src/index.ts', 'src/index.tsx'])
+  const clientEntry = entries ? entry('client') : firstExisting(['src/client/index.ts', 'src/client/index.tsx'])
+  if (!entries && hostEntry === undefined && clientEntry === undefined) {
     throw new Error('没找到 src/index.ts 或 src/client/index.ts(x)')
   }
   if (clientEntry !== undefined && manifest.dsh?.client?.platform !== 'web') {
@@ -341,6 +344,34 @@ async function main() {
   if (hostEntry !== undefined) configs.push(hostOptions(manifest, hostEntry))
   if (clientEntry !== undefined) configs.push(clientOptions(manifest, clientEntry, emittedAssets))
 
+  if (entries) {
+    for (const config of configs) config.sourcemap = false
+    if (!process.argv.includes('--dsh')) {
+      for (const role of ['admin', 'auth', 'account', 'shared']) {
+        if (!entry(role)) continue
+        configs.push({ entryPoints: { index: entry(role) }, outdir: join(packageDir, 'dist', role),
+          format: 'esm', platform: 'browser', bundle: true, packages: 'external', jsx: 'automatic',
+          loader: { '.png': 'file', '.svg': 'file', '.webp': 'file' }, target: 'es2022' })
+      }
+    }
+    for (const config of configs) {
+      const role = config.outdir === join(packageDir, 'lib')
+        ? config.platform === 'node' ? 'host' : 'client' : basename(config.outdir)
+      config.metafile = true
+      config.plugins = [...(config.plugins ?? []), {
+        name: 'jx-entry-isolation',
+        setup(build) {
+          build.onEnd(({ metafile }) => {
+            for (const path of Object.keys(metafile?.inputs ?? {})) {
+              const rel = relative(packageDir, resolve(path)).split(sep)[0]
+              if (['server','auth','account','admin','host','client'].includes(rel) && role !== rel)
+                throw new Error(role + ' 产物包含 ' + path)
+            }
+          })
+        }
+      }]
+    }
+  }
   if (watch) {
     for (const config of configs) await (await esbuild.context(config)).watch()
     console.log(`[jx-dsh-plugin-build] 监听 ${manifest.name} …`)

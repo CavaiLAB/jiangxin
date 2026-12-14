@@ -1,0 +1,41 @@
+{
+  "name": "@jx/auth-wechat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心认证页微信小程序扫码登录渠道 Cordis 插件（同包附带 miniprogram/ 扫码确认端）。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./auth": "./auth/index.tsx",
+    "./account": "./account/index.tsx",
+    "./admin": "./admin/index.tsx",
+    "./shared": "./shared/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck",
+    "build": "jx-dsh-plugin-build"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:",
+    "@jx/vault": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "@jx/plugin-build": "workspace:*"
+  },
+  "files": [
+    "dist/auth",
+    "dist/account",
+    "dist/admin"
+  ]
+}

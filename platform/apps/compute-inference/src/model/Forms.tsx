@@ -24,40 +24,8 @@ const idPattern = '[a-z0-9][a-z0-9._\\-]{0,95}'
 const tenantId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 function value(data: FormData, name: string) { return String(data.get(name) ?? '').trim() }
 
-export function TextField({ label, hint, ...props }: ComponentProps<typeof FormInput> & { label: string; hint?: string }) {
-  const id = useId()
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <FormInput id={id} {...props} />
-      {hint && <FieldDescription>{hint}</FieldDescription>}
-    </Field>
-  )
-}
-
-export function Choice({ label, current, choices, change, disabled }: {
-  label: string; current: string; choices: { value: string; label: string }[]; change(value: string): void; disabled?: boolean
-}) {
-  const id = useId()
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select items={choices} value={current} disabled={disabled} onValueChange={v => { if (v != null) change(v) }}>
-        <SelectTrigger id={id} className="jx:w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>{choices.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-      </Select>
-    </Field>
-  )
-}
-
-export function Footer({ busy, close, label }: Actions & { label: string }) {
-  return (
-    <div className="editor-footer">
-      <Button variant="outline" type="button" onClick={close} disabled={busy}>取消</Button>
-      <Button variant="primary" type="submit" disabled={busy}>{busy ? '正在保存…' : label}</Button>
-    </div>
-  )
-}
+import { TextField, Footer, Choice } from '@jx/console-workbench/fields'
+export { TextField, Footer, Choice }
 
 interface DraftApiKey {
   rowKey: string
@@ -672,16 +640,9 @@ export function ProviderForm({
                           value={draft.saveVaultId ?? `${upstreamId}-vault`}
                           onChange={e => patch({ saveVaultId: e.target.value })}
                         />
-                        <select
-                          aria-label="保险库环境"
-                          className="jx-native-select"
-                          value={draft.saveVaultEnv ?? 'production'}
-                          onChange={e => patch({ saveVaultEnv: e.target.value as VaultEnvironment })}
-                        >
-                          {(Object.entries(vaultEnvLabels) as [VaultEnvironment, string][]).map(([val, lbl]) => (
-                            <option key={val} value={val}>{lbl}</option>
-                          ))}
-                        </select>
+                        <Choice label="保险库环境" current={draft.saveVaultEnv ?? 'production'}
+                          choices={Object.entries(vaultEnvLabels).map(([value, label]) => ({value, label}))}
+                          change={next => patch({ saveVaultEnv: next as VaultEnvironment })} />
                       </div>
                     )}
                   </>

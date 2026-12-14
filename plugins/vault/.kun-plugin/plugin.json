@@ -1,0 +1,35 @@
+{
+  "$schema": "https://kun.dev/schemas/plugin/v2",
+  "id": "jx.vault",
+  "version": "0.1.0",
+  "description": "平台配置凭据管理与凭据引用选择器",
+  "author": {
+    "name": "Jiangxin"
+  },
+  "license": "MIT",
+  "interface": {
+    "displayName": "vault",
+    "category": "platform"
+  },
+  "inject": [],
+  "provides": [],
+  "scopes": [
+    "global"
+  ],
+  "policy": {
+    "tier": "system",
+    "sandbox": "none",
+    "authentication": "ON_INSTALL",
+    "required": true
+  },
+  "x-jiangxin": {
+    "entries": {
+      "admin": "./admin/index.tsx",
+      "shared": "./shared/index.ts"
+    },
+    "backend": {
+      "kind": "binding",
+      "component": "kun.vault"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "auth-standalone",
+  "plugins": [
+    "jx.auth-setup-standalone"
+  ],
+  "configuration": "local",
+  "optional": []
+}

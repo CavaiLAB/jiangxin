@@ -137,7 +137,11 @@ class Browser {
  * @returns {Promise<{ ok: true, first: string } | { ok: false, status: number }>}
  */
 async function passwordLogin(browser, { identifier, password, newPassword: next, tenantId }) {
-  let reply = await browser.post('api/identity/login', { client_id: SEED_CLIENT, identifier, password, tenant_id: tenantId ?? null })
+  // 单企业模式下普通登录会自动进入默认企业。只有平台运营种子请求独立的平台会话。
+  const operator = identifier === OPERATOR.username && tenantId === undefined
+  let reply = await browser.post('api/identity/login', {
+    client_id: SEED_CLIENT, identifier, password, tenant_id: tenantId ?? null, ...(operator && { platform_login: true }),
+  })
   if (reply.status !== 200) return { ok: false, status: reply.status }
   const first = reply.body.status
   for (let step = 0; step < 3 && reply.body.status !== 'authenticated'; step += 1) {
@@ -146,7 +150,8 @@ async function passwordLogin(browser, { identifier, password, newPassword: next,
       reply = await browser.post('api/identity/login/password', { ticket: reply.body.ticket, new_password: next })
     } else if (reply.body.status === 'selection_required') {
       const choices = Array.isArray(reply.body.choices) ? reply.body.choices : []
-      const choice = choices.find((item) => tenantId === undefined || item.tenant_id === tenantId)
+      // 首次初始化会把平台运营同时绑定到默认企业，列表第一项可能是企业身份。
+      const choice = choices.find((item) => tenantId === undefined ? item.platform === true : item.tenant_id === tenantId)
       if (choice === undefined) throw new Error(`${identifier} 的工作空间里没有要选的那一个`)
       reply = await browser.post('api/identity/login/select', { ticket: reply.body.ticket, membership_id: choice.membership_id })
     } else {

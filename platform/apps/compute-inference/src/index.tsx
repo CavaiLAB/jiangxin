@@ -9,7 +9,6 @@ import {
   Files,
   Layers3,
   LayoutDashboard,
-  LockKeyhole,
   Radio,
   ShieldCheck,
   Wallet,
@@ -36,7 +35,6 @@ import { ComputeView, MonitoringView, OverviewView, UsageView } from './inferenc
 import type { ModelGatewayApi } from './model/api'
 import { createModelServicesRoute } from './model/model-page'
 import { createPlayground } from './model/playground'
-import { createVaultRoute } from './model/vault-page'
 import { computeInferencePermissionLabels, createComputeInferencePermissionsPage } from './permissions'
 
 export * from './model/index'
@@ -101,7 +99,6 @@ function resolveComputeInferenceApi(ctx: Context): {
   api: ComputeInferenceApi
   hasHostInference: boolean
   hasHostPlayground: boolean
-  hasHostVault: boolean
 } {
   const extras = ctx as Context & HostContextExtras
   const base = extras['jx.computeInferenceApi'] ?? createComputeInferenceApi()
@@ -135,7 +132,6 @@ function resolveComputeInferenceApi(ctx: Context): {
     api,
     hasHostInference: extras['jx.inferenceApi'] !== undefined || !hostModel,
     hasHostPlayground: Boolean(mergedModel.playgroundModels && mergedModel.playgroundChat),
-    hasHostVault: Boolean(mergedModel.vaultItems),
   }
 }
 
@@ -154,10 +150,10 @@ export const computeInferencePlugin = {
   name: 'jx.compute-inference',
   inject: ['jx.pages'] as const,
   apply(ctx: Context) {
-    const { api, hasHostInference, hasHostPlayground, hasHostVault } = resolveComputeInferenceApi(ctx)
+    const { api, hasHostInference, hasHostPlayground } = resolveComputeInferenceApi(ctx)
 
     const byId: Record<
-      ComputeInferenceRoute,
+      Exclude<ComputeInferenceRoute, 'vault'>,
       {
         Icon: LucideIcon
         permission?: Permission
@@ -177,11 +173,6 @@ export const computeInferencePlugin = {
         audience: 'workspace',
         enabled: hasHostPlayground,
         make: () => createPlayground(api.model),
-      },
-      vault: {
-        Icon: LockKeyhole,
-        enabled: hasHostVault,
-        make: () => createVaultRoute(api.model),
       },
       'inference-overview': {
         Icon: LayoutDashboard,
@@ -232,8 +223,9 @@ export const computeInferencePlugin = {
       },
     }
 
-    const specs: MenuMountSpec[] = manifest.menus.map(m => {
-      const id = m.id as ComputeInferenceRoute
+    // 保留历史菜单和授权编码，页面由独立的保险库插件注册。
+    const specs: MenuMountSpec[] = manifest.menus.filter(m => m.id !== 'vault').map(m => {
+      const id = m.id as Exclude<ComputeInferenceRoute, 'vault'>
       const def = byId[id]
       if (!def) throw new Error('算力与推理清单缺少视图定义 ' + m.id)
       return {
@@ -248,7 +240,7 @@ export const computeInferencePlugin = {
       }
     })
 
-    specs.forEach(({ id, menuCode, label, Icon, permission, audience, enabled, Component }, index) => {
+    specs.forEach(({ id, menuCode, label, Icon, permission, audience, enabled, Component }) => {
       if (!enabled) return
       ctx.effect(
         () =>
@@ -259,7 +251,7 @@ export const computeInferencePlugin = {
             menuCode,
             group: manifest.name,
             label,
-            order: 120 + index,
+            order: 120 + manifest.menus.findIndex(m => m.id === id),
             permission,
             audience,
             icon: () => <Icon aria-hidden="true" />,

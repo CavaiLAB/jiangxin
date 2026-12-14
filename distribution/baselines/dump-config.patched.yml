@@ -1383,3 +1383,6 @@
   name: file://<发行目录>/node_modules/@jx/enterprise-workbench/lib/index.js
   config:
     latencyMs: !!js Number(process.env.JX_WORKBENCH_LATENCY_MS ?? 0)
+# == <发行目录>/patches/81-jx-connections.yml
+- id: jx-connections
+  name: file://<发行目录>/node_modules/@jx/connections/lib/index.js
