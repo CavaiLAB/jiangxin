@@ -36,3 +36,11 @@ targetRules = ["generic-api-key"]
 paths = ['''^design/desktop-login/invite-and-org-flow\.html$''']
 regexTarget = "match"
 regexes = ['''inv_9f3a8c2e71b0''']
+
+[[allowlists]]
+description = "首启表单单测中两次键入并断言提交内容的固定示例密码，API 由测试替身实现"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/console/auth/tests/first-run\.test\.tsx$''']
+regexTarget = "secret"
+regexes = ['''^My\-Strong\-Pass\-01$''']
