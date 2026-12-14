@@ -3,12 +3,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createApi, type OperationsApi, type WeaverConnectorConfig, type WeaverConnectorInput,
+  createApi, RequestError, type OperationsApi, type WeaverConnectorConfig, type WeaverConnectorInput,
 } from '../src/api'
 import { currentRoute, routePath } from '../src/console-route'
 import { OrganizationDirectory } from '../src/pages/OrganizationDirectory'
 import { UsersManagement } from '../src/pages/UsersManagement'
-import { WeaverConnector } from '../src/pages/WeaverConnector'
+import { WeaverConnector, WeaverQuickSyncModal } from '../src/pages/WeaverConnector'
 
 afterEach(() => {
   cleanup()
@@ -95,6 +95,37 @@ describe('泛微 OA (Ecology 9) 连接器与目录同步工作台', () => {
     expect(calls.some(c => c.url === '/api/integrations/org-console/t-factory/weaver/register' && c.method === 'POST')).toBe(true)
     expect(calls.some(c => c.url === '/api/integrations/org-console/t-factory/weaver/probe' && c.method === 'POST')).toBe(true)
     expect(calls.some(c => c.url === '/api/integrations/org-console/t-factory/weaver/sync' && c.method === 'POST')).toBe(true)
+  })
+
+  it('缺少连接器接口时保留企业选择和复查，接口就绪才允许提交', async () => {
+    const user = userEvent.setup()
+    const weaverConnector = vi.fn().mockRejectedValueOnce(new RequestError(404)).mockResolvedValue(sampleWeaverConfig())
+    const api = { spaces: vi.fn().mockResolvedValue({ items: [
+      { tenantId: 't-factory', code: 'factory', name: '制造空间', status: 'active' },
+    ] }), weaverConnector }
+    const onAccessError = vi.fn()
+    render(<WeaverConnector api={api} route="weaver-connector" navigate={vi.fn()} onAccessError={onAccessError} />)
+    await screen.findByText('当前空间暂时无法使用泛微 OA 连接器')
+    expect(screen.queryByRole('button', { name: '立即同步组织与人员' })).toBeNull()
+    expect(screen.queryByText('保存连接与同步配置')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '重新检查' }))
+    await screen.findByText('保存连接与同步配置')
+    expect(weaverConnector).toHaveBeenCalledTimes(2)
+    expect(onAccessError).not.toHaveBeenCalled()
+  })
+
+  it('快捷同步缺接口时不允许执行，复查时的权限错误仍上报', async () => {
+    const user = userEvent.setup()
+    const forbidden = new RequestError(403)
+    const onError = vi.fn()
+    const api = { weaverConnector: vi.fn().mockRejectedValueOnce(new RequestError(404)).mockRejectedValue(forbidden) }
+    render(<WeaverQuickSyncModal api={api} tenant="t-factory" onError={onError}
+      close={vi.fn()} onSynced={vi.fn()} navigate={vi.fn()} />)
+    await screen.findByText('当前空间暂时无法使用泛微 OA 连接器')
+    expect(screen.queryByText('立即增量同步')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '重新检查' }))
+    await screen.findByRole('alert')
+    expect(onError).toHaveBeenCalledWith(forbidden)
   })
 
   it('连接器工作台支持连通性探测、RSA 注册握手、目录同步及 OAuth2 / E9 Token 模式切换保存', async () => {

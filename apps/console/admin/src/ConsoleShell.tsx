@@ -192,8 +192,10 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
 
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
-      if (event.defaultPrevented || lockCode || lockPrompt || event.repeat || event.isComposing ||
-        document.querySelector('[aria-modal=true], [role=dialog]:not([hidden]), [role=menu], [role=listbox], .jx-sidebar-popover')) return
+      if (event.defaultPrevented || lockCode || lockPrompt || event.repeat || event.isComposing) return
+      if (event.key !== 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) return
+      const overlays = document.querySelectorAll<HTMLElement>('[aria-modal=true], [role=dialog], [role=menu], [role=listbox], .jx-sidebar-popover')
+      if (Array.from(overlays).some(el => !el.hidden && (el.checkVisibility?.() ?? true))) return
       if (event.key === 'Escape' && full && !search && !profile && !settings && !message && !theme && !account) {
         event.preventDefault()
         restore()
@@ -285,7 +287,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       title={!canCollapseSidebar ? undefined : appearance.collapsed ? (isEnglish ? 'Expand sidebar' : '展开侧栏') : (isEnglish ? 'Collapse sidebar' : '收起侧栏')} onClick={() => change({ collapsed: !appearance.collapsed })} icon={<PanelLeft size={16} />} /> : null
 
   return <div className="console-shell"
-    data-layout={appearance.layout} data-full={full} data-sidebar={hasSidebar} data-single-page={singleContextualPage || undefined} data-header={hasHeader}
+    data-layout={appearance.layout} data-locale={appearance.locale} data-full={full} data-sidebar={hasSidebar} data-single-page={singleContextualPage || undefined} data-header={hasHeader}
     data-collapsed={appearance.collapsed} data-hover-expand={appearance.hoverExpand} data-collapsed-title={appearance.collapsedTitle}
     data-semi-sidebar={appearance.semiDarkSidebar} data-semi-header={appearance.semiDarkHeader}
     data-nav-style={appearance.navStyle} data-compact={appearance.contentWidth === 'compact'}
@@ -410,7 +412,8 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       {appearance.footer && <footer className="jx-console-footer">{footerText}</footer>}
     </div>
     {(!hasHeader || full) && <Button className="jx-restore-button" variant="outline" onClick={restore}
-      title={isEnglish ? 'Restore layout (Esc)' : '还原布局（Esc）'} icon={<Minimize size={16} />}>
+      aria-keyshortcuts={full ? 'Escape' : undefined}
+      title={isEnglish ? (full ? 'Restore layout (Esc)' : 'Restore layout') : (full ? '还原布局（Esc）' : '还原布局')} icon={<Minimize size={16} />}>
       {isEnglish ? 'Restore layout' : '还原布局'}{full && <kbd aria-hidden>Esc</kbd>}</Button>}
     {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
       <Button variant="primary" className="jx-pref-floating" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={17} />} />}

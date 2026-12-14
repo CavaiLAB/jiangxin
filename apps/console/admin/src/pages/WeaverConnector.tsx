@@ -3,7 +3,7 @@ import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   Building2, Check, Copy, ExternalLink, KeyRound, Network, RefreshCw, ShieldCheck, Unplug,
 } from 'lucide-react'
-import type { JxPageProps } from '@jx/platform/contracts'
+import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import type {
   OperationsApi, WeaverAccountMatchRule, WeaverConnectorConfig, WeaverConnectorInput,
   WeaverProbeResult, WeaverSsoMode, WeaverSubjectField, WeaverSyncSummary,
@@ -131,6 +131,30 @@ function toPayload(draft: DraftFormState, revision: number): WeaverConnectorInpu
   }
 }
 
+// 未安装连接器接口的身份服务仍可使用组织管理。只处理读取时的缺失，权限、网络及写入错误照常上报。
+function useWeaverConfig(api: Partial<OperationsApi>, tenant: string, onError: (error: unknown) => void) {
+  return useRead('weaver-connector:' + tenant, async signal => {
+    if (!api.weaverConnector) return null
+    try {
+      return await api.weaverConnector(tenant, signal)
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 404) return null
+      throw error
+    }
+  }, onError)
+}
+
+function WeaverReadStatus({ state }: { state: ReturnType<typeof useWeaverConfig> }) {
+  if (state.data !== null) return <ReadStatus state={state} />
+  return <div role="status" className="jx-weaver-unavailable">
+    <Unplug size={26} aria-hidden />
+    <strong>当前空间暂时无法使用泛微 OA 连接器</strong>
+    <p>请核对企业空间，并联系管理员确认泛微 E9 接口已开通。<br />开通后即可配置单点登录，同步组织和人员。</p>
+    <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} disabled={state.pending}
+      onClick={state.refresh}>{state.pending ? '正在检查…' : '重新检查'}</Button>
+  </div>
+}
+
 export function WeaverConnector({ api, onAccessError, navigate }: JxPageProps & { api: Partial<OperationsApi> }) {
   const { tenant, items, locked, select, spaces } = useSpace(api, onAccessError)
   return (
@@ -170,11 +194,7 @@ function WeaverConnectorWorkbench({
   const [probeResult, setProbeResult] = useState<WeaverProbeResult | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  const state = useRead(
-    'weaver-connector:' + tenant,
-    signal => api.weaverConnector?.(tenant, signal),
-    onError,
-  )
+  const state = useWeaverConfig(api, tenant, onError)
   const action = useAction(onError)
 
   const config = state.data
@@ -268,44 +288,46 @@ function WeaverConnectorWorkbench({
 
   return (
     <>
-      <div className="jx-work-toolbar jx-work-title">
+      <div className="jx-work-toolbar jx-work-title jx-weaver-title">
         <div>
           <h2>泛微 OA 连接器（Ecology 9）</h2>
           <p className="jx-muted">
-            对接泛微 Ecology 9（9.00.2303 等版本）拉取分部、部门、岗位与主次兼职人员，并将泛微统一认证挂载为企业空间单点登录方式。
+            同步分部、部门、岗位与人员，配置企业空间单点登录。
           </p>
         </div>
         <div className="jx-tools">
           {(!locked || spaces.length > 1) && (
             <SpacePicker items={spaces} tenant={tenant} change={selectSpace} disabled={locked} />
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={action.busy || !config?.baseUrl}
-            onClick={handleProbe}
-            icon={<Network size={14} />}
-          >
-            测试连通性
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={action.busy || !config?.baseUrl || !config?.syncAppId}
-            onClick={handleRegister}
-            icon={<KeyRound size={14} />}
-          >
-            RSA 注册握手
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={action.busy || !config?.baseUrl || !config?.syncAppId}
-            onClick={handleSync}
-            icon={<RefreshCw size={14} />}
-          >
-            立即同步组织与人员
-          </Button>
+          {config && <>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={action.busy || !config?.baseUrl}
+              onClick={handleProbe}
+              icon={<Network size={14} />}
+            >
+              测试连通性
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={action.busy || !config?.baseUrl || !config?.syncAppId}
+              onClick={handleRegister}
+              icon={<KeyRound size={14} />}
+            >
+              RSA 注册握手
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={action.busy || !config?.baseUrl || !config?.syncAppId}
+              onClick={handleSync}
+              icon={<RefreshCw size={14} />}
+            >
+              立即同步组织与人员
+            </Button>
+          </>}
         </div>
       </div>
 
@@ -358,7 +380,7 @@ function WeaverConnectorWorkbench({
           上次同步异常：{config.lastSyncSummary.errorMessage}
         </div>
       )}
-      <ReadStatus state={state} />
+      <WeaverReadStatus state={state} />
 
       {config && draft && (
         <>
@@ -375,7 +397,7 @@ function WeaverConnectorWorkbench({
           </div>
 
           {tab === 'config' && (
-            <form className="jx-work-form" onSubmit={handleSave} aria-label="泛微连接与组织同步配置">
+            <form className="jx-work-form jx-weaver-form" onSubmit={handleSave} aria-label="泛微连接与组织同步配置">
               <div className="jx-split-panels">
                 <article className="jx-service-card">
                   <h3><Building2 size={16} aria-hidden /> 基础连接与出网白名单</h3>
@@ -574,7 +596,7 @@ function WeaverConnectorWorkbench({
           )}
 
           {tab === 'sso' && (
-            <form className="jx-work-form" onSubmit={handleSave} aria-label="泛微单点登录配置">
+            <form className="jx-work-form jx-weaver-form" onSubmit={handleSave} aria-label="泛微单点登录配置">
               <div className="jx-split-panels">
                 <article className="jx-service-card">
                   <h3><KeyRound size={16} aria-hidden /> 泛微单点登录协议与凭据</h3>
@@ -707,7 +729,7 @@ function WeaverConnectorWorkbench({
           )}
 
           {tab === 'guide' && (
-            <div className="jx-split-panels">
+            <div className="jx-split-panels jx-weaver-guide">
               <article className="jx-service-card">
                 <div className="jx-work-toolbar">
                   <h3><ShieldCheck size={16} aria-hidden /> 一、组织同步许可证与 IP 白名单（交由泛微 DBA / 运维）</h3>
@@ -760,11 +782,7 @@ export function WeaverQuickSyncModal({
   navigate(route: string): void
   onError(error: unknown): void
 }) {
-  const state = useRead(
-    'weaver-quick:' + tenant,
-    signal => api.weaverConnector?.(tenant, signal),
-    onError,
-  )
+  const state = useWeaverConfig(api, tenant, onError)
   const action = useAction(onError)
   const [summary, setSummary] = useState<WeaverSyncSummary | null>(null)
 
@@ -787,7 +805,7 @@ export function WeaverQuickSyncModal({
     <Modal open title="从泛微 OA 同步组织与人员" closeLabel="关闭" onClose={() => { if (!action.busy) close() }} className="jx-work-modal">
       <PortalContainerProvider>
         <div className="jx-work-form">
-          <ReadStatus state={state} />
+          <WeaverReadStatus state={state} />
           {config && !ready && (
             <p>
               当前企业空间尚未完成泛微 Ecology 9 连接器配置（需填写泛微 OA 地址与组织同步许可证 <code>APPID</code>）。

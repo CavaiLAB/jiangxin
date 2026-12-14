@@ -216,8 +216,12 @@ it('英文导航与更多菜单、固定和收藏、最大化与 Esc 恢复始�
   expect(await screen.findByRole('dialog', { name: '全局搜索' })).toBeTruthy()
   await user.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(screen.getByRole('button', { name: 'Restore layout' })).toBeTruthy()
-  await user.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'Restore layout' }).getAttribute('aria-keyshortcuts')).toBe('Escape')
+  const closedSelect = document.createElement('div')
+  closedSelect.setAttribute('role', 'listbox')
+  closedSelect.hidden = true
+  document.body.append(closedSelect)
+  try { await user.keyboard('{Escape}') } finally { closedSelect.remove() }
   expect(await screen.findByRole('button', { name: 'Maximize workspace' })).toBeTruthy()
   await click('Maximize workspace')
   await click('Restore layout')
