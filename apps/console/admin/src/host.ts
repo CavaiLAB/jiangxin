@@ -1,7 +1,7 @@
 import { nativeApplications } from './applications'
 import { createElement } from 'react'
 import {
-  AppWindow, BellRing, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  AppWindow, BellRing, Building2, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
   Network, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
 import {
@@ -26,8 +26,10 @@ import { PermissionGroups } from './pages/PermissionGroups'
 import { PermissionsManagement } from './pages/PermissionsManagement'
 import { RolesManagement } from './pages/RolesManagement'
 import { UsersManagement } from './pages/UsersManagement'
+import { WeaverConnector } from './pages/WeaverConnector'
 
 const baseSystemWorkbenches = [
+  { id: 'weaver-connector', routes: ['weaver-connector'], label: '泛微 OA 连接器', group: '企业目录与认证', Icon: Building2, View: WeaverConnector, order: 35 },
   { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
   { id: 'users', routes: ['users', 'invitations', 'manager-invitation', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
   { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },

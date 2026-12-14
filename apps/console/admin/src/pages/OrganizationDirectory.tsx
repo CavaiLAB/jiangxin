@@ -12,6 +12,7 @@ import type {
 } from '../api'
 import { AssignmentFields, MemberTable, type ExternalMemberSearch } from './Members'
 import { BatchImportModal, exportDirectEntityCsv } from './permission-import-export'
+import { WeaverQuickSyncModal } from './WeaverConnector'
 import {
   Badge, CheckList, collectSubtreeIds, EmptyBox, field, HelpTip, PortalContainerProvider,
   ReadStatus, required, Segments, SelectBox, SelectField, SpacePicker, Table, TableScope, TableSettings, TreeSelectField,
@@ -252,6 +253,7 @@ function DirectoryView({
   const [orgEditor, setOrgEditor] = useState<{ mode: 'create' | 'edit'; target?: Organization; parentId?: string } | null>(null)
   const [posEditor, setPosEditor] = useState<{ mode: 'create' | 'edit'; target?: Position } | null>(null)
   const [importModal, setImportModal] = useState<ImportEntityType | null>(null)
+  const [weaverSyncOpen, setWeaverSyncOpen] = useState(false)
   const [dutyPosition, setDutyPosition] = useState<Position | null>(null)
   const [userPickerOpen, setUserPickerOpen] = useState(false)
   const [rolePickerOpen, setRolePickerOpen] = useState(false)
@@ -421,6 +423,7 @@ function DirectoryView({
                   workspace?.setInvitationTarget({ tenantId: tenant, organizationId: organization.id, positionId: position?.id })
                   navigate('manager-invitation')
                 }}>邀请成员</Button>
+                <Button size="sm" variant="outline" onClick={() => setWeaverSyncOpen(true)} icon={<RefreshCw size={14} />}>泛微同步</Button>
               </>} />
           : <TableScope>
               <div className="jx-work-toolbar jx-table-action-bar">
@@ -485,6 +488,15 @@ function DirectoryView({
       api={api}
       close={() => setImportModal(null)}
       onImported={() => { directory.refresh(); updateMembers(v => v + 1) }}
+      onError={onError}
+    />}
+
+    {weaverSyncOpen && <WeaverQuickSyncModal
+      api={api}
+      tenant={tenant}
+      close={() => setWeaverSyncOpen(false)}
+      onSynced={() => { directory.refresh(); updateMembers(v => v + 1) }}
+      navigate={navigate}
       onError={onError}
     />}
 

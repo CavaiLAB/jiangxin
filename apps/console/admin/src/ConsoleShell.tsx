@@ -25,13 +25,13 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (page?.appCode && page.appCode !== 'mainSystem') return 'app:' + page.appCode
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
-  if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
+  if (['auth-apps', 'integrations', 'connectors', 'weaver-connector'].includes(page.id)) return 'integrations'
   return 'system'
 }
 const english: Record<string, string> = {
   home: 'Overview', 'app-center': 'App center',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
-  'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
+  'system-strategy': 'System policies', connectors: 'Connectors', 'weaver-connector': 'Weaver OA', 'org-directory': 'Organizations',
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
   identities: 'Identities', permissions: 'Permissions', 'permission-groups': 'Permission groups',
   actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',
