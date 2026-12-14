@@ -328,6 +328,10 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
 
 it('skill-package-utils 支持中文标识生成、浏览器 ZIP 解压、含 mcp_config.json 的复合插件包识别与三格快写合成', async () => {
   expect(deriveSkillSlug('')).toBe('skill-custom')
+  expect(deriveSkillSlug('---Line  01 / 质检 --Final--')).toBe('line-01-final')
+  expect(deriveSkillSlug('---Admin---')).toBe('skill-admin')
+  expect(deriveSkillSlug('A'.repeat(39) + ' / test')).toBe('a'.repeat(39))
+  expect(deriveSkillSlug('---')).toMatch(/^skill-[0-9a-f]{6}$/)
   expect(deriveSkillSlug('123-line-check')).toBe('skill-123-line-check')
   expect(deriveSkillSlug('产线异常归因助手')).toMatch(/^skill-[0-9a-f]{6}$/)
   expect(deriveSkillSlug('MES Equipment Check 2026')).toBe('mes-equipment-check-2026')

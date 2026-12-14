@@ -58,10 +58,8 @@ export function deriveSkillSlug(rawName: string, fallbackPrefix = 'skill'): stri
   const trimmed = rawName.trim()
   if (!trimmed) return `${fallbackPrefix}-custom`
 
-  const ascii = trimmed
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  // 只连接已有的单词段，首尾和连续的分隔符都不用再次扫描。
+  const ascii = trimmed.toLowerCase().match(/[a-z0-9]+/g)?.join('-') ?? ''
 
   let candidate = ascii
   if (!candidate || candidate.length < 2) {
