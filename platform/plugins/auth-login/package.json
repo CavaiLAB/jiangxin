@@ -1,0 +1,32 @@
+{
+  "name": "@jx/auth-login",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心工业平台登录界面 Cordis 插件：统一承载 /login 授权登录卡片、紧凑客户端卡片与 /admin 分栏控制台登录界面。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./shell": "./src/shell/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "clsx": "catalog:",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

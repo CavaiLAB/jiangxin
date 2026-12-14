@@ -1,3 +1,4 @@
+import { applicationManifests } from '../applications'
 import { useContext, useEffect, useId, useState, type CSSProperties } from 'react'
 import { Button, Menu, Switch, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
@@ -110,9 +111,11 @@ function MenusWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
     map.set('mainSystem', { code: 'mainSystem', name: '平台管理后台', enabled: true })
     map.set('dsh_client', { code: 'dsh_client', name: 'DSH 客户端', enabled: true })
     for (const a of appsCatalogState.data?.items ?? []) {
+      if (applicationManifests.has(a.code) && selectedAppCode !== a.code) continue
       map.set(a.code, { code: a.code, name: a.name, enabled: a.enabled })
     }
     for (const a of menusState.data?.apps ?? []) {
+      if (applicationManifests.has(a.appCode) && selectedAppCode !== a.appCode) continue
       if (!map.has(a.appCode)) {
         map.set(a.appCode, { code: a.appCode, name: a.appName || a.appCode, enabled: a.enabled ?? true })
       }
@@ -327,8 +330,8 @@ function MenusWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
             <strong>{item.name}</strong>
             {item.isMain && <Badge tone="neutral">核心</Badge>}
           </div>,
-          <code>{item.code}</code>,
-          item.urlAddress || item.pageAddress || '—',
+          <code className="jx-menu-id" title={item.code}>{item.code}</code>,
+          <span className="jx-menu-route" title={item.urlAddress || item.pageAddress || undefined}><bdi dir="ltr">{item.urlAddress || item.pageAddress || '—'}</bdi></span>,
           item.hidden ? '是' : '否',
           renderMenuIcon(item.icon || (isDir ? 'Folder' : 'FileCode2'), 16),
           MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`,

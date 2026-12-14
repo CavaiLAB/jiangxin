@@ -1,3 +1,4 @@
+import { AccountPasswordPage } from './pages/account-password.tsx'
 import { AccountConnectionsPage } from './pages/account-connections.tsx'
 import { matchRoute } from './lib/entry.ts'
 import { ConnectorPage } from './pages/connector-page.tsx'
@@ -12,6 +13,8 @@ import { SelectTenantPage } from './pages/select-tenant-page.tsx'
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   const route = matchRoute(pathname)
   switch (route.page) {
+    case 'account-password':
+      return <AccountPasswordPage />
     case 'account-connections':
       return <AccountConnectionsPage />
     case 'setup':

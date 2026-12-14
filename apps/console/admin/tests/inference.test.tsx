@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { permissionName, type Deployment } from '@jx/inference'
+import { permissionName, type Deployment } from '@jx/compute-inference'
 import { createConsoleHost } from '../src/host'
 import { createApi } from '../src/api'
 import { App } from '../src/App'
@@ -208,7 +208,7 @@ test('导航描述符携带权限点，缺少权限不展示菜单，直接访�
   const host = await createConsoleHost(api)
   try {
     const pages = host.pages.list().filter(page => page.group === '算力与推理')
-    expect(pages).toHaveLength(7)
+    expect(pages).toHaveLength(11)
     expect(pages.find(page => page.id === 'inference-limits')?.permission).toBe(permissionName('limit:read'))
     expect(pages.find(page => page.id === 'inference-deployments')?.permission).toBe(permissionName('deployment:read'))
     history.replaceState(null, '', '/admin/?section=inference-deployments')

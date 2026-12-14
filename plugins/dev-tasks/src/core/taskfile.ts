@@ -302,7 +302,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 const NON_PRINTABLE = /[^\t\n\r\x20-\x7e\x85\xa0-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u
 
 /** 看不见的格式字符：零宽字符、双向控制符、BOM 等。署名里拦掉，免得两个看起来一样的名字其实不同。 */
-const INVISIBLE = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u
 
 /**
  * 头部里不加引号的值会被 YAML（PyYAML 照 YAML 1.1）读成别的类型的写法：布尔、空值、整数、浮点、
@@ -323,6 +323,14 @@ export function readsAsNonString(value: string): boolean {
   return YAML_IMPLICIT.some(re => re.test(value))
 }
 
+/** 可能被 YAML 或 pm.py 的简易解析器转成其他类型的标量，用引号保留文字。
+ * 两种解析器都认识外层双引号，但简易解析器不处理转义。含双引号或反斜杠的普通标量本身就是文字。
+ */
+function yamlText(value: string): string {
+  const ambiguous = readsAsNonString(value) || /^[-+.~<=\p{Nd}]/u.test(value)
+  return ambiguous && !/["\\]/.test(value) ? `"${value}"` : value
+}
+
 /**
  * 署名，照 pm.py 的 require_actor：不空、不是 someone、没有空白和全角冒号。
  * 另外拦引号、反斜杠和控制字符：owner 写在双引号里，pm.py 不转义。
@@ -334,10 +342,10 @@ export function checkActor(value: unknown): string {
   const actor = value.trim()
   if (actor === '' || actor === 'someone') throw new TaskFileError('invalid-input', '署名要写实际的人名或代理名，不能空着或写 someone')
   if (actor.length > 64) throw new TaskFileError('invalid-input', '署名太长了，最多 64 个字')
-  if (/\s/.test(actor) || actor.includes('：') || /["\\]/.test(actor) || CONTROL.test(actor)) {
+  if (/\s/.test(actor) || actor.includes('：') || /["\\]/.test(actor) || CONTROL.test(value)) {
     throw new TaskFileError('invalid-input', '署名里不能有空白、全角冒号、引号或反斜杠')
   }
-  if (NON_PRINTABLE.test(actor) || INVISIBLE.test(actor)) throw new TaskFileError('invalid-input', '署名里不能有看不见的字符或特殊字符')
+  if (NON_PRINTABLE.test(value) || INVISIBLE.test(value)) throw new TaskFileError('invalid-input', '署名里不能有看不见的字符或特殊字符')
   return actor
 }
 
@@ -352,8 +360,8 @@ export function checkLine(value: unknown, label: string, max: number): string {
   const line = value.trim()
   if (line === '') throw new TaskFileError('invalid-input', `${label}不能是空的`)
   if (line.length > max) throw new TaskFileError('invalid-input', `${label}太长了，最多 ${max} 个字`)
-  if (CONTROL.test(line)) throw new TaskFileError('invalid-input', `${label}只能是一行，不能带换行或控制字符`)
-  if (NON_PRINTABLE.test(line)) throw new TaskFileError('invalid-input', `${label}里有不能写进任务文件的特殊字符`)
+  if (CONTROL.test(value)) throw new TaskFileError('invalid-input', `${label}只能是一行，不能带换行或控制字符`)
+  if (NON_PRINTABLE.test(value)) throw new TaskFileError('invalid-input', `${label}里有不能写进任务文件的特殊字符`)
   return line
 }
 
@@ -521,10 +529,9 @@ export interface CheckedNewTask {
  */
 function checkTitle(value: unknown): string {
   const title = checkLine(value, '标题', 120)
-  if (/^[@`'"[\]{}!&*>|%?,#-]/.test(title)) throw new TaskFileError('invalid-input', '标题不要以 @、反引号、引号、括号、#、- 这类符号开头')
+  if (!readsAsNonString(title) && /^[@`'"[\]{}!&*>|%?,#-]/.test(title)) throw new TaskFileError('invalid-input', '标题不要以 @、反引号、引号、括号、#、- 这类符号开头')
   if (title.includes(' #')) throw new TaskFileError('invalid-input', '标题里不要有「空格加 #」')
   if (/:(\s|$)/.test(title)) throw new TaskFileError('invalid-input', '标题里不要用英文冒号加空格，可以换成全角冒号')
-  if (readsAsNonString(title)) throw new TaskFileError('invalid-input', '标题不能只是数字、日期、时间或 yes、no、null 这类词，多写几个字')
   return title
 }
 
@@ -605,11 +612,11 @@ export function renderNewTask(id: string, task: CheckedNewTask, by: string, now?
   if (!isSafeTaskId(id)) throw new TaskFileError('invalid-input', '编号格式不对')
   const date = today(now)
   const lines = [
-    '---', `id: ${id}`, `title: ${task.title}`, 'status: todo', `stage: ${task.stage}`, `area: ${task.area}`,
+    '---', `id: ${id}`, `title: ${yamlText(task.title)}`, 'status: todo', `stage: ${task.stage}`, `area: ${task.area}`,
     `wave: ${task.wave}`, `priority: ${task.priority}`, `type: ${task.type}`, 'owner: ""', `estimate: ${task.estimate}`,
     `depends: [${task.depends.join(', ')}]`,
     task.refs.length > 0 ? 'refs:' : 'refs: []',
-    ...task.refs.map(ref => `  - ${ref}`),
+    ...task.refs.map(ref => `  - ${yamlText(ref)}`),
     `updated: ${date}`, '---', '', '## 背景', '', task.background, '', '## 验收', '',
     ...task.acceptance.map(item => `- [ ] ${item}`), '', '## 进度日志', '', `- ${date} ${checkActor(by)}：创建任务`, '',
   ]

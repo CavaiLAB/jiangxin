@@ -1,3 +1,4 @@
+import { applicationManifests } from '../applications'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ChevronDown, ChevronRight, Folder, Save } from 'lucide-react'
@@ -77,7 +78,7 @@ function buildMenuTreeNodes(
   }
 
   const sysRoots = (byParent.get(null) ?? []).filter(m => m.systemScope === 'system').sort((a, b) => a.sortOrder - b.sortOrder).map(toNode)
-  const appMenus = filtered.filter(m => m.systemScope === 'app')
+  const appMenus = filtered.filter(m => m.systemScope === 'app' && !applicationManifests.has(m.appCode))
   const appCodes = [...new Set(appMenus.map(m => m.appCode))]
   const appGroups: AuthTreeNode[] = appCodes.map(code => {
     const appName = appMenus.find(m => m.appCode === code)?.appName ?? code

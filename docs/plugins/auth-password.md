@@ -10,5 +10,5 @@
 
 ## 代码位置
 
-- 渠道注册见 [plugins/auth-password/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-password/src/index.tsx)。
-- 账号和密码表单见 [plugins/auth-password/src/PasswordForm.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-password/src/PasswordForm.tsx)。
+- 渠道注册见 [platform/plugins/auth-password/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/auth-password/src/index.tsx)。
+- 账号和密码表单见 [platform/plugins/auth-password/src/PasswordForm.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/auth-password/src/PasswordForm.tsx)。

@@ -52,7 +52,7 @@ updated: 2026-12-01
 
 test('头部按 _mini_yaml 的规则读：注释、行内列表、块列表、引号、整数', () => {
   const fm = parseFrontMatter('a: 1 # 注释\nb: [X, Y]\nc:\n  - one\n  - "two"\nd: "q"\n# 整行注释\ne: []\n')
-  assert.deepEqual(fm, { a: 1, b: ['X', 'Y'], c: ['one', 'two'], d: 'q', e: [] })
+  assert.deepEqual({ ...fm }, { a: 1, b: ['X', 'Y'], c: ['one', 'two'], d: 'q', e: [] })
 })
 
 test('读出示例任务的各个部分', () => {
@@ -230,6 +230,6 @@ test('卡片、筛选、排序与交给 Agent 的提示词', () => {
   assert.match(zh, /pm\/tasks\/JX-PKG-900\.md/)
   assert.match(zh, /做一件事。/)
   assert.match(zh, /- \[ \] 第一条/)
-  assert.match(zh, /开发任务/)
+  assert.match(zh, /dev-task/)
   assert.match(agentPrompt(detail, 'jiangxin', 'en'), /dev-task/)
 })

@@ -21,8 +21,8 @@
 
 ## 代码位置
 
-- 插件入口与六大模块路由注册见 [plugins/cluster-observability/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/index.tsx)。
-- 同源防伪与后端运营 API 客户端见 [plugins/cluster-observability/src/api.ts](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/api.ts)。
-- 节点与服务器监控及 Cordon/Uncordon 调度控制见 [plugins/cluster-observability/src/nodes.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/nodes.tsx)。
-- 指标、日志、全链路瀑布图与监控配置探测分别见 [metrics.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/metrics.tsx)、[logs.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/logs.tsx)、[traces.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/traces.tsx) 与 [settings.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/cluster-observability/src/settings.tsx)。
+- 插件入口与六大模块路由注册见 [platform/apps/cluster-observability/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/index.tsx)。
+- 同源防伪与后端运营 API 客户端见 [platform/apps/cluster-observability/src/api.ts](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/api.ts)。
+- 节点与服务器监控及 Cordon/Uncordon 调度控制见 [platform/apps/cluster-observability/src/nodes.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/nodes.tsx)。
+- 指标、日志、全链路瀑布图与监控配置探测分别见 [metrics.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/metrics.tsx)、[logs.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/logs.tsx)、[traces.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/traces.tsx) 与 [settings.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/apps/cluster-observability/src/settings.tsx)。
 - K3s 观测栈与单机版 Aspire 按需部署清单见 [deploy/README.md](https://github.com/CavaiLAB/jiangxin/blob/main/deploy/README.md)。

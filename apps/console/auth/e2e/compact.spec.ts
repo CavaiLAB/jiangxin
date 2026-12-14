@@ -17,6 +17,7 @@ const CLIENT_METHODS = ['wechat', 'sms', 'email', 'sso']
 
 interface Setup {
   methods?: string[]
+  flags?: Partial<Record<'email' | 'wechat' | 'sms' | 'sso' | 'password', boolean>>
   sso?: Record<string, unknown>
   terms?: Record<string, unknown>
   wechat?: 'pending' | 'scanned'
@@ -52,6 +53,7 @@ async function serve(page: Page, setup: Setup = {}) {
             surface: 'desktop', methods,
             sso: { default_domain: 'huachen', domain_suffix: '.jiangxin.example', search_enabled: true, ...setup.sso },
             terms: setup.terms ?? TERMS,
+            ...setup.flags,
           },
         })
       case '/api/identity/csrf':
@@ -152,7 +154,8 @@ test('系统浏览器里的桌面登录卡片有工程网格和字符连线，�
   const shell = page.locator('.jx-compact-shell[data-layout="desktop"]')
   const brand = shell.getByText('匠心工业智能体平台', { exact: true })
   await expect(brand).toBeVisible()
-  await expect(shell.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
+  await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(shell.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['微信扫码'])
   const layers = await shell.evaluate(el => ({
     grid: getComputedStyle(el, '::before').backgroundImage,
     fade: getComputedStyle(el, '::before').maskImage,
@@ -165,13 +168,13 @@ test('系统浏览器里的桌面登录卡片有工程网格和字符连线，�
   expect(layers.opacity).toBeGreaterThan(0)
   await expect(page.locator('.jx-brand-panel, .jx-auth-header')).toHaveCount(0)
   mkdirSync(shots, { recursive: true })
-  await shell.getByRole('button', { name: '账号密码', exact: true }).click()
-  await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
   await page.screenshot({ path: join(shots, 'desktop-browser-password.png') })
   await shell.getByRole('button', { name: '微信扫码', exact: true }).click()
   await expect(shell.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
   await expect(brand).toHaveCount(1)
   await page.screenshot({ path: join(shots, 'desktop-browser-wechat.png') })
+  await shell.getByRole('button', { name: '账号密码', exact: true }).click()
+  await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
   expect(csp).toEqual([])
 })
 
@@ -181,29 +184,36 @@ test('桌面首次打开时微信排第一，卡片下方显示其余开放的�
   await page.goto(desktopLoginEntry())
   await expect(page.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
   await expect(page.getByRole('img', { name: '使用微信扫描此小程序码' })).toBeVisible()
-  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['手机号', '邮箱', '企业 SSO', '账号密码'])
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['手机号', '邮箱', '企业 SSO'])
+  await expect(page.getByRole('button', { name: '账号密码', exact: true })).toHaveCount(0)
   expect(csp).toEqual([])
   mkdirSync(shots, { recursive: true })
   await page.screenshot({ path: join(shots, 'desktop-default-wechat.png') })
 })
 
-test('真实目录只有密码时保留扫码主界面，各未配置渠道有明确提示且不发送认证请求', async ({ page }) => {
-  const { writes, csp } = await serve(page, { methods: ['password'] })
+test('目录只有密码时直接展示密码表单，不提供其他渠道或发送预请求', async ({ page }) => {
+  const { writes, csp } = await serve(page, { methods: ['password'], lastMethod: 'wechat' })
   await page.goto(desktopLoginEntry())
-  await expect(page.getByRole('heading', { name: '微信扫码登录' })).toBeVisible()
-  await expect(page.getByText('微信扫码暂不可用', { exact: true })).toBeVisible()
-  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['手机号', '邮箱', '企业 SSO', '账号密码'])
-  for (const [method, message] of [
-    ['邮箱', '邮箱尚未配置或未就绪，请联系企业管理员。'],
-    ['企业 SSO', '企业 SSO尚未配置或未就绪，请联系企业管理员。'],
-    ['手机号', '手机号尚未配置或未就绪，请联系企业管理员。'],
-  ] as const) {
-    await page.getByRole('button', { name: method, exact: true }).click()
-    await expect(page.getByText(message, { exact: true })).toBeVisible()
-  }
-  expect(writes).toEqual([])
-  await page.getByRole('button', { name: '账号密码', exact: true }).click()
   await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(手机号|邮箱|企业 SSO|微信扫码)$/ })).toHaveCount(0)
+  await expect(page.getByText('微信扫码暂不可用', { exact: true })).toHaveCount(0)
+  expect(writes).toEqual([])
+  expect(csp).toEqual([])
+})
+
+test('目录中列出但未就绪的短信、扫码和单点登录不能被历史偏好重新打开', async ({ page }) => {
+  const { writes, csp } = await serve(page, {
+    methods: ['wechat', 'sms', 'sso', 'password', 'email'], lastMethod: 'sms',
+    flags: { sms: false, wechat: false, sso: false },
+  })
+  await page.goto(desktopLoginEntry())
+  await expect(page.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['邮箱'])
+  await page.getByRole('button', { name: '邮箱', exact: true }).click()
+  await expect(page.getByRole('list', { name: '其他登录方式' }).getByRole('button')).toHaveText(['账号密码'])
+  await expect(page.getByRole('button', { name: /^(手机号|企业 SSO|微信扫码)$/ })).toHaveCount(0)
+  expect(writes).toEqual([])
   expect(csp).toEqual([])
 })
 
@@ -214,7 +224,8 @@ test('旧客户端省略 display 时仍显示浏览器引导，窄屏可完成�
   const shell = page.locator('[data-layout="desktop"]')
   await expect(shell.getByText('登录匠心客户端', { exact: true })).toBeVisible()
   await expect(shell.getByText('在浏览器完成登录后，请返回匠心继续使用。', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '账号密码', exact: true }).click()
+  await expect(shell.getByRole('heading', { name: '账号密码登录' })).toBeVisible()
+  await expect(shell.getByRole('list', { name: '其他登录方式' })).toHaveCount(0)
   await page.getByLabel('用户名、手机号或邮箱').fill('demo')
   await page.getByLabel('密码', { exact: true }).fill('sample-password')
   await page.getByRole('checkbox', { name: /我已阅读并同意/ }).check()

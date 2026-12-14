@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ModelForm, ProviderForm, type Preset } from '@jx/model-services'
+import { ModelForm, ProviderForm, type Preset } from '@jx/compute-inference'
 import type { ConsoleApi, Directory, Model, Upstream } from '../src/api'
 
 afterEach(cleanup)

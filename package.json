@@ -16,6 +16,7 @@
     "check": "pnpm run versions:check && pnpm run typecheck && pnpm run test && pnpm run build",
     "dev": "bash tools/dev-env/aspire/cli.sh run",
     "dev:stop": "bash tools/dev-env/aspire/cli.sh stop",
+    "dev:reset": "bash tools/dev-env/aspire/cli.sh stop || true; JX_DEVENV_STATE=tools/dev-env/aspire/.dev JX_DEVENV_INSTANCE=aspire bash tools/dev-env/dev-env.sh down --purge",
     "dev:desktop": "bash tools/dev-env/aspire/desktop.sh",
     "dev:plugin": "bash tools/plugin-dev/workspace.sh start",
     "dev:plugin:stop": "bash tools/plugin-dev/workspace.sh stop",

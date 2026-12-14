@@ -57,6 +57,18 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
     ...createApi(), session: async () => ({ subject: 'reviewer', displayName: '示例管理员' }),
     enterprise: undefined, catalog: async () => ({ models: [], upstreams: [] }),
     integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    consoleAccess: async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: true,
+      isAdministrator: true,
+      workspaceName: '平台管理',
+      consoleMenuIds: [],
+      authorizedApps: [
+        { code: 'intelligence_center', name: '智能中心', kind: 'official' as const, icon: 'bi:robot', entryUrl: '/admin/?app=intelligence_center&section=agent-services', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+        { code: 'compute_inference', name: '算力与推理', kind: 'official' as const, icon: 'bi:gpu-card', entryUrl: '/admin/?app=compute_inference&section=models', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+      ],
+    }),
     operations,
   } as ReturnType<typeof createApi>
   const host = await createConsoleHost(api)
@@ -82,7 +94,7 @@ it('以同一页签缓存页面，支持切换、固定、关闭、最大数量�
   fireEvent.contextMenu(tabs().getByRole('tab', { name: '智能服务' }))
   await user.click(await screen.findByRole('menuitem', { name: '固定' }))
   expect(screen.queryByRole('button', { name: '关闭 智能服务' })).toBeNull()
-  await user.click(menu().getByRole('link', { name: '模型服务' }))
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
   await screen.findByRole('heading', { name: '模型服务' })
   await user.click(screen.getByRole('button', { name: '关闭 模型服务' }))
   expect(tabs().getAllByRole('tab')).toHaveLength(2)
@@ -94,7 +106,7 @@ it('以同一页签缓存页面，支持切换、固定、关闭、最大数量�
   fireEvent.change(drawer.getByRole('slider', { name: /最多打开页签/ }), { target: { value: '3' } })
   await user.click(drawer.getByRole('button', { name: '关闭偏好设置' }))
   expect(screen.getByRole('tablist', { name: '工作区页签' }).closest('[data-style]')?.getAttribute('data-style')).toBe('chrome')
-  await user.click(menu().getByRole('link', { name: '模型服务' }))
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
   await screen.findByRole('heading', { name: '模型服务' })
   await user.click(screen.getByRole('button', { name: '集成中心' }))
   await user.click(menu().getByRole('link', { name: '消息与验证码' }))
@@ -106,7 +118,7 @@ it('以同一页签缓存页面，支持切换、固定、关闭、最大数量�
   expect(screen.getByRole('tablist', { name: '工作区页签' }).closest('[data-style]')?.getAttribute('data-style')).toBe('chrome')
 })
 
-it('偏好抽屉即时应用，个人中心保存后持久化并支持内容全屏恢复', async () => {
+it('两个偏好入口共用分组并即时持久化，个人中心不提供假保存且支持内容全屏恢复', async () => {
   const user = userEvent.setup()
   await mount('', {})
   await user.click(screen.getByRole('button', { name: '偏好设置' }))
@@ -120,10 +132,13 @@ it('偏好抽屉即时应用，个人中心保存后持久化并支持内容全�
   await user.click(screen.getByRole('button', { name: /^账号菜单/ }))
   await user.click(await screen.findByRole('menuitem', { name: '个人中心 · 偏好设置' }))
   const profile = within(screen.getByRole('dialog', { name: '个人中心 · 偏好设置' }))
+  expect(profile.queryByRole('button', { name: '保存' })).toBeNull()
+  await user.click(profile.getByRole('button', { name: '布局与标签栏' }))
   await user.click(profile.getByRole('button', { name: '内容全屏' }))
+  await user.click(profile.getByRole('button', { name: '动画与通用' }))
   await user.click(profile.getByRole('switch', { name: '全局安全水印' }))
-  expect(screen.getByRole('banner', { name: '管理端顶栏' })).toBeTruthy()
-  await user.click(profile.getByRole('button', { name: '保存' }))
+  expect(profile.queryByRole('combobox', { name: '页面动画' })?.tagName).not.toBe('SELECT')
+  await user.click(profile.getByRole('button', { name: '关闭' }))
   expect(screen.queryByRole('banner', { name: '管理端顶栏' })).toBeNull()
   expect(document.querySelector('.jx-watermark')?.textContent).toContain('示例管理员')
   expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY)!)).toMatchObject({ color: '#7166f0', background: 'purple', layout: 'full-content', watermark: true })

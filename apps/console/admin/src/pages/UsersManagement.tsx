@@ -2,7 +2,7 @@ import { useContext, useId, useState } from 'react'
 import { Button, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   AlignJustify, ArrowRightLeft, Download, Eye, KeyRound, LockOpen, MoreHorizontal,
-  PanelLeftOpen, Pencil, Plus, Search, Share2, Trash2, Upload, UserCheck, UserPlus, UsersRound,
+  PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Share2, Trash2, Upload, UserCheck, UserPlus, UsersRound,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
 import type {
@@ -17,6 +17,7 @@ import {
   BatchPositionModal, ResetPasswordModal, SocialBindingsDrawer,
   UserFormDrawer, UserPermissionDrawer, WorkHandoverModal,
 } from './user-drawers'
+import { WeaverQuickSyncModal } from './WeaverConnector'
 import {
   Badge, EmptyBox, field, formatDate, genderLabels, PagingBar,
   ReadStatus, required, SelectBox, SpacePicker, statusLabels, Table, TableScope, TableSettings, useRead, useSpace,
@@ -87,6 +88,7 @@ function UsersWorkbench({
   const [userForm, setUserForm] = useState<Member | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [weaverSyncOpen, setWeaverSyncOpen] = useState(false)
   const [groupPickerOpen, setGroupPickerOpen] = useState(false)
   const [removingFromGroup, setRemovingFromGroup] = useState(false)
   const [deletingSingle, setDeletingSingle] = useState<Member | null>(null)
@@ -347,6 +349,7 @@ function UsersWorkbench({
                   <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setUserForm('new')}>新建</Button>
                   <Button size="sm" variant="outline" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>导入</Button>
                   <Button size="sm" variant="outline" icon={<Download size={14} />} onClick={() => setExportOpen(true)}>导出</Button>
+                  <Button size="sm" variant="outline" icon={<RefreshCw size={14} />} onClick={() => setWeaverSyncOpen(true)}>泛微同步</Button>
                 </>
               )}
               {selected.length > 0 && <span className="jx-muted">已选 {selected.length} 人</span>}
@@ -658,5 +661,14 @@ function UsersWorkbench({
     {revoking && <WorkbenchForm title="撤销邀请" close={() => setRevoking(null)} onError={onError} submitLabel="撤销" submit={async () => {
       await required(api.revokeInvitation)(tenant, revoking.id); invites.refresh()
     }}><p>确认撤销发往「{revoking.targetEmail || revoking.organizationName}」的邀请？</p></WorkbenchForm>}
+
+    {weaverSyncOpen && <WeaverQuickSyncModal
+      api={api}
+      tenant={tenant}
+      close={() => setWeaverSyncOpen(false)}
+      onSynced={refreshAllUsers}
+      navigate={navigate}
+      onError={onError}
+    />}
   </>
 }

@@ -2,8 +2,14 @@ import { Context } from '@deepseek-ai/cordis'
 import type {
   AuthChannelDescriptor,
   AuthChannelPlacement,
+  AuthLoginSurfaceDescriptor,
+  AuthSetupProfileDescriptor,
+  AuthSetupSurfaceDescriptor,
   JxApiService,
   JxAuthChannelsService,
+  JxAuthLoginService,
+  JxAuthSetupProfilesService,
+  JxAuthSetupService,
   JxPageDescriptor,
   JxPagesService,
   JxRequestOptions,
@@ -82,8 +88,9 @@ class AuthChannelsRegistry implements JxAuthChannelsService {
     return () => {
       if (disposed) return
       disposed = true
-      const idx = this.channels.findIndex(c => c.id === descriptor.id)
-      if (idx !== -1) this.channels.splice(idx, 1)
+      const idx = this.channels.indexOf(descriptor)
+      if (idx === -1) return
+      this.channels.splice(idx, 1)
       this.publish()
     }
   }
@@ -95,6 +102,79 @@ class AuthChannelsRegistry implements JxAuthChannelsService {
 
   get(id: string): AuthChannelDescriptor | undefined {
     return this.channels.find(c => c.id === id)
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  private publish(): void {
+    for (const listener of this.listeners) listener()
+  }
+}
+
+class AuthSetupProfilesRegistry implements JxAuthSetupProfilesService {
+  private readonly profiles: AuthSetupProfileDescriptor[] = []
+  private readonly listeners = new Set<() => void>()
+
+  register(descriptor: AuthSetupProfileDescriptor): () => void {
+    const existing = this.profiles.findIndex(p => p.id === descriptor.id)
+    if (existing !== -1) this.profiles.splice(existing, 1)
+    this.profiles.push(descriptor)
+    this.profiles.sort((a, b) => a.order - b.order)
+    this.publish()
+
+    let disposed = false
+    return () => {
+      if (disposed) return
+      disposed = true
+      const idx = this.profiles.indexOf(descriptor)
+      if (idx === -1) return
+      this.profiles.splice(idx, 1)
+      this.publish()
+    }
+  }
+
+  list(): readonly AuthSetupProfileDescriptor[] {
+    return [...this.profiles]
+  }
+
+  get(id: string): AuthSetupProfileDescriptor | undefined {
+    return this.profiles.find(p => p.id === id)
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  private publish(): void {
+    for (const listener of this.listeners) listener()
+  }
+}
+
+class SingleSurfaceRegistry<T extends { readonly id: string }> {
+  private active: T | undefined = undefined
+  private readonly listeners = new Set<() => void>()
+
+  register(descriptor: T): () => void {
+    this.active = descriptor
+    this.publish()
+
+    let disposed = false
+    return () => {
+      if (disposed) return
+      disposed = true
+      if (this.active === descriptor) {
+        this.active = undefined
+        this.publish()
+      }
+    }
+  }
+
+  current(): T | undefined {
+    return this.active
   }
 
   subscribe(listener: () => void): () => void {
@@ -184,12 +264,15 @@ export interface StandaloneHost {
   readonly slots: StandaloneSlotsService
   readonly pages: JxPagesService
   readonly authChannels: JxAuthChannelsService
+  readonly authLogin: JxAuthLoginService
+  readonly authSetup: JxAuthSetupService
+  readonly authSetupProfiles: JxAuthSetupProfilesService
   readonly dispose: () => void
 }
 
 /**
  * 构造一个独立浏览器 Cordis 宿主（不依赖 DSH 进程）：
- * 提供与 DSH 同名同形的 slots、locale 服务，以及平台契约服务 jx.pages、jx.auth.channels（可选 jx.api / jx.session）。
+ * 提供与 DSH 同名同形的 slots、locale 服务，以及平台契约服务 jx.pages、jx.auth.channels、jx.auth.login、jx.auth.setup、jx.auth.setupProfiles（可选 jx.api / jx.session）。
  */
 export function createStandaloneHost(options: StandaloneHostOptions = {}): StandaloneHost {
   const ctx = new Context()
@@ -197,11 +280,17 @@ export function createStandaloneHost(options: StandaloneHostOptions = {}): Stand
   const slots = new StandaloneSlotsService(locale)
   const pages = new PagesRegistry(slots)
   const authChannels = new AuthChannelsRegistry()
+  const authLogin: JxAuthLoginService = new SingleSurfaceRegistry<AuthLoginSurfaceDescriptor>()
+  const authSetup: JxAuthSetupService = new SingleSurfaceRegistry<AuthSetupSurfaceDescriptor>()
+  const authSetupProfiles = new AuthSetupProfilesRegistry()
 
   ctx.provide('locale', locale)
   ctx.provide('slots', slots)
   ctx.provide('jx.pages', pages)
   ctx.provide('jx.auth.channels', authChannels)
+  ctx.provide('jx.auth.login', authLogin)
+  ctx.provide('jx.auth.setup', authSetup)
+  ctx.provide('jx.auth.setupProfiles', authSetupProfiles)
   if (options.api) ctx.provide('jx.api', options.api)
   if (options.session) ctx.provide('jx.session', options.session)
 
@@ -215,6 +304,9 @@ export function createStandaloneHost(options: StandaloneHostOptions = {}): Stand
     slots,
     pages,
     authChannels,
+    authLogin,
+    authSetup,
+    authSetupProfiles,
     dispose() {
       for (const fn of disposers) fn()
     },

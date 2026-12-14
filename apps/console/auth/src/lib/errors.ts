@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import type { AuthChannelErrorInfo } from '@jx/platform/contracts'
 import type { Translate } from '../i18n/i18n.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
@@ -89,7 +90,7 @@ export function errorAction(error: unknown): ErrorAction {
 
 /** 请求被取消（离开页面、换了视图）：不当错误显示。 */
 export function isAbort(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
+  return isRequestAborted(error)
 }
 
 /** 交给渠道插件的结构化错误特征：渠道插件拿不到内部的错误类。 */

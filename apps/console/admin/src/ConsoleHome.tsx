@@ -4,12 +4,14 @@ import {
   emptyEnterpriseProfile, EnterpriseLogoCanvas, loginMethodNames, preferred, toDraft,
   type EnterpriseProfile, type LoginMethodSettings,
 } from '@jx/integrations'
-import { ArrowRight, Boxes, Building2, CheckCircle2, CloudCog, KeyRound, Laptop, LogIn, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AppWindow, ArrowRight, Boxes, Building2, CheckCircle2, CloudCog, ExternalLink, KeyRound, Laptop, LogIn, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Spinner } from '@jx/ui-kit'
-import type { Catalog, ConsoleApi, Session } from './api'
-import { WorkbenchContext } from './pages/workbench'
+import { ssoLaunchUrl, type Catalog, type ConsoleApi, type Session } from './api'
+import { applicationManifests } from './applications'
+import { defaultPluginRouteForApp, standaloneAppUrl } from './console-route'
+import { renderMenuIcon, WorkbenchContext } from './pages/workbench'
 
 interface HomeSnapshot {
   enterprise: EnterpriseProfile
@@ -20,7 +22,10 @@ interface HomeSnapshot {
 export function createConsoleHomeRoute(api: ConsoleApi) {
   return function ConsoleHomeRoute({ navigate, onAccessError }: JxPageProps) {
     const session = useContext(ConnectorWorkspace)
-    const active = useContext(WorkbenchContext)?.active ?? true
+    const workbench = useContext(WorkbenchContext)
+    const active = workbench?.active ?? true
+    const authorizedApps = (workbench?.authorizedApps ?? []).filter(a => a.enabled !== false && a.code !== 'mainSystem')
+    const inferenceEnabled = authorizedApps.some(a => a.code === 'compute_inference')
     const [loading, setLoading] = useState(true)
     const [snapshot, setSnapshot] = useState<HomeSnapshot>({
       enterprise: emptyEnterpriseProfile,
@@ -37,7 +42,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
       void Promise.allSettled([
         isPlatformOperator && api.enterprise ? api.enterprise(abort.signal) : Promise.resolve(emptyEnterpriseProfile),
         isPlatformOperator ? api.loginMethods(abort.signal) : Promise.resolve(null),
-        api.catalog(abort.signal),
+        inferenceEnabled ? api.catalog(abort.signal) : Promise.resolve(null),
       ]).then(([entRes, loginRes, catRes]) => {
         if (abort.signal.aborted) return
         for (const r of [entRes, loginRes, catRes]) {
@@ -54,7 +59,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
         setLoading(false)
       })
       return () => abort.abort()
-    }, [active, attempt, onAccessError, session?.tenantId])
+    }, [active, attempt, inferenceEnabled, onAccessError, session?.tenantId])
 
     const currentSession = session as Session | null
     const displayName = currentSession?.displayName || currentSession?.subject || '管理员'
@@ -69,8 +74,11 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
     const desktopActiveList = loginMethods
       ? loginMethods.methods.filter(m => m.desktop && m.available).map(m => loginMethodNames[m.id])
       : []
+    const readyOnEitherSurface = (id: 'email' | 'wechat') =>
+      loginMethods?.methods.some(method => method.id === id && method.available && (method.web || method.desktop))
     const supplierCount = catalog?.upstreams.length ?? 0
     const enabledModelsCount = catalog?.models.filter(m => m.enabled).length ?? 0
+    const pluginApps = authorizedApps.filter(a => a.code !== 'dsh_client')
 
     return (
       <section className="jx-content-wrapper vertical home-page">
@@ -86,8 +94,8 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
             <span className="jx-entity-pill-divider" aria-hidden />
             <span className="jx-muted">
               {enterprise.configured
-                ? `${enterprise.name} · 企业品牌、认证策略与模型推理总览`
-                : '建议先完善企业基础参数，并确认管理端与员工客户端的登录方式'}
+                ? `${enterprise.name} · 匠心工业平台底座（身份权限、集成中心与应用插拔总览）`
+                : '建议先完善企业基础参数，确认登录策略，并按需从应用中心启用功能插件'}
             </span>
           </div>
           <div className="jx-tools">
@@ -109,8 +117,8 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
               <section className="integration-panel home-onboarding-panel" aria-label="企业初始化引导">
                 <div className="section-heading">
                   <div>
-                    <h2>快速开始：完成当前公司的初始化配置</h2>
-                    <p>依次完成以下三步，员工即可通过专属品牌的客户端登录并使用智能体工作区。</p>
+                    <h2>快速开始：完成匠心工业平台底座初始化</h2>
+                    <p>最底层为统一身份认证与基础权限底座，算力与推理、OTA 软件市场、智能中心等应用均可按需插拔并各自独立授权。</p>
                   </div>
                 </div>
                 <div className="home-steps-grid">
@@ -141,12 +149,14 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                   <div className="home-step-card">
                     <div className="home-step-head">
                       <span className="home-step-num">3</span>
-                      <strong>接入本地模型服务</strong>
-                      <Tag tone={supplierCount > 0 ? 'success' : 'neutral'}>{supplierCount > 0 ? `已接入 ${supplierCount} 个` : '按需接入'}</Tag>
+                      <strong>按需安装启用应用插件</strong>
+                      <Tag tone={pluginApps.length > 0 ? 'success' : 'neutral'}>
+                        {pluginApps.length > 0 ? `已启用 ${pluginApps.length} 个` : '最低配置'}
+                      </Tag>
                     </div>
-                    <p>连接企业内网部署的模型推理节点，为 DSH 智能体工作区提供模型能力。</p>
-                    <Button variant="outline" size="sm" onClick={() => navigate('models')} icon={<Boxes size={14} />}>
-                      配置模型服务
+                    <p>通过应用中心一键安装「算力与推理」「OTA 软件市场」「智能中心」或「K3s 节点可观测」，各应用独立管理自身权限。</p>
+                    <Button variant="outline" size="sm" onClick={() => navigate('app-center')} icon={<AppWindow size={14} />}>
+                      前往应用中心
                     </Button>
                   </div>
                 </div>
@@ -205,16 +215,16 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                       </div>
                     </div>
 
-                    {loginMethods && (
+                    {loginMethods && (readyOnEitherSurface('email') || readyOnEitherSurface('wechat')) && (
                       <div className="home-policy-pills">
-                        <Tag tone={loginMethods.email?.enterpriseOnly ? 'info' : 'neutral'}>
+                        {readyOnEitherSurface('email') && <Tag tone={loginMethods.email?.enterpriseOnly ? 'info' : 'neutral'}>
                           {loginMethods.email?.enterpriseOnly
                             ? `邮箱登录：仅限企业邮箱（${loginMethods.email.allowedDomains.map(d => '@' + d).join('、')}）`
                             : '邮箱登录：不限邮箱后缀'}
-                        </Tag>
-                        <Tag tone={loginMethods.wechat?.quickLoginEnabled !== false ? 'success' : 'neutral'}>
+                        </Tag>}
+                        {readyOnEitherSurface('wechat') && <Tag tone={loginMethods.wechat?.quickLoginEnabled !== false ? 'success' : 'neutral'}>
                           {loginMethods.wechat?.quickLoginEnabled !== false ? '微信：支持已绑定一键快登' : '微信：每次验证手机号'}
-                        </Tag>
+                        </Tag>}
                       </div>
                     )}
 
@@ -231,7 +241,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                       <Button variant="outline" size="sm" onClick={() => navigate('login-methods')}>
                         管理登录方式
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate('providers')} icon={<CloudCog size={14} />}>
+                      <Button variant="outline" size="sm" onClick={() => navigate('providers')} icon={<CloudCog size={14} />}>
                         消息与验证码通道
                       </Button>
                     </div>
@@ -242,31 +252,77 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
               <section className="integration-panel home-card">
                 <div className="section-heading">
                   <div>
-                    <h2 className="panel-title-inline"><Boxes size={18} aria-hidden="true" />本地模型推理服务</h2>
-                    <p>接入企业本地或内网自建的模型推理节点，供 DSH 智能体运行时统一调度。</p>
+                    <h2 className="panel-title-inline"><AppWindow size={18} aria-hidden="true" />应用中心与已启用插件</h2>
+                    <p>查看可用应用和模型，按需安装插件或管理授权。</p>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => navigate('models')}>
-                    管理模型服务
+                  <Button variant="outline" size="sm" onClick={() => navigate('app-center')}>
+                    打开应用中心
                   </Button>
                 </div>
                 <div className="home-card-body">
                   <dl className="home-metrics">
                     <div>
-                      <dt>已接入模型供应商</dt>
-                      <dd>{supplierCount}</dd>
+                      <dt>已启用应用插件</dt>
+                      <dd>{pluginApps.length}</dd>
                     </div>
-                    <div>
-                      <dt>已启用模型</dt>
-                      <dd>{enabledModelsCount}</dd>
-                    </div>
+                    {inferenceEnabled && (
+                      <>
+                        <div>
+                          <dt>已接入模型供应商</dt>
+                          <dd>{supplierCount}</dd>
+                        </div>
+                        <div>
+                          <dt>已启用模型</dt>
+                          <dd>{enabledModelsCount}</dd>
+                        </div>
+                      </>
+                    )}
                   </dl>
-                  <p className="muted-copy">
-                    平台不绑定公有云专有模型；你可以直接接入企业内网部署的 GPUWorks、Ollama、vLLM 或其他 OpenAI 兼容推理服务，并按模块与组织授权开放。
-                  </p>
+                  {pluginApps.length > 0 ? (
+                    <div className="home-surface-rows">
+                      {pluginApps.map(app => {
+                        const manifest = applicationManifests.get(app.code)
+                        const isExternal = app.deliveryMode === 'external_sso' || (!app.deliveryMode && !manifest)
+                        const openInNewTab = isExternal || app.openMode === 'new_tab'
+                        const href = isExternal ? (app.entryUrl ? ssoLaunchUrl(app.entryUrl) : null) : standaloneAppUrl(app.code)
+                        const summary = app.description?.trim() || manifest?.description || '暂无应用描述'
+                        return (
+                          <div key={app.code} className="home-surface-item home-app-item">
+                            <div className="home-surface-title">
+                              <span aria-hidden>{renderMenuIcon(app.icon || 'AppWindow', 15)}</span>
+                              <strong>{app.name}</strong>
+                              <Tag tone={href ? 'success' : 'neutral'}>{!href ? '未配置地址' : openInNewTab ? '独立页面' : '嵌入菜单'}</Tag>
+                            </div>
+                            <div className="home-app-summary">
+                              <small title={summary}>{summary}</small>
+                              {openInNewTab ? (
+                                href && <a className="jx-app-launch-link" href={href} target="_blank" rel="noopener noreferrer">
+                                  <ExternalLink size={13} aria-hidden />打开
+                                </a>
+                              ) : (
+                                <Button variant="outline" size="sm" onClick={() => navigate(defaultPluginRouteForApp(app.code))}>
+                                  进入
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="muted-copy">
+                      当前处于最低配置底座状态（仅含基础身份权限系统、集成中心与单机版日志）。可前往应用中心按需安装启用「算力与推理」「OTA 软件市场」「智能中心」或 K8s 版「K3s 节点与可观测中心」。
+                    </p>
+                  )}
                   <div className="home-card-actions">
-                    <Button variant="outline" size="sm" onClick={() => navigate('models')} icon={<ArrowRight size={14} />}>
-                      前往模型服务工作台
+                    <Button variant="outline" size="sm" onClick={() => navigate('app-center')} icon={<ArrowRight size={14} />}>
+                      管理与安装插件应用
                     </Button>
+                    {inferenceEnabled && (
+                      <Button variant="outline" size="sm" onClick={() => navigate('models')} icon={<Boxes size={14} />}>
+                        前往算力与推理
+                      </Button>
+                    )}
                   </div>
                 </div>
               </section>

@@ -65,7 +65,7 @@ describe('网页登录页照登录方式目录', () => {
   })
 
   it('旧目录按能力开关显示扫码及其他已安装的渠道', async () => {
-    await openWith(directory({ flags: ALL_ON }))
+    await openWith(directory({ flags: ALL_ON, sso: { searchEnabled: true } }))
     expect(screen.getByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
     expect(others()).toEqual(['手机号', '邮箱', '企业 SSO', '账号密码'])
   })

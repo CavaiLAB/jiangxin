@@ -1,10 +1,9 @@
-import { applicationRoutes } from './applications'
+import { applicationRoutes, englishApps } from './applications'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, ArrowLeft, Bell, Bot, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Cpu, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
+import { AppWindow, ArrowLeft, Bell, Boxes, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, FileClock, Globe2, House, Layers3, LayoutDashboard, LockKeyhole, LogOut, Maximize, Minimize, Moon, PanelLeft, RefreshCw, Search, Settings, ShieldCheck, Star, Sun } from 'lucide-react'
 import { Button, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
-import { isInferenceRoute } from '@jx/inference'
 import { EnterpriseLogoCanvas, type EnterpriseProfile } from '@jx/integrations'
 import brand from '../../../../plugins/brand-theme/src/client/assets/mark-192.png'
 import type { AuthorizedClientApp, ConsoleApi, ConsoleNotification, Session } from './api'
@@ -18,8 +17,6 @@ import { WorkspaceBar, type TabsController } from './workspace-tabs'
 const coreModules = [
   { id: 'home', label: '控制台', en: 'Console', Icon: House },
   { id: 'apps', label: '应用中心', en: 'App Center', Icon: AppWindow },
-  { id: 'intelligence', label: '智能中心', en: 'Intelligence', Icon: Bot },
-  { id: 'inference', label: '算力与推理', en: 'Compute & Inference', Icon: Cpu },
   { id: 'integrations', label: '集成中心', en: 'Integrations', Icon: Layers3 },
   { id: 'system', label: '系统管理', en: 'Administration', Icon: ShieldCheck },
 ] as const
@@ -28,26 +25,25 @@ function moduleFor(page?: JxPageDescriptor): Module {
   if (page?.appCode && page.appCode !== 'mainSystem') return 'app:' + page.appCode
   if (!page || page.id === 'home') return 'home'
   if (page.id === 'app-center') return 'apps'
-  if (isInferenceRoute(page.id)) return 'inference'
-  if (['agent-services', 'models', 'models-playground', 'vault', 'mcp-services', 'plugins', 'dsh-runtime', 'data-reports', 'ai-usage-analytics', 'usage-quotas'].includes(page.id)) return 'intelligence'
-  if (['auth-apps', 'integrations', 'connectors'].includes(page.id)) return 'integrations'
+  if (['auth-apps', 'integrations', 'connectors', 'weaver-connector'].includes(page.id)) return 'integrations'
   return 'system'
 }
+const englishGroups: Record<string, string> = {
+  '工作台': 'Workspace', '系统设置': 'System settings', '系统权限': 'Access control',
+  '企业目录与认证': 'Directory and identity', '集成中心': 'Integrations', '系统日志与消息': 'Logs and messages',
+  '收藏菜单': 'Favorites', '企业与认证门户': 'Portal', '工作空间管理': 'Workspaces',
+}
 const english: Record<string, string> = {
-  home: 'Overview', 'app-center': 'App center', models: 'Model services', 'models-playground': 'Playground', vault: 'Vault', 'agent-services': 'Agent services',
-  'mcp-services': 'Plugins', plugins: 'Plugins',
-  'dsh-runtime': 'DSH runtime & plugins', 'data-reports': 'Data reports', 'ai-usage-analytics': 'AI usage analytics', 'usage-quotas': 'Usage & quota tiers',
-  'inference-overview': 'Overview', 'inference-monitor': 'Monitoring', 'inference-usage': 'Usage analytics',
-  'inference-compute': 'Compute resources', 'inference-files': 'Model files', 'inference-deployments': 'Inference services', 'inference-limits': 'Credit limits',
+  home: 'Overview', 'app-center': 'App Center',
   integrations: 'Messaging and codes', 'auth-apps': 'Applications', 'system-params': 'System settings',
-  'system-strategy': 'System policies', connectors: 'Connectors', 'org-directory': 'Organizations',
+  'system-strategy': 'System policies', connectors: 'Connectors', 'weaver-connector': 'Weaver OA', 'org-directory': 'Organizations',
   users: 'Users', invitations: 'Users', roles: 'Roles', 'roles-permissions': 'Roles',
   identities: 'Identities', permissions: 'Permissions', 'permission-groups': 'Permission groups',
   actions: 'Actions', menus: 'Menus', 'audit-notify': 'Audit and notifications',
   ...Object.fromEntries(applicationRoutes),
 }
 
-export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, api, enterprise, systemName, systemCopyright,
+export function ConsoleShell({ pages, activePage, activeRoute, navigate, session, api, enterprise, workspaceName, systemName, systemCopyright,
   installedApps, standaloneApp, hasConsoleMenus = true, loggingOut, logout, switchWorkspace, children,
   appearance, change, tabs, onAccessError }: {
   pages: readonly JxPageDescriptor[]
@@ -57,6 +53,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   session: Session
   api?: ConsoleApi
   enterprise?: EnterpriseProfile | null
+  workspaceName?: string | null
   systemName?: string
   systemCopyright?: string
   installedApps?: readonly AuthorizedClientApp[]
@@ -81,7 +78,6 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   const [lockCode, setLockCode] = useState('')
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState('')
-  const [moduleChoice, setModule] = useState<{ id: Module; page?: string } | null>(null)
   const [headerModule, setHeaderModule] = useState<Module | null>(null)
   const [moreAppsOpen, setMoreAppsOpen] = useState(false)
   const [progress, setProgress] = useState(false)
@@ -93,14 +89,15 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   const isEnglish = appearance.locale === 'en'
   const pageLabel = (page: JxPageDescriptor) => isEnglish ? english[page.id] ?? page.label : page.label
   const name = session.displayName || session.subject
-  const workspace = session.tenantId ? '租户 ' + session.tenantId : '平台管理'
+  const workspace = session.tenantId
+    ? workspaceName?.trim() || enterprise?.shortName || (isEnglish ? 'Workspace ' : '工作空间 ') + session.tenantId
+    : isEnglish ? 'Platform' : workspaceName?.trim() || '平台管理'
   const initial = Array.from(name)[0]?.toUpperCase()
   const full = tabs.maximized || appearance.layout === 'full-content'
   const hasHeader = !full && appearance.headerVisible
   const horizontal = appearance.layout === 'mixed-nav' || appearance.layout === 'header-nav'
   const contextual = appearance.layout === 'mixed-nav' || appearance.layout === 'sidebar-mixed-nav'
   const activeModule = moduleFor(activePage)
-  const selectedModule = moduleChoice?.page === activePage?.id ? moduleChoice?.id ?? activeModule : activeModule
   const modulePages = useMemo(() => {
     type NavModule = {
       id: string
@@ -115,7 +112,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       return [{
         id: 'app:' + standaloneApp.code,
         label: standaloneApp.name,
-        en: standaloneApp.code,
+        en: englishApps[standaloneApp.code] ?? standaloneApp.name,
         isAppModule: true,
         renderIcon: (size: number) => renderMenuIcon(standaloneApp.icon || 'AppWindow', size),
         pages: appPages,
@@ -130,7 +127,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
             renderIcon: (size: number) => <m.Icon size={size} />,
             pages: pages.filter(page => moduleFor(page) === m.id),
           }))
-          .filter(m => m.id === 'home' || m.id === selectedModule || m.pages.length > 0)
+          .filter(m => m.id === 'home' || m.id === activeModule || m.pages.length > 0)
       : []
 
     const appModules: NavModule[] = (installedApps ?? [])
@@ -138,28 +135,32 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       .map(app => ({
         id: 'app:' + app.code,
         label: app.name,
-        en: app.code,
+        en: englishApps[app.code] ?? app.name,
         isAppModule: true,
         renderIcon: (size: number) => renderMenuIcon(app.icon || 'AppWindow', size),
         pages: pages.filter(p => p.appCode === app.code),
       }))
       .filter(m => m.pages.length > 0)
 
-    return [...coreList, ...appModules]
-  }, [pages, selectedModule, installedApps, standaloneApp, hasConsoleMenus])
+    // 两个原内置工作台随实际安装状态插回原位置，其余应用按目录的置顶和排序顺序排列。
+    const atFront = ['app:intelligence_center', 'app:compute_inference']
+    const workbenches = atFront.flatMap(id => appModules.filter(m => m.id === id))
+    return [...coreList.slice(0, 2), ...workbenches, ...coreList.slice(2), ...appModules.filter(m => !atFront.includes(m.id))]
+  }, [pages, activeModule, installedApps, standaloneApp, hasConsoleMenus])
 
   const inlineModules = useMemo(() => {
-    const core = modulePages.filter(m => !m.isAppModule)
-    const apps = modulePages.filter(m => m.isAppModule)
-    if (apps.length <= 2) return { visible: modulePages, overflow: [] as typeof modulePages }
-    return { visible: [...core, ...apps.slice(0, 2)], overflow: apps.slice(2) }
-  }, [modulePages])
-  const panelPages = contextual ? modulePages.find(module => module.id === selectedModule)?.pages ?? [] : pages
+    // 默认七个模块全部直达。超出时才收纳，同时保留当前应用。
+    if (modulePages.length <= 7) return { visible: modulePages, overflow: [] as typeof modulePages }
+    const visible = modulePages.slice(0, 7)
+    const current = modulePages.find(m => m.id === activeModule)
+    if (current && !visible.includes(current)) visible[6] = current
+    return { visible, overflow: modulePages.filter(m => !visible.includes(m)) }
+  }, [modulePages, activeModule])
+  const panelPages = contextual ? modulePages.find(module => module.id === activeModule)?.pages ?? [] : pages
   const singleContextualPage = contextual && panelPages.length <= 1
   const hasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav'
     && !(appearance.layout === 'mixed-nav' && singleContextualPage)
   const canCollapseSidebar = hasSidebar && !singleContextualPage
-  useEffect(() => setModule(null), [activePage?.id])
   useEffect(() => {
     if (appearance.layout !== 'full-content') lastLayout.current = appearance.layout
   }, [appearance.layout])
@@ -172,7 +173,8 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   }, [activePage?.id])
 
   useEffect(() => {
-    document.title = appearance.dynamicTitle && activePage ? pageLabel(activePage) + ' · 匠心管理端' : '匠心管理端'
+    const suffix = isEnglish ? 'Jiangxin Console' : '匠心管理端'
+    document.title = appearance.dynamicTitle && activePage ? pageLabel(activePage) + ' · ' + suffix : suffix
   }, [appearance.dynamicTitle, appearance.locale, activePage])
 
   useEffect(() => {
@@ -190,7 +192,15 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
 
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
-      if (lockCode || lockPrompt || event.repeat || document.querySelector('[aria-modal=true]')) return
+      if (event.defaultPrevented || lockCode || lockPrompt || event.repeat || event.isComposing) return
+      if (event.key !== 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) return
+      const overlays = document.querySelectorAll<HTMLElement>('[aria-modal=true], [role=dialog], [role=menu], [role=listbox], .jx-sidebar-popover')
+      if (Array.from(overlays).some(el => !el.hidden && (el.checkVisibility?.() ?? true))) return
+      if (event.key === 'Escape' && full && !search && !profile && !settings && !message && !theme && !account) {
+        event.preventDefault()
+        restore()
+        return
+      }
       if (appearance.widgetSearch && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault(); setSearch(value => !value)
       }
@@ -200,7 +210,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)
-  }, [appearance.widgetSearch, appearance.widgetLock, lockCode, lockPrompt])
+  })
 
   function openNotification(item: ConsoleNotification) {
     const target = notificationRoute(item, pages.flatMap(page => page.routes))
@@ -223,12 +233,14 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     }
   }
 
+  const vaultPage = pages.find(p => p.id === 'vault')
+  const hasVaultPage = Boolean(vaultPage)
   const accountItems: readonly MenuEntry[] = [
     { type: 'label', id: 'account-summary', text: name + ' · ' + workspace },
     { type: 'separator', id: 'account-sep' },
     { id: 'profile', label: '个人中心', icon: <Building2 size={15} /> },
     { id: 'settings', label: '个人中心 · 偏好设置', icon: <Settings size={15} /> },
-    { id: 'vault', label: '个人中心 · 保险库', icon: <LockKeyhole size={15} /> },
+    ...(hasVaultPage ? [{ id: 'vault', label: '个人中心 · 保险库', icon: <LockKeyhole size={15} /> } as const] : []),
     { id: 'workspace', label: '切换工作空间', icon: <Building2 size={15} />, disabled: loggingOut },
     { id: 'logout', label: '退出登录', icon: <LogOut size={15} />, danger: true, disabled: loggingOut },
   ]
@@ -251,7 +263,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
   ) : (
     <a className="console-brand" aria-label={platformTitle + ' · 管理端首页'} href={routePath('home')} onClick={e => navigate('home', e)}>
       <EnterpriseLogoCanvas dataUrl={enterprise?.configured ? enterprise.logoDataUrl : null} fallbackSrc={brand} />
-      <span className="sidebar-copy"><strong>{enterprise?.configured ? enterprise.shortName : platformTitle}</strong><small>管理控制台</small></span>
+      <span className="sidebar-copy"><strong>{enterprise?.configured ? enterprise.shortName : platformTitle}</strong><small>{isEnglish ? 'Admin Console' : '管理控制台'}</small></span>
     </a>
   )
   const navLink = (page: JxPageDescriptor) => {
@@ -259,23 +271,23 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     return <a aria-label={pageLabel(page)} title={pageLabel(page)} href={routePath(target)} aria-current={page.id === activePage?.id ? 'page' : undefined}
       onClick={e => { navigate(target, e); setHeaderModule(null) }}>{page.icon()}<span>{pageLabel(page)}</span></a>
   }
-  function selectModule(module: { id: Module; isAppModule?: boolean; pages: readonly JxPageDescriptor[] }) {
-    setModule({ id: module.id, page: activePage?.id })
-    const targetHasSidebar = !full && appearance.sidebarVisible && appearance.layout !== 'header-nav' && module.pages.length > 1
-    if ((module.isAppModule || !targetHasSidebar) && module.pages[0]) {
-      const existingOnModule = activePage && module.pages.some(p => p.id === activePage.id)
-      if (!existingOnModule) {
-        navigate((tabs.tabs.find(tab => tab.id === module.pages[0]!.id)?.route ?? module.pages[0]!.routes[0]) as ConsoleRoute)
-      }
-    }
+  function selectModule(module: { id: Module; pages: readonly JxPageDescriptor[] }) {
+    const first = module.pages[0]
+    if (!first || activeModule === module.id) return
+    const previous = tabs.tabs.filter(tab => module.pages.some(page => page.id === tab.id))
+      .sort((a, b) => b.visited - a.visited)[0]
+    navigate((previous?.route ?? first.routes[0]) as ConsoleRoute)
   }
 
-  const sidebarToggle = canCollapseSidebar && appearance.widgetSidebar
-    ? <Button variant="ghost" size="sm" aria-label={appearance.collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!appearance.collapsed}
-      title={appearance.collapsed ? '展开侧栏' : '收起侧栏'} onClick={() => change({ collapsed: !appearance.collapsed })} icon={<PanelLeft size={16} />} /> : null
+  const sidebarToggle = appearance.widgetSidebar && (canCollapseSidebar || appearance.layout === 'mixed-nav')
+    ? <Button variant="ghost" size="sm" className="jx-sidebar-toggle" disabled={!canCollapseSidebar}
+      aria-label={!canCollapseSidebar ? (isEnglish ? 'No sidebar' : '当前模块无侧栏')
+        : appearance.collapsed ? (isEnglish ? 'Expand sidebar' : '展开侧栏') : (isEnglish ? 'Collapse sidebar' : '收起侧栏')}
+      aria-expanded={canCollapseSidebar && !appearance.collapsed}
+      title={!canCollapseSidebar ? undefined : appearance.collapsed ? (isEnglish ? 'Expand sidebar' : '展开侧栏') : (isEnglish ? 'Collapse sidebar' : '收起侧栏')} onClick={() => change({ collapsed: !appearance.collapsed })} icon={<PanelLeft size={16} />} /> : null
 
   return <div className="console-shell"
-    data-layout={appearance.layout} data-full={full} data-sidebar={hasSidebar} data-single-page={singleContextualPage || undefined} data-header={hasHeader}
+    data-layout={appearance.layout} data-locale={appearance.locale} data-full={full} data-sidebar={hasSidebar} data-single-page={singleContextualPage || undefined} data-header={hasHeader}
     data-collapsed={appearance.collapsed} data-hover-expand={appearance.hoverExpand} data-collapsed-title={appearance.collapsedTitle}
     data-semi-sidebar={appearance.semiDarkSidebar} data-semi-header={appearance.semiDarkHeader}
     data-nav-style={appearance.navStyle} data-compact={appearance.contentWidth === 'compact'}
@@ -299,7 +311,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
             }} onClose={() => setHeaderModule(null)} />
           : <button type="button" key={module.id} className="jx-module-button"
             data-active={appearance.layout === 'header-nav' ? activeModule === module.id : undefined}
-            aria-pressed={appearance.layout !== 'header-nav' ? selectedModule === module.id : undefined}
+            aria-pressed={appearance.layout !== 'header-nav' ? activeModule === module.id : undefined}
             onClick={() => {
               setHeaderModule(null)
               selectModule(module)
@@ -313,7 +325,7 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
               <button
                 type="button"
                 className="jx-module-button"
-                data-active={inlineModules.overflow.some(m => m.id === selectedModule) || undefined}
+                data-active={inlineModules.overflow.some(m => m.id === activeModule) || undefined}
                 aria-haspopup="menu"
                 aria-expanded={moreAppsOpen}
                 onClick={() => setMoreAppsOpen(v => !v)}
@@ -374,12 +386,12 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
     {hasSidebar && <aside className="console-sidebar" aria-label="管理端侧栏">
       {!horizontal && brandLink}
       {appearance.layout === 'sidebar-mixed-nav' && <div className="jx-nav-rail" role="group" aria-label="一级模块">
-        {modulePages.map(module => <button type="button" key={module.id} className="jx-module-button" aria-pressed={selectedModule === module.id}
+        {modulePages.map(module => <button type="button" key={module.id} className="jx-module-button" aria-pressed={activeModule === module.id}
           onClick={() => selectModule(module)}>{module.renderIcon(18)}{isEnglish ? module.en : module.label}</button>)}
       </div>}
       {!singleContextualPage && <SidebarNav pages={panelPages} activePage={activePage} contextual={contextual} accordion={appearance.accordion}
         collapsed={appearance.collapsed} hoverExpand={appearance.hoverExpand} collapsedTitle={appearance.collapsedTitle}
-        navLink={navLink} favorites={tabs.favorites} />}
+        navLink={navLink} favorites={tabs.favorites} isEnglish={isEnglish} />}
       {appearance.widgetSidebar && appearance.layout !== 'sidebar-mixed-nav' && <div className="jx-sidebar-footer">
         <button type="button" className="jx-sidebar-collapse-btn" aria-label={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'}
           title={appearance.collapsed ? '展开侧栏菜单' : '折叠侧栏菜单'} onClick={() => change({ collapsed: !appearance.collapsed })}>
@@ -399,18 +411,21 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
       </main>
       {appearance.footer && <footer className="jx-console-footer">{footerText}</footer>}
     </div>
-    {(!hasHeader || full) && <Button className="jx-restore-button" variant="outline" onClick={restore} icon={<Minimize size={16} />}>还原布局</Button>}
+    {(!hasHeader || full) && <Button className="jx-restore-button" variant="outline" onClick={restore}
+      aria-keyshortcuts={full ? 'Escape' : undefined}
+      title={isEnglish ? (full ? 'Restore layout (Esc)' : 'Restore layout') : (full ? '还原布局（Esc）' : '还原布局')} icon={<Minimize size={16} />}>
+      {isEnglish ? 'Restore layout' : '还原布局'}{full && <kbd aria-hidden>Esc</kbd>}</Button>}
     {(appearance.prefPosition === 'fixed' || (appearance.prefPosition === 'auto' && !hasHeader)) &&
       <Button variant="primary" className="jx-pref-floating" aria-label="偏好设置" title="偏好设置" onClick={() => setSettings(true)} icon={<Settings size={17} />} />}
     <PreferencesDrawer open={settings} close={() => setSettings(false)} value={appearance} update={change} />
-    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} api={api} close={() => setProfile(null)} save={change}
+    {profile && <ProfilePreferences initial={profile} value={appearance} session={session} workspace={workspace} close={() => setProfile(null)} update={change}
       lock={() => { setProfile(null); setLockPrompt(true) }} switchWorkspace={() => { setProfile(null); switchWorkspace() }}
       openLogs={() => { setProfile(null); navigate('audit-notify') }} openMessages={() => { setProfile(null); setMessage(true) }}
-      onUseVaultInModel={item => {
-        setProfile(null)
-        history.pushState(null, '', `/admin/?section=models&vault=${encodeURIComponent(item.id)}#add-provider`)
-        window.dispatchEvent(new PopStateEvent('popstate'))
-      }} />}
+      vaultSlot={vaultPage ? <vaultPage.Component
+        route="vault"
+        navigate={(r: string) => { setProfile(null); navigate(r as ConsoleRoute) }}
+        onAccessError={onAccessError ?? (() => {})}
+      /> : undefined} />}
     <MessageDrawer open={message} close={() => setMessage(false)} openItem={openNotification} onError={onAccessError} />
     {!lockCode && <NotificationToast openItem={openNotification} />}
     {search && <SearchPalette pages={pages} label={pageLabel} favorites={tabs.favorites} close={() => setSearch(false)}
@@ -438,8 +453,6 @@ export function ConsoleShell({ pages, activePage, activeRoute, navigate, session
 function groupIcon(name: string, size = 16) {
   if (name === '收藏菜单') return <Star size={size} />
   if (name === '工作台') return <LayoutDashboard size={size} />
-  if (name === '智能中心' || name === '模型与智能体') return <Bot size={size} />
-  if (name === '算力与推理') return <Cpu size={size} />
   if (name === '集成中心') return <Layers3 size={size} />
   if (name === '服务管理') return <Boxes size={size} />
   if (name === '系统权限') return <ShieldCheck size={size} />
@@ -449,21 +462,25 @@ function groupIcon(name: string, size = 16) {
   return <Layers3 size={size} />
 }
 
-function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hoverExpand, collapsedTitle, navLink, favorites }: {
+function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hoverExpand, collapsedTitle, navLink, favorites, isEnglish }: {
   pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor; contextual: boolean; accordion: boolean
-  collapsed: boolean; hoverExpand: boolean; collapsedTitle: boolean; navLink(page: JxPageDescriptor): ReactNode; favorites: string[]
+  collapsed: boolean; hoverExpand: boolean; collapsedTitle: boolean; navLink(page: JxPageDescriptor): ReactNode; favorites: string[]; isEnglish: boolean
 }) {
   const groupFor = (page: JxPageDescriptor) => {
-    if (isInferenceRoute(page.id)) return page.group
-    if (contextual && moduleFor(page) === 'intelligence') return '模型与智能体'
     if (contextual && moduleFor(page) === 'integrations') return '集成中心'
     return page.group
+  }
+  const groupLabel = (name: string) => {
+    const code = pages.find(p => groupFor(p) === name)?.appCode
+    return isEnglish ? englishGroups[name] ?? (code && englishApps[code]) ?? name : name
   }
   const active = pages.find(page => page.id === activePage?.id) ?? pages[0]
   const group = active ? groupFor(active) : ''
   const [choice, setChoice] = useState<{ active: string; open: string } | null>(null)
   const [closed, setClosed] = useState<string[]>([])
-  const [popup, setPopup] = useState<{ name: string; top: number; left: number } | null>(null)
+  const [popup, setPopup] = useState<{ name: string; top: number; left: number; pinned: boolean; trigger: HTMLElement } | null>(null)
+  const flyout = useRef<HTMLDivElement>(null)
+  const popupId = useId()
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const expanded = choice?.active === group ? choice.open : group
   const groups = [...new Set(pages.map(groupFor))]
@@ -475,21 +492,51 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
     return () => { if (closeTimer.current) clearTimeout(closeTimer.current) }
   }, [popupMode, activePage?.id])
 
+  useEffect(() => {
+    if (!popup) return
+    function outside(event: Event) {
+      const target = event.target as Node
+      if (!flyout.current?.contains(target) && !popup?.trigger.contains(target)) setPopup(null)
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setPopup(null)
+        popup?.trigger.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [popup])
+
   function cancelClose() {
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null }
   }
   function scheduleClose() {
     cancelClose()
-    closeTimer.current = setTimeout(() => setPopup(null), 160)
+    if (!popup?.pinned) closeTimer.current = setTimeout(() => setPopup(null), 260)
   }
-  function openPopup(name: string, trigger: HTMLElement, count: number) {
+  function openPopup(name: string, trigger: HTMLElement, count: number, pinned = false) {
+    if (!pinned && popup?.pinned) return
     cancelClose()
     const rect = trigger.getBoundingClientRect()
-    const left = rect.right > 0 ? Math.round(rect.right + 10) : 70
-    const estimatedHeight = count * 42 + 16
-    const maxTop = typeof window !== 'undefined' && window.innerHeight > 120 ? window.innerHeight - estimatedHeight - 12 : 600
-    const top = Math.max(8, Math.min(Math.round(rect.top - 4), Math.max(8, maxTop)))
-    setPopup({ name, top, left })
+    const left = Math.round((trigger.closest('aside')?.getBoundingClientRect().right || rect.right || 64) + 8)
+    // 兼顾左侧树搜索和右侧筛选栏。短窗口优先保证筛选区，再由浮层内部滚动。
+    const controls = document.querySelectorAll('#console-main .jx-workspace-view:not([hidden]) :is(.jx-filter-bar, .jx-work-toolbar, .jx-content-toolbar, .jx-search-bar, .jx-plugin-tree-pane input)')
+    let safeTop = 0
+    for (const control of controls) {
+      const bottom = control.getBoundingClientRect().bottom
+      if (bottom > 0 && bottom < window.innerHeight * 0.42) safeTop = Math.max(safeTop, bottom + 12)
+    }
+    const maxTop = window.innerHeight - count * 42 - 28
+    const top = Math.max(12, safeTop || Math.min(184, window.innerHeight / 3), Math.min(Math.round(rect.top - 4), maxTop))
+    setPopup({ name, top, left, trigger, pinned })
   }
 
   const sections: { name: string; items: JxPageDescriptor[] }[] = [
@@ -514,22 +561,29 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
           return <div className="nav-group jx-collapsed-entry" key={name}>
             <button type="button" className="jx-collapsed-group-btn"
               data-active={hasActive || undefined} data-open={isOpen || undefined}
-              aria-label={name} title={isOpen ? undefined : name}
+              aria-label={groupLabel(name)} title={isOpen ? undefined : groupLabel(name)} aria-controls={isOpen ? popupId : undefined}
               aria-haspopup="true" aria-expanded={isOpen}
               onMouseEnter={e => openPopup(name, e.currentTarget, items.length)}
               onMouseLeave={scheduleClose}
-              onFocus={e => openPopup(name, e.currentTarget, items.length)}
-              onClick={e => isOpen ? setPopup(null) : openPopup(name, e.currentTarget, items.length)}
-              onKeyDown={e => { if (e.key === 'Escape') setPopup(null) }}>
+              onClick={e => {
+                if (isOpen && popup.pinned) setPopup(null)
+                else {
+                  openPopup(name, e.currentTarget, items.length, true)
+                  if (e.detail === 0) requestAnimationFrame(() => flyout.current?.querySelector('a')?.focus())
+                }
+              }}
+              onKeyDown={e => {
+                if (e.key === 'ArrowRight') { e.preventDefault(); e.currentTarget.click() }
+              }}>
               {groupIcon(name, 19)}
-              {collapsedTitle && <span className="jx-collapsed-group-caption">{name}</span>}
+              {collapsedTitle && <span className="jx-collapsed-group-caption">{groupLabel(name)}</span>}
             </button>
           </div>
         })}
       </nav>
       {popup && popupSection && typeof document !== 'undefined' && createPortal(
-        <div role="region" aria-label={popup.name + '子菜单'} className="jx-sidebar-popover"
-          style={{ top: popup.top + 'px', left: popup.left + 'px' }}
+        <div ref={flyout} id={popupId} role="region" aria-label={groupLabel(popup.name) + (isEnglish ? ' submenu' : '子菜单')} className="jx-sidebar-popover"
+          style={{ top: popup.top, left: popup.left, maxHeight: `calc(100dvh - ${popup.top + 12}px)` }}
           onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
           <ul className="jx-sidebar-popover-list" onClick={() => setPopup(null)}>
             {popupSection.items.map(page => <li key={page.id}>{navLink(page)}</li>)}
@@ -541,7 +595,7 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
   }
 
   return <nav aria-label="管理端导航" className="console-navigation">
-    {favoritePages.length > 0 && <div className="nav-group"><div className="nav-group-label">{groupIcon('收藏菜单', 16)}<span>收藏菜单</span></div>
+    {favoritePages.length > 0 && <div className="nav-group"><div className="nav-group-label">{groupIcon('收藏菜单', 16)}<span>{groupLabel('收藏菜单')}</span></div>
       <ul className="nav-group-children">{favoritePages.map(page => <li key={page.id}>{navLink(page)}</li>)}</ul></div>}
     {groups.map(name => {
       const items = pages.filter(page => groupFor(page) === name && !favorites.includes(page.id))
@@ -553,7 +607,7 @@ function SidebarNav({ pages, activePage, contextual, accordion, collapsed, hover
           if (accordion) setChoice({ active: group, open: open ? '' : name })
           else setClosed(previous => open ? [...previous, name] : previous.filter(item => item !== name))
         }} disabled={collapsed || groups.length === 1}>
-          {groupIcon(name, 16)}<span>{name}</span>{groups.length > 1 && <ChevronDown size={14} />}
+          {groupIcon(name, 16)}<span>{groupLabel(name)}</span>{groups.length > 1 && <ChevronDown size={14} />}
         </button>
         <ul className="nav-group-children" hidden={!open}>{items.map(page => <li key={page.id}>{navLink(page)}</li>)}</ul>
       </div>

@@ -12,7 +12,7 @@ import {
 import { createConsoleHost } from '../src/host'
 import {
   deriveSkillSlug, extractZipEntries, normalizeUploadedSkillFiles, synthesizeQuickSkillPackage,
-} from '../src/pages/skill-package-utils'
+} from '@jx/intelligence-center'
 
 const now = '2026-12-10T04:00:00Z'
 const space: EnterpriseSpace = {
@@ -303,6 +303,17 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
     enterprise: undefined,
     catalog: async () => ({ models: [], upstreams: [] }),
     integrations: async () => ({ revision: 0, connections: [], templates: [], routes: { 'email-login': null, 'email-register': null, 'sms-login': null } }),
+    consoleAccess: async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: false,
+      isAdministrator: true,
+      workspaceName: space.name,
+      consoleMenuIds: [],
+      authorizedApps: [
+        { code: 'intelligence_center', name: '智能中心', kind: 'official' as const, icon: 'bi:robot', entryUrl: '/admin/?app=intelligence_center&section=agent-services', description: '', deliveryMode: 'builtin_plugin' as const, openMode: 'embed_menu' as const },
+      ],
+    }),
     operations: {
       spaces: async () => ({ items: [space] }),
       ...operations,
@@ -317,6 +328,10 @@ async function mount(route: string, operations: Partial<OperationsApi>) {
 
 it('skill-package-utils 支持中文标识生成、浏览器 ZIP 解压、含 mcp_config.json 的复合插件包识别与三格快写合成', async () => {
   expect(deriveSkillSlug('')).toBe('skill-custom')
+  expect(deriveSkillSlug('---Line  01 / 质检 --Final--')).toBe('line-01-final')
+  expect(deriveSkillSlug('---Admin---')).toBe('skill-admin')
+  expect(deriveSkillSlug('A'.repeat(39) + ' / test')).toBe('a'.repeat(39))
+  expect(deriveSkillSlug('---')).toMatch(/^skill-[0-9a-f]{6}$/)
   expect(deriveSkillSlug('123-line-check')).toBe('skill-123-line-check')
   expect(deriveSkillSlug('产线异常归因助手')).toMatch(/^skill-[0-9a-f]{6}$/)
   expect(deriveSkillSlug('MES Equipment Check 2026')).toBe('mes-equipment-check-2026')

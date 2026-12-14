@@ -25,8 +25,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const consoleShellCss = readFileSync(join(here, '..', 'src', 'console-shell.css'), 'utf8')
 const workbenchesCss = readFileSync(join(here, '..', 'src', 'workbenches.css'), 'utf8')
 const stylesCss = readFileSync(join(here, '..', 'src', 'styles.css'), 'utf8')
-const systemParamsTsx = readFileSync(join(here, '..', '..', '..', '..', 'plugins', 'integrations', 'src', 'system-params.tsx'), 'utf8')
-const enterpriseInfoTsx = readFileSync(join(here, '..', '..', '..', '..', 'plugins', 'integrations', 'src', 'enterprise-info.tsx'), 'utf8')
+const systemParamsTsx = readFileSync(join(here, '..', '..', '..', '..', 'platform', 'plugins', 'integrations', 'src', 'system-params.tsx'), 'utf8')
+const enterpriseInfoTsx = readFileSync(join(here, '..', '..', '..', '..', 'platform', 'plugins', 'integrations', 'src', 'enterprise-info.tsx'), 'utf8')
 
 function rules(css: string): { selector: string; body: string }[] {
   const out: { selector: string; body: string }[] = []

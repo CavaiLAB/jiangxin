@@ -12,7 +12,7 @@ estimate: 2d
 depends: []
 refs:
   - apps/console/README.md
-  - plugins/integrations/README.md
+  - platform/plugins/integrations/README.md
   - docs/16-design.md
 updated: 2026-12-03
 ---

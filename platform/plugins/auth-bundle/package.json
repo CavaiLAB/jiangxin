@@ -1,0 +1,36 @@
+{
+  "name": "@jx/auth-bundle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心工业平台认证与初始化前后端配对组合包：按单机或集群部署形态成套编排登录界面、首次引导与各独立登录通道插件。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@jx/auth-email": "workspace:*",
+    "@jx/auth-login": "workspace:*",
+    "@jx/auth-password": "workspace:*",
+    "@jx/auth-setup": "workspace:*",
+    "@jx/auth-setup-cluster": "workspace:*",
+    "@jx/auth-setup-standalone": "workspace:*",
+    "@jx/auth-sms": "workspace:*",
+    "@jx/auth-sso": "workspace:*",
+    "@jx/auth-wechat": "workspace:*",
+    "@jx/platform": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -2,8 +2,8 @@
 
 单机版和集群版共用的薄 Web 前端宿主（`@jx/console`），采用**单工程双入口**构建，统一基于 `@jx/platform` 的独立 Cordis 宿主；界面照匠心的设计规范，以 DSH 的视觉变量和组件为底、加匠心的主色（缺省是蓝色）：
 
-- **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `plugins/model-services`（`@jx/model-services`）和 `plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
-- **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`plugins/auth-wechat/miniprogram/`](../../plugins/auth-wechat/miniprogram/README.md)。
+- **管理端**（`admin/` → `dist/admin/`，基路径 `/admin/`）：从网关同源的 `/admin/` 进入，静态装配 `platform/apps/compute-inference`（`@jx/compute-inference`）和 `platform/plugins/integrations`（`@jx/integrations`）等页面插件；导航与路由均由 Cordis 的 `jx.pages` 注册表驱动。
+- **认证页**（`auth/` → `dist/auth/`，基路径 `/login/`）：由 Kun 身份服务在 `/login/` 同源托管，流程内核保留在 `auth/`，登录渠道（账号密码、短信/邮箱验证码、微信扫码、企业单点登录）通过 Cordis 的 `jx.auth.channels` 静态装配。详细说明见[认证页](auth/README.md)，配套微信小程序见 [`platform/plugins/auth-wechat/miniprogram/`](../../platform/plugins/auth-wechat/miniprogram/README.md)。
 
 多人可以同时使用管理端，Kun 按各自的身份校验管理权限。管理端运行只需网关和平台提供相应服务，可以独立于托管工作区部署。登录完成后返回管理端，刷新时重新读取网关会话。点一次「退出登录」，Kun 的网关先结束身份服务里的那次登录，再清除自己的会话，不需要站点另配；身份服务连不上时管理端提示重试，不显示成已退出。
 
@@ -13,7 +13,7 @@
 
 「积分额度」使用同一套权限，支持平台默认和租户级的积分开关、周期、额度与 TPM 配置。「用量分析」读取 Kun 已结算积分，工作区的「试验场」显示所选模型组的余额与重置时间。
 
-## 模型服务（`@jx/model-services`）
+## 模型服务（`@jx/compute-inference`）
 
 1. 点「添加供应商」，选择云厂商后，配置抽屉会立即带入该厂商的 OpenAI 兼容 Base URL，再读取它的 Models.dev 参考目录。连接地址按管理员手填、已保存连接、已有部署、供应商预设的顺序取值，目录异步返回或刷新不会改动地址。切换供应商时分别保留各自的草稿，也可点「使用供应商默认地址」恢复预设。可以搜索和勾选模型，或手动添加模型 ID。自托管 GPUWorks 选择首项「Jiangxin-匠心模型服务」，可沿用本环境已配置的部署地址与已同步模型。首次接入时填写本部署的模型 API 地址。算力与推理发布的候选模型会显示来源部署，可跳转查看其状态。部署不可用时保留模型与开放设置。
 2. 保存连接后，「已选模型」显示刚才勾选的候选项。编辑连接可调整选择，模型的登记和开放分别操作。连接匹配部署批准的出口后，点「同步账号模型」读取账号可见的 ID。「全部模型」同时展示 Models.dev 参考目录，平台按供应商封装查询并在目录源离线时使用缓存。
@@ -27,6 +27,10 @@
 从左侧「服务管理 → 集成中心」进入。供应商配置按账号实例保存，可添加多个同厂商账号，指定短信或其他用途并填写用途说明。短信模板关联具体的阿里云或腾讯云账号、已审核的模板编号、签名与变量。邮件服务支持多个 SMTP 发件邮箱。邮件模板支持主题、HTML、可选的纯文本正文，以及使用示例值的预览。
 
 在短信或邮件服务的「投递场景」里选择模板，即可用于之后的手机登录、邮箱登录或注册验证。选择「停用此场景」可单独停用对应入口。更新或移除使用中的连接前，先调整关联模板。运营 API 前缀为 `/api/integrations/`，由网关转发到 Kun 的运营受众。
+
+## 账号安全
+
+管理端的「个人中心 → 账号安全 → 修改密码」在身份服务的 `/login/account/security` 页面完成本人验证与改密。账号 Cookie 只由身份服务处理。管理端部署与身份服务分域时，构建管理端前设置 `JX_CONSOLE_IDENTITY_ORIGIN` 为身份服务的 HTTPS 源，例如 `https://login.example.com`。同域部署需要将 `/login/` 与账号 API 路由至身份服务。Aspire 本机开发默认读取 `tools/dev-env/aspire/login-port`，自定义本机端口也可用该变量覆盖。
 
 ## 登录方式（`@jx/integrations`）
 
@@ -42,7 +46,7 @@
 
 ## 连接器
 
-成员在身份服务的「我的连接」页授权、断开并查看个人用量。管理端的「工作空间管理 → 连接器」提供开关、成员连接和工作空间用量。目前以假接口验收，真实联调待 Kun 对应接口合入。入口、落点配置和本机试用见[连接器页面](../../plugins/connections/README.md)。
+成员在身份服务的「我的连接」页授权、断开并查看个人用量。管理端的「工作空间管理 → 连接器」提供开关、成员连接和工作空间用量。目前以假接口验收，真实联调待 Kun 对应接口合入。入口、落点配置和本机试用见[连接器页面](../../platform/plugins/connections/README.md)。
 
 ## 构建与托管
 

@@ -12,5 +12,5 @@
 
 ## 代码位置
 
-- 渠道注册见 [plugins/auth-sso/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-sso/src/index.tsx)。
-- 域名、企业搜索与身份源选择见 [plugins/auth-sso/src/SsoCompact.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/auth-sso/src/SsoCompact.tsx)。
+- 渠道注册见 [platform/plugins/auth-sso/src/index.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/auth-sso/src/index.tsx)。
+- 域名、企业搜索与身份源选择见 [platform/plugins/auth-sso/src/SsoCompact.tsx](https://github.com/CavaiLAB/jiangxin/blob/main/platform/plugins/auth-sso/src/SsoCompact.tsx)。

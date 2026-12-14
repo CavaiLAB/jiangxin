@@ -115,10 +115,11 @@ const PLACES = [
     }
     return out.length > 0 ? out : [{ where: 'catalogs', found: undefined, ok: false }]
   } },
-  { group: '依赖与锁文件', file: 'packages/*、plugins/*、apps/console 的 package.json', why: 'DSH 的包要么写 catalog:，要么写钉的精确版本；engines.dsh 写钉的精确版本，对不上 DSH 会停用这个插件', find: () => {
+  { group: '依赖与锁文件', file: 'packages/*、platform/*/*、plugins/*、apps/console 的 package.json', why: 'DSH 的包要么写 catalog:，要么写钉的精确版本；engines.dsh 写钉的精确版本，对不上 DSH 会停用这个插件', find: () => {
     const out = []
     const manifests = ['apps/console/package.json']
-    for (const dir of ['packages', 'plugins']) {
+    for (const dir of ['packages', 'plugins', 'platform/plugins', 'platform/apps']) {
+      if (!existsSync(join(ROOT, dir))) continue
       for (const name of readdirSync(join(ROOT, dir))) if (existsSync(join(ROOT, dir, name, 'package.json'))) manifests.push(`${dir}/${name}/package.json`)
     }
     for (const file of manifests.sort()) {

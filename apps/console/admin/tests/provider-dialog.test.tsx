@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { IntegrationCenter, type Integrations } from '@jx/integrations'
-import { ModelServicesPage } from '@jx/model-services'
+import { ModelServicesPage } from '@jx/compute-inference'
 import { createApi, type Catalog } from '../src/api'
 
 // jsdom 不排版，量不出弹窗落在哪里。这里把管理端真的样式表放进页面，核对从弹窗/抽屉卡片到滚动区这一串元素各自命中的规则：

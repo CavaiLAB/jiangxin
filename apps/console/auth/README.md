@@ -13,7 +13,7 @@
 
 | 落点 | 什么时候到这里 | 页面做什么 |
 |---|---|---|
-| `/login/account/connections` | 成员从工作区进入，或从第三方授权返回（带 `?flow=`） | 我的连接、授权结果与个人用量；页面已用假接口验证，接入与试用见[连接器页面](../../../plugins/connections/README.md) |
+| `/login/account/connections` | 成员从工作区进入，或从第三方授权返回（带 `?flow=`） | 我的连接、授权结果与个人用量；页面已用假接口验证，接入与试用见[连接器页面](../../../platform/plugins/connections/README.md) |
 | `/login?ReturnUrl=` | 应用发起登录，身份服务的账号 Cookie 挑战把授权请求放进 `ReturnUrl` | 使用密码、邮箱或短信验证码、微信小程序扫码登录。身份服务回的三种结果在同一页里换视图，地址不变：直接回到授权请求；选择工作空间；先设新密码（改完可能还要选择） |
 | `/login/invite?token=` | 受邀人打开定向邮件邀请或部门邀请链接 | 核验邮箱、填写姓名和密码、提交入组申请。待审批时监听邀请的实时推送，也可手动刷新。审批通过后从客户端发起登录；有有效 `ReturnUrl` 时可接着原授权请求登录 |
 | `/login/select-tenant?return_url=` | 应用里切换工作空间（授权请求带 `prompt=select_account`） | 先换一张选择票据，列出可选的工作空间；选了以后回到授权请求。账号 Cookie 失效时换到登录页，登录完回到同一个授权请求。「取消」直接回去，会话不变 |
@@ -38,7 +38,7 @@
 **后台配的登录方式（网页登录页）。** 网页登录页也带 `client_id` 读登录方式目录（`GET /api/identity/login-methods`，身份服务按这个客户端登记的端类型回网页或客户端那一列的设置），读到以前只显示「正在读取」，不先露出可能被关掉的方式。
 
 - Cordis 宿主安装登录卡片与渠道插件。卡片在蓝青工程网格上居中，微信开放时优先取本次授权请求的小程序码。扫码成功后由身份服务继续原授权请求。
-- 「其他登录方式」按目录顺序展示其余已安装且开放的渠道，点击即可在原卡片切换。微信未开放时首屏使用目录中第一个可用渠道。单渠道直接显示该方式。旧目录只给开关时用微信或账号密码；目录请求失败时保留账号密码、企业 SSO 和重试入口。
+- 「其他登录方式」按目录顺序展示其余已安装且开放的渠道，点击即可在原卡片切换。微信未开放时首屏使用目录中第一个可用渠道。单渠道直接显示该方式。旧目录只给开关时优先微信或账号密码。仅在目录列出企业 SSO 或旧版响应提供已启用的企业配置时展示单点登录，明确禁用的渠道始终隐藏。目录请求失败时只保留账号密码和重试入口。
 - 扫码页显示服务条款与隐私政策，其他登录表单需要勾选协议。链接优先取后台 `terms`，缺省沿用产品的协议地址，在新窗口打开。
 - 手机号和邮箱在卡片内取得并提交验证码。重发等待与有效期取自服务端。企业 SSO 使用企业域名，管理员启用搜索时也可以按名称选择企业。注册、企业开通申请和申请进度按各自服务的配置显示。
 
@@ -63,7 +63,7 @@
 桌面壳在系统浏览器中发起 OIDC 授权码登录时指定 `display=page`（兼容旧客户端省略该参数），携带 S256 PKCE 挑战和 `http://127.0.0.1:<端口>/<回调路径>`。身份页从校验过的授权请求中识别这个入口，兼容部署方自定义客户端编号和回调路径。浏览器已有登录会话时直接展示同一套品牌样式的授权确认卡片。管理端使用普通 Web 登录卡片，按网页登录目录展示渠道。
 
 - **外壳。** 独立浏览器页绘制蓝青色网格背景，在居中的 400px 卡片上显示产品标志、名称、客户端登录说明和完成后返回客户端的提示；浏览器右上角可切换中英文。嵌入式窗口可指定 `display=popup` 使用透明背景。视口比卡片矮时整页滚动。选择工作空间、确认授权与设置新密码沿用同一外壳。
-- **方式与顺序。** 带 `client_id` 读 `GET /api/identity/login-methods`。身份服务给了 `methods`（这个客户端形态下可用且打开的方式，按顺序，取值 `wechat`、`sms`、`email`、`sso`、`password`）就照它；没给时按四个开关推：微信、手机号、邮箱照开关，企业 SSO 与账号密码总是在。一个都没有时回落成账号密码。另读 `sso`（`default_domain` 默认企业域名、`domain_suffix` 只用于显示的后缀、`search_enabled` 能不能搜）与 `terms`（`service_url`、`privacy_url`）。字段照 Kun 登录渠道契约的 1.1.0 版；收进本仓库的契约还是旧版，同步以前这几个字段的类型手写在 `src/lib/api.ts`。桌面浏览器固定以微信扫码为主界面，记住的登录方式仍标「上次登录」。已登记的手机号、邮箱、企业 SSO 和账号密码入口保留；未配置或尚未就绪时在对应卡片说明原因，不发起认证请求。「重新检查」重读目录，配置就绪后显示真实渠道。嵌入式卡片仍优先显示上次成功使用且可用的方式。别的方式在卡片下方「其他登录方式」一排里换，左上角返回缺省那一种。
+- **方式与顺序。** 带 `client_id` 读 `GET /api/identity/login-methods`。服务端返回 `methods` 时，按目录顺序和渠道能力开关共同决定可用入口。旧目录缺少 `methods` 时，微信、短信和邮箱按开关显示，账号密码默认可用。企业单点登录还需开通标识、默认企业、允许搜索或关联域名。只有域名显示后缀时不展示入口。未启用的渠道不会因本地记忆而恢复。桌面卡片优先打开上次成功且仍可用的方式，其余可用方式列在卡片下方。协议链接来自 `terms`。
 - **协议。** 优先使用后台 `terms` 配置；后台未配置时回落到默认服务条款与隐私政策。扫码页底部一行「登录即表示已阅读并同意……」；手机号、邮箱、企业 SSO、账号密码的主按钮要勾上协议、内容也填好才能点，「获取验证码」不看协议。协议链接在新窗口打开，不离开卡片。
 - **扫码。** 品牌行、标题与提示、扫码框（四角描边、一道扫描线，减少动效时不动）、「其他登录方式」、协议一行。码的取得与轮询和网页登录页是同一套；过期时说这张码原来的有效期，可以刷新。已扫、等手机上确认要身份服务在轮询里回 `scanned`，契约里现在没有这个状态，加上以后这里就会显示。
 - **手机号、邮箱。** 一页里填账号、获取验证码（倒计时照服务端给的重发间隔）、填六位码、登录；手机号前面显示 `+86`，只是显示，提交的是填的号码。
@@ -81,9 +81,9 @@ pnpm --filter @jx/console e2e:compact
 
 | 路径 | 内容 |
 |---|---|
-| `src/host.tsx` | 认证页 Cordis 宿主装配：构建期静态安装登录卡片 `jx.auth.login-card` 及 `auth-password`、`auth-code`、`auth-wechat`、`auth-sso` 四个渠道插件（不允许运行时加载外部来源） |
-| `src/pages/` | 认证流程内核页面：首次初始化、登录（工作空间选择与强制改密状态机）、切换工作空间、确认登录、单点登录落点、入口无效 |
-| `src/components/` | 品牌栏与外壳、登录入口 `login-methods.tsx`、从 `jx.auth.channels` 装配渠道的卡片 `login-card.tsx`、协议链接 `terms.tsx`、选择工作空间、设新密码、开通申请链接、提示 |
+| `src/host.tsx` | 认证页 Cordis 宿主装配：构建期静态安装 `@jx/auth-bundle`（含登录界面 `@jx/auth-login`、初始化向导 `@jx/auth-setup`、单机/集群初始化插件及 `auth-password`、`auth-email`、`auth-sms`、`auth-wechat`、`auth-sso` 五个独立渠道插件，不允许运行时加载外部来源） |
+| `src/pages/` | 认证流程内核页面：首次初始化（委派 `jx.auth.setup`）、登录（工作空间选择与强制改密状态机）、切换工作空间、确认登录、单点登录落点、入口无效 |
+| `src/components/` | 品牌栏与外壳重导出、登录入口 `login-methods.tsx`（委派 `jx.auth.login`）、协议链接 `terms.tsx`、选择工作空间、设新密码、开通申请链接、提示 |
 | `src/lib/` | 入口参数与地址的校验、接口封装（`LoginTicket` 只留在内核）、登录方式的排列（网页与紧凑排版共用）与紧凑排版的本机记忆（`compact.ts`）、错误码到文案、跳转出口 |
 | `src/i18n/` | 文案与语言切换 |
 | `../scripts/` | 构建后核对产物（`verify-auth-dist.mjs`）与 CSP 定义（`csp.ts`） |
@@ -91,7 +91,7 @@ pnpm --filter @jx/console e2e:compact
 | `e2e/` | 浏览器流程与截图（Playwright），对着 Kun 的联调环境跑 |
 | `NOTICE.md` | 打进构建产物的第三方代码与各自的许可；logo 图片不在代码许可之内 |
 
-四个登录渠道插件分别位于 `plugins/auth-password`、`plugins/auth-code`、`plugins/auth-wechat`（附 `miniprogram/`）与 `plugins/auth-sso`。界面控件统一采用 [`@deepseek-ai/dsh-client-ui-primitives`](../../../packages/platform/README.md) 与 [`@jx/ui-kit`](../../../packages/ui-kit/README.md)，主题由 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 静态配色表，构建期生成，零运行时样式注入）提供。桌面品牌面板采用工业机械臂插画（WebP 约 120 KiB），logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
+登录界面、首次初始化向导、单机/集群初始化配置及五个独立登录渠道插件分别位于 `platform/plugins/auth-login`、`auth-setup`、`auth-setup-standalone`、`auth-setup-cluster`、`auth-password`、`auth-email`、`auth-sms`、`auth-wechat`（附 `miniprogram/`）与 `auth-sso`，由 `platform/plugins/auth-bundle` 成套编排并与 `/admin/` 共用。界面控件统一采用 [`@deepseek-ai/dsh-client-ui-primitives`](../../../packages/platform/README.md) 与 [`@jx/ui-kit`](../../../packages/ui-kit/README.md)，主题由 `@jx/platform/theme.css`（DSH 主题叠加 `@jx/brand-theme` 静态配色表，构建期生成，零运行时样式注入）提供。桌面品牌面板采用工业机械臂插画（WebP 约 120 KiB），logo 取 [`brand/source/`](../../../brand/README.md) 的原图，构建时落成 `assets/` 下带哈希的文件。
 
 ## 装、检查、构建
 

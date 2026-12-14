@@ -47,7 +47,8 @@ const MOVED = '任务目录刚被挪动或替换过，这次没有读写，请�
 async function dirIdentity(path: string): Promise<FileIdentity | undefined> {
   try {
     const stat = await fs.lstat(path, { bigint: true })
-    return stat.isDirectory() ? { dev: stat.dev, ino: stat.ino } : undefined
+    if (!stat.isDirectory() || await fs.realpath(path) !== path) return undefined
+    return { dev: stat.dev, ino: stat.ino }
   } catch {
     return undefined
   }
@@ -110,11 +111,12 @@ async function openRegular(path: string): Promise<fs.FileHandle> {
 async function detectDialect(root: string, tasksDir: string): Promise<Dialect> {
   const head = async (path: string): Promise<string | undefined> => {
     try {
+      if (await fs.realpath(path) !== path) return undefined
       const handle = await openRegular(path)
       try {
         const buffer = Buffer.alloc(16 * 1024)
         const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-        return buffer.subarray(0, bytesRead).toString('utf8')
+        return await fs.realpath(path) === path ? buffer.subarray(0, bytesRead).toString('utf8') : undefined
       } finally {
         await handle.close()
       }
@@ -129,7 +131,8 @@ async function detectDialect(root: string, tasksDir: string): Promise<Dialect> {
   // 没有脚本：按任务文件的名字猜。
   let names: string[] = []
   try {
-    names = await fs.readdir(tasksDir)
+    const entries = await fs.readdir(tasksDir, { withFileTypes: true })
+    names = entries.filter(entry => entry.isFile()).map(entry => entry.name)
   } catch {
     // 读不了目录就当 generic。
   }
@@ -171,6 +174,7 @@ export async function openRepo(dir: string): Promise<RepoHandle | undefined> {
   const repo: RepoHandle = { root, tasksDir, dialect: GENERIC, guard: { root: guard.root, pm: guard.pm, tasks: guard.tasks } }
   await verifyDirs(repo)
   repo.dialect = await detectDialect(root, tasksDir)
+  await verifyDirs(repo)
   return repo
 }
 
@@ -200,18 +204,15 @@ async function readNoFollow(path: string, notFound: string): Promise<ReadResult>
   try {
     const stat = await handle.stat()
     if (stat.size > MAX_TASK_BYTES) throw new TaskFileError('malformed', '任务文件太大了')
-    const chunks: Buffer[] = []
-    let total = 0
-    const scratch = Buffer.allocUnsafe(32 * 1024)
-    for (;;) {
-      const { bytesRead } = await handle.read(scratch, 0, scratch.length, null)
+    const buffer = Buffer.alloc(stat.size + 1)
+    let size = 0
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, size)
       if (bytesRead === 0) break
-      total += bytesRead
-      if (total > MAX_TASK_BYTES) throw new TaskFileError('malformed', '任务文件太大了')
-      chunks.push(Buffer.from(scratch.subarray(0, bytesRead)))
+      size += bytesRead
     }
-    const buffer = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total)
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer)
+    if (size !== stat.size) throw new TaskFileError('conflict', '读取时文件大小改变，请刷新后再试')
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, size))
     return { text, mode: stat.mode & 0o7777 }
   } catch (error) {
     if (error instanceof TypeError) throw new TaskFileError('malformed', '任务文件不是 UTF-8 文本')
@@ -258,6 +259,7 @@ export interface TaskTexts {
  */
 export async function readAllTaskTexts(repo: RepoHandle): Promise<TaskTexts> {
   let entries: import('node:fs').Dirent[]
+  await verifyDirs(repo)
   try {
     entries = await fs.readdir(repo.tasksDir, { withFileTypes: true })
   } catch (error) {
@@ -288,6 +290,7 @@ export async function readAllTaskTexts(repo: RepoHandle): Promise<TaskTexts> {
     }
   }
   if (names.length > MAX_TASK_FILES) problems.push({ file: '', message: `任务文件超过 ${MAX_TASK_FILES} 个，只读了前 ${MAX_TASK_FILES} 个` })
+  await verifyDirs(repo)
   return { items, problems }
 }
 
@@ -320,6 +323,7 @@ export async function listTaskIds(repo: RepoHandle): Promise<{ all: string[]; re
 interface TempFile {
   path: string
   id: FileIdentity
+  mode: number
 }
 
 /**
@@ -328,15 +332,20 @@ interface TempFile {
  */
 async function writeTemp(repo: RepoHandle, id: string, text: string, mode?: number): Promise<TempFile> {
   const path = join(repo.tasksDir, `.${id}.md.${randomBytes(6).toString('hex')}.tmp`)
-  const handle = await fs.open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o666)
+  await verifyDirs(repo)
+  const handle = await fs.open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, mode ?? 0o666)
+  let temp: TempFile | undefined
   try {
-    if (mode !== undefined) await handle.chmod(mode)
-    await handle.writeFile(text, 'utf8')
-    await handle.sync()
     const stat = await handle.stat({ bigint: true })
-    return { path, id: { dev: stat.dev, ino: stat.ino } }
+    temp = { path, id: { dev: stat.dev, ino: stat.ino }, mode: mode ?? Number(stat.mode & 0o7777n) }
+    await verifyDirs(repo)
+    await handle.writeFile(text, 'utf8')
+    if (mode !== undefined) await handle.chmod(mode)
+    await handle.sync()
+    await verifyDirs(repo)
+    return temp
   } catch (error) {
-    await fs.unlink(path).catch(() => undefined)
+    if (temp !== undefined) await removeIfOurs(path, temp)
     throw error
   } finally {
     await handle.close()
@@ -383,10 +392,8 @@ export async function updateTaskText(
     await verifyDirs(repo)
     if (!await isOurFile(temp.path, temp)) throw new TaskFileError('conflict', MOVED)
     // 改名以前再看一眼：目标还得是普通文件，并且没被别处改过。
-    const stat = await fs.lstat(current.path)
-    if (!stat.isFile()) throw new TaskFileError('unsupported', '这不是普通文件')
     const again = await readNoFollow(current.path, '没有这个任务')
-    if (again.text !== current.text) throw new TaskFileError('conflict', '任务文件刚被别处改过，请刷新后再试')
+    if (again.text !== current.text || again.mode !== current.mode) throw new TaskFileError('conflict', '任务文件刚被别处改过，请刷新后再试')
     await verifyDirs(repo)
     await fs.rename(temp.path, current.path)
     renamed = true
@@ -430,8 +437,7 @@ export async function createTaskText(repo: RepoHandle, id: string, text: string)
   } finally {
     if (temp !== undefined) await removeIfOurs(temp.path, temp)
   }
-  const mode = (await fs.lstat(path).catch(() => undefined))?.mode
-  return { id, text, revision: revisionOf(text), path, mode: (mode ?? 0o644) & 0o7777 }
+  return { id, text, revision: revisionOf(text), path, mode: temp.mode }
 }
 
 /**

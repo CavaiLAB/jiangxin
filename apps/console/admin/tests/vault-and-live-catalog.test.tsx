@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   mergeDynamicProviders, ModelServicesPage, parseDotEnvEntries, VaultWorkbench,
   type Catalog, type Directory, type ModelGatewayApi, type VaultItem, type VaultOverview, type VaultUpstreamOption,
-} from '@jx/model-services'
+} from '@jx/compute-inference'
 import type { Integrations, LoginMethodSettings } from '@jx/integrations'
 import { App } from '../src/App'
 import { createApi } from '../src/api'
@@ -388,14 +388,32 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
     catalog: vi.fn(async () => ({ upstreams: [], models: [] })),
     integrations: vi.fn(async () => integrations),
     loginMethods: vi.fn(async () => loginSettings),
+    consoleAccess: vi.fn(async () => ({
+      allowed: true,
+      hasConsoleMenus: true,
+      isPlatform: true,
+      isAdministrator: true,
+      workspaceName: '平台管理',
+      consoleMenuIds: [],
+      authorizedApps: [{
+        code: 'compute_inference',
+        name: '算力与推理',
+        kind: 'official' as const,
+        icon: 'bi:gpu-card',
+        entryUrl: '/admin/?app=compute_inference&section=models',
+        description: '',
+        deliveryMode: 'builtin_plugin' as const,
+        openMode: 'embed_menu' as const,
+      }],
+    })),
   }
   const host = await createConsoleHost(appApi)
   const user = userEvent.setup()
   render(<App host={host} api={appApi} />)
   await screen.findByRole('heading', { name: '你好，管理员' })
 
-  // 入口 1：智能中心侧栏导航 -> 保险库
-  await user.click(screen.getByRole('button', { name: '智能中心' }))
+  // 入口 1：算力与推理侧栏导航 -> 保险库
+  await user.click(screen.getByRole('button', { name: '算力与推理' }))
   const nav = screen.getByRole('navigation', { name: '管理端导航' })
   await user.click(within(nav).getByRole('link', { name: '保险库' }))
   await screen.findByRole('heading', { name: '保险库' })
@@ -404,7 +422,7 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
   // 入口 2：顶栏账号菜单 -> 个人中心 · 保险库（呼应截图 2 个人设置侧栏保险库）
   await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
   await user.click(await screen.findByRole('menuitem', { name: '个人中心 · 保险库' }))
-  const profileModal = await screen.findByRole('dialog', { name: '个人中心 · 偏好设置' })
+  const profileModal = await screen.findByRole('dialog', { name: '个人中心 · 保险库' })
   expect(within(profileModal).getByRole('heading', { name: '个人中心 · 保险库' })).toBeTruthy()
   await within(profileModal).findByText('DeepSeek 生产密钥组')
 

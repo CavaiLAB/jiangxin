@@ -2,7 +2,7 @@ import { applicationManifests } from './applications'
 import { useCallback, useEffect, useState } from 'react'
 import { ConnectorWorkspace } from '@jx/connections/admin'
 import { ConnectionSessionChanged } from '@jx/connections/types'
-import { isInferenceRoute } from '@jx/inference'
+import { isInferenceRoute } from '@jx/compute-inference'
 import { ENTERPRISE_UPDATED_EVENT, SYSTEM_SETTINGS_UPDATED_EVENT, type EnterpriseProfile, type SystemSettings } from '@jx/integrations'
 import { Boxes, Building2, CircleAlert, ExternalLink, LogOut, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -20,7 +20,7 @@ import { ConsoleWorkspaceSwitchGate } from './ConsoleWorkspacePicker'
 import { currentStandaloneApp, useConsoleRoute, workbenchRoutes, type ConsoleRoute } from './console-route'
 import { useAppearance } from './appearance'
 import { useWorkspaceTabs } from './workspace-tabs'
-import { NotificationProvider } from './notifications'
+import { NotificationProvider, useNotifications } from './notifications'
 import { renderMenuIcon, WorkbenchContext, type InvitationTarget } from './pages/workbench'
 import type { OperationsApi } from './api'
 
@@ -134,6 +134,28 @@ function clearSignedOutQuery() {
   history.replaceState(null, '', location.pathname + (search ? '?' + search : '') + location.hash)
 }
 
+// 早期平台管理端把这两组页面作为内置工作台提供，尚未在企业应用目录建档。
+// 仅在旧版平台管理员会话中核对完整目录（含停用项）。新快照、成员或读取失败均不推断授权。
+const legacyWorkbenches = ['intelligence_center', 'compute_inference']
+async function legacyPlatformApps(api: ConsoleApi, access: ConsoleAccessStatus, signal: AbortSignal): Promise<AuthorizedClientApp[]> {
+  if (!access.allowed || !access.hasConsoleMenus || !access.isPlatform || !access.isAdministrator ||
+    access.identityRevision !== undefined || access.subject !== undefined ||
+    !access.authorizedApps?.some(app => app.code === 'dsh_client') ||
+    access.authorizedApps.some(app => legacyWorkbenches.includes(app.code)) ||
+    !api.operations?.spaces || !api.operations.apps) return []
+  const tenant = (await api.operations.spaces(signal)).items[0]?.tenantId
+  if (!tenant || signal.aborted) return []
+  const { items } = await api.operations.apps(tenant, signal)
+  if (!items.some(app => app.code === 'mainSystem') || items.some(app => legacyWorkbenches.includes(app.code))) return []
+  const result: AuthorizedClientApp[] = []
+  for (const code of legacyWorkbenches) {
+    const app = applicationManifests.get(code)
+    if (app) result.push({ code, name: app.name, kind: 'official', icon: app.icon, entryUrl: null,
+      description: '', deliveryMode: 'builtin_plugin', openMode: 'embed_menu' })
+  }
+  return result
+}
+
 export function App({
   host,
   api = defaultApi,
@@ -155,6 +177,7 @@ export function App({
   const [systemName, setSystemName] = useState('匠心工业平台')
   const [systemCopyright, setSystemCopyright] = useState('© 2026 匠心工业平台')
   const [consoleAccess, setConsoleAccess] = useState<ConsoleAccessStatus | null>(null)
+  const [legacyApps, setLegacyApps] = useState<AuthorizedClientApp[]>([])
   const [liveAppsOverride, setLiveAppsOverride] = useState<AuthorizedClientApp[] | null>(null)
   const loadedRemoteApps = useState(() => new Set<string>())[0]
   const expire = useCallback(() => {
@@ -186,7 +209,7 @@ export function App({
   }, [api, auth])
 
   useEffect(() => {
-    if (auth.mode !== 'ready' || !api.systemSettings) {
+    if (auth.mode !== 'ready' || auth.session.tenantId || !api.systemSettings) {
       setStandingEnabled(true)
       setSystemName('匠心工业平台')
       setSystemCopyright('© 2026 匠心工业平台')
@@ -233,10 +256,15 @@ export function App({
   const standaloneAppCode = currentStandaloneApp()
   const effectiveApps = (() => {
     const base = Array.isArray(consoleAccess?.authorizedApps) ? consoleAccess.authorizedApps : []
-    if (!liveAppsOverride) return base
+    const supplemental = consoleAccess?.allowed && consoleAccess.isPlatform && consoleAccess.isAdministrator &&
+      consoleAccess.hasConsoleMenus && consoleAccess.subject === undefined && consoleAccess.identityRevision === undefined &&
+      !base.some(app => legacyWorkbenches.includes(app.code)) &&
+      !liveAppsOverride?.some(app => legacyWorkbenches.includes(app.code)) ? legacyApps : []
+    if (!liveAppsOverride) return [...base, ...supplemental]
     const byCode = new Map<string, AuthorizedClientApp>()
-    for (const item of base) byCode.set(item.code, item)
+    for (const item of [...supplemental, ...base]) byCode.set(item.code, item)
     for (const ov of liveAppsOverride) {
+      if (consoleAccess && !(consoleAccess.isPlatform && consoleAccess.isAdministrator) && !byCode.has(ov.code)) continue
       if (ov.enabled === false) {
         byCode.delete(ov.code)
       } else {
@@ -249,15 +277,19 @@ export function App({
 
   useEffect(() => {
     if (auth.mode !== 'ready') return
+    let refresh: AbortController | undefined
     const onAppsUpdated = (event: Event) => {
       const detail = (event as CustomEvent<{ tenantId?: string; apps?: AuthorizedClientApp[] } | undefined>).detail
       if (Array.isArray(detail?.apps)) {
         setLiveAppsOverride(detail.apps)
       }
       if (api.consoleAccess) {
-        void api.consoleAccess(undefined, detail?.tenantId).then(
+        refresh?.abort()
+        refresh = new AbortController()
+        const signal = refresh.signal
+        void api.consoleAccess(signal, detail?.tenantId).then(
           next => {
-            if (next && Array.isArray(next.authorizedApps)) {
+            if (!signal.aborted && next && Array.isArray(next.authorizedApps)) {
               setConsoleAccess(next)
             }
           },
@@ -266,7 +298,10 @@ export function App({
       }
     }
     window.addEventListener(APP_CENTER_UPDATED_EVENT, onAppsUpdated)
-    return () => window.removeEventListener(APP_CENTER_UPDATED_EVENT, onAppsUpdated)
+    return () => {
+      refresh?.abort()
+      window.removeEventListener(APP_CENTER_UPDATED_EVENT, onAppsUpdated)
+    }
   }, [api, auth.mode])
 
   useEffect(() => {
@@ -322,7 +357,10 @@ export function App({
       if (!app && (auth.mode !== 'ready' || auth.session.tenantId || standaloneAppCode !== page.appCode)) continue
       if (standaloneAppCode && standaloneAppCode !== page.appCode) continue
       if (!standaloneAppCode && app?.openMode === 'new_tab' && !page.routes.includes(route)) continue
+      if (!member && page.audience === 'workspace') continue
+      if (page.permission && !inferencePermissions.includes(page.permission)) continue
 
+      if (legacyApps.some(a => a.code === page.appCode) && page.id.endsWith('-permissions')) continue
       if (app?.menus && app.menus.length > 0 && page.menuCode) {
         const matchedMenu = app.menus.find(m => m.code === page.menuCode)
         if (!matchedMenu || matchedMenu.hidden) continue
@@ -342,8 +380,19 @@ export function App({
     }
     return list.sort((a, b) => (a.appCode && a.appCode === b.appCode ? a.order - b.order : 0))
   })()
-  const directInferencePage = isInferenceRoute(route) ? pages.find(page => page.routes.includes(route)) : undefined
-  const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directInferencePage ?? visiblePages[0]
+  const directFallbackPage = (() => {
+    const matched = pages.find(page => page.routes.includes(route))
+    if (!matched) return undefined
+    if (isInferenceRoute(route)) {
+      const appEnabled = consoleAccess === null || effectiveApps.some(a => a.code === matched.appCode && a.enabled !== false) || standaloneAppCode === matched.appCode
+      return appEnabled ? matched : undefined
+    }
+    if (consoleAccess === null && liveAppsOverride === null && matched.appCode && matched.appCode !== 'mainSystem') {
+      return matched
+    }
+    return undefined
+  })()
+  const activePage = visiblePages.find(page => page.routes.includes(route)) ?? directFallbackPage ?? visiblePages[0]
   const handleAccessError = useCallback((error: unknown) => {
     if (error instanceof ConnectionSessionChanged) { setAuth({ mode: 'loading' }); retry(n => n + 1) }
     else if (error instanceof RequestError && error.status === 401) expire()
@@ -354,6 +403,9 @@ export function App({
 
   useEffect(() => {
     const abort = new AbortController()
+    setLegacyApps([])
+    setLiveAppsOverride(null)
+    setConsoleAccess(null)
     if (new URLSearchParams(location.search).has('signed-out')) {
       setAuth({ mode: 'unauthenticated' })
     } else {
@@ -371,6 +423,11 @@ export function App({
             }
             if (access && typeof access === 'object') {
               setConsoleAccess(access)
+              if (!session.tenantId) {
+                const legacy = await legacyPlatformApps(api, access, abort.signal)
+                if (abort.signal.aborted) return
+                setLegacyApps(legacy)
+              }
             }
           } catch (accessErr) {
             if (abort.signal.aborted) return
@@ -449,23 +506,24 @@ export function App({
   return <NotificationProvider key={storageKey} api={api.operations ?? noOperations} onError={handleAccessError}>
     <AdminWorkspace storageKey={storageKey} pages={visiblePages} activePage={activePage} route={route} navigate={navigate}
       navigatePage={handlePageNavigate} session={auth.session} api={api} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
-      installedApps={effectiveApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
+      workspaceName={consoleAccess?.workspaceName} installedApps={effectiveApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
       onAccessError={handleAccessError} logoutError={logoutError} loggingOut={loggingOut} logout={() => void logout()}
       switchWorkspace={() => setSwitchingWorkspace(true)} />
   </NotificationProvider>
 }
 
 function AdminWorkspace({ storageKey, pages, activePage, route, navigate, navigatePage, session, api, enterprise, systemName, systemCopyright,
-  installedApps, standaloneApp, hasConsoleMenus, onAccessError,
+  workspaceName, installedApps, standaloneApp, hasConsoleMenus, onAccessError,
   logoutError, loggingOut, logout, switchWorkspace }: {
   storageKey: string; pages: readonly JxPageDescriptor[]; activePage?: JxPageDescriptor
   route: ConsoleRoute; navigate: ReturnType<typeof useConsoleRoute>['navigate']; navigatePage(route: string): void
   session: Session; api: ConsoleApi; enterprise: EnterpriseProfile | null; systemName: string; systemCopyright: string
-  installedApps: readonly AuthorizedClientApp[]; standaloneApp: AuthorizedClientApp | null; hasConsoleMenus: boolean
+  workspaceName?: string | null; installedApps: readonly AuthorizedClientApp[]; standaloneApp: AuthorizedClientApp | null; hasConsoleMenus: boolean
   onAccessError(error: unknown): void
   logoutError: string; loggingOut: boolean; logout(): void; switchWorkspace(): void
 }) {
   const { appearance, change } = useAppearance()
+  const feed = useNotifications()
   const [tenantId, selectTenant] = useState('')
   const [spaceVersion, setSpaceVersion] = useState(0)
   const [invitationTarget, setInvitationTarget] = useState<InvitationTarget | null>(null)
@@ -475,7 +533,7 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
   const tabs = useWorkspaceTabs({ storageKey: standaloneApp ? storageKey + ':app:' + standaloneApp.code : storageKey, pages, active: outsideNavigation ? undefined : activePage, route, preferences: appearance, navigate })
   return <ConsoleShell pages={pages} activePage={activePage} activeRoute={route} navigate={navigate}
     session={session} api={api} enterprise={enterprise} systemName={systemName} systemCopyright={systemCopyright}
-    installedApps={installedApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
+    workspaceName={workspaceName} installedApps={installedApps} standaloneApp={standaloneApp} hasConsoleMenus={hasConsoleMenus}
     loggingOut={loggingOut} logout={logout} switchWorkspace={switchWorkspace}
     appearance={appearance} change={change} tabs={tabs} onAccessError={onAccessError}>
     {logoutError && <Notice tone="danger" role="alert"><CircleAlert aria-hidden="true" /><NoticeDescription>{logoutError}</NoticeDescription></Notice>}
@@ -493,9 +551,10 @@ function AdminWorkspace({ storageKey, pages, activePage, route, navigate, naviga
           aria-labelledby={appearance.tabsVisible ? 'workspace-tab-' + page.id : undefined} hidden={!active}
           className={workbench ? 'jx-workspace-view jx-workbench-view' : 'jx-workspace-view'}>
           <WorkbenchContext.Provider value={{
-            session, active, tenantId, selectTenant, spaceVersion, refreshSpaces,
+            session, active, locale: appearance.locale, tenantId, selectTenant, spaceVersion, refreshSpaces,
             invitationTarget, setInvitationTarget, focusedAppCode, setFocusedAppCode,
             authorizedApps: installedApps,
+            notificationSequence: feed?.sequence ?? 0,
           }}>
             <page.Component key={tabs.generation[page.id] ?? 0} route={pageRoute} navigate={navigatePage} onAccessError={onAccessError} />
           </WorkbenchContext.Provider>

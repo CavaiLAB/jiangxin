@@ -1,0 +1,31 @@
+{
+  "name": "@jx/auth-setup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "匠心工业平台登录初始化向导 Cordis 插件：统一承载首次引导、单机/集群基础设施插件编排与超级管理员创建。",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@deepseek-ai/dsh-client-ui-primitives": "catalog:",
+    "@jx/auth-login": "workspace:*",
+    "@jx/platform": "workspace:*",
+    "@jx/ui-kit": "workspace:*",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

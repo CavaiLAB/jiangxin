@@ -2,18 +2,18 @@ import { useContext, useId, useState, type CSSProperties } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
 import {
-  Activity, AlignJustify, Bell, ChevronDown, ChevronRight, Fingerprint,
+  Activity, AlignJustify, Bell, ChevronDown, ChevronRight, FileText, Fingerprint,
   LogIn, PanelLeftOpen, RefreshCw, ShieldCheck, Zap,
 } from 'lucide-react'
 import type { JxPageProps } from '@jx/platform/contracts'
-import type { ConsoleNotification, NotificationRule, OperationEvent, OperationsApi } from '../api'
+import type { ConsoleNotification, NotificationRule, OperationEvent, OperationsApi, RuntimeLogRecord } from '../api'
 import { notificationCategories, useNotifications } from '../notifications'
 import {
   Badge, field, formatDate, PagingBar, ReadStatus, required, SelectBox,
   SpacePicker, statusLabels, Table, TableScope, TableSettings, useAction, useRead, useSpace, WorkbenchContext, Workspace,
 } from './workbench'
 
-type AuditTreeMode = 'logins' | 'operations' | 'delivery'
+type AuditTreeMode = 'logins' | 'operations' | 'runtime' | 'delivery'
 const pageSize = 30
 
 export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: Partial<OperationsApi> }) {
@@ -145,6 +145,20 @@ export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: 
                         </button>
                       </div>
                     </li>
+                    <li>
+                      <div className="jx-tree-row" data-selected={mode === 'runtime' || undefined} style={{ '--tree-depth': 1 } as CSSProperties}>
+                        <span className="jx-tree-expander" aria-hidden />
+                        <button
+                          type="button"
+                          className="jx-tree-item"
+                          aria-pressed={mode === 'runtime'}
+                          onClick={() => setMode('runtime')}
+                        >
+                          <span className="jx-tree-node-icon" aria-hidden><FileText size={14} /></span>
+                          <span className="jx-tree-node-name">单机运行日志</span>
+                        </button>
+                      </div>
+                    </li>
                   </ul>
                 )}
               </li>
@@ -190,7 +204,15 @@ export function AuditNotifications({ api, onAccessError }: JxPageProps & { api: 
         <section className="jx-work-center" aria-label="日志审计与消息工作区">
           {scope === 'tenant' && <ReadStatus state={space.spaces} />}
           <ReadStatus state={overview} />
-          {mode !== 'delivery' ? (
+          {mode === 'runtime' ? (
+            <StandaloneRuntimeLogs
+              api={api}
+              leftHidden={leftHidden}
+              onExpandLeft={() => setLeftHidden(false)}
+              metricsStrip={metricsStrip}
+              onError={onAccessError}
+            />
+          ) : mode !== 'delivery' ? (
             <Logs
               key={`${tenant ?? 'all'}:${mode}`}
               view={mode}
@@ -491,5 +513,184 @@ function Rules({ items, onError, save }: { items: NotificationRule[]; onError(er
         </Button>
       </div>
     </section>
+  )
+}
+
+function StandaloneRuntimeLogs({
+  api,
+  leftHidden,
+  onExpandLeft,
+  metricsStrip,
+  onError,
+}: {
+  api: Partial<OperationsApi>
+  leftHidden: boolean
+  onExpandLeft(): void
+  metricsStrip: React.ReactNode
+  onError(error: unknown): void
+}) {
+  const levelSelectId = useId()
+  const [filters, setFilters] = useState({ level: '', service: '', q: '', traceId: '' })
+  const [selected, setSelected] = useState<RuntimeLogRecord | null>(null)
+  const active = useContext(WorkbenchContext)?.active ?? true
+  const logs = useRead(
+    JSON.stringify(['standalone-runtime-logs', filters]),
+    signal => api.auditRuntimeLogs?.({ ...filters, limit: 100 }, signal),
+    onError,
+  )
+
+  const levelTone = (lvl: string) => {
+    const upper = lvl.toUpperCase()
+    if (upper.startsWith('ERR') || upper.startsWith('CRIT') || upper.startsWith('FAT')) return 'red' as const
+    if (upper.startsWith('WARN')) return 'amber' as const
+    return 'blue' as const
+  }
+
+  return (
+    <>
+      <form
+        className="jx-work-toolbar jx-search-header"
+        onSubmit={event => {
+          event.preventDefault()
+          const data = new FormData(event.currentTarget)
+          setFilters(prev => ({
+            ...prev,
+            service: field(data, 'service'),
+            q: field(data, 'q'),
+            traceId: field(data, 'traceId'),
+          }))
+        }}
+      >
+        <div className="jx-search-fields">
+          <div className="jx-inline-select-field">
+            <label htmlFor={levelSelectId}>日志级别</label>
+            <SelectBox
+              id={levelSelectId}
+              compact
+              value={filters.level}
+              change={v => setFilters(prev => ({ ...prev, level: v }))}
+              items={[
+                { id: '', name: '全部级别' },
+                { id: 'Information', name: 'Information' },
+                { id: 'Warning', name: 'Warning' },
+                { id: 'Error', name: 'Error' },
+                { id: 'Critical', name: 'Critical' },
+              ]}
+            />
+          </div>
+          <label className="jx-inline-input-field">
+            <span>服务名</span>
+            <input name="service" defaultValue={filters.service} placeholder="如 kun-platform" />
+          </label>
+          <label className="jx-inline-input-field">
+            <span>关键词</span>
+            <input name="q" defaultValue={filters.q} placeholder="搜索日志消息或异常" />
+          </label>
+          <label className="jx-inline-input-field">
+            <span>TraceId</span>
+            <input name="traceId" defaultValue={filters.traceId} placeholder="关联追踪 ID" />
+          </label>
+        </div>
+        <div className="jx-tools">
+          <Button type="submit" variant="primary" size="sm">查询</Button>
+          <Button
+            type="reset"
+            variant="outline"
+            size="sm"
+            onClick={() => setFilters({ level: '', service: '', q: '', traceId: '' })}
+          >
+            重置
+          </Button>
+        </div>
+      </form>
+
+      <TableScope>
+        <div className="jx-work-toolbar jx-table-action-bar">
+          <div className="jx-tools">
+            {leftHidden && (
+              <Button variant="ghost" size="sm" aria-label="展开左侧分类" onClick={onExpandLeft} icon={<PanelLeftOpen size={14} />} />
+            )}
+            <strong>单机服务运行日志</strong>
+            <Badge tone="neutral">
+              {logs.data?.host ? `主机 ${logs.data.host}` : '进程内结构化环形缓冲'}
+            </Badge>
+            {metricsStrip}
+          </div>
+          <div className="jx-tools">
+            <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} onClick={logs.refresh}>刷新</Button>
+            <TableSettings onRefresh={logs.refresh} />
+          </div>
+        </div>
+
+        <ReadStatus state={logs} />
+        <Table
+          label="单机运行日志列表"
+          columns={['时间', '级别', '服务 / 模块', '消息内容', 'TraceId', '操作']}
+          rows={(logs.data?.items ?? []).map((item, index) => ({
+            id: `${item.timestamp}-${item.spanId ?? index}`,
+            cells: [
+              formatDate(item.timestamp),
+              <Badge tone={levelTone(item.level)}>{item.level}</Badge>,
+              <div>
+                <strong>{item.service}</strong>
+                {item.category && <div className="jx-muted" style={{ fontSize: 12 }}>{item.category}</div>}
+              </div>,
+              <div>
+                <div>{item.message}</div>
+                {item.exceptionMessage && (
+                  <small style={{ color: 'var(--dsw-alias-danger-text, #dc2626)' }}>
+                    {item.exceptionType ? `${item.exceptionType}: ` : ''}{item.exceptionMessage}
+                  </small>
+                )}
+              </div>,
+              item.traceId ? <code>{item.traceId.slice(0, 12)}…</code> : '—',
+              <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>详情</Button>,
+            ],
+          }))}
+        />
+      </TableScope>
+
+      <Drawer
+        open={Boolean(active && selected)}
+        title="运行日志详情"
+        closeLabel="关闭日志详情"
+        onClose={() => setSelected(null)}
+      >
+        {selected && (
+          <div className="jx-audit-detail" style={{ display: 'grid', gap: 12 }}>
+            <dl className="jx-detail-dl">
+              <div><dt>时间</dt><dd>{formatDate(selected.timestamp)}</dd></div>
+              <div><dt>级别</dt><dd><Badge tone={levelTone(selected.level)}>{selected.level}</Badge></dd></div>
+              <div><dt>服务</dt><dd>{selected.service}</dd></div>
+              <div><dt>日志类别</dt><dd><code>{selected.category || '—'}</code></dd></div>
+              <div><dt>主机</dt><dd>{selected.host || '—'}</dd></div>
+              <div><dt>TraceId</dt><dd><code>{selected.traceId || '—'}</code></dd></div>
+              <div><dt>SpanId</dt><dd><code>{selected.spanId || '—'}</code></dd></div>
+            </dl>
+            <div>
+              <strong>日志正文</strong>
+              <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>{selected.message}</pre>
+            </div>
+            {(selected.exceptionType || selected.exceptionMessage) && (
+              <div>
+                <strong>异常信息</strong>
+                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>
+                  {selected.exceptionType ? `${selected.exceptionType}\n` : ''}
+                  {selected.exceptionMessage ?? ''}
+                </pre>
+              </div>
+            )}
+            {selected.attributes && Object.keys(selected.attributes).length > 0 && (
+              <div>
+                <strong>结构化属性</strong>
+                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>
+                  {JSON.stringify(selected.attributes, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
+    </>
   )
 }

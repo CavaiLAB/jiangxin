@@ -1,5 +1,14 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
+import type {
+  AuthSetupStatus,
+  BootstrapSetupConfig,
+  SetupConnectionProbeInput,
+  SetupConnectionProbeResult,
+  SetupDirectoriesInput,
+  SetupDirectoriesResult,
+} from '@jx/platform/contracts'
 import { connectionSessions, isCsrfHeaderName, standardCsrfHeader, type CsrfReply } from '../../../shared/connection-session.ts'
 import { connectorSegment, type ConnectionView, type AccountConnectionsApi, type ConnectionFlow, type Items, type MemberConnection, type Revocation, type UsageReport } from '@jx/connections/types'
 import { ACCOUNT_CONNECTIONS_PATH, validateConnectionUrl, validateLinkUrl, validateUpstreamUrl, type LinkUrl, type UpstreamUrl } from './entry.ts'
@@ -76,13 +85,20 @@ export type SignInOutcome =
   | { kind: 'change-password'; ticket: LoginTicket }
 
 export type FirstRunState = 'local' | 'key' | 'installer' | 'complete'
-export interface FirstOperatorInput { username: string; password: string; setupKey?: string }
+export interface FirstOperatorInput {
+  username: string
+  password: string
+  setupKey?: string
+  bootstrap?: BootstrapSetupConfig
+}
 
 export interface LoginMethods {
   registration: boolean
   email: boolean
   sms: boolean
   wechat: boolean
+  password?: boolean
+  sso?: boolean
 }
 
 /** 登录方式目录里的编号：微信扫码、手机号、邮箱、企业 SSO、账号密码。 */
@@ -305,6 +321,9 @@ export class IdentityNetworkError extends Error {
 export interface IdentityApi extends AccountConnectionsApi {
   beginConnection(id: string, view: ConnectionView, signal: AbortSignal): Promise<UpstreamUrl>
   firstRun(signal?: AbortSignal): Promise<FirstRunState>
+  readSetupStatus?(signal?: AbortSignal): Promise<AuthSetupStatus>
+  probeSetupConnection?(input: SetupConnectionProbeInput, signal?: AbortSignal): Promise<SetupConnectionProbeResult>
+  browseSetupDirectories?(input: SetupDirectoriesInput, signal?: AbortSignal): Promise<SetupDirectoriesResult>
   createFirstOperator(input: FirstOperatorInput, signal?: AbortSignal): Promise<void>
   /** 登录方式目录（网页登录页和紧凑排版都读它）：带上 client_id，身份服务按这个客户端登记的端类型回可用且打开的方式。 */
   loginDirectory(clientId: string, signal?: AbortSignal): Promise<LoginDirectory>
@@ -321,6 +340,7 @@ export interface IdentityApi extends AccountConnectionsApi {
   pollWechat(input: { clientId: string; challengeId: string }, signal?: AbortSignal): Promise<WechatStatus>
   login(input: { clientId: string; identifier: string; password: string }, signal?: AbortSignal): Promise<SignInOutcome>
   select(input: { ticket: LoginTicket; membershipId: string | null }, signal?: AbortSignal): Promise<SignInOutcome>
+  changeOwnPassword?(input: { clientId: string; subject: string; membershipId?: string | null; identifier: string; current: string; next: string }, signal: AbortSignal): Promise<void>
   changePassword(input: { ticket: LoginTicket; newPassword: string }, signal?: AbortSignal): Promise<SignInOutcome>
   beginSwitch(signal?: AbortSignal): Promise<SignInOutcome>
   listConnectors(tenant: string | null, signal?: AbortSignal): Promise<Connector[]>
@@ -388,7 +408,14 @@ function safeLogoDataUrl(value: unknown): string | null {
 
 /** 登录方式目录的新字段。认不出的方式丢掉，重复的只留第一个；字段不是数组时当作没给。 */
 export function parseLoginDirectory(data: Record<string, unknown>): LoginDirectory {
-  const flags = { registration: data.registration === true, email: data.email === true, sms: data.sms === true, wechat: data.wechat === true }
+  const flags: LoginMethods = {
+    registration: data.registration === true,
+    email: data.email === true,
+    sms: data.sms === true,
+    wechat: data.wechat === true,
+    ...(typeof data.password === 'boolean' ? { password: data.password } : {}),
+    ...(typeof data.sso === 'boolean' ? { sso: data.sso } : {}),
+  }
   const methods = Array.isArray(data.methods)
     ? data.methods.filter((value, index, all): value is LoginMethodId =>
         typeof value === 'string' && (LOGIN_METHOD_IDS as readonly string[]).includes(value) && all.indexOf(value) === index)
@@ -646,7 +673,7 @@ export function invitationEventsPath(token: string, applicationId?: string | nul
 
 const DEFAULT_API_BASE = API_BASE
 
-export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi & Required<Pick<IdentityApi, 'getInvitation' | 'sendInvitationCode' | 'submitInvitationApplication'>> {
+export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi & Required<Pick<IdentityApi, 'getInvitation' | 'sendInvitationCode' | 'submitInvitationApplication' | 'changeOwnPassword'>> {
   const doFetch: Fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const API_BASE = options.baseUrl ?? DEFAULT_API_BASE
 
@@ -654,7 +681,8 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
     try {
       return await doFetch(path, { credentials: 'same-origin', redirect: 'error', cache: 'no-store', ...init })
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      if (isRequestAborted(error)) throw error
+      if (init.signal?.aborted) throw new DOMException('请求已取消', 'AbortError')
       throw new IdentityNetworkError('连不上身份服务', { cause: error })
     }
   }
@@ -764,6 +792,74 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
       if (isRecord(data) && (data.state === 'local' || data.state === 'key' || data.state === 'installer' || data.state === 'complete')) return data.state
       throw new IdentityNetworkError('初始化状态无效')
     },
+    async readSetupStatus(signal) {
+      const response = await get(`${API_BASE}/setup`, signal)
+      if (!response.ok) return fail(response)
+      const data = await readBody(response)
+      if (!isRecord(data) || (data.state !== 'local' && data.state !== 'key' && data.state !== 'installer' && data.state !== 'complete')) {
+        throw new IdentityNetworkError('初始化状态无效')
+      }
+      const profiles = Array.isArray(data.profiles)
+        ? data.profiles.filter((item): item is string => typeof item === 'string' && item.length > 0)
+        : undefined
+      const channels = Array.isArray(data.channels)
+        ? data.channels.filter((item): item is LoginMethodId => typeof item === 'string' && (LOGIN_METHOD_IDS as readonly string[]).includes(item))
+        : undefined
+      return {
+        state: data.state,
+        ...(typeof data.databaseConfigured === 'boolean'
+          ? { databaseConfigured: data.databaseConfigured }
+          : typeof data.database_configured === 'boolean'
+            ? { databaseConfigured: data.database_configured }
+            : {}),
+        ...(typeof data.defaultDataDirectory === 'string' ? { defaultDataDirectory: data.defaultDataDirectory } : {}),
+        ...(typeof data.defaultProfile === 'string'
+          ? { defaultProfile: data.defaultProfile }
+          : typeof data.default_profile === 'string'
+            ? { defaultProfile: data.default_profile }
+            : {}),
+        ...(profiles ? { profiles } : {}),
+        ...(channels ? { channels } : {}),
+      }
+    },
+    async probeSetupConnection(input, signal) {
+      const data = await readBody(await post(`${API_BASE}/setup/probe`, { ...input }, signal))
+      if (!isRecord(data) || typeof data.ok !== 'boolean') {
+        throw new IdentityNetworkError('连接探测响应无效')
+      }
+      return {
+        ok: data.ok,
+        target: input.target,
+        latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : typeof data.latency_ms === 'number' ? data.latency_ms : 0,
+        detail: typeof data.detail === 'string' ? data.detail : '',
+      }
+    },
+    async browseSetupDirectories(input, signal) {
+      const data = await readBody(await post(`${API_BASE}/setup/directories`, { ...input }, signal))
+      if (!isRecord(data) || typeof data.current !== 'string') {
+        throw new IdentityNetworkError('目录浏览响应无效')
+      }
+      const presets = Array.isArray(data.presets)
+        ? data.presets.flatMap(item =>
+            isRecord(item) && typeof item.label === 'string' && typeof item.path === 'string'
+              ? [{ label: item.label, path: item.path }]
+              : [])
+        : []
+      const entries = (value: unknown) => Array.isArray(value)
+        ? value.flatMap(item =>
+            isRecord(item) && typeof item.name === 'string' && typeof item.path === 'string'
+              ? [{ name: item.name, path: item.path }]
+              : [])
+        : []
+      return {
+        current: data.current,
+        parent: typeof data.parent === 'string' ? data.parent : null,
+        presets,
+        directories: entries(data.directories),
+        breadcrumbs: entries(data.breadcrumbs),
+        ...(typeof data.defaultDataDirectory === 'string' ? { defaultDataDirectory: data.defaultDataDirectory } : {}),
+      }
+    },
     async createFirstOperator(input, signal) {
       await post(`${API_BASE}/setup`, { ...input }, signal)
     },
@@ -859,6 +955,26 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
 
     changePassword: ({ ticket, newPassword }, signal) =>
       signIn(`${API_BASE}/login/password`, { ticket: ticket.reveal(), new_password: newPassword }, signal),
+
+    async changeOwnPassword({ clientId, subject, membershipId, identifier, current, next }, signal) {
+      // 只在身份页同源使用账号 Cookie。管理端的 BFF 会话不能用作身份服务的账号会话。
+      let outcome = await signIn(`${API_BASE}/login`, {
+        client_id: clientId, identifier, password: current, tenant_id: null,
+      }, signal)
+      if (outcome.kind === 'select') {
+        const choice = outcome.choices.find(c => !c.pending && c.membershipId === (membershipId ?? null))
+        if (!choice) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+        outcome = await signIn(`${API_BASE}/login/select`, {
+          ticket: outcome.ticket.reveal(), membership_id: choice.membershipId,
+        }, signal)
+      }
+      if (outcome.kind !== 'authenticated') throw new IdentityApiError(409, 'LOGIN_REQUIRED')
+      const me = await getJson<{ person_id: string; membership_id?: string | null }>(`${API_BASE}/me`, signal)
+      if (!subject || me.person_id !== subject || (me.membership_id ?? null) !== (membershipId ?? null)) {
+        throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+      }
+      await post(`${API_BASE}/me/password`, { current_password: current, new_password: next }, signal)
+    },
 
     beginSwitch: signal => signIn(`${API_BASE}/session/switch`, {}, signal),
 

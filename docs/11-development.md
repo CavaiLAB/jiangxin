@@ -49,8 +49,8 @@
 
 **怎么写与怎么挂。** 见[平台 SDK 说明](https://github.com/CavaiLAB/jiangxin/blob/main/packages/platform/README.md)与 [plugins 的说明](https://github.com/CavaiLAB/jiangxin/blob/main/plugins/README.md)：
 
-- **管理端页面插件**（如 `plugins/model-services`、`plugins/integrations`）：在 Cordis `apply(ctx)` 里注入 `jx.pages` 与领域 API 服务，调用 `ctx['jx.pages'].register({ id, routes, group, label, order, icon, Component })`。管理端宿主（`apps/console/admin/`）通过 `@jx/platform/standalone` 的 `createStandaloneHost` 装配，侧栏导航、面包屑与主内容区完全由注册表驱动，且已同步映射 DSH 同名的 `slots`（`sidebar.panellist` / `main`）。
-- **认证渠道插件**（`plugins/auth-password`、`auth-code`、`auth-wechat`、`auth-sso`）：注入 `jx.auth.channels`，调用 `ctx['jx.auth.channels'].register(...)`，在构建期静态装入 `apps/console/auth/`。入口校验、`LoginTicket` 与顶层跳转仍锁定在认证流程内核内，不暴露给渠道插件。
+- **管理端页面插件**（如 `platform/apps/compute-inference`、`platform/plugins/integrations`）：在 Cordis `apply(ctx)` 里注入 `jx.pages` 与领域 API 服务，调用 `ctx['jx.pages'].register({ id, routes, group, label, order, icon, Component })`。管理端宿主（`apps/console/admin/`）通过 `@jx/platform/standalone` 的 `createStandaloneHost` 装配，侧栏导航、面包屑与主内容区完全由注册表驱动，且已同步映射 DSH 同名的 `slots`（`sidebar.panellist` / `main`）。
+- **登录、初始化与认证渠道插件**（`platform/plugins/auth-login`、`auth-setup`、`auth-setup-standalone`、`auth-setup-cluster`、`auth-password`、`auth-email`、`auth-sms`、`auth-wechat`、`auth-sso`，由 `auth-bundle` 成套组合）：分别注入 `jx.auth.login`、`jx.auth.setup`、`jx.auth.setupProfiles` 与 `jx.auth.channels`，在构建期同时静态装入 `apps/console/auth/`（`/login/`）与 `apps/console/admin/`（`/admin/`），并与 Kun 后端的 `kun.bundle.auth-standalone` / `kun.bundle.auth-cluster` 成套对应。入口校验、`LoginTicket` 与顶层跳转仍锁定在认证流程内核内，不暴露给渠道插件。
 - **原生兼容性验证**：`packages/platform/tests/standalone-host.test.tsx` 已验证 `plugins/enterprise-workbench` 的浏览器一半可一行不改地挂载进独立 Cordis 宿主运行。
 
 **后续规划**：在完成工作区域名调用平台管理接口的身份与权限边界设计后，补齐 `@jx/platform/dsh` 桥接层，把管理端页面插件与「待确认」页面原生挂载进 DSH 客户端，并支持办公与编码两套工作区装配。

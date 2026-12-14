@@ -1,45 +1,35 @@
 import { nativeApplications } from './applications'
 import { createElement } from 'react'
 import {
-  Activity, AppWindow, BarChart3, BellRing, Bot, Coins, Cpu, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
-  Network, Puzzle, ShieldCheck, UserCog, UserRound,
+  AppWindow, BellRing, Building2, FileCog, GitFork, IdCard, LayoutDashboard, LockKeyhole,
+  Network, ShieldCheck, UserCog, UserRound,
 } from 'lucide-react'
-import { authCodePlugin } from '@jx/auth-code'
-import { authPasswordPlugin } from '@jx/auth-password'
-import { authSsoPlugin } from '@jx/auth-sso'
-import { authWechatPlugin } from '@jx/auth-wechat'
+import {
+  mountAuthBundle,
+  parseAuthBundleChannels,
+  parseAuthBundleMode,
+  type AuthBundleMode,
+} from '@jx/auth-bundle'
 import { connectorAdminPlugin } from '@jx/connections/admin'
-import { inferencePlugin } from '@jx/inference'
 import { integrationsPlugin } from '@jx/integrations'
-import { modelServicesPlugin } from '@jx/model-services'
+import type { AuthMethodId, JxPageProps } from '@jx/platform/contracts'
 import { createStandaloneHost, type StandaloneHost } from '@jx/platform/standalone'
 import type { ConsoleApi } from './api'
 import { createConsoleHomeRoute } from './ConsoleHome'
 import { ActionsManagement } from './pages/ActionsManagement'
-import { AgentServices } from './pages/AgentServices'
-import { AiUsageAnalytics } from './pages/AiUsageAnalytics'
 import { AppCenter } from './pages/AppCenter'
 import { AuditNotifications } from './pages/AuditNotifications'
-import { DataReports } from './pages/DataReports'
-import { DshRuntime } from './pages/DshRuntime'
 import { IdentitiesManagement } from './pages/IdentitiesManagement'
 import { MenusManagement } from './pages/MenusManagement'
 import { OrganizationDirectory } from './pages/OrganizationDirectory'
 import { PermissionGroups } from './pages/PermissionGroups'
 import { PermissionsManagement } from './pages/PermissionsManagement'
-import { PluginMarketplace } from './pages/PluginMarketplace'
 import { RolesManagement } from './pages/RolesManagement'
-import { UsageQuotas } from './pages/UsageQuotas'
 import { UsersManagement } from './pages/UsersManagement'
-import type { JxPageProps } from '@jx/platform/contracts'
+import { WeaverConnector } from './pages/WeaverConnector'
 
-const workbenches = [
-  { id: 'agent-services', routes: ['agent-services'], label: '智能服务', group: '智能中心', Icon: Bot, View: AgentServices, order: 40 },
-  { id: 'dsh-runtime', routes: ['dsh-runtime'], label: 'DSH 运行时与插件', group: '智能中心', Icon: Cpu, View: DshRuntime, order: 41 },
-  { id: 'plugins', routes: ['plugins', 'mcp-services'], label: '插件中心', group: '智能中心', Icon: Puzzle, View: PluginMarketplace, order: 42 },
-  { id: 'data-reports', routes: ['data-reports'], label: '数据报表', group: '智能中心', Icon: BarChart3, View: DataReports, order: 43 },
-  { id: 'ai-usage-analytics', routes: ['ai-usage-analytics'], label: 'AI 用量分析', group: '智能中心', Icon: Activity, View: AiUsageAnalytics, order: 44 },
-  { id: 'usage-quotas', routes: ['usage-quotas'], label: '用量与额度档位', group: '智能中心', Icon: Coins, View: UsageQuotas, order: 45 },
+const baseSystemWorkbenches = [
+  { id: 'weaver-connector', routes: ['weaver-connector'], label: '泛微 OA 连接器', group: '企业目录与认证', Icon: Building2, View: WeaverConnector, order: 35 },
   { id: 'org-directory', routes: ['org-directory'], label: '组织管理', group: '系统权限', Icon: Network, View: OrganizationDirectory, order: 50 },
   { id: 'users', routes: ['users', 'invitations', 'manager-invitation', 'join-approvals', 'invitation-history', 'send-invitation'], label: '用户管理', group: '系统权限', Icon: UserRound, View: UsersManagement, order: 51 },
   { id: 'roles', routes: ['roles', 'roles-permissions'], label: '角色管理', group: '系统权限', Icon: UserCog, View: RolesManagement, order: 52 },
@@ -51,14 +41,27 @@ const workbenches = [
   { id: 'audit-notify', routes: ['audit-notify'], label: '日志审计与消息', group: '系统日志与消息', Icon: BellRing, View: AuditNotifications, order: 60 },
 ] as const
 
+export interface CreateConsoleHostOptions {
+  readonly authBundleMode?: AuthBundleMode
+  readonly authChannels?: readonly AuthMethodId[]
+}
+
 /**
- * 装配管理端 Cordis 宿主：注入平台 API 服务并加载所有静态注册的管理端功能插件与同源认证渠道插件。
+ * 装配「匠心工业平台」底座 Cordis 宿主：
+ * 最低配置只固化控制台、应用中心、集成中心、系统管理（基础权限系统与单机日志）以及 @jx/auth-bundle 认证与初始化插件组合包；
+ * 算力与推理、智能中心、OTA 软件市场、K3s 节点可观测等均作为 platform/apps/* 原生应用插件通过应用中心插拔与自治授权。
  */
-export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost> {
+export async function createConsoleHost(api: ConsoleApi, options: CreateConsoleHostOptions = {}): Promise<StandaloneHost> {
   const host = createStandaloneHost({ mountSprite: true })
-  host.ctx.provide('jx.modelGatewayApi', api)
+  const operations = api.operations ?? {}
   host.ctx.provide('jx.integrationsApi', api)
   host.ctx.provide('jx.connectorAdminApi', api)
+  host.ctx.provide('jx.modelGatewayApi', api)
+  if (api.inference) {
+    host.ctx.provide('jx.inferenceApi', api.inference)
+  }
+  ;(host.ctx as unknown as Record<string, unknown>)['jx.operationsApi'] = operations
+
   host.pages.register({
     id: 'home',
     routes: ['home'],
@@ -68,7 +71,6 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     icon: () => createElement(LayoutDashboard, { 'aria-hidden': true }),
     Component: createConsoleHomeRoute(api),
   })
-  const operations = api.operations ?? {}
   host.pages.register({
     id: 'app-center',
     label: '应用中心',
@@ -78,7 +80,7 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
     icon: () => createElement(AppWindow, { 'aria-hidden': true }),
     Component: (props: JxPageProps) => createElement(AppCenter, { ...props, api: operations, oidcApplications: api.applications }),
   })
-  for (const { id, routes, label, group, Icon, View, order } of workbenches) {
+  for (const { id, routes, label, group, Icon, View, order } of baseSystemWorkbenches) {
     host.pages.register({
       id,
       label,
@@ -89,22 +91,18 @@ export async function createConsoleHost(api: ConsoleApi): Promise<StandaloneHost
       Component: (props: JxPageProps) => createElement(View, { ...props, api: operations }),
     })
   }
-  if (api.inference) {
-    host.ctx.provide('jx.inferenceApi', api.inference)
-    await host.ctx.plugin(inferencePlugin)
-  }
   for (const app of nativeApplications) {
     host.ctx.provide(app.service, api.applicationClients?.[app.clientKey] ?? app.createClient())
   }
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}
   await Promise.all([
     ...nativeApplications.map(app => host.ctx.plugin(app.plugin)),
-    host.ctx.plugin(modelServicesPlugin),
     host.ctx.plugin(integrationsPlugin),
     host.ctx.plugin(connectorAdminPlugin),
-    host.ctx.plugin(authPasswordPlugin),
-    host.ctx.plugin(authCodePlugin),
-    host.ctx.plugin(authWechatPlugin),
-    host.ctx.plugin(authSsoPlugin),
+    mountAuthBundle(host.ctx, {
+      mode: options.authBundleMode ?? parseAuthBundleMode(env.VITE_JX_AUTH_BUNDLE),
+      channels: options.authChannels ?? parseAuthBundleChannels(env.VITE_JX_AUTH_CHANNELS),
+    }),
   ])
   return host
 }
