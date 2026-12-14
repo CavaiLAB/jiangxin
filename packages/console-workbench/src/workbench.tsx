@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CircleHelp, RotateCw, Settings } from 'lucide-react'
-import { RequestError } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError } from '@jx/platform/contracts'
 import type { AuthorizedClientApp, EnterpriseSpace, OperationsApi } from './operations-types'
 
 export interface WorkbenchSession {
@@ -32,6 +32,7 @@ export const WorkbenchContext = createContext<{
   invitationTarget: InvitationTarget | null; setInvitationTarget(target: InvitationTarget | null): void
   focusedAppCode?: string; setFocusedAppCode?(code: string): void
   authorizedApps?: readonly AuthorizedClientApp[]
+  locale?: 'zh-CN' | 'en'
   notificationSequence?: number
 } | null>(null)
 
@@ -73,6 +74,10 @@ export function useRead<T>(key: string, load: (signal: AbortSignal) => Promise<T
       if (!controller.signal.aborted) setResult({ key, data })
     }, error => {
       if (controller.signal.aborted) return
+      if (isRequestAborted(error)) {
+        setResult(previous => previous.key === key ? { ...previous, pending: false } : previous)
+        return
+      }
       callbacks.onError(error)
       setResult({ key, error: errorMessage(error) })
     })
@@ -386,6 +391,7 @@ export function useAction(onError: (error: unknown) => void) {
     setError('')
     try { await action() }
     catch (cause) {
+      if (isRequestAborted(cause)) return
       setError(errorMessage(cause))
       if (!(cause instanceof FormValidationError)) onError(cause)
     }
@@ -437,14 +443,15 @@ export function useSpace(api: Partial<OperationsApi>, onError: (error: unknown) 
 
 export function SpacePicker({ items, tenant, change, disabled }: { items: EnterpriseSpace[]; tenant: string; change(id: string): void; disabled?: boolean }) {
   const id = useId()
+  const english = useContext(WorkbenchContext)?.locale === 'en'
   const options: SelectOption[] = [
     ...(!items.some(item => item.tenantId === tenant)
-      ? [{ id: tenant, name: tenant ? '当前企业空间' : '暂无企业空间' }]
+      ? [{ id: tenant, name: english ? (tenant ? 'Current workspace' : 'No workspaces') : (tenant ? '当前企业空间' : '暂无企业空间') }]
       : []),
     ...items.map(space => ({ id: space.tenantId, name: space.name })),
   ]
   return <div className="jx-inline-select-field">
-    <label htmlFor={id}>企业空间</label>
+    <label htmlFor={id}>{english ? 'Workspace' : '企业空间'}</label>
     <SelectBox id={id} compact items={options} value={tenant} change={change} disabled={disabled} />
   </div>
 }

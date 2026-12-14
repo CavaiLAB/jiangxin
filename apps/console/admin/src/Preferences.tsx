@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { isRequestAborted } from '@jx/platform/contracts'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Drawer } from '@jx/ui-kit'
-import { Check, Clipboard, RotateCcw } from 'lucide-react'
-import type { Session } from './api'
+import { Drawer, FormInput, PasswordInput } from '@jx/ui-kit'
+import { Building2, Check, Clipboard, KeyRound, LockKeyhole, RotateCcw, X } from 'lucide-react'
+import { loginUrl, type Session } from './api'
+import { createIdentityApi, IdentityApiError } from '../../auth/src/lib/api'
 import { backgrounds, colors, defaults, layouts, schemes, tabStyles, type Appearance, type BooleanPreference } from './appearance'
-import { formatDate, Segments } from './pages/workbench'
+import { formatDate, Segments, SelectBox } from './pages/workbench'
 import { useNotifications } from './notifications'
 
 const sections = [{ id: 'appearance', label: '外观' }, { id: 'layout', label: '布局与标签栏' }, { id: 'general', label: '动画与通用' }] as const
@@ -18,9 +20,11 @@ function PreferencesFields({ section, value, update }: { section: Section; value
     </label>
   }
   function select<K extends keyof Appearance>(key: K, name: string, choices: readonly { id: Appearance[K]; label: string }[]) {
-    return <label className="jx-pref-row"><span>{name}</span><select value={String(value[key])} onChange={e => update({ [key]: e.target.value })}>
-      {choices.map(choice => <option key={String(choice.id)} value={String(choice.id)}>{choice.label}</option>)}
-    </select></label>
+    return <div className="jx-pref-row"><span>{name}</span><div className="jx-pref-choice">
+      <SelectBox ariaLabel={name} compact value={String(value[key])}
+        items={choices.map(choice => ({ id: String(choice.id), name: choice.label }))}
+        change={id => update({ [key]: id })} />
+    </div></div>
   }
   function choices<K extends keyof Appearance>(key: K, name: string, options: readonly { id: Appearance[K]; label: string }[]) {
     return <div className="jx-pref-field"><h3>{name}</h3>
@@ -79,7 +83,6 @@ function PreferencesFields({ section, value, update }: { section: Section; value
 }
 
 export function PreferencesDrawer({ open, close, value, update }: { open: boolean; close(): void; value: Appearance; update: Update }) {
-  const [section, setSection] = useState<Section>('appearance')
   const [feedback, setFeedback] = useState('')
   async function copyConfig() {
     try { await navigator.clipboard.writeText(JSON.stringify(value, null, 2)); setFeedback('已复制偏好设置') }
@@ -88,46 +91,127 @@ export function PreferencesDrawer({ open, close, value, update }: { open: boolea
   return <Drawer open={open} onClose={() => { setFeedback(''); close() }} title="偏好设置" closeLabel="关闭偏好设置" width="min(470px, 96vw)"
     footer={<><Button variant="outline" icon={<RotateCcw size={15} />} onClick={() => { update(defaults); setFeedback('已恢复默认设置') }}>恢复默认</Button>
       <Button variant="outline" icon={<Clipboard size={15} />} onClick={() => void copyConfig()}>复制 JSON 配置</Button></>}>
-    <div className="jx-pref-drawer">
-      <Segments label="偏好设置分类" options={sections} value={section} change={setSection} />
-      {feedback && <p role="status">{feedback}</p>}
-      <PreferencesFields section={section} value={value} update={update} />
-    </div>
+    <PreferencesPanel value={value} update={update} />
+    {feedback && <p role="status">{feedback}</p>}
   </Drawer>
+}
+
+function PreferencesPanel({ value, update }: { value: Appearance; update: Update }) {
+  const [section, setSection] = useState<Section>('appearance')
+  return <div className="jx-pref-drawer">
+    <div className="jx-pref-heading">
+      <Segments label="偏好设置分类" options={sections} value={section} change={setSection} />
+      <p>更改即时生效，并保存在当前浏览器中。</p>
+    </div>
+    <PreferencesFields section={section} value={value} update={update} />
+  </div>
+}
+
+function PasswordChange({ session, cancel }: { session: Session; cancel(): void }) {
+  const active = useRef<AbortController | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [changed, setChanged] = useState(false)
+  useEffect(() => () => active.current?.abort(), [])
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || active.current) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const current = String(fields.get('current') ?? '')
+    const next = String(fields.get('next') ?? '')
+    if (next !== fields.get('confirm')) { setError('两次输入的新密码不一致。'); return }
+    if (next === current) { setError('新密码不能与当前密码相同。'); return }
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      await createIdentityApi().changeOwnPassword({
+        subject: session.subject, membershipId: session.membershipId, identifier: String(fields.get('identifier') ?? '').trim(), current, next,
+      }, controller.signal)
+      if (!controller.signal.aborted) { form.reset(); setChanged(true) }
+    } catch (err) {
+      if (isRequestAborted(err, controller.signal)) return
+      const code = err instanceof IdentityApiError ? err.code : null
+      setError(code === 'ACCOUNT_CHANGED' ? '当前账号与验证身份不一致，请核对登录账号。'
+        : code === 'PASSWORD_POLICY_VIOLATION' ? '新密码未满足当前工作空间的密码策略。'
+        : code === 'LOGIN_REQUIRED' ? '请先在登录页完成首次修改密码。'
+        : err instanceof IdentityApiError && err.status === 429 ? '操作过于频繁，请稍后再试。'
+        : err instanceof IdentityApiError && err.status < 500 ? '无法验证身份，请核对登录账号和当前密码。'
+        : '无法连接身份服务，请稍后再试。')
+    } finally {
+      active.current = null
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+  if (changed) return <div role="status">密码已修改，原有会话已失效。<a href={loginUrl}>使用新密码重新登录</a></div>
+  return <form className="jx-account-password" onSubmit={submit}>
+    <h3>修改密码</h3><p>修改成功后，所有设备都需要重新登录。</p>
+    <label>登录账号<FormInput name="identifier" autoComplete="username" placeholder="用户名或登录邮箱" required disabled={busy} /></label>
+    <label>当前密码<PasswordInput name="current" aria-label="当前密码" autoComplete="current-password" showLabel="显示当前密码" required disabled={busy} /></label>
+    <label>新密码<PasswordInput name="next" aria-label="新密码" autoComplete="new-password" showLabel="显示新密码" required disabled={busy} /></label>
+    <label>确认新密码<PasswordInput name="confirm" aria-label="确认新密码" autoComplete="new-password" showLabel="显示确认密码" required disabled={busy} /></label>
+    {error && <p role="alert">{error}</p>}
+    <div className="jx-tools"><Button type="button" variant="outline" onClick={cancel} disabled={busy}>取消</Button>
+      <Button type="submit" variant="primary" disabled={busy}>{busy ? '正在验证…' : '确认修改'}</Button></div>
+  </form>
 }
 
 const allProfileSections = ['个人资料', '账号安全', '偏好设置', '保险库', '我的身份', '我的组织', '消息接收', '登录日志'] as const
 export type ProfileSection = typeof allProfileSections[number]
-export function ProfilePreferences({ initial, value, session, workspace, close, save, lock, switchWorkspace, openLogs, openMessages, vaultSlot }: {
-  initial: ProfileSection; value: Appearance; session: Session; workspace: string; close(): void; save: Update
+export function ProfilePreferences({ initial, value, session, workspace, close, update, lock, switchWorkspace, openLogs, openMessages, vaultSlot }: {
+  initial: ProfileSection; value: Appearance; session: Session; workspace: string; close(): void; update: Update
   lock(): void; switchWorkspace(): void; openLogs(): void; openMessages(): void; vaultSlot?: ReactNode
 }) {
   const visibleProfileSections = vaultSlot ? allProfileSections : allProfileSections.filter(item => item !== '保险库')
   const [section, setSection] = useState<ProfileSection>(initial === '保险库' && !vaultSlot ? '个人资料' : initial)
-  const [draft, setDraft] = useState(value)
+  const [changing, setChanging] = useState(false)
+  const [copyMessage, setCopyMessage] = useState('')
+  async function copyId() {
+    try { await navigator.clipboard.writeText(session.subject); setCopyMessage('账号 ID 已复制') }
+    catch { setCopyMessage('请选中账号 ID 手动复制。') }
+  }
   const feed = useNotifications()
   const name = session.displayName || session.subject
   const summary: Partial<Record<ProfileSection, ReactNode>> = {
-    个人资料: <dl><dt>姓名</dt><dd>{name}</dd><dt>账号标识</dt><dd>{session.subject}</dd></dl>,
-    账号安全: <div className="jx-tools"><Button onClick={lock}>锁定工作区</Button><Button variant="outline" onClick={switchWorkspace}>切换工作空间</Button></div>,
+    个人资料: <>
+      <div className="jx-profile-overview">
+        <span className="console-avatar" data-initial={Array.from(name)[0]} aria-hidden />
+        <div><h3>{name}</h3><p>{session.membershipId ? '工作空间成员' : '平台身份'} · {workspace}</p></div>
+      </div>
+      <dl><dt>用户名</dt><dd>{name}</dd><dt>账号 ID</dt><dd className="jx-profile-id"><span>{session.subject}</span>
+        <Button size="sm" variant="outline" aria-label="复制账号 ID" onClick={() => void copyId()} icon={<Clipboard size={14} />}>复制</Button>
+        {copyMessage && <small role="status">{copyMessage}</small>}</dd>
+        <dt>当前身份</dt><dd>{session.membershipId ? '工作空间成员' : '平台身份'}</dd><dt>工作空间</dt><dd>{workspace}</dd>
+      </dl></>,
+    账号安全: changing ? <PasswordChange session={session} cancel={() => setChanging(false)} /> :
+      <div className="jx-profile-security">{[
+        { title: '修改密码', text: '验证当前身份后更新登录密码。', Icon: KeyRound, run: () => setChanging(true) },
+        { title: '锁定工作区', text: '暂时离开时使用锁屏码保护当前页面。', Icon: LockKeyhole, run: lock },
+        { title: '切换工作空间', text: '在可用的企业或平台身份之间切换。', Icon: Building2, run: switchWorkspace },
+      ].map(({ title, text, Icon, run }) => <div key={title}><Icon size={20} aria-hidden />
+        <div><strong>{title}</strong><p>{text}</p></div><Button variant="outline" onClick={run}>{title}</Button></div>)}</div>,
     我的身份: <dl><dt>当前身份</dt><dd>{workspace}</dd>{session.membershipId && <><dt>成员标识</dt><dd>{session.membershipId}</dd></>}</dl>,
     我的组织: <dl><dt>当前工作空间</dt><dd>{workspace}</dd></dl>,
     消息接收: <><p>{feed?.data.unreadCount ?? 0} 条未读消息</p><Button variant="outline" onClick={openMessages}>查看消息</Button>
       <ul>{(feed?.data.items ?? []).slice(0, 3).map(item => <li key={item.id}>{item.title} · {formatDate(item.createdAt)}</li>)}</ul></>,
     登录日志: <Button variant="outline" onClick={openLogs}>打开登录日志</Button>,
   }
-  return <Modal open headless title="个人中心 · 偏好设置" onClose={close} className="jx-profile-modal">
+  return <Modal open headless title={`个人中心 · ${section}`} onClose={close} className="jx-profile-modal">
     <div className="jx-profile-frame">
-      <aside aria-label="个人中心导航"><div className="jx-profile-user"><span className="console-avatar" aria-hidden>{Array.from(name)[0]}</span><strong>{name}</strong></div>
-        {visibleProfileSections.map(item => <button key={item} type="button" aria-current={item === section ? 'page' : undefined} onClick={() => setSection(item)}>{item}</button>)}
+      <aside aria-label="个人中心导航"><div className="jx-profile-user"><span className="console-avatar" data-initial={Array.from(name)[0]} aria-hidden /><strong>{name}</strong></div>
+        {visibleProfileSections.map(item => <button key={item} type="button" aria-current={item === section ? 'page' : undefined} onClick={() => { setSection(item); setChanging(false); setCopyMessage('') }}>{item}</button>)}
       </aside>
-      <section><header><h2>个人中心 · {section}</h2><div className="jx-tools">
-        <Button variant="primary" onClick={() => { save(draft); close() }}>保存</Button><Button variant="outline" onClick={close}>关闭</Button>
-      </div></header>
-        <div className="jx-profile-scroll">
-          {section === '偏好设置' ? sections.map(item => <section key={item.id} className="jx-profile-section">
-            <h3>{item.label}</h3><PreferencesFields section={item.id} value={draft} update={patch => setDraft(previous => ({ ...previous, ...patch }))} />
-          </section>) : section === '保险库' && vaultSlot ? (
+      <section><header><h2>个人中心 · {section}</h2>
+        <Button variant="ghost" aria-label="关闭" title="关闭" icon={<X size={18} />} onClick={close} />
+      </header>
+        <div className="jx-profile-scroll" key={section}>
+          {section === '偏好设置' ? (
+            <section className="jx-profile-section">
+              <PreferencesPanel value={value} update={update} />
+            </section>
+          ) : section === '保险库' && vaultSlot ? (
             <section className="jx-profile-section">
               {vaultSlot}
             </section>

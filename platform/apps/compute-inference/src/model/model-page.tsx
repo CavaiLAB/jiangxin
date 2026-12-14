@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import {
@@ -745,7 +746,7 @@ export function createModelServicesRoute(api: ModelGatewayApi, hasDeploymentsPag
       void api.catalog(abort.signal).then(
         (catalog) => { if (!abort.signal.aborted) setState({ mode: 'ready', catalog }) },
         (error) => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: message(error) })

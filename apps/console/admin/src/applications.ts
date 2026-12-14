@@ -14,6 +14,12 @@ function filterBundledApplications(all: readonly NativeApplication[]): NativeApp
 export const nativeApplications = filterBundledApplications(Object.values(entries))
 export const { apps: applicationManifests, routes: applicationRoutes } = createApplicationCatalog(nativeApplications)
 
+export const englishApps: Record<string, string> = {
+  intelligence_center: 'Intelligence', compute_inference: 'Compute & Inference',
+  k3s_observability: 'Cluster Observability', ota_market: 'OTA Marketplace',
+  dsh_client: 'DSH Client', prod_collab: 'Production Collaboration',
+}
+
 export function applicationClients(send: typeof fetch) {
   return Object.fromEntries(nativeApplications.map(app => [app.clientKey, app.createClient(send)]))
 }

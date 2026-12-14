@@ -1,6 +1,7 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
+import { Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '@jx/ui-kit'
 import { message, RequestError, type ModelGatewayApi, type PlaygroundMessage, type PlaygroundQuota } from './api'
 
 const credits = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 12 })
@@ -32,7 +33,7 @@ export function createPlayground(api: ModelGatewayApi) {
         setModels(result.data)
         selectModel(result.data[0]?.id ?? '')
       }, e => {
-        if (abort.signal.aborted) return
+        if (isRequestAborted(e, abort.signal)) return
         report(message(e)); onAccessError(e)
       })
       return () => abort.abort()
@@ -80,9 +81,11 @@ export function createPlayground(api: ModelGatewayApi) {
           {!!models?.length && (
             <label>
               对话模型
-              <select value={model} disabled={busy} onChange={event => {
-                selectModel(event.target.value); setHistory([]); report('')
-              }}>{models.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select>
+              <Select value={model} disabled={busy} items={models.map(({ id }) => ({ value: id, label: id }))}
+                onValueChange={next => { if (next && next !== model) { selectModel(next); setHistory([]); report('') } }}>
+                <SelectTrigger aria-label="对话模型"><SelectValue /></SelectTrigger>
+                <SelectContent>{models.map(row => <SelectItem key={row.id} value={row.id}>{row.id}</SelectItem>)}</SelectContent>
+              </Select>
             </label>
           )}
           {quotaUnavailable && <span className="jx-muted" role="status">暂时无法读取积分额度。</span>}

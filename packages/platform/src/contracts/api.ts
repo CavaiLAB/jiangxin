@@ -1,3 +1,14 @@
+// 跨窗口的 DOMException 不一定通过 instanceof，代理也可能把取消原因包装在 cause 中。
+// 仅认请求信号或明确的取消类型，不吞掉真实的超时、断网和权限错误。
+export function isRequestAborted(error: unknown, signal?: AbortSignal | null): boolean {
+  if (signal?.aborted) return true
+  for (let depth = 0; depth < 4 && error && typeof error === 'object'; depth++) {
+    if ('name' in error && error.name === 'AbortError') return true
+    error = 'cause' in error ? error.cause : null
+  }
+  return false
+}
+
 /**
  * 平台同源请求错误：保留 HTTP 状态码、结构化错误码与服务端消息。
  */

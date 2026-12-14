@@ -62,7 +62,7 @@ export function AuthCardPreviewCanvas({
   const [selectedDesktopMethod, setSelectedDesktopMethod] = useState<LoginMethodId | null>(null)
   const [selectedWebTab, setSelectedWebTab] = useState<LoginMethodId | null>(null)
 
-  const displayApp = appName.trim() || 'Jx'
+  const displayApp = appName.trim() || '未命名应用'
   const portalBrand = (brandName ?? '').trim() || '匠心工业平台'
   const brandInitial = Array.from(portalBrand)[0]?.toUpperCase() ?? '匠'
   const emailDomainPlaceholder = enterpriseOnlyEmail && allowedEmailDomains.length > 0

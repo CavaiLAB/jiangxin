@@ -5,7 +5,7 @@ import {
   FileText, LogIn, Mail, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, SlidersHorizontal, Smartphone, Trash2,
 } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Drawer, FormInput, Notice, NoticeDescription, PortalContainerProvider, Spinner } from '@jx/ui-kit'
 import { createAuthApplicationsRoute } from './auth-apps.tsx'
 import { Choice, ConnectionForm, Footer, TemplateForm, TestEmailForm } from './integration-forms.tsx'
@@ -300,12 +300,12 @@ export function IntegrationCenter({
                   <Button size="sm" variant="outline" onClick={() => { switchTab('providers'); open({ kind: 'connection', channel: 'sms' }) }}>
                     添加云短信账号
                   </Button>
-                ) : !smsLoginTemplate ? (
+                ) : !smsLoginTemplate ? tab === 'sms' ? null : (
                   <Button size="sm" variant="outline" onClick={() => switchTab('sms')}>
                     去配置短信模板
                   </Button>
                 ) : onNavigateLoginMethods ? (
-                  <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
+                  <Button size="sm" variant="outline" onClick={onNavigateLoginMethods}>
                     调整登录开关 <ArrowRight size={13} />
                   </Button>
                 ) : null}
@@ -337,7 +337,7 @@ export function IntegrationCenter({
                       ? '第 2 步：创建邮件验证码模板并绑定至「邮箱验证码登录」'
                       : `登录模板已就绪（注册模板：${emailRegisterTemplate ? emailRegisterTemplate.name : '未绑定'}）`}
                 </span>
-                {!hasEmailConnection ? (
+                {tab === 'email' && (!hasEmailConnection || !emailLoginTemplate) ? null : !hasEmailConnection ? (
                   <Button size="sm" variant="outline" onClick={() => switchTab('email')}>
                     配置发件邮箱
                   </Button>
@@ -346,7 +346,7 @@ export function IntegrationCenter({
                     去绑定邮件模板
                   </Button>
                 ) : onNavigateLoginMethods ? (
-                  <Button size="sm" variant="ghost" onClick={onNavigateLoginMethods}>
+                  <Button size="sm" variant="outline" onClick={onNavigateLoginMethods}>
                     企业邮箱后缀策略 <ArrowRight size={13} />
                   </Button>
                 ) : null}
@@ -436,7 +436,7 @@ function createIntegrationsRoute(api: IntegrationsApi) {
           if (!abort.signal.aborted) setState({ mode: 'ready', data, enterprise, loginMethods })
         },
         (error) => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: integrationError(error) })

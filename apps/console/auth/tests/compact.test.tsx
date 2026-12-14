@@ -219,18 +219,19 @@ describe('触发：授权请求带 display=popup', () => {
 })
 
 describe('方式与顺序', () => {
-  it('目录没有 methods：按四个开关推，企业 SSO 与账号密码总是在', async () => {
+  it('目录没有 methods：按能力开关推，未配置企业 SSO 时隐藏入口', async () => {
     stubQrDrawing()
     const api = fakeApi({ loginDirectory: async () => directory({ flags: { wechat: true, sms: true, email: true } }), startWechat: async () => QR })
     renderAt(COMPACT_LOGIN, api)
     expect(await screen.findByRole('heading', { name: '微信扫码登录' })).toBeTruthy()
-    expect(otherMethods()).toEqual(['手机号', '邮箱', '企业 SSO', '账号密码'])
+    expect(otherMethods()).toEqual(['手机号', '邮箱', '账号密码'])
   })
 
-  it('目录没有 methods、四个开关都关：企业 SSO 在前，账号密码在「其他登录方式」里', async () => {
+  it('旧目录没有开通其他渠道时只显示账号密码', async () => {
     renderAt(COMPACT_LOGIN, fakeApi())
-    expect(await screen.findByRole('heading', { name: 'SSO 登录' })).toBeTruthy()
-    expect(otherMethods()).toEqual(['账号密码'])
+    expect(await screen.findByTestId('identity-login-form')).toBeTruthy()
+    expect(otherMethods()).toEqual([])
+    expect(screen.queryByText('企业 SSO')).toBeNull()
   })
 
   it('目录给了 methods：照它的顺序，只显示它列的；账号密码出现不出现全看它', async () => {
@@ -473,7 +474,8 @@ describe('企业 SSO', () => {
 
   it('网页登录页发起单点登录：清掉紧凑排版的那一笔', async () => {
     window.sessionStorage.setItem(COMPACT_SSO_SESSION_KEY, 'popup')
-    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const api = fakeApi({ loginDirectory: async () => directory({ methods: ['password', 'sso'] }),
+      listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user } = renderAt(WEB_LOGIN, api)
     await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
     await user.type(screen.getByLabelText('企业域名'), 'acme')

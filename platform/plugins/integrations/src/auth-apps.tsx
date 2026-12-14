@@ -5,7 +5,7 @@ import {
   RefreshCw, RotateCw, Search, ShieldCheck, Smartphone, Terminal, Trash2, User,
 } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner, Textarea } from '@jx/ui-kit'
 import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
@@ -354,7 +354,7 @@ export function AuthApplicationsManager({
   const [step, setStep] = useState<WizardStep>(1)
   const [wizAudience, setWizAudience] = useState<OidcAudienceMode>('b2b')
   const [wizKind, setWizKind] = useState<OidcAppKind>('web')
-  const [wizName, setWizName] = useState('Jx')
+  const [wizName, setWizName] = useState('')
   const [wizRedirect, setWizRedirect] = useState(appKindMeta.web.defaultRedirect)
   const [wizMethods, setWizMethods] = useState<LoginMethodId[]>(['email', 'sms', 'password', 'wechat'])
   const [wizPreviewSurface, setWizPreviewSurface] = useState<LoginSurface>('desktop')
@@ -496,7 +496,7 @@ export function AuthApplicationsManager({
     setStep(1)
     setWizAudience('b2b')
     setWizKind('web')
-    setWizName(overview.applications.length === 0 ? 'Jx' : '')
+    setWizName('')
     setWizRedirect(appKindMeta.web.defaultRedirect)
     setWizMethods(['email', 'sms', 'password', 'wechat'])
     setCreating(true)
@@ -781,7 +781,7 @@ export function AuthApplicationsManager({
                         id={wizNameId}
                         value={wizName}
                         maxLength={80}
-                        placeholder="例如：Jx 或 研发协同平台"
+                        placeholder="例如：研发协同平台"
                         onChange={e => setWizName(e.target.value)}
                       />
                     </Field>
@@ -816,10 +816,6 @@ export function AuthApplicationsManager({
                   </div>
                 </section>
 
-                <footer className="settings-footer" aria-label="创建向导步骤操作栏">
-                  <span className="settings-footer-status">第 1 步：确认应用形态、名称与回调地址</span>
-                  <Button variant="primary" onClick={goWizardNext}>下一步</Button>
-                </footer>
               </>
             )}
 
@@ -862,11 +858,6 @@ export function AuthApplicationsManager({
                   </div>
                 </section>
 
-                <footer className="settings-footer" aria-label="创建向导步骤操作栏">
-                  <span className="settings-footer-status">已为该应用开启 {wizMethods.length} 种登录方式</span>
-                  <Button variant="outline" onClick={() => setStep(1)}>上一步</Button>
-                  <Button variant="primary" onClick={goWizardNext}>下一步</Button>
-                </footer>
               </>
             )}
 
@@ -906,13 +897,6 @@ export function AuthApplicationsManager({
                   </div>
                 </section>
 
-                <footer className="settings-footer" aria-label="创建向导步骤操作栏">
-                  <span className="settings-footer-status">创建后将自动生成各语言标准 OIDC 接入代码片段</span>
-                  <Button variant="outline" disabled={busy} onClick={() => setStep(2)}>上一步</Button>
-                  <Button variant="primary" disabled={busy} onClick={() => void submitCreate()}>
-                    {busy ? '正在创建应用…' : '创建应用并生成接入代码'}
-                  </Button>
-                </footer>
               </>
             )}
           </div>
@@ -942,7 +926,7 @@ export function AuthApplicationsManager({
                   mode={step === 3 ? 'organization' : 'signin'}
                   surface={wizPreviewSurface}
                   isExternalApp
-                  appName={wizName || 'Jx'}
+                  appName={wizName.trim() || '未命名应用'}
                   brandName={brandName}
                   logoDataUrl={logoDataUrl}
                   welcomeMessage={enterprise?.configured ? enterprise.welcomeMessage : null}
@@ -957,6 +941,16 @@ export function AuthApplicationsManager({
             </section>
           </aside>
           </div>
+          <footer className="settings-footer" aria-label="创建向导步骤操作栏">
+            <span className="settings-footer-status">
+              {step === 1 ? '第 1 步：确认应用形态、名称与回调地址'
+                : step === 2 ? `已为该应用开启 ${wizMethods.length} 种登录方式` : '创建后将自动生成各语言标准 OIDC 接入代码片段'}
+            </span>
+            {step !== 1 && <Button variant="outline" disabled={busy} onClick={() => setStep(step === 3 ? 2 : 1)}>上一步</Button>}
+            {step === 3
+              ? <Button variant="primary" disabled={busy} onClick={() => void submitCreate()}>{busy ? '正在创建应用…' : '创建应用并生成接入代码'}</Button>
+              : <Button variant="primary" onClick={goWizardNext}>下一步</Button>}
+          </footer>
         </div>
       </section>
     )
@@ -972,7 +966,7 @@ export function AuthApplicationsManager({
   ]
 
   const detailTabs: readonly [SegmentedTab<DetailTab>, ...SegmentedTab<DetailTab>[]] = [
-    { value: 'quickstart', label: '快速接入指南 (Add authentication)', id: 'app-tab-quick', panelId: 'app-detail-panel' },
+    { value: 'quickstart', label: '快速接入指南', id: 'app-tab-quick', panelId: 'app-detail-panel' },
     { value: 'settings', label: '应用配置与密钥', id: 'app-tab-settings', panelId: 'app-detail-panel' },
   ]
 
@@ -1245,7 +1239,7 @@ export function AuthApplicationsManager({
                         </div>
                       </div>
 
-                      <div className="integration-grid">
+                      <div className="integration-grid auth-app-identity">
                         <Field>
                           <FieldLabel htmlFor={editNameId}>应用名称</FieldLabel>
                           <FormInput id={editNameId} value={editName} maxLength={80} disabled={busy} onChange={e => setEditName(e.target.value)} />
@@ -1314,16 +1308,18 @@ export function AuthApplicationsManager({
                     </div>
                   </section>
 
-                  <footer className="settings-footer" aria-label="应用配置保存栏">
-                    <span className="settings-footer-status">保存后立即对新发起的授权登录生效</span>
-                    <Button variant="primary" disabled={busy} onClick={() => void saveSettings()}>
-                      {busy ? '正在保存…' : '保存应用配置'}
-                    </Button>
-                  </footer>
                 </div>
               )}
             </div>
               </div>
+            )}
+            {selectedApp && !(detailTab === 'quickstart' && snippet) && (
+              <footer className="settings-footer" aria-label="应用配置保存栏">
+                <span className="settings-footer-status">保存后立即对新发起的授权登录生效</span>
+                <Button variant="primary" disabled={busy} onClick={() => void saveSettings()}>
+                  {busy ? '正在保存…' : '保存应用配置'}
+                </Button>
+              </footer>
             )}
           </div>
         </div>
@@ -1373,7 +1369,7 @@ export function createAuthApplicationsRoute(api: IntegrationsApi) {
           if (!abort.signal.aborted) setState({ mode: 'ready', overview, enterprise, loginMethods })
         },
         (error) => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: authAppsError(error) })

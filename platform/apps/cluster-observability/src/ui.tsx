@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
-import { RequestError } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError } from '@jx/platform/contracts'
 import { ClusterObsApiError, type ClusterObservabilityApi } from './api'
 import type { ClusterObsButtonCode, ClusterObsPermissions } from './types'
 
@@ -36,7 +36,7 @@ export function useObsLoad<T>(
         if (!abort.signal.aborted) setState({ kind: 'ready', data })
       },
       error => {
-        if (!abort.signal.aborted) setState({ kind: 'error', error })
+        if (!isRequestAborted(error, abort.signal)) setState({ kind: 'error', error })
       },
     )
     return () => abort.abort()

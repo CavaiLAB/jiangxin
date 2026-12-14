@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import type { AuthChannelErrorInfo } from '@jx/platform/contracts'
 import type { Translate } from './i18n.tsx'
 import type { MessageKey } from './messages.ts'
@@ -100,7 +101,7 @@ export function errorAction(error: unknown): ErrorAction {
 }
 
 export function isAbort(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
+  return isRequestAborted(error)
 }
 
 export function inspectAuthError(error: unknown): AuthChannelErrorInfo {

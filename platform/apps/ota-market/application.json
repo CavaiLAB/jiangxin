@@ -20,7 +20,7 @@
       "name": "总览",
       "code": "ota.overview",
       "icon": "bi:speedometer2",
-      "english": "Overview",
+      "english": "OTA Overview",
       "description": "OTA 分发态势与设备升级总览",
       "buttons": []
     },

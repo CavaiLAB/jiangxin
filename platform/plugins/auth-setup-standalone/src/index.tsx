@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import { ArrowUp, CircleAlert, CircleCheck, Database, Folder, FolderCog, FolderOpen, FolderPlus, Server } from 'lucide-react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { ArrowUp, ChevronRight, CircleAlert, CircleCheck, Database, Folder, FolderCog, FolderOpen, FolderPlus, Server } from 'lucide-react'
+import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   parsePostgresConnectionString,
   parseRedisConnectionString,
@@ -15,13 +15,9 @@ import {
   type SetupRedisConfig,
   type SetupSiteConfig,
 } from '@jx/platform/contracts'
-import { Field, FieldDescription, FieldGroup, FieldLabel, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
+import { Field, FieldDescription, FieldGroup, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '@jx/ui-kit'
 
-const FALLBACK_DIR_PRESETS = [
-  { label: '/var/lib/kun/data', path: '/var/lib/kun/data' },
-  { label: '/data/jiangxin', path: '/data/jiangxin' },
-  { label: '/opt/jiangxin/data', path: '/opt/jiangxin/data' },
-] as const
+const sslModes = ['disable', 'prefer', 'require'] as const
 
 export function createInitialStandaloneConfig(): BootstrapSetupConfig {
   return {
@@ -42,7 +38,7 @@ export function createInitialStandaloneConfig(): BootstrapSetupConfig {
     },
     site: {
       systemName: '匠心工业智能体平台',
-      dataDirectory: '/var/lib/kun/data',
+      dataDirectory: '',
     },
   }
 }
@@ -86,190 +82,140 @@ function DirectoryPickerDialog({
   onClose: () => void
   t: AuthTranslate
 }) {
-  const titleId = useId()
-  const newFolderId = useId()
-  const [loading, setLoading] = useState(false)
+  const [listing, setListing] = useState<SetupDirectoriesResult>()
+  const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
   const [newFolderName, setNewFolderName] = useState('')
-  const [listing, setListing] = useState<SetupDirectoriesResult>(() => ({
-    current: initialPath || FALLBACK_DIR_PRESETS[0].path,
-    parent: null,
-    presets: FALLBACK_DIR_PRESETS,
-    directories: [],
-  }))
-
-  const loadDirectory = async (targetPath?: string) => {
-    if (!onBrowse) {
-      if (targetPath) setListing(prev => ({ ...prev, current: targetPath }))
-      return
-    }
+  const request = useRef<AbortController | null>(null)
+  const folders = useRef<HTMLDivElement>(null)
+  const opener = useRef(document.activeElement)
+  const load = useCallback(async (path?: string, createName?: string) => {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
     setLoading(true)
-    setError(null)
+    setCreating(!!createName)
+    setError(false)
     try {
-      const next = await onBrowse(targetPath ? { path: targetPath } : {})
+      if (!onBrowse) throw new Error()
+      const next = await onBrowse({ ...(path ? {path} : {}), ...(createName ? {createName} : {}) }, controller.signal)
+      if (controller.signal.aborted) return
       setListing(next)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error')
+      setNewFolderName('')
+      if (folders.current) folders.current.scrollTop = 0
+    } catch {
+      if (!controller.signal.aborted) setError(true)
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) {
+        setLoading(false)
+        setCreating(false)
+      }
     }
-  }
+  }, [onBrowse])
 
   useEffect(() => {
-    void loadDirectory(initialPath || undefined)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void load(initialPath || undefined)
+    return () => request.current?.abort()
+  }, [load, initialPath])
+
+  useEffect(() => {
+    const trigger = opener.current
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({preventScroll: true})
+    }
   }, [])
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
-  const handleCreateFolder = async () => {
-    const trimmed = newFolderName.trim()
-    if (!trimmed) return
-    if (!onBrowse) {
-      const nextPath = `${listing.current.replace(/\/+$/, '')}/${trimmed}`
-      setListing(prev => ({ ...prev, current: nextPath }))
-      setNewFolderName('')
-      return
-    }
-    setCreating(true)
-    setError(null)
-    try {
-      const next = await onBrowse({ path: listing.current, createName: trimmed })
-      setListing(next)
-      setNewFolderName('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error')
-    } finally {
-      setCreating(false)
-    }
-  }
+  const current = listing?.current ?? ''
+  const crumbs = listing?.breadcrumbs?.length ? listing.breadcrumbs : current ? [{ name: current, path: current }] : []
+  const canCreate = !loading && !!current && !!newFolderName.trim()
+  const create = () => { if (canCreate) void load(current, newFolderName.trim()) }
 
   return (
-    <div
-      className="jx-dir-modal-backdrop"
-      onClick={e => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="jx-dir-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div className="jx-dir-modal-head">
-          <h3 id={titleId}>{t('setup.dirPicker.title')}</h3>
+    <Modal open className="jx-dir-dialog"
+      title={t('setup.dirPicker.title')} closeLabel={t('setup.dirPicker.close')} onClose={onClose}
+      footer={
+        <div className="jx-dir-footer">
+          <div className="jx-dir-selection">
+            <span>{t('setup.dirPicker.selected')}</span>
+            <bdi title={current} data-testid="dir-picker-current">{current}</bdi>
+          </div>
+          <Button type="button" variant="outline" onClick={onClose}>{t('setup.dirPicker.cancel')}</Button>
+          <Button type="button" variant="primary" disabled={loading || !current || error}
+            onClick={() => {
+              onSelect(current)
+              onClose()
+            }}>{t('setup.dirPicker.confirm')}</Button>
         </div>
-
-        {listing.presets.length > 0 && (
-          <div>
-            <span className="jx-setup-section-label">{t('setup.dirPicker.presets')}</span>
+      }
+    >
+      <div className="jx-dir-browser">
+        {!!listing?.presets.length && (
+          <section className="jx-dir-places" aria-label={t('setup.dirPicker.presets')}>
+            <strong>{t('setup.dirPicker.presets')}</strong>
             <div className="jx-dir-presets">
               {listing.presets.map(preset => (
-                <button
-                  key={preset.path}
-                  type="button"
-                  className={'jx-dir-preset-btn' + (listing.current === preset.path ? ' is-active' : '')}
-                  disabled={loading || creating}
-                  onClick={() => void loadDirectory(preset.path)}
-                >
-                  <FolderOpen size={13} aria-hidden="true" />
-                  <span>{preset.label}</span>
+                <button type="button" key={preset.path} title={preset.path} disabled={loading}
+                  aria-pressed={current === preset.path} onClick={() => void load(preset.path)}>
+                  <FolderOpen size={14} aria-hidden />
+                  {preset.label}
                 </button>
               ))}
             </div>
-          </div>
+          </section>
         )}
-
-        <div className="jx-dir-current-bar">
-          <span className="jx-dir-current-path" data-testid="dir-picker-current">
-            {listing.current}
-          </span>
-          {listing.parent && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading || creating}
-              onClick={() => void loadDirectory(listing.parent!)}
-            >
-              <ArrowUp size={14} aria-hidden="true" />
-              {t('setup.dirPicker.up')}
-            </Button>
-          )}
+        <div className="jx-dir-toolbar">
+          <Button type="button" variant="outline" disabled={loading || !listing?.parent}
+            onClick={() => { if (listing?.parent) void load(listing.parent) }}>
+            <ArrowUp size={15} aria-hidden />
+            {t('setup.dirPicker.up')}
+          </Button>
+          <nav className="jx-dir-crumbs" aria-label={t('setup.dirPicker.current')}>
+            {crumbs.map((crumb, index) => (
+              <span key={crumb.path}>
+                {index > 0 && <ChevronRight size={14} aria-hidden />}
+                <button type="button" title={crumb.path} disabled={loading}
+                  aria-current={crumb.path === current ? 'location' : undefined}
+                  onClick={() => void load(crumb.path)}>{crumb.name}</button>
+              </span>
+            ))}
+          </nav>
         </div>
-
         {error && (
           <Notice tone="danger" role="alert">
-            <CircleAlert size={16} aria-hidden="true" />
-            <NoticeDescription>{error}</NoticeDescription>
+            <CircleAlert size={16} aria-hidden />
+            <NoticeDescription>{t('setup.dirPicker.unavailable')}</NoticeDescription>
           </Notice>
         )}
-
-        <div className="jx-dir-list" aria-busy={loading}>
-          {loading ? (
-            <div className="jx-dir-empty">
-              <Spinner />
-            </div>
-          ) : listing.directories.length === 0 ? (
-            <p className="jx-dir-empty">{t('setup.dirPicker.empty')}</p>
-          ) : (
-            listing.directories.map(entry => (
-              <button
-                key={entry.path}
-                type="button"
-                className="jx-dir-item"
-                onClick={() => void loadDirectory(entry.path)}
-              >
-                <Folder size={15} aria-hidden="true" />
-                <span>{entry.name}</span>
+        <div className="jx-dir-list" ref={folders} aria-busy={loading} role="group" aria-label={t('setup.dirPicker.folders')}>
+          {loading ? <div className="jx-dir-empty"><Spinner /></div> :
+            !listing?.directories.length ? !error && (
+              <div className="jx-dir-empty"><FolderOpen size={29} aria-hidden />{t('setup.dirPicker.empty')}</div>
+            ) : listing.directories.map(entry => (
+              <button key={entry.path} type="button" title={entry.path} onClick={() => void load(entry.path)}>
+                <Folder size={18} strokeWidth={1.7} aria-hidden />
+                <bdi>{entry.name}</bdi>
+                <ChevronRight size={16} aria-hidden />
               </button>
-            ))
-          )}
+            ))}
         </div>
-
-        <div className="jx-setup-inline-row">
-          <Input
-            id={newFolderId}
-            className="jx-auth-input"
-            value={newFolderName}
-            placeholder={t('setup.dirPicker.newPlaceholder')}
-            aria-label={t('setup.dirPicker.newPlaceholder')}
-            disabled={loading || creating}
-            onChange={e => setNewFolderName(e.currentTarget.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loading || creating || !newFolderName.trim()}
-            onClick={() => void handleCreateFolder()}
-          >
-            {creating ? <Spinner /> : <FolderPlus size={14} aria-hidden="true" />}
+        <div className="jx-dir-create">
+          <Input value={newFolderName} maxLength={64}
+            placeholder={t('setup.dirPicker.newPlaceholder')} aria-label={t('setup.dirPicker.newPlaceholder')}
+            disabled={loading || !current} onChange={e => setNewFolderName(e.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                create()
+              }
+            }} />
+          <Button type="button" variant="outline" disabled={!canCreate} onClick={create}>
+            {creating ? <Spinner /> : <FolderPlus size={16} aria-hidden />}
             {creating ? t('setup.dirPicker.creating') : t('setup.dirPicker.create')}
           </Button>
         </div>
-
-        <div className="jx-dir-modal-foot">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('setup.dirPicker.cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={loading || creating || !listing.current}
-            onClick={() => {
-              onSelect(listing.current)
-              onClose()
-            }}
-          >
-            {t('setup.dirPicker.confirm')}
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -386,6 +332,7 @@ export function StandaloneSetupProfileView({
             <div className="jx-setup-inline-row">
               <Input
                 id={`${id}-pg-conn`}
+                type="password"
                 className="jx-auth-input"
                 value={pgConnText}
                 placeholder="postgresql://user:password@pg.internal:5432/jiangxin?sslmode=disable"
@@ -452,17 +399,11 @@ export function StandaloneSetupProfileView({
             </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-pg-ssl`}>{t('setup.pg.sslMode')}</FieldLabel>
-              <select
-                id={`${id}-pg-ssl`}
-                className="jx-setup-select"
-                value={pg.sslMode}
-                disabled={disabled}
-                onChange={e => patchPg({ sslMode: e.currentTarget.value as SetupPostgresConfig['sslMode'] })}
-              >
-                <option value="disable">disable</option>
-                <option value="prefer">prefer</option>
-                <option value="require">require</option>
-              </select>
+              <Select items={sslModes.map(value => ({ value, label: value }))} value={pg.sslMode} disabled={disabled}
+                onValueChange={sslMode => { if (sslMode) patchPg({ sslMode }) }}>
+                <SelectTrigger id={`${id}-pg-ssl`} className="jx-setup-select"><SelectValue /></SelectTrigger>
+                <SelectContent>{sslModes.map(mode => <SelectItem key={mode} value={mode}>{mode}</SelectItem>)}</SelectContent>
+              </Select>
             </Field>
           </div>
           <div className="jx-setup-grid">
@@ -530,6 +471,7 @@ export function StandaloneSetupProfileView({
               <div className="jx-setup-inline-row">
                 <Input
                   id={`${id}-redis-conn`}
+                  type="password"
                   className="jx-auth-input"
                   value={redisConnText}
                   placeholder="redis://:password@redis.internal:6379/0"
@@ -608,23 +550,25 @@ export function StandaloneSetupProfileView({
         </div>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor={`${id}-site-datadir`}>{t('setup.site.dataDir')}</FieldLabel>
-            <div className="jx-setup-inline-row">
+            <FieldLabel htmlFor={`${id}-site-datadir`}>{t('setup.site.dataPath')}</FieldLabel>
+            <div className="jx-setup-path-row">
               <Input
                 id={`${id}-site-datadir`}
                 className="jx-auth-input jx-setup-readonly-path"
                 value={site.dataDirectory ?? ''}
+                title={site.dataDirectory}
+                placeholder={t('setup.dirPicker.open')}
                 readOnly
                 disabled={disabled}
-                onClick={() => {
-                  if (!disabled) setPickerOpen(true)
+                onKeyDown={e => {
+                  if (e.key === 'Enter') { e.preventDefault(); setPickerOpen(true) }
                 }}
               />
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                disabled={disabled}
+                disabled={disabled || !onBrowseDirectories}
+                aria-haspopup="dialog"
                 onClick={() => setPickerOpen(true)}
               >
                 <FolderOpen size={14} aria-hidden="true" />
@@ -638,7 +582,7 @@ export function StandaloneSetupProfileView({
 
       {pickerOpen && (
         <DirectoryPickerDialog
-          initialPath={site.dataDirectory ?? '/var/lib/kun/data'}
+          initialPath={site.dataDirectory ?? ''}
           onBrowse={onBrowseDirectories}
           onSelect={selectedPath => patchSite({ dataDirectory: selectedPath })}
           onClose={() => setPickerOpen(false)}

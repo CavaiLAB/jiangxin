@@ -118,7 +118,7 @@ it('以同一页签缓存页面，支持切换、固定、关闭、最大数量�
   expect(screen.getByRole('tablist', { name: '工作区页签' }).closest('[data-style]')?.getAttribute('data-style')).toBe('chrome')
 })
 
-it('偏好抽屉即时应用，个人中心保存后持久化并支持内容全屏恢复', async () => {
+it('两个偏好入口共用分组并即时持久化，个人中心不提供假保存且支持内容全屏恢复', async () => {
   const user = userEvent.setup()
   await mount('', {})
   await user.click(screen.getByRole('button', { name: '偏好设置' }))
@@ -132,10 +132,13 @@ it('偏好抽屉即时应用，个人中心保存后持久化并支持内容全�
   await user.click(screen.getByRole('button', { name: /^账号菜单/ }))
   await user.click(await screen.findByRole('menuitem', { name: '个人中心 · 偏好设置' }))
   const profile = within(screen.getByRole('dialog', { name: '个人中心 · 偏好设置' }))
+  expect(profile.queryByRole('button', { name: '保存' })).toBeNull()
+  await user.click(profile.getByRole('button', { name: '布局与标签栏' }))
   await user.click(profile.getByRole('button', { name: '内容全屏' }))
+  await user.click(profile.getByRole('button', { name: '动画与通用' }))
   await user.click(profile.getByRole('switch', { name: '全局安全水印' }))
-  expect(screen.getByRole('banner', { name: '管理端顶栏' })).toBeTruthy()
-  await user.click(profile.getByRole('button', { name: '保存' }))
+  expect(profile.queryByRole('combobox', { name: '页面动画' })?.tagName).not.toBe('SELECT')
+  await user.click(profile.getByRole('button', { name: '关闭' }))
   expect(screen.queryByRole('banner', { name: '管理端顶栏' })).toBeNull()
   expect(document.querySelector('.jx-watermark')?.textContent).toContain('示例管理员')
   expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY)!)).toMatchObject({ color: '#7166f0', background: 'purple', layout: 'full-content', watermark: true })

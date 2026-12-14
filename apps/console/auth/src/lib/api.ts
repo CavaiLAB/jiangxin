@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import type { paths as LoginChannels } from '@jx/contracts/kun/identity/v1/login-channels'
 import type { PostJsonBody } from '@jx/contracts/type-assert'
 import type {
@@ -339,6 +340,7 @@ export interface IdentityApi extends AccountConnectionsApi {
   pollWechat(input: { clientId: string; challengeId: string }, signal?: AbortSignal): Promise<WechatStatus>
   login(input: { clientId: string; identifier: string; password: string }, signal?: AbortSignal): Promise<SignInOutcome>
   select(input: { ticket: LoginTicket; membershipId: string | null }, signal?: AbortSignal): Promise<SignInOutcome>
+  changeOwnPassword?(input: { subject: string; membershipId?: string | null; identifier: string; current: string; next: string }, signal: AbortSignal): Promise<void>
   changePassword(input: { ticket: LoginTicket; newPassword: string }, signal?: AbortSignal): Promise<SignInOutcome>
   beginSwitch(signal?: AbortSignal): Promise<SignInOutcome>
   listConnectors(tenant: string | null, signal?: AbortSignal): Promise<Connector[]>
@@ -671,7 +673,7 @@ export function invitationEventsPath(token: string, applicationId?: string | nul
 
 const DEFAULT_API_BASE = API_BASE
 
-export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi & Required<Pick<IdentityApi, 'getInvitation' | 'sendInvitationCode' | 'submitInvitationApplication'>> {
+export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } = {}): IdentityApi & Required<Pick<IdentityApi, 'getInvitation' | 'sendInvitationCode' | 'submitInvitationApplication' | 'changeOwnPassword'>> {
   const doFetch: Fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const API_BASE = options.baseUrl ?? DEFAULT_API_BASE
 
@@ -679,7 +681,8 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
     try {
       return await doFetch(path, { credentials: 'same-origin', redirect: 'error', cache: 'no-store', ...init })
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      if (isRequestAborted(error)) throw error
+      if (init.signal?.aborted) throw new DOMException('请求已取消', 'AbortError')
       throw new IdentityNetworkError('连不上身份服务', { cause: error })
     }
   }
@@ -809,6 +812,7 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
           : typeof data.database_configured === 'boolean'
             ? { databaseConfigured: data.database_configured }
             : {}),
+        ...(typeof data.defaultDataDirectory === 'string' ? { defaultDataDirectory: data.defaultDataDirectory } : {}),
         ...(typeof data.defaultProfile === 'string'
           ? { defaultProfile: data.defaultProfile }
           : typeof data.default_profile === 'string'
@@ -841,8 +845,8 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
               ? [{ label: item.label, path: item.path }]
               : [])
         : []
-      const directories = Array.isArray(data.directories)
-        ? data.directories.flatMap(item =>
+      const entries = (value: unknown) => Array.isArray(value)
+        ? value.flatMap(item =>
             isRecord(item) && typeof item.name === 'string' && typeof item.path === 'string'
               ? [{ name: item.name, path: item.path }]
               : [])
@@ -851,7 +855,9 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
         current: data.current,
         parent: typeof data.parent === 'string' ? data.parent : null,
         presets,
-        directories,
+        directories: entries(data.directories),
+        breadcrumbs: entries(data.breadcrumbs),
+        ...(typeof data.defaultDataDirectory === 'string' ? { defaultDataDirectory: data.defaultDataDirectory } : {}),
       }
     },
     async createFirstOperator(input, signal) {
@@ -949,6 +955,35 @@ export function createIdentityApi(options: { fetch?: Fetch; baseUrl?: string } =
 
     changePassword: ({ ticket, newPassword }, signal) =>
       signIn(`${API_BASE}/login/password`, { ticket: ticket.reveal(), new_password: newPassword }, signal),
+
+    async changeOwnPassword({ subject, membershipId, identifier, current, next }, signal) {
+      // 管理端网关与身份服务使用各自的会话和防伪令牌。只允许对当前登录人执行本人改密。
+      const session = await getJson<{ subject: string; membershipId?: string | null }>('/auth/session', signal)
+      if (session.subject !== subject || (session.membershipId ?? null) !== (membershipId ?? null)) {
+        throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+      }
+      let me = await get(`${API_BASE}/me`, signal)
+      if (me.status === 401) {
+        const { client_id: clientId } = await getJson<{ client_id: string }>('/auth/identity/csrf', signal)
+        if (!clientId || !identifier) throw new IdentityApiError(400, 'ACCOUNT_REQUIRED')
+        let outcome = await signIn(`${API_BASE}/login`, {
+          client_id: clientId, identifier, password: current, tenant_id: null,
+        }, signal)
+        if (outcome.kind === 'select') {
+          const choice = outcome.choices.find(c => !c.pending && c.membershipId === (membershipId ?? null))
+          if (!choice) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+          outcome = await signIn(`${API_BASE}/login/select`, {
+            ticket: outcome.ticket.reveal(), membership_id: choice.membershipId,
+          }, signal)
+        }
+        if (outcome.kind !== 'authenticated') throw new IdentityApiError(409, 'LOGIN_REQUIRED')
+        me = await get(`${API_BASE}/me`, signal)
+      }
+      if (!me.ok) return fail(me)
+      const verified = await readBody(me)
+      if (!isRecord(verified) || !subject || verified.person_id !== subject) throw new IdentityApiError(409, 'ACCOUNT_CHANGED')
+      await post(`${API_BASE}/me/password`, { current_password: current, new_password: next }, signal)
+    },
 
     beginSwitch: signal => signIn(`${API_BASE}/session/switch`, {}, signal),
 

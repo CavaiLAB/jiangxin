@@ -10,7 +10,7 @@ import type {
 } from '../api'
 import {
   Badge, EmptyBox, formatDate, PortalContainerProvider, ReadStatus, required, Segments,
-  SpacePicker, useAction, useRead, useSpace, Workspace,
+  SelectBox, SpacePicker, useAction, useRead, useSpace, Workspace,
 } from './workbench'
 
 const tabs = [
@@ -493,29 +493,31 @@ function WeaverConnectorWorkbench({
 
                   <label>
                     存量成员匹配规则
-                    <select
+                    <SelectBox ariaLabel="存量成员匹配规则"
                       value={draft.accountMatchRule}
-                      onChange={e => setDraft({ ...draft, accountMatchRule: e.target.value as WeaverAccountMatchRule })}
-                    >
-                      <option value="loginid">按泛微登录账号 (loginid) 匹配并预绑定身份</option>
-                      <option value="workcode">按员工工号 (workcode) 匹配并预绑定身份</option>
-                      <option value="email">按企业邮箱 (email) 匹配并预绑定身份</option>
-                    </select>
+                      change={v => setDraft({ ...draft, accountMatchRule: v as WeaverAccountMatchRule })}
+                      items={[
+                        { id: 'loginid', name: '按泛微登录账号 (loginid) 匹配并预绑定身份' },
+                        { id: 'workcode', name: '按员工工号 (workcode) 匹配并预绑定身份' },
+                        { id: 'email', name: '按企业邮箱 (email) 匹配并预绑定身份' },
+                      ]}
+                    />
                   </label>
 
                   <label>
                     定时自动增量同步周期
-                    <select
+                    <SelectBox ariaLabel="定时自动增量同步周期"
                       value={String(draft.autoSyncIntervalMinutes)}
-                      onChange={e => setDraft({ ...draft, autoSyncIntervalMinutes: Number(e.target.value) })}
-                    >
-                      <option value="0">关闭定时同步（仅手动触发）</option>
-                      <option value="15">每 15 分钟自动增量同步</option>
-                      <option value="30">每 30 分钟自动增量同步</option>
-                      <option value="60">每 1 小时自动增量同步</option>
-                      <option value="360">每 6 小时自动增量同步</option>
-                      <option value="1440">每 24 小时自动增量同步</option>
-                    </select>
+                      change={v => setDraft({ ...draft, autoSyncIntervalMinutes: Number(v) })}
+                      items={[
+                        { id: '0', name: '关闭定时同步（仅手动触发）' },
+                        { id: '15', name: '每 15 分钟自动增量同步' },
+                        { id: '30', name: '每 30 分钟自动增量同步' },
+                        { id: '60', name: '每 1 小时自动增量同步' },
+                        { id: '360', name: '每 6 小时自动增量同步' },
+                        { id: '1440', name: '每 24 小时自动增量同步' },
+                      ]}
+                    />
                   </label>
 
                   <div>
@@ -587,13 +589,14 @@ function WeaverConnectorWorkbench({
 
                   <label>
                     单点登录协议模式
-                    <select
+                    <SelectBox ariaLabel="单点登录协议模式"
                       value={draft.ssoMode}
-                      onChange={e => switchSsoMode(e.target.value as WeaverSsoMode)}
-                    >
-                      <option value="oauth2">泛微统一认证中心 OAuth 2.0 授权码模式（推荐）</option>
-                      <option value="e9_token">泛微 E9 统一认证 Token 校验模式（/ssologin/checkToken）</option>
-                    </select>
+                      change={v => switchSsoMode(v as WeaverSsoMode)}
+                      items={[
+                        { id: 'oauth2', name: '泛微统一认证中心 OAuth 2.0 授权码模式（推荐）' },
+                        { id: 'e9_token', name: '泛微 E9 统一认证 Token 校验模式（/ssologin/checkToken）' },
+                      ]}
+                    />
                   </label>
 
                   <label>
@@ -628,14 +631,15 @@ function WeaverConnectorWorkbench({
 
                   <label>
                     泛微身份唯一标识字段
-                    <select
+                    <SelectBox ariaLabel="泛微身份唯一标识字段"
                       value={draft.subjectField}
-                      onChange={e => setDraft({ ...draft, subjectField: e.target.value as WeaverSubjectField })}
-                    >
-                      <option value="loginid">泛微登录账号 (loginid，推荐，与组织同步自动对齐)</option>
-                      <option value="userid">泛微内部人员 ID (userid)</option>
-                      <option value="workcode">员工工号 (workcode)</option>
-                    </select>
+                      change={v => setDraft({ ...draft, subjectField: v as WeaverSubjectField })}
+                      items={[
+                        { id: 'loginid', name: '泛微登录账号 (loginid，推荐，与组织同步自动对齐)' },
+                        { id: 'userid', name: '泛微内部人员 ID (userid)' },
+                        { id: 'workcode', name: '员工工号 (workcode)' },
+                      ]}
+                    />
                   </label>
 
                   <label>

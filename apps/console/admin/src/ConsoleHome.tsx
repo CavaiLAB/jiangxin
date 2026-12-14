@@ -238,7 +238,7 @@ export function createConsoleHomeRoute(api: ConsoleApi) {
                       <Button variant="outline" size="sm" onClick={() => navigate('login-methods')}>
                         管理登录方式
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate('providers')} icon={<CloudCog size={14} />}>
+                      <Button variant="outline" size="sm" onClick={() => navigate('providers')} icon={<CloudCog size={14} />}>
                         消息与验证码通道
                       </Button>
                     </div>

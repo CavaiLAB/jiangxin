@@ -20,7 +20,7 @@
       "name": "运行总览",
       "code": "obs.overview",
       "icon": "bi:speedometer2",
-      "english": "Overview",
+      "english": "Cluster Overview",
       "description": "部署形态识别、集群与单机健康态势及可观测组件拓扑",
       "buttons": []
     },

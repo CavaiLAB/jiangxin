@@ -1,7 +1,8 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Button, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { JxPageProps } from '@jx/platform/contracts'
-import { FormInput, Notice, NoticeDescription, Spinner, Textarea } from '@jx/ui-kit'
+import { FormInput, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Textarea } from '@jx/ui-kit'
 import { CheckCircle2, CircleAlert, Plus, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react'
 import {
   RequestError,
@@ -114,7 +115,7 @@ function PlatformRolesSection({
         setLoading(false)
       },
       err => {
-        if (abort.signal.aborted) return
+        if (isRequestAborted(err, abort.signal)) return
         if (err instanceof RequestError && err.status === 401) {
           onAccessError(err)
           return
@@ -330,7 +331,7 @@ function WorkspaceAppGrantsSection({
         if (!first) setLoading(false)
       },
       err => {
-        if (abort.signal.aborted) return
+        if (isRequestAborted(err, abort.signal)) return
         if (err instanceof RequestError && err.status === 401) { onAccessError(err); return }
         setError(formatErrorMessage(err))
         setLoading(false)
@@ -361,7 +362,7 @@ function WorkspaceAppGrantsSection({
         setLoading(false)
       },
       err => {
-        if (abort.signal.aborted) return
+        if (isRequestAborted(err, abort.signal)) return
         if (err instanceof RequestError && err.status === 401) { onAccessError(err); return }
         setError(err instanceof RequestError && err.status === 404 ? '当前服务端尚未启用空间应用独立授权接口。' : formatErrorMessage(err))
         setLoading(false)
@@ -417,23 +418,22 @@ function WorkspaceAppGrantsSection({
           {spaces.length > 1 && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
               <span>企业空间</span>
-              <select value={tenantId} onChange={e => setTenantId(e.target.value)} aria-label="选择企业空间">
-                {spaces.map(s => <option key={s.tenantId} value={s.tenantId}>{s.name}</option>)}
-              </select>
+              <Select value={tenantId} items={spaces.map(s => ({ value: s.tenantId, label: s.name }))}
+                onValueChange={id => { if (id) setTenantId(id) }}>
+                <SelectTrigger aria-label="选择企业空间"><SelectValue /></SelectTrigger>
+                <SelectContent>{spaces.map(s => <SelectItem key={s.tenantId} value={s.tenantId}>{s.name}</SelectItem>)}</SelectContent>
+              </Select>
             </label>
           )}
           {grants && grants.roles.length > 0 && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
               <span>授权角色</span>
-              <select
-                aria-label="选择授权角色"
-                value={selectedRoleId}
-                onChange={e => applyRoleSelection(grants.roles.find(r => r.roleId === e.target.value))}
-              >
-                {grants.roles.map(r => (
-                  <option key={r.roleId} value={r.roleId}>{r.roleName}（{r.roleCode}）</option>
-                ))}
-              </select>
+              <Select value={selectedRoleId} items={grants.roles.map(r => ({ value: r.roleId, label: `${r.roleName}（${r.roleCode}）` }))}
+                onValueChange={id => applyRoleSelection(grants.roles.find(r => r.roleId === id))}>
+                <SelectTrigger aria-label="选择授权角色"><SelectValue /></SelectTrigger>
+                <SelectContent>{grants.roles.map(r =>
+                  <SelectItem key={r.roleId} value={r.roleId}>{r.roleName}（{r.roleCode}）</SelectItem>)}</SelectContent>
+              </Select>
             </label>
           )}
         </div>

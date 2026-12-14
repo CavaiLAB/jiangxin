@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button, Menu, type MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
-import { ChevronDown, Maximize2, Minimize2, Pin, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pin, Star, X } from 'lucide-react'
 import type { JxPageDescriptor } from '@jx/platform/contracts'
 import type { Appearance } from './appearance'
 import { routePath, type ConsoleRoute } from './console-route'
@@ -117,9 +117,16 @@ export function WorkspaceBar({ state, pages, appearance, navigate, pageLabel }: 
   const dragId = useRef('')
   const scroll = useRef<HTMLDivElement>(null)
   const { tabs, current } = state
+  const en = appearance.locale === 'en'
+  const [edges, setEdges] = useState({ overflow: false, left: false, right: false })
   const menuTab = tabs.find(tab => tab.id === (menu?.id ?? current))
   const index = tabs.indexOf(menuTab ?? home)
-  const barActions = [
+  const translate: Record<string, string> = {
+    '关闭': 'Close', '取消固定': 'Unpin', '固定': 'Pin', '还原': 'Restore', '最大化': 'Maximize',
+    '重新加载': 'Reload', '关闭左侧标签页': 'Close tabs to the left', '关闭右侧标签页': 'Close tabs to the right',
+    '关闭其它标签页': 'Close other tabs', '关闭全部标签页': 'Close all tabs', '收藏菜单': 'Add to favorites', '取消收藏菜单': 'Remove from favorites',
+  }
+  const actions = [
     { id: 'close', label: '关闭', disabled: menuTab?.pinned },
     { id: 'pin', label: menuTab?.pinned ? '取消固定' : '固定', disabled: menuTab?.id === 'home' },
     { id: 'maximize', label: state.maximized ? '还原' : '最大化' },
@@ -130,6 +137,7 @@ export function WorkspaceBar({ state, pages, appearance, navigate, pageLabel }: 
     { id: 'all', label: '关闭全部标签页', disabled: !tabs.some(tab => !tab.pinned) },
     { id: 'favorite', label: menuTab && state.favorites.includes(menuTab.id) ? '取消收藏菜单' : '收藏菜单' },
   ] satisfies MenuItem[]
+  const barActions = en ? actions.map(item => ({ ...item, label: translate[item.label] ?? item.label })) : actions
 
   function onAction(action: string) {
     setMenu(null); setMore(false)
@@ -146,9 +154,39 @@ export function WorkspaceBar({ state, pages, appearance, navigate, pageLabel }: 
     if (action === 'favorite') state.favorite(id)
   }
 
-  useEffect(() => {
-    scroll.current?.querySelector('[aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [current])
+  // 页签先由父级 layout effect 登记，激活时 DOM 可能还没有新增项。
+  // 按整个外框测量，避免只露出链接而把右侧关闭键裁掉。
+  const tabOrder = tabs.map(tab => tab.id).join('|')
+  useLayoutEffect(() => {
+    const strip = scroll.current
+    if (!strip) return
+    function measure() {
+      if (!strip) return
+      const limit = strip.scrollWidth - strip.clientWidth
+      const next = { overflow: limit > 1, left: strip.scrollLeft > 1, right: strip.scrollLeft < limit - 1 }
+      setEdges(prev => prev.overflow === next.overflow && prev.left === next.left && prev.right === next.right ? prev : next)
+    }
+    function reveal() {
+      measure()
+      const selected = strip?.querySelector<HTMLElement>('.jx-tab-wrap[data-active=true]')
+      if (!strip || !selected) return
+      const { left, right } = selected.getBoundingClientRect()
+      const viewport = strip.getBoundingClientRect()
+      const distance = left < viewport.left ? left - viewport.left - 6 : right > viewport.right ? right - viewport.right + 6 : 0
+      if (distance) strip.scrollBy?.({ left: distance, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    }
+    reveal()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal)
+    observer?.observe(strip)
+    strip.addEventListener('scroll', measure, { passive: true })
+    return () => { observer?.disconnect(); strip.removeEventListener('scroll', measure) }
+  }, [current, tabOrder, en, appearance.tabsIcon, appearance.tabStyle])
+
+  useEffect(() => { setMore(false); setMenu(null) }, [current])
+  function pan(direction: number) {
+    const strip = scroll.current
+    if (strip) strip.scrollBy({ left: direction * strip.clientWidth * .75, behavior: 'smooth' })
+  }
   // 使用非被动监听，滚轮转为横向移动时阻止页面同时滚动。
   useEffect(() => {
     const element = scroll.current
@@ -164,7 +202,9 @@ export function WorkspaceBar({ state, pages, appearance, navigate, pageLabel }: 
   }, [appearance.tabsWheel])
 
   return <div className="jx-tabbar" data-style={appearance.tabStyle} aria-label="Tab页签">
-    <div className="jx-tab-scroll" role="tablist" aria-label="工作区页签" ref={scroll}>
+    {edges.overflow && <button type="button" className="jx-tab-pan" aria-label={en ? 'Scroll tabs left' : '向左滚动页签'}
+      disabled={!edges.left} onClick={() => pan(-1)}><ChevronLeft size={16} /></button>}
+    <div className="jx-tab-scroll" role="tablist" aria-label={en ? 'Workspace tabs' : '工作区页签'} ref={scroll}>
       {tabs.map((tab, i) => {
         const page = pages.find(item => item.id === tab.id)
         if (!page) return null
@@ -202,14 +242,16 @@ export function WorkspaceBar({ state, pages, appearance, navigate, pageLabel }: 
             {appearance.tabsIcon && page.icon()}<span>{label}</span>{state.favorites.includes(tab.id) && <Star size={12} aria-label="已收藏" />}
             {tab.pinned && tab.id !== 'home' && <Pin size={12} aria-label="已固定" />}
           </a>
-          {!tab.pinned && <button type="button" className="jx-tab-close" aria-label={'关闭 ' + label} onClick={() => state.close([tab.id])}><X size={13} /></button>}
+          {!tab.pinned && <button type="button" className="jx-tab-close" aria-label={(en ? 'Close ' : '关闭 ') + label} onClick={() => state.close([tab.id])}><X size={13} /></button>}
         </div>
       })}
     </div>
-    {appearance.tabsMore && <Menu open={more} anchor={<Button size="sm" variant="ghost" aria-label="更多页签操作" aria-haspopup="menu" aria-expanded={more}
-      onClick={() => { setMenu(null); setMore(!more) }}>更多 <ChevronDown size={13} /></Button>}
+    {edges.overflow && <button type="button" className="jx-tab-pan" aria-label={en ? 'Scroll tabs right' : '向右滚动页签'}
+      disabled={!edges.right} onClick={() => pan(1)}><ChevronRight size={16} /></button>}
+    {appearance.tabsMore && <Menu open={more} side="bottom" listClassName="jx-tab-actions-menu" anchor={<Button size="sm" variant="ghost" aria-label={en ? 'More tab actions' : '更多页签操作'} aria-haspopup="menu" aria-expanded={more}
+      onClick={() => { setMenu(null); setMore(!more) }}>{en ? 'More' : '更多'} <ChevronDown size={13} /></Button>}
       items={barActions} autoFocus align="end" portal onSelect={onAction} onClose={() => setMore(false)} />}
-    {appearance.tabsMaximize && <Button size="sm" variant="ghost" aria-label={state.maximized ? '还原工作区' : '最大化工作区'} title={state.maximized ? '还原工作区' : '最大化工作区'}
+    {appearance.tabsMaximize && <Button size="sm" variant="ghost" aria-label={state.maximized ? (en ? 'Restore workspace' : '还原工作区') : (en ? 'Maximize workspace' : '最大化工作区')} title={state.maximized ? (en ? 'Restore workspace' : '还原工作区') : (en ? 'Maximize workspace' : '最大化工作区')}
       icon={state.maximized ? <Minimize2 size={15} /> : <Maximize2 size={15} />} onClick={() => state.setMaximized(!state.maximized)} />}
     {menu && <Menu anchor={null} open items={barActions} anchorPoint={menu.point} returnFocus={() => menu.trigger}
       contextual portal autoFocus onClose={() => setMenu(null)} onSelect={onAction} />}

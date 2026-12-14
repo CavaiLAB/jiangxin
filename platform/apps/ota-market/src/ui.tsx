@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
-import { RequestError } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError } from '@jx/platform/contracts'
 import { OtaApiError, type OtaMarketApi } from './api'
 import type { InstallType, OtaButtonCode, OtaMe } from './types'
 
@@ -31,7 +31,7 @@ export function useOtaLoad<T>(loader: (signal: AbortSignal) => Promise<T>, revis
         if (!abort.signal.aborted) setState({ kind: 'ready', data })
       },
       error => {
-        if (!abort.signal.aborted) setState({ kind: 'error', error })
+        if (!isRequestAborted(error, abort.signal)) setState({ kind: 'error', error })
       },
     )
     return () => abort.abort()

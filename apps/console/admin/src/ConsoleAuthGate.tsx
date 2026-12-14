@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
@@ -75,7 +76,7 @@ function ConsoleAuthFlow({
         if (!controller.signal.aborted) setSetupStatus(next)
       },
       cause => {
-        if (!controller.signal.aborted) setSetupError(cause)
+        if (!isRequestAborted(cause, controller.signal)) setSetupError(cause)
       },
     )
     return () => controller.abort()

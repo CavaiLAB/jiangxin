@@ -4,7 +4,7 @@ import {
   Laptop, LayoutDashboard, Mail, Monitor, QrCode, RefreshCw, Smartphone, Trash2,
 } from 'lucide-react'
 import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import {
   emptyEnterpriseProfile, ENTERPRISE_UPDATED_EVENT, enterpriseError, EnterpriseLogoCanvas,
@@ -625,7 +625,7 @@ export function createPortalBrandingRoute(api: IntegrationsApi) {
           if (!abort.signal.aborted) setState({ mode: 'ready', data, loginMethods })
         },
         error => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: enterpriseError(error) })

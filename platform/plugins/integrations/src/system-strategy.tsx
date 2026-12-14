@@ -4,7 +4,7 @@ import {
   PanelLeftOpen, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
 import { Button, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 import {
   defaultSystemSettings,
@@ -62,7 +62,7 @@ function StrategyNumberField({
   label, unit, hint, error, value, min, max, disabled, onChange,
 }: {
   label: string
-  unit: string
+  unit?: string
   hint?: string
   error?: string
   value: number
@@ -84,6 +84,7 @@ function StrategyNumberField({
       <FormInput
         id={id}
         type="number"
+        inputMode="numeric"
         min={min}
         max={max}
         disabled={disabled}
@@ -460,7 +461,11 @@ export function SystemStrategyPage({
               )}
               {!leftHidden && <strong className="jx-inline-entity-heading">{activeEntry.text}</strong>}
               <Tag tone="info">
-                {loginDraft.singleLoginMode === 'single' ? '单一登录互踢' : `多端同时在线（上限 ${loginDraft.maxConcurrentSessions}）`}
+                {tab === 'password-policy'
+                  ? `密码至少 ${pwdDraft.strengthLimitEnabled && pwdDraft.minLengthEnabled && Number.isFinite(pwdDraft.minLength) ? Math.max(8, pwdDraft.minLength) : 8} 位`
+                  : tab === 'login-methods'
+                    ? `可用方式 · 管理端 ${loginMethods.methods.filter(m => m.web && m.available).length} 种 · 客户端 ${loginMethods.methods.filter(m => m.desktop && m.available).length} 种`
+                    : loginDraft.singleLoginMode === 'single' ? '单一登录互踢' : `多端同时在线（上限 ${loginDraft.maxConcurrentSessions}）`}
               </Tag>
             </div>
             <div className="jx-tools">
@@ -946,13 +951,12 @@ export function SystemStrategyPage({
                   <div className="sys-narrow-field">
                     <StrategyNumberField
                       label="禁用个数"
-                      unit="个"
                       min={1}
                       max={24}
                       disabled={busy}
                       value={pwdDraft.oldPasswordCount}
                       onChange={v => updatePwd('oldPasswordCount', v)}
-                      hint="新密码不得与最近使用过的 N 个历史密码重复。"
+                      hint="禁止重复使用最近设置过的密码。"
                       error={pwdInvalid.oldPasswordCount}
                     />
                   </div>
@@ -1069,7 +1073,7 @@ export function createSystemStrategyRoute(api: IntegrationsApi) {
       void Promise.all([
         api.loginMethods(abort.signal),
         api.systemSettings
-          ? api.systemSettings(abort.signal).catch(err => (err instanceof RequestError ? Promise.reject(err) : defaultSystemSettings))
+          ? api.systemSettings(abort.signal).catch(err => (err instanceof RequestError || isRequestAborted(err) ? Promise.reject(err) : defaultSystemSettings))
           : Promise.resolve(defaultSystemSettings),
         api.enterprise ? api.enterprise(abort.signal).catch(() => null) : Promise.resolve(null),
       ]).then(
@@ -1079,7 +1083,7 @@ export function createSystemStrategyRoute(api: IntegrationsApi) {
           }
         },
         error => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: loginMethodsError(error) })

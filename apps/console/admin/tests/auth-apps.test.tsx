@@ -116,7 +116,7 @@ describe('应用接入 3 步可视化向导与多框架快速接入面板', () =
     const { rerender } = render(renderManager())
 
     // 第 1 步：应用类型、名称与实时预览联动
-    expect(screen.getByTestId('auth-preview-signin-card').textContent).toContain('登录到 Jx')
+    expect(screen.getByTestId('auth-preview-signin-card').textContent).toContain('登录到 未命名应用')
     const nameInput = screen.getByLabelText('应用名称')
     await user.clear(nameInput)
     await user.type(nameInput, '订单协同中心')

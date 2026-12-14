@@ -422,7 +422,7 @@ test('createApi 完整覆盖最新目录与保险库端点，个人中心弹窗�
   // 入口 2：顶栏账号菜单 -> 个人中心 · 保险库（呼应截图 2 个人设置侧栏保险库）
   await user.click(screen.getAllByRole('button', { name: /^账号菜单/ })[0]!)
   await user.click(await screen.findByRole('menuitem', { name: '个人中心 · 保险库' }))
-  const profileModal = await screen.findByRole('dialog', { name: '个人中心 · 偏好设置' })
+  const profileModal = await screen.findByRole('dialog', { name: '个人中心 · 保险库' })
   expect(within(profileModal).getByRole('heading', { name: '个人中心 · 保险库' })).toBeTruthy()
   await within(profileModal).findByText('DeepSeek 生产密钥组')
 

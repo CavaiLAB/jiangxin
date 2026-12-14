@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useState, type Co
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Check, Copy, Search, PackageOpen, Cpu } from 'lucide-react'
 import { FormInput as Input, DataTable, Field, FieldDescription, FieldError, FieldLabel, Notice, NoticeDescription, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, type DataTableColumn, type DataTableSort } from '@jx/ui-kit'
-import { RequestError } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError } from '@jx/platform/contracts'
 import { permissionName, type Accelerator, type InferenceApi, type Permission } from './api'
 
 export interface ViewProps {
@@ -26,7 +26,7 @@ export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, version = 
     set(previous => previous.kind === 'ready' ? { ...previous, reloading: true } : { kind: 'loading' })
     void read(abort.signal).then(
       data => { if (!abort.signal.aborted) { set({ kind: 'ready', data }); connected(true) } },
-      error => { if (!abort.signal.aborted) { set({ kind: 'error', error }); connected(false) } },
+      error => { if (!isRequestAborted(error, abort.signal)) { set({ kind: 'error', error }); connected(false) } },
     )
     return () => abort.abort()
   }, [read, version, refresh, connected])

@@ -3,12 +3,21 @@ import type { AuthLoginDirectory, AuthMethodId } from '@jx/platform/contracts'
 export const AUTH_METHOD_IDS: readonly AuthMethodId[] = ['wechat', 'sms', 'email', 'sso', 'password']
 export const LAST_METHOD_STORAGE_KEY = 'jx.auth.method'
 
+// 新目录显式列出的渠道仍需满足能力开关。旧目录未给出 methods 时，
+// 只有存在企业配置或明确开通标识才能展示单点登录。
+export function hasSso(directory: AuthLoginDirectory): boolean {
+  const { methods, flags, sso } = directory
+  if (flags.sso === false) return false
+  if (methods !== null) return methods.includes('sso')
+  return flags.sso === true || !!(sso.defaultDomain || sso.searchEnabled || sso.emailDomains?.length)
+}
+
 export function orderedAuthMethods(directory: AuthLoginDirectory): readonly AuthMethodId[] {
   const { flags, methods } = directory
   const order = methods ?? AUTH_METHOD_IDS.filter(id => {
     if (id === 'wechat' || id === 'sms' || id === 'email') return flags[id]
     if (id === 'password') return flags.password !== false
-    if (id === 'sso') return flags.sso !== false
+    if (id === 'sso') return hasSso(directory)
     return true
   })
   return order.length > 0 ? order : ['password']

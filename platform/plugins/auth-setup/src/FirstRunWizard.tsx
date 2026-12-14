@@ -127,8 +127,10 @@ function FirstRunWizardInner({
 
   const activeConfig = useMemo<BootstrapSetupConfig | undefined>(() => {
     if (!activeProfile) return undefined
-    return configsByProfile[activeProfile.id] ?? activeProfile.createInitialConfig()
-  }, [activeProfile, configsByProfile])
+    const config = configsByProfile[activeProfile.id] ?? activeProfile.createInitialConfig()
+    if (activeProfile.id !== 'standalone' || !config.site || config.site.dataDirectory || !status?.defaultDataDirectory) return config
+    return { ...config, site: { ...config.site, dataDirectory: status.defaultDataDirectory } }
+  }, [activeProfile, configsByProfile, status?.defaultDataDirectory])
 
   const handleConfigChange = useCallback((next: BootstrapSetupConfig) => {
     if (!activeProfile) return
@@ -150,12 +152,12 @@ function FirstRunWizardInner({
 
   const handleBrowseDirectories = useMemo(() => {
     if (!api.browseDirectories) return undefined
-    return async (input: Omit<SetupDirectoriesInput, 'setupKey'>) => {
+    return async (input: Omit<SetupDirectoriesInput, 'setupKey'>, signal?: AbortSignal) => {
       const currentKey = state === 'key' ? setupKeyValue.trim() : undefined
       return api.browseDirectories!({
         ...input,
         ...(currentKey ? { setupKey: currentKey } : {}),
-      })
+      }, signal)
     }
   }, [api, setupKeyValue, state])
 

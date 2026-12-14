@@ -245,11 +245,13 @@ it('「系统参数」与「系统策略」收拢于系统设置组，兼容旧�
 
   // 旧书签 ?section=login-methods 仍可直接打开系统策略页并校验权限
   history.replaceState(null, '', '/admin/?section=login-methods')
-  api.loginMethods.mockRejectedValueOnce(new RequestError(403))
+  // 首次点一级模块也会激活默认页，早于左栏点击发起请求。单独计数旧书签的请求。
+  expect(api.loginMethods).toHaveBeenCalledTimes(4)
+  api.loginMethods.mockClear().mockRejectedValueOnce(new RequestError(403))
   render(<App host={host} api={api} />)
   await screen.findByRole('heading', { name: '需要平台管理权限' })
   expect(screen.getByRole('alert').textContent).toBe('此账号没有平台管理权限。')
-  expect(api.loginMethods).toHaveBeenCalledTimes(4)
+  expect(api.loginMethods).toHaveBeenCalledTimes(1)
   host.dispose()
 })
 
@@ -411,5 +413,51 @@ it('管理端与认证页共用登录与初始化组合包：按需挂载单机�
   await user.type(screen.getByLabelText('密码'), 'Admin-Setup-Pass-1')
   await user.click(screen.getByRole('button', { name: '登录' }))
   await screen.findByRole('heading', { name: '你好，运维管理员' })
+  host.dispose()
+})
+
+it.each([
+  { methods: ['password', 'email'] as const, sso: undefined },
+  { methods: ['password', 'email', 'wechat', 'sms', 'sso'] as const, sso: false },
+  { methods: null, sso: undefined },
+])('管理端按目录和能力开关共同控制渠道，不显示未配置的入口 %j', async ({ methods, sso }) => {
+  history.replaceState(null, '', '/admin/?signed-out')
+  const api = testApi()
+  const host = await createConsoleHost(api)
+  const identityApi = fakeApi({ loginDirectory: async () => directory({
+    methods: methods ? [...methods] : null, flags: { email: true, wechat: false, sms: false, sso },
+  }) })
+  render(<App host={host} api={api} identityApi={identityApi} />)
+  await screen.findByRole('button', { name: '邮箱' })
+  expect(screen.getByTestId('identity-login-form')).toBeTruthy()
+  expect(screen.queryByRole('tab', { name: '手机号登录' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /微信|单点登录/ })).toBeNull()
+  expect(identityApi.startWechat).not.toHaveBeenCalled()
+  expect(api.session).not.toHaveBeenCalled()
+  host.dispose()
+})
+
+it.each([
+  { platform: true, revision: undefined, listed: false, visible: true },
+  { platform: false, revision: undefined, listed: false, visible: false },
+  { platform: true, revision: 1, listed: false, visible: false },
+  { platform: true, revision: undefined, listed: true, visible: false },
+])('仅旧平台管理员且目录确实缺少两组内置模块时恢复菜单 %j', async ({ platform, revision, listed, visible }) => {
+  const base = testApi()
+  const item = (code: string) => ({ code, name: code, kind: 'official' as const, icon: 'bi:app', entryUrl: null,
+    description: '', oidcClientId: null, accessPolicy: 'admin_only' as const, enabled: false, isBuiltin: true, sortOrder: 0 })
+  const apps = vi.fn(async () => ({ items: [item('mainSystem'), ...(listed ? [item('compute_inference')] : [])] }))
+  const api = { ...base, consoleAccess: async () => ({
+    allowed: true, hasConsoleMenus: true, isPlatform: platform, isAdministrator: true,
+    identityRevision: revision, consoleMenuIds: [], authorizedApps: [{ ...item('dsh_client'), enabled: true }],
+  }), operations: {
+    spaces: async () => ({ items: [{ tenantId: 'first', code: 'one', name: '演示', status: 'active', memberCount: 1, pendingApprovalCount: 0, createdAt: '' }] }),
+    apps,
+  } }
+  const host = await createConsoleHost(api)
+  render(<App host={host} api={api} />)
+  await screen.findByRole('heading', { name: '你好，管理员' })
+  for (const name of ['智能中心', '算力与推理']) expect(!!screen.queryByRole('button', { name })).toBe(visible)
+  if (!platform || revision) expect(apps).not.toHaveBeenCalled()
   host.dispose()
 })

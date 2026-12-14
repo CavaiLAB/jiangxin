@@ -15,6 +15,7 @@ import type {
 } from '@jx/platform/contracts'
 import { FieldSeparator, Notice, NoticeDescription } from '@jx/ui-kit'
 import { AuthLayout, ViewHeading } from './shell/auth-layout.tsx'
+import { hasSso } from './shell/compact.ts'
 import { ChangePasswordForm } from './shell/change-password-form.tsx'
 import { describeAuthError, errorAction, inspectAuthError, isAbort, isAuthApiError } from './shell/errors.ts'
 import { BusyLine } from './shell/feedback.tsx'
@@ -204,7 +205,7 @@ function MethodUnavailable({
 }
 
 function isChannelReady(channel: AuthChannelDescriptor, directory: AuthLoginDirectory | null): boolean {
-  if (!directory) return false
+  if (!directory || (channel.method === 'sso' && !hasSso(directory))) return false
   if (channel.method !== undefined && directory.methods !== null && !directory.methods.includes(channel.method as AuthMethodId)) {
     return false
   }
@@ -312,7 +313,10 @@ function ConsoleSplitLoginForm({
     () => channels.filter(c => c.placement === 'tab' && (discoveryFailed ? c.method === 'password' : isChannelReady(c, directory))),
     [channels, directory, discoveryFailed],
   )
-  const inlineChannels = useMemo(() => channels.filter(c => c.placement === 'inline'), [channels])
+  const inlineChannels = useMemo(
+    () => channels.filter(c => c.placement === 'inline' && isChannelReady(c, directory)),
+    [channels, directory],
+  )
   const secondaryChannels = useMemo(
     () => channels.filter(c => c.placement === 'secondary' && isChannelReady(c, directory)),
     [channels, directory],
@@ -348,8 +352,7 @@ function ConsoleSplitLoginForm({
 
   const describe = useCallback((error: unknown) => describeAuthError(error, t), [t])
 
-  const ssoChannelMounted = inlineChannels.some(c => c.method === 'sso')
-  const ssoEnabled = ssoChannelMounted && (directory?.methods === null || directory?.methods?.includes('sso') === true)
+  const ssoEnabled = inlineChannels.some(c => c.method === 'sso')
   const channelProps = useMemo<AuthChannelViewProps>(() => ({
     clientId,
     methods,
@@ -493,9 +496,7 @@ function ConsoleSplitLoginForm({
                 )}
               </div>
             )}
-            {inlineChannels
-              .filter(channel => discoveryFailed || isChannelReady(channel, directory))
-              .map(channel => {
+            {inlineChannels.map(channel => {
                 const InlineView = channel.View
                 return <InlineView key={channel.id} {...channelProps} />
               })}

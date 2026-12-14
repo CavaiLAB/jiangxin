@@ -26,13 +26,15 @@ export function fakeApi(overrides: Partial<IdentityApi> = {}): FakeApi {
       detail: `${input.target} ok`,
     }),
     browseSetupDirectories: async input => {
-      const base = input.path ?? '/var/lib/kun'
+      const base = input.path ?? '/var/lib/jiangxin/data'
       const current = input.createName ? `${base.replace(/\/+$/, '')}/${input.createName}` : base
       return {
         current,
-        parent: '/var/lib',
+        parent: current === '/' ? null : current.slice(0, current.lastIndexOf('/')) || '/',
+        breadcrumbs: [{ name: '/', path: '/' }, ...current.split('/').filter(Boolean).map((name, index, parts) =>
+          ({ name, path: '/' + parts.slice(0, index + 1).join('/') }))],
         presets: [
-          { label: '引导数据目录', path: '/var/lib/kun' },
+          { label: '默认数据目录', path: '/var/lib/jiangxin/data' },
           { label: '/data 数据盘', path: '/data' },
         ],
         directories: [

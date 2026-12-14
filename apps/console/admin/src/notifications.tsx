@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Drawer } from '@jx/ui-kit'
@@ -46,7 +47,7 @@ function useNotificationFeed(api: Partial<OperationsApi>, onError: (error: unkno
       })
       setError('')
     } catch (cause) {
-      if (abort.signal.aborted) return
+      if (isRequestAborted(cause, abort.signal)) return
       if (cause instanceof RequestError && (cause.status === 401 || cause.status === 403)) {
         awaitingSync.current.clear()
         setData(empty); setToast(null)

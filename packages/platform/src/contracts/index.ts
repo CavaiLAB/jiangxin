@@ -9,7 +9,7 @@ import type {
 import type { JxPagesService } from './pages.ts'
 import type { JxSessionService } from './session.ts'
 
-export { JxRequestError, RequestError, type JxApiService, type JxRequestOptions } from './api.ts'
+export { isRequestAborted, JxRequestError, RequestError, type JxApiService, type JxRequestOptions } from './api.ts'
 export {
   defaultWebLoginMethod,
   parsePostgresConnectionString,

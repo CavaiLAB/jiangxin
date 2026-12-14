@@ -169,7 +169,8 @@ describe('泛微 OA (Ecology 9) 连接器与目录同步工作台', () => {
     // 切换到泛微单点登录配置分栏，将协议模式切换为 e9_token，默认路径自动切至 /wui/index.html 与 /ssologin/checkToken
     await user.click(screen.getByRole('button', { name: '泛微单点登录 (SSO)' }))
     expect(screen.getByText('https://jx.example.com/connect/callback/weaver')).toBeTruthy()
-    await user.selectOptions(screen.getByLabelText('单点登录协议模式'), 'e9_token')
+    await user.click(screen.getByRole('button', { name: '单点登录协议模式' }))
+    await user.click(await screen.findByRole('option', { name: /泛微 E9 统一认证 Token/ }))
     expect((screen.getByLabelText('泛微授权跳转路径') as HTMLInputElement).value).toBe('/wui/index.html')
     expect((screen.getByLabelText('泛微 SSO 令牌核验路径') as HTMLInputElement).value).toBe('/ssologin/checkToken')
 

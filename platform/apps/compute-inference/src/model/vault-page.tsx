@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clipboard, Eye, EyeOff, FileCode2,
@@ -7,7 +8,7 @@ import { Button, Menu, Modal, Tag, type MenuEntry } from '@deepseek-ai/dsh-clien
 import type { JxPageProps } from '@jx/platform/contracts'
 import {
   Drawer, Field, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput,
-  PortalContainerProvider, Spinner, Textarea,
+  PortalContainerProvider, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Textarea,
 } from '@jx/ui-kit'
 import {
   message, RequestError,
@@ -31,6 +32,12 @@ export const vaultEnvLabels: Record<VaultEnvironment, string> = {
   development: '开发',
   shared: '共享',
 }
+
+const environmentOptions = [
+  { value: 'all', label: '全部环境' },
+  { value: 'production', label: '生产' }, { value: 'staging', label: '预发' },
+  { value: 'development', label: '开发' }, { value: 'shared', label: '全局共享' },
+] as const
 
 const secretKeyHeuristic = /(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD|CREDENTIAL|PRIVATE|AUTH)/i
 
@@ -167,7 +174,7 @@ export function VaultWorkbench({
         setLoading(false)
       }
     } catch (e) {
-      if (signal?.aborted) return
+      if (isRequestAborted(e, signal)) return
       onAccessError?.(e)
       setLoadError(message(e))
       setLoading(false)
@@ -377,18 +384,12 @@ export function VaultWorkbench({
         </div>
 
         <div className="jx-vault-actions">
-          <select
-            aria-label="筛选环境"
-            className="jx-vault-env-select"
-            value={envFilter}
-            onChange={e => setEnvFilter(e.target.value as 'all' | VaultEnvironment)}
-          >
-            <option value="all">全部环境</option>
-            <option value="production">生产 (production)</option>
-            <option value="staging">预发 (staging)</option>
-            <option value="development">开发 (development)</option>
-            <option value="shared">全局共享 (shared)</option>
-          </select>
+          <Select items={environmentOptions} value={envFilter}
+            onValueChange={next => { if (next) setEnvFilter(next) }}>
+            <SelectTrigger aria-label="筛选环境" className="jx-vault-env-select"><SelectValue /></SelectTrigger>
+            <SelectContent>{environmentOptions.map(item =>
+              <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+          </Select>
 
           <div className="jx-vault-search">
             <FormInput

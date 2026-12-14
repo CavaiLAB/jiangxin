@@ -330,8 +330,8 @@ function MenusWorkbench({ tenant, spaces, locked, selectSpace, api, onError }: {
             <strong>{item.name}</strong>
             {item.isMain && <Badge tone="neutral">核心</Badge>}
           </div>,
-          <code>{item.code}</code>,
-          item.urlAddress || item.pageAddress || '—',
+          <code className="jx-menu-id" title={item.code}>{item.code}</code>,
+          <span className="jx-menu-route" title={item.urlAddress || item.pageAddress || undefined}><bdi dir="ltr">{item.urlAddress || item.pageAddress || '—'}</bdi></span>,
           item.hidden ? '是' : '否',
           renderMenuIcon(item.icon || (isDir ? 'Folder' : 'FileCode2'), 16),
           MENU_TYPE_LABELS[item.type] ?? `类型${item.type}`,

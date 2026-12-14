@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { UpstreamUrl } from '../src/lib/entry.ts'
-import { fakeApi } from './fake-identity.ts'
+import { directory, fakeApi } from './fake-identity.ts'
 import { AUTHORIZE, renderAt, spyNavigation } from './render.tsx'
 
 const LOGIN_URL = `/login?ReturnUrl=${encodeURIComponent(AUTHORIZE)}`
@@ -43,8 +43,10 @@ describe('落点与入口', () => {
 })
 
 describe('单点登录面板', () => {
+  const loginDirectory = async () => directory({ methods: ['password', 'sso'] })
   it('先填租户代码再选方式；发起后跳到校验过的上游地址', async () => {
     const api = fakeApi({
+      loginDirectory,
       listConnectors: async tenant => (tenant === 'acme' ? [{ id: 'dex', displayName: 'Dex 本机身份源' }, { id: 'corp', displayName: '甲方统一认证' }] : [{ id: 'dex', displayName: 'Dex 本机身份源' }]),
     })
     const { user } = renderAt(LOGIN_URL, api)
@@ -76,7 +78,7 @@ describe('单点登录面板', () => {
   }
 
   it('发起以后组件卸载：取消发起，上游地址回来了也不跳', async () => {
-    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const api = fakeApi({ loginDirectory, listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user, unmount } = renderAt(LOGIN_URL, api)
     const { release, signal } = await beginDex(api, user)
     expect(signal.aborted).toBe(false)
@@ -88,7 +90,7 @@ describe('单点登录面板', () => {
   })
 
   it('发起单点登录时账号密码先登录成功：页面换了视图，只回到授权请求，不再跳到上游', async () => {
-    const api = fakeApi({ listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
+    const api = fakeApi({ loginDirectory, listConnectors: async () => [{ id: 'dex', displayName: 'Dex 本机身份源' }] })
     const { user } = renderAt(LOGIN_URL, api)
     const { release, signal } = await beginDex(api, user)
     await user.click(screen.getByRole('button', { name: '账号密码' }))
@@ -104,7 +106,7 @@ describe('单点登录面板', () => {
   })
 
   it('这个租户没有可用方式：照实说', async () => {
-    const api = fakeApi({ listConnectors: async () => [] })
+    const api = fakeApi({ loginDirectory, listConnectors: async () => [] })
     const { user } = renderAt(LOGIN_URL, api)
     await user.click(await screen.findByRole('button', { name: '企业 SSO' }))
     await user.type(screen.getByLabelText('企业域名'), 'beta')

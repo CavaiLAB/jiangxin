@@ -297,3 +297,38 @@ describe('紧凑排版读的登录方式目录与企业搜索', () => {
     await expect(createIdentityApi({ fetch }).pollWechat({ clientId: 'jx-desktop', challengeId: 'qr' })).resolves.toEqual({ kind: 'scanned' })
   })
 })
+
+describe('个人中心本人改密', () => {
+  const input = { subject: 'current', identifier: 'operator', current: 'test-before', next: 'test-after' }
+  const signal = new AbortController().signal
+  it('身份会话有效时校验主体，并以本次防伪头提交到真实改密端点，支持 204', async () => {
+    const { fetch, calls } = scripted(json(200, { subject: input.subject }), json(200, { person_id: input.subject }),
+      csrf('X-Test-Proof', 'test-only'), new Response(null, { status: 204 }))
+    await createIdentityApi({ fetch }).changeOwnPassword(input, signal)
+    expect(calls.map(c => c.url)).toEqual(['/auth/session', '/api/identity/me', '/api/identity/csrf', '/api/identity/me/password'])
+    expect(calls[3]!.init).toMatchObject({ method: 'POST', headers: { 'X-Test-Proof': 'test-only' }, signal })
+    expect(JSON.parse(String(calls[3]!.init.body))).toEqual({ current_password: input.current, new_password: input.next })
+  })
+  it('仅网关已登录时验证当前密码，重读身份后再提交，拒绝密码策略违规', async () => {
+    const { fetch, calls } = scripted(json(200, { subject: input.subject }), json(401, {}), json(200, { client_id: 'console' }),
+      csrf(), json(200, { status: 'authenticated' }), json(200, { person_id: input.subject }), csrf(),
+      problem(400, { code: 'PASSWORD_POLICY_VIOLATION' }))
+    await expect(createIdentityApi({ fetch }).changeOwnPassword(input, signal)).rejects.toMatchObject({ status: 400, code: 'PASSWORD_POLICY_VIOLATION' })
+    expect(calls.map(c => c.url)).toEqual(['/auth/session', '/api/identity/me', '/auth/identity/csrf',
+      '/api/identity/csrf', '/api/identity/login', '/api/identity/me', '/api/identity/csrf', '/api/identity/me/password'])
+    expect(JSON.parse(String(calls[4]!.init.body))).toEqual({ client_id: 'console', identifier: input.identifier, password: input.current, tenant_id: null })
+  })
+  it.each([['other', 'current'], ['current', 'other']])('主体不一致时禁止发送新密码 %s / %s', async (subject, person) => {
+    const { fetch, calls } = scripted(json(200, { subject }), json(200, { person_id: person }))
+    await expect(createIdentityApi({ fetch }).changeOwnPassword(input, signal)).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' })
+    expect(calls.every(c => c.init.method === 'GET')).toBe(true)
+  })
+})
+
+it('取消的 fetch 抛出 TypeError 时仍识别为取消，实际断网照常报错', async () => {
+  const api = createIdentityApi({ fetch: async () => { throw new TypeError('fetch failed') } })
+  const controller = new AbortController()
+  controller.abort()
+  await expect(api.loginDirectory('console', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(api.loginDirectory('console', new AbortController().signal)).rejects.toBeInstanceOf(IdentityNetworkError)
+})

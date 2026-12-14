@@ -126,7 +126,7 @@ describe('超级管理员首次设置（严格先配置基础环境再创建账�
     expect((screen.getByLabelText('Redis 端口') as HTMLInputElement).value).toBe('16379')
 
     // 3. 数据目录输入框为只读，通过「选择目录…」弹窗浏览快捷位置并新建子文件夹
-    const dirInput = screen.getByLabelText('本地数据与存储目录') as HTMLInputElement
+    const dirInput = screen.getByLabelText('服务数据存储路径') as HTMLInputElement
     expect(dirInput.readOnly).toBe(true)
     await user.click(screen.getByRole('button', { name: '选择目录…' }))
     expect(await screen.findByRole('dialog', { name: '选择本地数据存储目录' })).toBeTruthy()
@@ -233,4 +233,59 @@ describe('超级管理员首次设置（严格先配置基础环境再创建账�
     )
     expect(await screen.findByRole('heading', { name: '初始化已完成' })).toBeTruthy()
   })
+})
+
+it('推荐路径由服务端提供，分段导航可回根，取消和 Esc 保留选择并归还焦点', async () => {
+  const home = '/Users/installer/.jiangxin/data'
+  const api = fakeApi({readSetupStatus: async () => ({
+    state: 'local', profiles: ['standalone'], defaultDataDirectory: home, databaseConfigured: false,
+  })})
+  const {user} = renderAt(setup, api)
+  const button = (name: string) => screen.getByRole('button', {name})
+  const path = await screen.findByLabelText('服务数据存储路径') as HTMLInputElement
+  expect(path.value).toBe(home)
+  expect(path.title).toBe(home)
+  expect(screen.getAllByText('本地数据与存储目录')).toHaveLength(1)
+  const open = button('选择目录…')
+  await user.click(open)
+  await user.click(await screen.findByRole('button', {name: '.jiangxin'}))
+  expect(screen.getByTestId('dir-picker-current').textContent).toBe('/Users/installer/.jiangxin')
+  await user.click(button('上一级'))
+  expect(screen.getByTestId('dir-picker-current').textContent).toBe('/Users/installer')
+  await user.click(button('/'))
+  expect((button('上一级') as HTMLButtonElement).disabled).toBe(true)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(open))
+  expect(path.value).toBe(home)
+  await user.click(open)
+  await user.click(button('关闭'))
+  expect(path.value).toBe(home)
+  expect(api.createFirstOperator).not.toHaveBeenCalled()
+})
+
+it('密钥安装只显示服务端允许的路径，创建文件夹按 Enter 不会提交外层表单', async () => {
+  const api = fakeApi({
+    firstRun: async () => 'key',
+    browseSetupDirectories: async ({createName}) => {
+      const current = createName ? '/mnt/data/' + createName : '/mnt/data'
+      return {current, parent: createName ? '/mnt/data' : null,
+        presets:[{label:'交付盘', path:'/mnt/data'}], directories:[],
+        breadcrumbs:[{name:'data', path:'/mnt/data'}, ...(createName ? [{name:createName, path:current}] : [])]}
+    },
+  })
+  const {user} = renderAt(setup,api)
+  await user.type(await screen.findByLabelText('安装密钥'),'installer-proof')
+  await user.click(screen.getByRole('button', {name:'选择目录…'}))
+  expect(await screen.findByRole('button',{name:'交付盘'})).toBeTruthy()
+  expect(screen.queryByRole('button',{name:'mnt'})).toBeNull()
+  expect(screen.queryByRole('button',{name:'/'})).toBeNull()
+  expect((screen.getByRole('button',{name:'上一级'}) as HTMLButtonElement).disabled).toBe(true)
+  await user.type(screen.getByLabelText(/输入新建文件夹名称/),'work{Enter}')
+  await waitFor(()=>expect(screen.getByTestId('dir-picker-current').textContent).toBe('/mnt/data/work'))
+  expect(api.browseSetupDirectories).toHaveBeenLastCalledWith(
+    {path:'/mnt/data',createName:'work',setupKey:'installer-proof'},expect.any(AbortSignal))
+  expect(api.probeSetupConnection).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button',{name:'选择此目录'}))
+  expect((screen.getByLabelText('服务数据存储路径') as HTMLInputElement).value).toBe('/mnt/data/work')
 })

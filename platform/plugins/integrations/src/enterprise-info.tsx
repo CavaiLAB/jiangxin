@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { ArrowRight, Boxes, Check, CheckCircle2, ChevronDown, CircleAlert, ImagePlus, Palette, RefreshCw, Trash2 } from 'lucide-react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import type { EnterpriseProfile, EnterpriseProfileInput, IntegrationsApi } from './integration-types.ts'
 
@@ -692,7 +692,7 @@ export function createEnterpriseRoute(api: IntegrationsApi) {
       void api.enterprise(abort.signal).then(
         data => { if (!abort.signal.aborted) setState({ mode: 'ready', data }) },
         error => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: enterpriseError(error) })

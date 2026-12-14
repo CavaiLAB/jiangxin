@@ -1339,6 +1339,32 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
   expect(await screen.findByText('OTA 软件市场')).toBeTruthy()
   expect(screen.queryByRole('complementary', { name: '管理端侧栏' })).toBeNull()
 
+  // 停用项和桌面端只打开详情。语言切换保留分类、来源与访问状态。
+  await user.click(screen.getByRole('button', { name: '全部分类' }))
+  for (const [name, access] of [['DSH 客户端', '从桌面端启动'], ['OTA 软件市场', '未启用']] as const) {
+    await user.click(screen.getByRole('button', { name }))
+    const details = within(await screen.findByRole('dialog', { name: '应用详情 · ' + name }))
+    expect(details.getByText(access)).toBeTruthy()
+    expect(details.queryByRole('button', { name: '访问应用' })).toBeNull()
+    expect(location.search).toBe('?section=app-center')
+    await user.click(details.getByRole('button', { name: '关闭' }))
+  }
+  expect(saveApp).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '切换导航语言' }))
+  expect(screen.getByText('All sources')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy()
+  expect(screen.getByText('Desktop')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'DSH Client' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Maintenance' }))
+  expect(screen.queryByText('DSH Client')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'All categories' }))
+  const search = screen.getByRole('searchbox', { name: 'Search apps' })
+  await user.type(search, 'marketplace')
+  expect(screen.getByRole('heading', { name: 'OTA Marketplace' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'DSH Client' })).toBeNull()
+  await user.clear(search)
+  await user.click(screen.getByRole('button', { name: '切换导航语言' }))
+
   // 平台超管一键安装 OTA 软件市场：默认「嵌入菜单」立即挂载为顶栏一级模块，并支持一键切换为「新页面打开」独立工作区
   await user.click(screen.getByRole('button', { name: '安装' }))
   await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ enabled: true, openMode: 'embed_menu' }), 'ota_market'))
@@ -1348,6 +1374,10 @@ it('覆盖匠心工业平台动态品牌、应用中心模块（官方 OTA 空�
   expect(otaCard.getByRole('button', { name: '访问应用' })).toBeTruthy()
   await user.click(otaCard.getByRole('button', { name: '嵌入菜单' }))
   await waitFor(() => expect(saveApp).toHaveBeenCalledWith(space.tenantId, expect.objectContaining({ openMode: 'new_tab' }), 'ota_market'))
+  expect(Object.keys(saveApp.mock.calls.at(-1)![1]).sort()).toEqual([
+    'code', 'name', 'kind', 'icon', 'entryUrl', 'description', 'tags', 'sortOrder', 'enabled', 'pinned',
+    'deliveryMode', 'openMode', 'oidcClientId', 'accessPolicy', 'remoteEntry',
+  ].sort())
   expect(topModules.queryByRole('button', { name: 'OTA 软件市场' })).toBeNull()
   const otaCardNewTab = within(screen.getByRole('heading', { name: 'OTA 软件市场' }).closest('[role="listitem"]') as HTMLElement)
   expect(otaCardNewTab.getByRole('link', { name: '访问应用' }).getAttribute('href')).toBe(
@@ -1537,10 +1567,14 @@ it('覆盖应用中心编辑/删除/标签回车/图标方格/URL复制与平台
   const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
   const wmsCard = within((await screen.findByText('WMS 仓储中心')).closest('[role="listitem"]') as HTMLElement)
   await user.click(screen.getByText('WMS 仓储中心'))
+  expect(openSpy).not.toHaveBeenCalled()
+  const details = within(screen.getByRole('dialog', { name: '应用详情 · WMS 仓储中心' }))
+  expect(details.getByText('新页面打开')).toBeTruthy()
+  await user.click(details.getByRole('button', { name: '访问应用' }))
   expect(openSpy).toHaveBeenCalledWith('/auth/sso/launch?target=https%3A%2F%2Fwms.example.test', '_blank', 'noopener,noreferrer')
 
-  await user.click(screen.getByLabelText('应用范围筛选'))
-  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '自建应用' }))
+  await user.click(screen.getByLabelText('应用来源筛选'))
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '自定义接入' }))
   await user.click(screen.getByLabelText('应用排序方式'))
   await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: '按排序降序' }))
   await user.click(screen.getByLabelText('应用排序方式'))

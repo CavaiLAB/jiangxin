@@ -644,6 +644,8 @@ export interface AuthorizedClientApp {
 }
 
 export interface ConsoleAccessStatus {
+  subject?: string
+  identityRevision?: number
   allowed: boolean
   hasConsoleMenus?: boolean
   isPlatform: boolean

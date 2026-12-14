@@ -259,6 +259,7 @@ export interface AuthSetupStatus {
   readonly state: AuthSetupAccessState
   readonly databaseConfigured?: boolean
   readonly defaultProfile?: string
+  readonly defaultDataDirectory?: string
   readonly profiles?: readonly string[]
   readonly channels?: readonly AuthMethodId[]
 }
@@ -360,6 +361,8 @@ export interface SetupDirectoriesInput {
 export interface SetupDirectoriesResult {
   readonly current: string
   readonly parent: string | null
+  readonly breadcrumbs?: readonly SetupDirectoryEntry[]
+  readonly defaultDataDirectory?: string
   readonly presets: readonly SetupDirectoryPreset[]
   readonly directories: readonly SetupDirectoryEntry[]
 }
@@ -387,7 +390,7 @@ export interface AuthSetupProfileViewProps {
   readonly databaseConfigured: boolean
   readonly t: AuthTranslate
   readonly onProbe?: (input: Omit<SetupConnectionProbeInput, 'setupKey'>) => Promise<SetupConnectionProbeResult>
-  readonly onBrowseDirectories?: (input: Omit<SetupDirectoriesInput, 'setupKey'>) => Promise<SetupDirectoriesResult>
+  readonly onBrowseDirectories?: (input: Omit<SetupDirectoriesInput, 'setupKey'>, signal?: AbortSignal) => Promise<SetupDirectoriesResult>
 }
 
 /** 单机 / 集群等可插拔登录初始化形态插件描述符。 */

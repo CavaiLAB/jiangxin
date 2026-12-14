@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { ArrowDown, ArrowUp, Boxes, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Laptop, Mail, QrCode, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, UserPlus } from 'lucide-react'
 import { Button, Modal, SegmentedTabs, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, defaultWebLoginMethod, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, PasswordInput, Spinner } from '@jx/ui-kit'
 import { AuthCardPreviewCanvas } from './auth-preview-card.tsx'
 import {
@@ -387,7 +387,7 @@ export function LoginMethodsSettings({ api, data, enterprise = null, embedded = 
               <span className="surface-summary-icon"><ShieldCheck size={16} aria-hidden="true" /></span>
               <div>
                 <strong>{surfaceNames.web}</strong>
-                <small>管理员控制台（/admin/）同源登录页</small>
+                <small>管理控制台登录页</small>
               </div>
               <Tag tone={first.web ? 'info' : 'warning'}>
                 {first.web ? '首选：' + loginMethodNames[first.web] : '回退账号密码'}
@@ -784,7 +784,7 @@ export function createLoginMethodsRoute(api: IntegrationsApi) {
       ]).then(
         ([data, enterprise]) => { if (!abort.signal.aborted) setState({ mode: 'ready', data, enterprise }) },
         (error) => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: loginMethodsError(error) })

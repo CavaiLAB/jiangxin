@@ -79,7 +79,7 @@
       "name": "算力概览",
       "code": "inference.overview",
       "icon": "bi:speedometer2",
-      "english": "Overview",
+      "english": "Compute Overview",
       "description": "计算节点、物理加速卡负载与推理服务运行态势总览",
       "buttons": []
     },

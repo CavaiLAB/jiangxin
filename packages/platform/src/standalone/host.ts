@@ -88,8 +88,9 @@ class AuthChannelsRegistry implements JxAuthChannelsService {
     return () => {
       if (disposed) return
       disposed = true
-      const idx = this.channels.findIndex(c => c.id === descriptor.id)
-      if (idx !== -1) this.channels.splice(idx, 1)
+      const idx = this.channels.indexOf(descriptor)
+      if (idx === -1) return
+      this.channels.splice(idx, 1)
       this.publish()
     }
   }
@@ -128,8 +129,9 @@ class AuthSetupProfilesRegistry implements JxAuthSetupProfilesService {
     return () => {
       if (disposed) return
       disposed = true
-      const idx = this.profiles.findIndex(p => p.id === descriptor.id)
-      if (idx !== -1) this.profiles.splice(idx, 1)
+      const idx = this.profiles.indexOf(descriptor)
+      if (idx === -1) return
+      this.profiles.splice(idx, 1)
       this.publish()
     }
   }
@@ -164,7 +166,7 @@ class SingleSurfaceRegistry<T extends { readonly id: string }> {
     return () => {
       if (disposed) return
       disposed = true
-      if (this.active?.id === descriptor.id) {
+      if (this.active === descriptor) {
         this.active = undefined
         this.publish()
       }

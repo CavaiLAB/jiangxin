@@ -208,7 +208,7 @@ function ChannelView({
 
 const webFallback: AuthLoginDirectory = {
   flags: { wechat: false, sms: false, email: false, registration: false },
-  methods: ['password', 'sso'],
+  methods: ['password'],
   sso: { defaultDomain: null, domainSuffix: null, searchEnabled: false },
   terms: { serviceUrl: null, privacyUrl: null },
 }

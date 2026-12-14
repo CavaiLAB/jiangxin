@@ -1,3 +1,4 @@
+import { isRequestAborted } from '@jx/platform/contracts'
 import { useCallback, useEffect, useState } from 'react'
 import { message, type Directory, type ModelGatewayApi } from './api.ts'
 
@@ -22,7 +23,7 @@ export function useProviderDirectory(
         setResult({ id, data })
         if (data.stale) timer = setTimeout(load, 30_000)
       } catch (e) {
-        if (!abort.signal.aborted) {
+        if (!isRequestAborted(e, abort.signal)) {
           setResult(previous => ({ id, data: previous?.id === id ? previous.data : undefined, error: message(e) }))
         }
       }

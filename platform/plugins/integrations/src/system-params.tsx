@@ -4,7 +4,7 @@ import {
   FileClock, ImagePlus, Network, Palette, PanelLeftOpen, RefreshCw, Search, ShieldCheck, Trash2,
 } from 'lucide-react'
 import { Button, SegmentedTabs, Switch, Tag, type SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives'
-import { RequestError, type JxPageProps } from '@jx/platform/contracts'
+import { isRequestAborted, RequestError, type JxPageProps } from '@jx/platform/contracts'
 import { Field, FieldDescription, FieldError, FieldLabel, FormInput, Notice, NoticeDescription, Spinner } from '@jx/ui-kit'
 import {
   emptyEnterpriseProfile, ENTERPRISE_UPDATED_EVENT, enterpriseError, EnterpriseLogoCanvas,
@@ -1070,7 +1070,7 @@ export function SystemParamsPage({
                 </div>
               </div>
               <div className="settings-body">
-                <div className="settings-switch">
+                <div className="settings-switch log-auto-clean">
                   <Switch
                     checked={logDraft.autoCleanEnabled}
                     disabled={busy}
@@ -1157,7 +1157,7 @@ export function createSystemParamsRoute(api: IntegrationsApi) {
       void Promise.all([
         api.enterprise ? api.enterprise(abort.signal) : Promise.resolve(emptyEnterpriseProfile),
         api.systemSettings
-          ? api.systemSettings(abort.signal).catch(err => (err instanceof RequestError ? Promise.reject(err) : defaultSystemSettings))
+          ? api.systemSettings(abort.signal).catch(err => (err instanceof RequestError || isRequestAborted(err) ? Promise.reject(err) : defaultSystemSettings))
           : Promise.resolve(defaultSystemSettings),
         api.loginMethods(abort.signal).catch(() => null),
       ]).then(
@@ -1167,7 +1167,7 @@ export function createSystemParamsRoute(api: IntegrationsApi) {
           }
         },
         error => {
-          if (abort.signal.aborted) return
+          if (isRequestAborted(error, abort.signal)) return
           if (error instanceof RequestError && error.status === 401) { onAccessError(error); return }
           const forbidden = error instanceof RequestError && error.status === 403
           setState({ mode: forbidden ? 'forbidden' : 'failed', error: enterpriseError(error) })
